@@ -393,7 +393,8 @@ export async function searchVouchers(): Promise<void> {
   const user = getAppCurrentUser();
   const activeSite = (typeof getActiveSite === 'function' ? getActiveSite() : (user ? user.assignedSite : '')) || '';
   const siteInput = document.getElementById('scSite') as HTMLSelectElement | null;
-  const site = activeSite || (siteInput ? siteInput.value : '');
+  const rawSite = activeSite || (siteInput ? siteInput.value : '');
+  const site = (rawSite && rawSite.trim().toUpperCase() === 'ALL') ? '' : rawSite;
   const loai = (document.getElementById('scLoai') as HTMLSelectElement | null)?.value || '';
   const w = typeof window !== 'undefined' ? (window as any) : {};
   const globalRange = typeof w.getGlobalDateRange === 'function' ? w.getGlobalDateRange() : null;

@@ -2359,6 +2359,7 @@ export default {
         if (request.method === 'POST') {
           const auth = await requireCallerPermission(env, request, 'wh-stock', 'create', 'Bạn không có quyền Thêm lô hàng mới');
           if (!auth.ok) return auth.response;
+          const caller = auth.caller;
 
           try {
             const body = await request.json();
@@ -2448,6 +2449,7 @@ export default {
         if (request.method === 'PUT') {
           const auth = await requireCallerPermission(env, request, 'wh-stock', 'edit', 'Bạn không có quyền Sửa lô hàng');
           if (!auth.ok) return auth.response;
+          const caller = auth.caller;
 
           try {
             const body = await request.json();
@@ -2540,6 +2542,7 @@ export default {
         if (request.method === 'DELETE') {
           const auth = await requireCallerPermission(env, request, 'wh-stock', 'delete', 'Bạn không có quyền Xóa lô hàng');
           if (!auth.ok) return auth.response;
+          const caller = auth.caller;
 
           try {
             let id = searchParams.get('id');
@@ -3123,6 +3126,7 @@ export default {
       if ((pathname === '/api/order' || pathname === '/api/orders') && request.method === 'DELETE') {
         const auth = await requireCallerPermission(env, request, ['portal-history', 'portal-order'], 'delete', 'Bạn không có quyền XÓA đơn hàng này');
         if (!auth.ok) return auth.response;
+        const caller = auth.caller;
 
         let code = searchParams.get('orderCode') || searchParams.get('maDon');
         if (!code) {
@@ -3387,21 +3391,23 @@ export default {
         const conditions = [];
         const bindings = [];
 
-        if (site && site.trim()) {
+        const cleanSite = site.trim();
+        const isAllSite = !cleanSite || cleanSite.toUpperCase() === 'ALL' || cleanSite.toLowerCase().includes('tất cả');
+        if (!isAllSite) {
           conditions.push('(site_name = ? OR site_name LIKE ?)');
-          bindings.push(site, `%${siteCode}%`);
+          bindings.push(cleanSite, `%${siteCode}%`);
         }
         if (loai && loai.trim()) {
           conditions.push('invoice_type = ?');
           bindings.push(loai);
         }
         if (tuNgay && tuNgay.trim()) {
-          conditions.push('receive_date >= ?');
-          bindings.push(tuNgay);
+          conditions.push('SUBSTR(receive_date, 1, 10) >= ?');
+          bindings.push(tuNgay.trim().slice(0, 10));
         }
         if (denNgay && denNgay.trim()) {
-          conditions.push('receive_date <= ?');
-          bindings.push(denNgay);
+          conditions.push('SUBSTR(receive_date, 1, 10) <= ?');
+          bindings.push(denNgay.trim().slice(0, 10));
         }
 
         if (conditions.length) query += ' WHERE ' + conditions.join(' AND ');
@@ -3535,6 +3541,7 @@ export default {
       if (pathname === '/api/voucher' && request.method === 'DELETE') {
         const auth = await requireCallerPermission(env, request, ['portal-voucher', 'portal-search'], 'delete', 'Bạn không có quyền XÓA chứng từ này');
         if (!auth.ok) return auth.response;
+        const caller = auth.caller;
 
         let maCT = searchParams.get('maCT');
         if (!maCT) {

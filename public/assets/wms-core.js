@@ -2847,30 +2847,30 @@ Sau khi kh\xF3a, t\xE0i kho\u1EA3n n\xE0y s\u1EBD b\u1ECB ch\u1EB7n v\xE0 kh\xF4
           <div>Ng\xE0y nh\u1EADn: <b class="num font-medium text-gray-900 dark:text-white font-mono">${Tt(s.receive_date)}</b></div>
           <div>NCC: <b class="text-gray-900 dark:text-white truncate block">${s.supplier_name||"\u2014"}</b></div>
         </div>
-      `}}catch{}}function qs(){let e=document.getElementById("modalConfirmDeleteVoucher");e&&e.classList.add("hidden"),ko=null}async function vg(){let e=ko;if(!e)return;if(!Ln()){N("portal-voucher","delete","x\xF3a ch\u1EE9ng t\u1EEB thu chi");return}let t=document.getElementById("btnExecuteDeleteVoucher");t&&(t.disabled=!0,t.innerHTML='<span class="inline-block animate-spin mr-1">\u231B</span> \u0110ang x\xF3a...');try{let n=await(await fetch("/api/voucher",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({maCT:e})})).json();if(!n.success)throw new Error(n.error||"X\xF3a ch\u1EE9ng t\u1EEB kh\xF4ng th\xE0nh c\xF4ng");typeof showToast=="function"&&showToast(`\u0110\xE3 x\xF3a th\xE0nh c\xF4ng ch\u1EE9ng t\u1EEB ${e}`,"success"),qs(),typeof closeGeneralModal=="function"&&closeGeneralModal(),await $a()}catch(o){console.error("executeDeleteVoucher error:",o),typeof showToast=="function"&&showToast("L\u1ED7i khi x\xF3a: "+o.message,"error")}finally{t&&(t.disabled=!1,t.innerHTML='<i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>X\xE1c nh\u1EADn x\xF3a</span>',typeof lucide<"u"&&typeof lucide.createIcons=="function"&&lucide.createIcons())}}async function $a(){let e=To(),t=(typeof getActiveSite=="function"?getActiveSite():e?e.assignedSite:"")||"",o=document.getElementById("scSite"),n=t||(o?o.value:""),a=document.getElementById("scLoai")?.value||"",r=typeof window<"u"?window:{},s=typeof r.getGlobalDateRange=="function"?r.getGlobalDateRange():null,d=s?.startDate||"",l=s?.endDate||"",i=document.getElementById("scAuditFilter")?.value||"";typeof showLoading=="function"&&showLoading("Tra c\u1EE9u ch\u1EE9ng t\u1EEB...");try{let c=`/api/vouchers?site=${encodeURIComponent(n)}&loaiHoaDon=${encodeURIComponent(a)}&tuNgay=${encodeURIComponent(d)}&denNgay=${encodeURIComponent(l)}&_t=${Date.now()}`,g=await(await fetch(c,{cache:"no-store",headers:{"Cache-Control":"no-cache",Pragma:"no-cache"}})).json(),p=document.getElementById("scBody"),f=document.getElementById("scMobileCards");if(!g.success||!g.data||!g.data.length){p&&(p.innerHTML='<tr><td colspan="9" class="p-8 text-center text-gray-400 text-xs">Kh\xF4ng t\xECm th\u1EA5y ch\u1EE9ng t\u1EEB n\xE0o</td></tr>'),f&&(f.innerHTML='<div class="p-8 text-center text-gray-400 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800 text-xs">Kh\xF4ng t\xECm th\u1EA5y ch\u1EE9ng t\u1EEB n\xE0o</div>');return}let m=g.data;if(i==="HAS_IMG"?m=m.filter(x=>Number(x.soFile)>0):i==="NO_IMG"&&(m=m.filter(x=>!x.soFile||Number(x.soFile)===0)),!m.length){p&&(p.innerHTML='<tr><td colspan="9" class="p-8 text-center text-gray-400 text-xs">Kh\xF4ng t\xECm th\u1EA5y ch\u1EE9ng t\u1EEB n\xE0o ph\xF9 h\u1EE3p v\u1EDBi b\u1ED9 l\u1ECDc</td></tr>'),f&&(f.innerHTML='<div class="p-8 text-center text-gray-400 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800 text-xs">Kh\xF4ng t\xECm th\u1EA5y ch\u1EE9ng t\u1EEB n\xE0o ph\xF9 h\u1EE3p v\u1EDBi b\u1ED9 l\u1ECDc</div>');return}let b=En(),y=Ln();p&&(p.innerHTML=m.map(x=>`
+      `}}catch{}}function qs(){let e=document.getElementById("modalConfirmDeleteVoucher");e&&e.classList.add("hidden"),ko=null}async function vg(){let e=ko;if(!e)return;if(!Ln()){N("portal-voucher","delete","x\xF3a ch\u1EE9ng t\u1EEB thu chi");return}let t=document.getElementById("btnExecuteDeleteVoucher");t&&(t.disabled=!0,t.innerHTML='<span class="inline-block animate-spin mr-1">\u231B</span> \u0110ang x\xF3a...');try{let n=await(await fetch("/api/voucher",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({maCT:e})})).json();if(!n.success)throw new Error(n.error||"X\xF3a ch\u1EE9ng t\u1EEB kh\xF4ng th\xE0nh c\xF4ng");typeof showToast=="function"&&showToast(`\u0110\xE3 x\xF3a th\xE0nh c\xF4ng ch\u1EE9ng t\u1EEB ${e}`,"success"),qs(),typeof closeGeneralModal=="function"&&closeGeneralModal(),await $a()}catch(o){console.error("executeDeleteVoucher error:",o),typeof showToast=="function"&&showToast("L\u1ED7i khi x\xF3a: "+o.message,"error")}finally{t&&(t.disabled=!1,t.innerHTML='<i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>X\xE1c nh\u1EADn x\xF3a</span>',typeof lucide<"u"&&typeof lucide.createIcons=="function"&&lucide.createIcons())}}async function $a(){let e=To(),t=(typeof getActiveSite=="function"?getActiveSite():e?e.assignedSite:"")||"",o=document.getElementById("scSite"),n=t||(o?o.value:""),a=n&&n.trim().toUpperCase()==="ALL"?"":n,r=document.getElementById("scLoai")?.value||"",s=typeof window<"u"?window:{},d=typeof s.getGlobalDateRange=="function"?s.getGlobalDateRange():null,l=d?.startDate||"",i=d?.endDate||"",c=document.getElementById("scAuditFilter")?.value||"";typeof showLoading=="function"&&showLoading("Tra c\u1EE9u ch\u1EE9ng t\u1EEB...");try{let u=`/api/vouchers?site=${encodeURIComponent(a)}&loaiHoaDon=${encodeURIComponent(r)}&tuNgay=${encodeURIComponent(l)}&denNgay=${encodeURIComponent(i)}&_t=${Date.now()}`,p=await(await fetch(u,{cache:"no-store",headers:{"Cache-Control":"no-cache",Pragma:"no-cache"}})).json(),f=document.getElementById("scBody"),m=document.getElementById("scMobileCards");if(!p.success||!p.data||!p.data.length){f&&(f.innerHTML='<tr><td colspan="9" class="p-8 text-center text-gray-400 text-xs">Kh\xF4ng t\xECm th\u1EA5y ch\u1EE9ng t\u1EEB n\xE0o</td></tr>'),m&&(m.innerHTML='<div class="p-8 text-center text-gray-400 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800 text-xs">Kh\xF4ng t\xECm th\u1EA5y ch\u1EE9ng t\u1EEB n\xE0o</div>');return}let b=p.data;if(c==="HAS_IMG"?b=b.filter(w=>Number(w.soFile)>0):c==="NO_IMG"&&(b=b.filter(w=>!w.soFile||Number(w.soFile)===0)),!b.length){f&&(f.innerHTML='<tr><td colspan="9" class="p-8 text-center text-gray-400 text-xs">Kh\xF4ng t\xECm th\u1EA5y ch\u1EE9ng t\u1EEB n\xE0o ph\xF9 h\u1EE3p v\u1EDBi b\u1ED9 l\u1ECDc</td></tr>'),m&&(m.innerHTML='<div class="p-8 text-center text-gray-400 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800 text-xs">Kh\xF4ng t\xECm th\u1EA5y ch\u1EE9ng t\u1EEB n\xE0o ph\xF9 h\u1EE3p v\u1EDBi b\u1ED9 l\u1ECDc</div>');return}let y=En(),x=Ln();f&&(f.innerHTML=b.map(w=>`
         <tr>
-          <td class="col-code">${Wt(x.maCT)}</td>
-          <td>${La(x.site)}</td>
-          <td class="col-badge">${fo("neutral",x.loaiHoaDon)}</td>
-          <td class="col-date">${ho(x.ngayXuat)}</td>
-          <td class="col-date">${ho(x.ngayNhan)}</td>
-          <td><span class="font-medium text-gray-900 dark:text-white text-xs">${x.nhaCungCap||"\u2014"}</span></td>
-          <td>${Xt(x.nguoiNhap)}</td>
-          <td class="col-badge text-center">${yo(x.soFile)}</td>
+          <td class="col-code">${Wt(w.maCT)}</td>
+          <td>${La(w.site)}</td>
+          <td class="col-badge">${fo("neutral",w.loaiHoaDon)}</td>
+          <td class="col-date">${ho(w.ngayXuat)}</td>
+          <td class="col-date">${ho(w.ngayNhan)}</td>
+          <td><span class="font-medium text-gray-900 dark:text-white text-xs">${w.nhaCungCap||"\u2014"}</span></td>
+          <td>${Xt(w.nguoiNhap)}</td>
+          <td class="col-badge text-center">${yo(w.soFile)}</td>
           <td class="col-actions text-right">
             <div class="flex items-center justify-end gap-1">
-              <button onclick="viewVoucherDetail('${x.maCT}')" class="btn btn-sm btn-ghost text-gray-600 hover:text-brand-600 dark:text-gray-400" title="Xem chi ti\u1EBFt">
+              <button onclick="viewVoucherDetail('${w.maCT}')" class="btn btn-sm btn-ghost text-gray-600 hover:text-brand-600 dark:text-gray-400" title="Xem chi ti\u1EBFt">
                 <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
                 <span>Xem</span>
               </button>
-              ${b?`
-                <button onclick="openEditVoucherModal('${x.maCT}')" class="btn btn-sm btn-ghost text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-900/30" title="Ch\u1EC9nh s\u1EEDa ch\u1EE9ng t\u1EEB">
+              ${y?`
+                <button onclick="openEditVoucherModal('${w.maCT}')" class="btn btn-sm btn-ghost text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-900/30" title="Ch\u1EC9nh s\u1EEDa ch\u1EE9ng t\u1EEB">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"></path></svg>
                   <span>S\u1EEDa</span>
                 </button>
               `:""}
-              ${y?`
-                <button onclick="confirmDeleteVoucher('${x.maCT}')" class="btn btn-sm btn-ghost text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-900/30" title="X\xF3a ch\u1EE9ng t\u1EEB">
+              ${x?`
+                <button onclick="confirmDeleteVoucher('${w.maCT}')" class="btn btn-sm btn-ghost text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-900/30" title="X\xF3a ch\u1EE9ng t\u1EEB">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                   <span>X\xF3a</span>
                 </button>
@@ -2878,39 +2878,39 @@ Sau khi kh\xF3a, t\xE0i kho\u1EA3n n\xE0y s\u1EBD b\u1ECB ch\u1EB7n v\xE0 kh\xF4
             </div>
           </td>
         </tr>
-      `).join("")),f&&(f.innerHTML=m.map(x=>`
+      `).join("")),m&&(m.innerHTML=b.map(w=>`
         <div class="data-card space-y-3">
           <div class="flex items-center justify-between gap-2">
-            ${Wt(x.maCT)}
-            ${fo("neutral",x.loaiHoaDon)}
+            ${Wt(w.maCT)}
+            ${fo("neutral",w.loaiHoaDon)}
           </div>
-          <div class="font-medium text-sm text-gray-900 dark:text-white leading-snug">${x.site}</div>
+          <div class="font-medium text-sm text-gray-900 dark:text-white leading-snug">${w.site}</div>
           <div class="grid grid-cols-2 gap-2 text-xs p-2.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] text-gray-600 dark:text-gray-400 border border-gray-100 dark:border-gray-800 font-mono">
-            <div>Ng\xE0y nh\u1EADn: <b class="num text-gray-900 dark:text-white whitespace-nowrap">${Tt(x.ngayNhan)}</b></div>
-            <div>NCC: <b class="text-gray-900 dark:text-white truncate block">${x.nhaCungCap||"\u2014"}</b></div>
-            <div>Ng\u01B0\u1EDDi nh\u1EADp: <b>${Xt(x.nguoiNhap)}</b></div>
-            <div>\u0110\xEDnh k\xE8m: <b>${yo(x.soFile)}</b></div>
+            <div>Ng\xE0y nh\u1EADn: <b class="num text-gray-900 dark:text-white whitespace-nowrap">${Tt(w.ngayNhan)}</b></div>
+            <div>NCC: <b class="text-gray-900 dark:text-white truncate block">${w.nhaCungCap||"\u2014"}</b></div>
+            <div>Ng\u01B0\u1EDDi nh\u1EADp: <b>${Xt(w.nguoiNhap)}</b></div>
+            <div>\u0110\xEDnh k\xE8m: <b>${yo(w.soFile)}</b></div>
           </div>
           <div class="flex items-center gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
-            <button onclick="viewVoucherDetail('${x.maCT}')" class="btn btn-secondary flex-1 text-xs py-2">
+            <button onclick="viewVoucherDetail('${w.maCT}')" class="btn btn-secondary flex-1 text-xs py-2">
               <svg class="w-4 h-4 text-brand-600 dark:text-brand-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
               <span>Chi ti\u1EBFt</span>
             </button>
-            ${b?`
-              <button onclick="openEditVoucherModal('${x.maCT}')" class="btn btn-secondary text-xs py-2 text-blue-600 dark:text-blue-400 flex items-center gap-1">
+            ${y?`
+              <button onclick="openEditVoucherModal('${w.maCT}')" class="btn btn-secondary text-xs py-2 text-blue-600 dark:text-blue-400 flex items-center gap-1">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"></path></svg>
                 <span>S\u1EEDa</span>
               </button>
             `:""}
-            ${y?`
-              <button onclick="confirmDeleteVoucher('${x.maCT}')" class="btn btn-secondary text-xs py-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 flex items-center gap-1">
+            ${x?`
+              <button onclick="confirmDeleteVoucher('${w.maCT}')" class="btn btn-secondary text-xs py-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 flex items-center gap-1">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                 <span>X\xF3a</span>
               </button>
             `:""}
           </div>
         </div>
-      `).join(""))}catch(c){console.error("searchVouchers error:",c),typeof showToast=="function"&&showToast("L\u1ED7i tra c\u1EE9u ch\u1EE9ng t\u1EEB: "+c.message,"error")}finally{typeof hideLoading=="function"&&hideLoading(),typeof lucide<"u"&&typeof lucide.createIcons=="function"&&lucide.createIcons()}}async function kg(e){typeof showLoading=="function"&&showLoading("T\u1EA3i chi ti\u1EBFt ch\u1EE9ng t\u1EEB...");try{let o=await(await fetch(`/api/voucher-detail?maCT=${encodeURIComponent(e)}`)).json();if(o.success&&o.data){let n=o.data,a="";n.files&&n.files.length?a=`
+      `).join(""))}catch(u){console.error("searchVouchers error:",u),typeof showToast=="function"&&showToast("L\u1ED7i tra c\u1EE9u ch\u1EE9ng t\u1EEB: "+u.message,"error")}finally{typeof hideLoading=="function"&&hideLoading(),typeof lucide<"u"&&typeof lucide.createIcons=="function"&&lucide.createIcons()}}async function kg(e){typeof showLoading=="function"&&showLoading("T\u1EA3i chi ti\u1EBFt ch\u1EE9ng t\u1EEB...");try{let o=await(await fetch(`/api/voucher-detail?maCT=${encodeURIComponent(e)}`)).json();if(o.success&&o.data){let n=o.data,a="";n.files&&n.files.length?a=`
           <div class="mt-4 pt-4 border-t border-gray-200 dark:border-gray-800">
             <div class="font-medium text-xs text-gray-800 dark:text-gray-200 mb-2 flex items-center gap-1.5">
               <svg class="w-4 h-4 text-gray-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
