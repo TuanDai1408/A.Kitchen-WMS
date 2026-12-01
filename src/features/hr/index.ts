@@ -1,5 +1,19 @@
 import { escapeHtml, paginateList } from '@/ts/utils/formatters';
 import { canUserCreate, canUserEdit, canUserDelete, assertPermission, getCurrentAppUser } from '@/features/auth';
+import {
+  canManageHrSalaries,
+  syncHrSalarySubTabVisibility,
+  switchHrSubTab,
+  loadHrSalaries,
+  filterHrSalaries,
+  onHrSalaryFieldInput,
+  saveHrSalaryRow,
+  saveAllHrSalaries,
+  loadHrDailyLaborCost,
+  exportHrLaborCostExcel
+} from './salary-cost';
+
+export * from './salary-cost';
 
 declare const window: any;
 declare const XLSX: any;
@@ -283,6 +297,7 @@ export function renderHrEmployeesTable(): void {
 }
 
 export async function loadHrEmployees(): Promise<void> {
+  syncHrSalarySubTabVisibility();
   try {
     const res = await fetch('/api/hr/employees?no-cache=1');
     const json = await res.json();
@@ -720,4 +735,14 @@ if (typeof window !== 'undefined') {
   w.downloadHrTemplateExcel = downloadHrTemplateExcel;
   w.exportHrEmployeesExcel = exportHrEmployeesExcel;
   w.importHrEmployeesExcel = importHrEmployeesExcel;
+  w.canManageHrSalaries = canManageHrSalaries;
+  w.syncHrSalarySubTabVisibility = syncHrSalarySubTabVisibility;
+  w.switchHrSubTab = switchHrSubTab;
+  w.loadHrSalaries = loadHrSalaries;
+  w.filterHrSalaries = filterHrSalaries;
+  w.onHrSalaryFieldInput = onHrSalaryFieldInput;
+  w.saveHrSalaryRow = saveHrSalaryRow;
+  w.saveAllHrSalaries = saveAllHrSalaries;
+  w.loadHrDailyLaborCost = loadHrDailyLaborCost;
+  w.exportHrLaborCostExcel = exportHrLaborCostExcel;
 }

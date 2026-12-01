@@ -1,9 +1,11 @@
 export function getActiveFnbReceiptSite(): string {
+  const globalSel = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value;
+  if (globalSel && globalSel.trim()) return globalSel.trim().toUpperCase();
   const saved = localStorage.getItem('orbit_user_site');
-  if (saved) return saved.toUpperCase();
+  if (saved && saved.trim()) return saved.trim().toUpperCase();
   const win = window as any;
-  const branch = (typeof win.App !== 'undefined' && win.App.currentBranch) ? win.App.currentBranch.toUpperCase() : 'K001';
-  return (branch === 'ALL' || !branch) ? 'K001' : branch;
+  const branch = (typeof win.App !== 'undefined' && win.App.currentBranch) ? win.App.currentBranch.toUpperCase() : 'ALL';
+  return branch || 'ALL';
 }
 
 export function formatReceiptDateYMD(val?: string | null): string {

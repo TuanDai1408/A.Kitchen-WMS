@@ -6,10 +6,15 @@ import type { ManualReceiptLineDraft } from './types';
 declare const window: any;
 
 export async function openManualReceiptModal(preselectedSite?: string): Promise<void> {
-  const activeSite = preselectedSite || localStorage.getItem('orbit_user_site') || (window.gCurrentUser && window.gCurrentUser.assignedSite) || getActiveFnbReceiptSite() || 'K001';
-  
+  const rawSite = preselectedSite || localStorage.getItem('orbit_user_site') || (window.gCurrentUser && window.gCurrentUser.assignedSite) || getActiveFnbReceiptSite() || 'K001';
   const sites = (typeof window.getAppSitesList === 'function' ? window.getAppSitesList() : []);
-  const siteObj = sites.find((s: any) => s.code.toUpperCase() === activeSite.toUpperCase());
+  const specificSites = sites.filter((s: any) => s.code && s.code.toUpperCase() !== 'ALL');
+  let activeSite = String(rawSite).trim().toUpperCase();
+  if (!activeSite || activeSite === 'ALL') {
+    activeSite = specificSites[0]?.code || 'K001';
+  }
+
+  const siteObj = specificSites.find((s: any) => s.code.toUpperCase() === activeSite) || sites.find((s: any) => s.code.toUpperCase() === activeSite);
   const siteName = siteObj ? (siteObj.ten || siteObj.name) : activeSite;
   const fullSiteDisplay = siteName.startsWith(activeSite) ? siteName : `${activeSite} - ${siteName}`;
 
@@ -17,7 +22,12 @@ export async function openManualReceiptModal(preselectedSite?: string): Promise<
   if (nameDisplay) nameDisplay.textContent = fullSiteDisplay;
 
   const sel = document.getElementById('manualReceiptSiteSelect') as HTMLSelectElement | null;
-  if (sel) sel.value = activeSite;
+  if (sel) {
+    if (specificSites.length && (!sel.options || sel.options.length <= 1 || Array.from(sel.options).some(o => o.value.toUpperCase() === 'ALL'))) {
+      sel.innerHTML = specificSites.map((s: any) => `<option value="${s.code}">${s.ten || s.name}</option>`).join('');
+    }
+    sel.value = activeSite;
+  }
 
   const badge = document.getElementById('manualReceiptSiteBadge');
   if (badge) badge.textContent = activeSite;
@@ -68,7 +78,9 @@ export async function toggleManualShowAllCatalog(): Promise<void> {
   if (txt) {
     txt.textContent = window.gManualShowAllCatalog ? 'Xem chỉ của site' : 'Xem toàn chuỗi';
   }
-  const siteCode = localStorage.getItem('orbit_user_site') || (window.gCurrentUser && window.gCurrentUser.assignedSite) || (document.getElementById('manualReceiptSiteSelect') as HTMLSelectElement | null)?.value || 'K001';
+  const modalSite = (document.getElementById('manualReceiptSiteSelect') as HTMLSelectElement | null)?.value;
+  const rawCode = modalSite || localStorage.getItem('orbit_user_site') || (window.gCurrentUser && window.gCurrentUser.assignedSite) || 'K001';
+  const siteCode = (!rawCode || rawCode.toUpperCase() === 'ALL') ? 'K001' : rawCode.toUpperCase();
   await loadManualCatalogItems(siteCode, window.gManualShowAllCatalog);
 }
 
@@ -531,7 +543,15 @@ export async function submitManualReceipt(): Promise<void> {
     if (!ok) return;
   }
 
-  const siteCode = localStorage.getItem('orbit_user_site') || (window.gCurrentUser && window.gCurrentUser.assignedSite) || (document.getElementById('manualReceiptSiteSelect') as HTMLSelectElement | null)?.value || 'K001';
+  const modalSite = (document.getElementById('manualReceiptSiteSelect') as HTMLSelectElement | null)?.value;
+  const rawSite = modalSite || localStorage.getItem('orbit_user_site') || (window.gCurrentUser && window.gCurrentUser.assignedSite) || '';
+  const siteCode = String(rawSite).trim().toUpperCase();
+  if (!siteCode || siteCode === 'ALL') {
+    if (typeof window.showToast === 'function') {
+      window.showToast('Vui lòng chọn một Điểm bán (Site) cụ thể trước khi nhập kho!', 'warning');
+    }
+    return;
+  }
   const receiptDate = (document.getElementById('manualReceiptDate') as HTMLInputElement | null)?.value || new Date().toISOString().slice(0, 10);
   const receiptType = (document.getElementById('manualReceiptType') as HTMLSelectElement | null)?.value || 'NHAP_MUA_TRUC_TIEP';
   const invoiceNo = ((document.getElementById('manualReceiptInvoiceNo') as HTMLInputElement | null)?.value || '').trim() || 'NHAP-THU-CONG';

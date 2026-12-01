@@ -61,6 +61,12 @@ function extractSiteCode(site) {
   return m ? m[0].toUpperCase() : str;
 }
 
+function isAllSites(val) {
+  if (!val) return true;
+  const clean = String(val).trim().toUpperCase();
+  return clean === '' || clean === 'ALL' || clean === 'TOÀN CHUỖI' || clean === 'TẤT CẢ' || clean.includes('TẤT CẢ');
+}
+
 function normalizeMonth(thang) {
   if (!thang) return '';
   const s = String(thang).trim();
@@ -1150,7 +1156,7 @@ export default {
       // 1.2 GET /api/dashboard-summary - Dữ liệu thực tế cho Tổng Quan Kho Vận
       if (pathname === '/api/dashboard-summary' && request.method === 'GET') {
         const branchCode = searchParams.get('branch') || 'ALL';
-        const upperCode = branchCode.toUpperCase();
+        const upperCode = isAllSites(branchCode) ? 'ALL' : extractSiteCode(branchCode);
         const isPostgres = db.isPg(env);
         const sysCfg = await getSystemConfig(env);
         const cfgSafety = Number(sysCfg.rop_safety_stock) || 5.0;
@@ -1207,7 +1213,7 @@ export default {
             leadRow = (await db.queryOne(env, `
               SELECT 
                 COUNT(DISTINCT po_number) as total_orders,
-                ROUND(AVG(CASE WHEN status = 'COMPLETED' THEN ? ELSE ? END)::numeric, 1) as avg_lead_time
+                ROUND(AVG(CASE WHEN status = 'COMPLETED' THEN ?::numeric ELSE ?::numeric END)::numeric, 1) as avg_lead_time
               FROM sap_po_items
               WHERE (? = 'ALL' OR site = ?)
             `, [cfgFreshHours, cfgLeadHours, upperCode, upperCode])) || { total_orders: 0, avg_lead_time: cfgFreshHours };
@@ -1317,7 +1323,7 @@ export default {
       // 1.3 GET /api/stock - Danh mục tồn kho FEFO thực tế từ fnb_stock_balances
       if (pathname === '/api/stock' && request.method === 'GET') {
         const branchParam = searchParams.get('branch') || '';
-        const branchCode = (!branchParam || branchParam.toLowerCase() === 'all') ? 'ALL' : branchParam.toUpperCase();
+        const branchCode = isAllSites(branchParam) ? 'ALL' : extractSiteCode(branchParam);
         const sysCfg = await getSystemConfig(env);
         const cfgSafety = Number(sysCfg.rop_safety_stock) || 5.0;
         const cfgRedDays = Number(sysCfg.fefo_red_days) || 7;
@@ -1689,7 +1695,7 @@ export default {
       // 1.6 GET /api/reorder - Cảnh báo đặt hàng ROP từ fnb_stock_balances
       if (pathname === '/api/reorder' && request.method === 'GET') {
         const branchParam = searchParams.get('site') || searchParams.get('branch') || '';
-        const branchCode = (!branchParam || branchParam.toLowerCase() === 'all') ? 'ALL' : branchParam.toUpperCase();
+        const branchCode = isAllSites(branchParam) ? 'ALL' : extractSiteCode(branchParam);
         const sysCfg = await getSystemConfig(env);
         const cfgDaily = Number(sysCfg.rop_daily_usage) || 10.0;
         const cfgLeadDays = Number(sysCfg.leadtime_default_days) || 2.0;
@@ -1788,7 +1794,7 @@ export default {
                 ELSE 'AN TOÀN'
               END as status
             FROM fnb_stock_balances b
-            LEFT JOIN (SELECT material, MAX(material_desc) as material_desc, MAX(nhom_hang) as nhom_hang, MAX(entry_unit) as entry_unit FROM dim_article_stock GROUP BY material) d ON b.item_code = d.material
+            LEFT JOIN (SELECT material, MAX(material_desc) as material_desc, MAX(nhom_hang) as nhom_hang, MAX(entry_unit) as entry_unit, MAX(price) as price FROM dim_article_stock GROUP BY material) d ON b.item_code = d.material
             LEFT JOIN (SELECT article, MAX(article_desc) as article_desc, MAX(merch_category) as merch_category, MAX(order_unit) as order_unit, MAX(net_price) as net_price FROM sap_po_items GROUP BY article) p ON b.item_code = p.article
             WHERE (? = 'ALL' OR UPPER(b.site_code) = ?)
             GROUP BY b.item_code
@@ -1843,7 +1849,7 @@ export default {
       // 1.7 GET /api/leadtime
       if (pathname === '/api/leadtime' && request.method === 'GET') {
         const site = searchParams.get('site');
-        const siteParam = site && site !== 'ALL' ? site.toUpperCase().trim() : '';
+        const siteParam = !isAllSites(site) ? extractSiteCode(site) : '';
         const sysCfg = await getSystemConfig(env);
         const cfgLeadDays = Number(sysCfg.leadtime_default_days) || 2;
         const cfgFreshDays = Number(sysCfg.leadtime_fresh_days) || 1;
@@ -1961,8 +1967,26 @@ export default {
         const queryParams = db.isPg(env) 
           ? [siteParam, monthParam, startDate, endDate] 
           : [siteParam, siteParam, monthParam, monthParam, monthParam, startDate, endDate];
-        const { rows: results } = await db.query(env, query, queryParams);
-        return new Response(JSON.stringify({ success: true, data: results }), { headers: corsHeaders });
+        let { rows: results } = await db.query(env, query, queryParams);
+        let effectiveMonth = monthParam;
+
+        if ((!results || results.length === 0) && monthParam && searchParams.get('auto_latest') === '1') {
+          const latestRow = await db.queryOne(env, {
+            d1: `SELECT SUBSTR(MAX(doc_date), 1, 7) as ym FROM sap_po_items WHERE (? = '' OR UPPER(site) = ?)`,
+            pg: `SELECT TO_CHAR(MAX(doc_date), 'YYYY-MM') as ym FROM sap_po_items WHERE ($1 = '' OR UPPER(site) = $1)`
+          }, db.isPg(env) ? [siteParam] : [siteParam, siteParam]);
+
+          if (latestRow && latestRow.ym && latestRow.ym !== monthParam) {
+            effectiveMonth = latestRow.ym;
+            const retryParams = db.isPg(env)
+              ? [siteParam, effectiveMonth, startDate, endDate]
+              : [siteParam, siteParam, effectiveMonth, effectiveMonth, effectiveMonth, startDate, endDate];
+            const retryRes = await db.query(env, query, retryParams);
+            results = retryRes.rows || [];
+          }
+        }
+
+        return new Response(JSON.stringify({ success: true, data: results, month: effectiveMonth }), { headers: corsHeaders });
       }
 
       // 1.8 GET /api/po-sap
@@ -2007,7 +2031,8 @@ export default {
 
       // 1.9 GET /api/wh/inventory - Báo cáo số lượng mặt hàng đã nhập kho & tồn kho WMS
       if (pathname === '/api/wh/inventory' && request.method === 'GET') {
-        const siteParam = (searchParams.get('site') || searchParams.get('branch') || 'ALL').trim().toUpperCase();
+        const rawSiteParam = searchParams.get('site') || searchParams.get('branch') || 'ALL';
+        const siteParam = isAllSites(rawSiteParam) ? 'ALL' : extractSiteCode(rawSiteParam);
         const isPg = db.isPg(env);
         let results = [];
 
@@ -2141,7 +2166,8 @@ export default {
       // 1.10 GET /api/wh/item-history - Thẻ kho: Lịch sử xuất nhập của mã hàng
       if (pathname === '/api/wh/item-history' && request.method === 'GET') {
         const sku = (searchParams.get('sku') || '').trim();
-        const siteParam = (searchParams.get('site') || searchParams.get('branch') || 'ALL').trim().toUpperCase();
+        const rawSiteParam = searchParams.get('site') || searchParams.get('branch') || 'ALL';
+        const siteParam = isAllSites(rawSiteParam) ? 'ALL' : extractSiteCode(rawSiteParam);
         if (!sku) {
           return new Response(JSON.stringify({ success: false, error: 'Thiếu mã SKU' }), { headers: corsHeaders });
         }
@@ -2303,7 +2329,8 @@ export default {
 
         if (request.method === 'GET') {
           try {
-            const siteParam = (searchParams.get('branch') || searchParams.get('site') || 'ALL').trim().toUpperCase();
+            const rawSiteParam = searchParams.get('branch') || searchParams.get('site') || 'ALL';
+            const siteParam = isAllSites(rawSiteParam) ? 'ALL' : extractSiteCode(rawSiteParam);
             const search = (searchParams.get('search') || '').trim().toLowerCase();
 
             let q = `
@@ -2359,7 +2386,6 @@ export default {
         if (request.method === 'POST') {
           const auth = await requireCallerPermission(env, request, 'wh-stock', 'create', 'Bạn không có quyền Thêm lô hàng mới');
           if (!auth.ok) return auth.response;
-          const caller = auth.caller;
 
           try {
             const body = await request.json();
@@ -2449,7 +2475,6 @@ export default {
         if (request.method === 'PUT') {
           const auth = await requireCallerPermission(env, request, 'wh-stock', 'edit', 'Bạn không có quyền Sửa lô hàng');
           if (!auth.ok) return auth.response;
-          const caller = auth.caller;
 
           try {
             const body = await request.json();
@@ -2542,7 +2567,6 @@ export default {
         if (request.method === 'DELETE') {
           const auth = await requireCallerPermission(env, request, 'wh-stock', 'delete', 'Bạn không có quyền Xóa lô hàng');
           if (!auth.ok) return auth.response;
-          const caller = auth.caller;
 
           try {
             let id = searchParams.get('id');
@@ -2723,7 +2747,8 @@ export default {
 
       // 1.9.1 GET /api/wh/received-orders - Danh sách các đơn hàng PO, PR đã nhập kho cho tab Tồn kho
       if (pathname === '/api/wh/received-orders' && request.method === 'GET') {
-        const siteParam = (searchParams.get('site') || searchParams.get('site_code') || searchParams.get('branch') || 'ALL').trim().toUpperCase();
+        const rawSiteParam = searchParams.get('site') || searchParams.get('site_code') || searchParams.get('branch') || 'ALL';
+        const siteParam = isAllSites(rawSiteParam) ? 'ALL' : extractSiteCode(rawSiteParam);
         const search = (searchParams.get('search') || '').trim().toLowerCase();
 
         try {
@@ -2908,16 +2933,37 @@ export default {
         const thang = searchParams.get('thang') || '';
         const siteCode = extractSiteCode(site);
         const normMonth = normalizeMonth(thang);
+        const allSitesMode = isAllSites(site) || isAllSites(siteCode);
 
-        let siteRow = await db.queryOne(env, `
-          SELECT * FROM sites WHERE site_name = ? OR site_code = ? OR name = ? LIMIT 1
-        `, [site, siteCode, site]);
+        let siteRow = null;
+        let nganSach = 0;
+        let region = '';
 
-        const nganSach = siteRow ? (Number(siteRow.budget_limit) || 0) : 0;
-        const region = siteRow ? siteRow.region : '';
+        if (allSitesMode) {
+          const sumBudgetRow = await db.queryOne(env, `SELECT COALESCE(SUM(budget_limit), 0) as total_budget FROM sites`).catch(() => null);
+          nganSach = Number(sumBudgetRow?.total_budget) || 0;
+        } else {
+          siteRow = await db.queryOne(env, `
+            SELECT * FROM sites WHERE site_name = ? OR site_code = ? OR name = ? LIMIT 1
+          `, [site, siteCode, site]);
+          nganSach = siteRow ? (Number(siteRow.budget_limit) || 0) : 0;
+          region = siteRow ? siteRow.region : '';
+        }
 
         // Query accumulated orders with flexible site and month matching
-        const daDatQuery = `
+        const daDatQuery = allSitesMode ? `
+          SELECT 
+            dh.item_code,
+            SUM(dh.order_qty) as total_sl,
+            SUM(dh.order_qty * COALESCE(nvl.unit_price, 0)) as total_tien
+          FROM don_hang dh
+          LEFT JOIN nvl_items nvl ON dh.item_code = nvl.item_code
+          WHERE dh.status NOT IN ('Đã xóa', 'Đã hủy')
+            AND (
+              dh.applied_month = ? OR dh.applied_month LIKE ? OR dh.applied_month LIKE ?
+            )
+          GROUP BY dh.item_code
+        ` : `
           SELECT 
             dh.item_code,
             SUM(dh.order_qty) as total_sl,
@@ -2931,7 +2977,10 @@ export default {
             )
           GROUP BY dh.item_code
         `;
-        const { rows: daDatRows } = await db.query(env, daDatQuery, [site, `%${siteCode}%`, thang, `%${normMonth}%`, `%${thang}%`]);
+        const daDatBinds = allSitesMode
+          ? [thang, `%${normMonth}%`, `%${thang}%`]
+          : [site, `%${siteCode}%`, thang, `%${normMonth}%`, `%${thang}%`];
+        const { rows: daDatRows } = await db.query(env, daDatQuery, daDatBinds);
 
         const daDatMap = {};
         let tienDaDat = 0;
@@ -2956,10 +3005,16 @@ export default {
           nvlList = fallback.rows || [];
         }
 
-        const { rows: dmList } = await db.query(env, `
-          SELECT item_code, quota_qty FROM dinh_muc 
-          WHERE (site_name = ? OR site_name LIKE ?) AND (month_period = ? OR month_period = ?)
-        `, [site, `%${siteCode}%`, thang, normMonth]);
+        const { rows: dmList } = allSitesMode
+          ? await db.query(env, `
+              SELECT item_code, SUM(quota_qty) as quota_qty FROM dinh_muc
+              WHERE (month_period = ? OR month_period = ?)
+              GROUP BY item_code
+            `, [thang, normMonth])
+          : await db.query(env, `
+              SELECT item_code, quota_qty FROM dinh_muc 
+              WHERE (site_name = ? OR site_name LIKE ?) AND (month_period = ? OR month_period = ?)
+            `, [site, `%${siteCode}%`, thang, normMonth]);
         const dmMap = {};
         for (const dm of (dmList || [])) {
           dmMap[dm.item_code] = Number(dm.quota_qty) || 0;
@@ -2979,7 +3034,7 @@ export default {
         const quotaResponseData = {
           success: true,
           data: {
-            site: siteRow ? siteRow.site_name : site,
+            site: allSitesMode ? 'Tất Cả Điểm Bán (Toàn Chuỗi)' : (siteRow ? siteRow.site_name : site),
             nganSach,
             tienDaDat,
             items
@@ -2992,6 +3047,13 @@ export default {
       if (pathname === '/api/order' && request.method === 'POST') {
         const payload = await request.json();
         const { site, thang, items, nguoiDat, ghiChu } = payload;
+
+        if (isAllSites(site)) {
+          return new Response(JSON.stringify({ success: false, error: 'Vui lòng chọn một Điểm bán (Site) cụ thể trước khi tạo đơn đặt hàng!' }), {
+            status: 400,
+            headers: corsHeaders
+          });
+        }
 
         if (!items || !items.length) {
           return new Response(JSON.stringify({ success: false, error: 'Chưa có mặt hàng nào được nhập số lượng.' }), {
@@ -3126,7 +3188,6 @@ export default {
       if ((pathname === '/api/order' || pathname === '/api/orders') && request.method === 'DELETE') {
         const auth = await requireCallerPermission(env, request, ['portal-history', 'portal-order'], 'delete', 'Bạn không có quyền XÓA đơn hàng này');
         if (!auth.ok) return auth.response;
-        const caller = auth.caller;
 
         let code = searchParams.get('orderCode') || searchParams.get('maDon');
         if (!code) {
@@ -3273,7 +3334,8 @@ export default {
       if (pathname === '/api/orders' && request.method === 'GET') {
         const site = searchParams.get('site') || '';
         const thang = searchParams.get('thang') || '';
-        const siteCode = extractSiteCode(site);
+        const allSitesMode = isAllSites(site);
+        const siteCode = allSitesMode ? '' : extractSiteCode(site);
         const normMonth = normalizeMonth(thang);
 
         let query = `
@@ -3296,7 +3358,7 @@ export default {
         const conditions = [];
         const bindings = [];
 
-        if (site && site.trim() && site.toUpperCase() !== 'ALL') {
+        if (!allSitesMode && siteCode) {
           conditions.push('(dh.site_name = ? OR dh.site_name LIKE ?)');
           bindings.push(site, `%${siteCode}%`);
         }
@@ -3391,23 +3453,21 @@ export default {
         const conditions = [];
         const bindings = [];
 
-        const cleanSite = site.trim();
-        const isAllSite = !cleanSite || cleanSite.toUpperCase() === 'ALL' || cleanSite.toLowerCase().includes('tất cả');
-        if (!isAllSite) {
+        if (!isAllSites(site) && !isAllSites(siteCode)) {
           conditions.push('(site_name = ? OR site_name LIKE ?)');
-          bindings.push(cleanSite, `%${siteCode}%`);
+          bindings.push(site, `%${siteCode}%`);
         }
         if (loai && loai.trim()) {
           conditions.push('invoice_type = ?');
           bindings.push(loai);
         }
         if (tuNgay && tuNgay.trim()) {
-          conditions.push('SUBSTR(receive_date, 1, 10) >= ?');
-          bindings.push(tuNgay.trim().slice(0, 10));
+          conditions.push('receive_date >= ?');
+          bindings.push(tuNgay);
         }
         if (denNgay && denNgay.trim()) {
-          conditions.push('SUBSTR(receive_date, 1, 10) <= ?');
-          bindings.push(denNgay.trim().slice(0, 10));
+          conditions.push('receive_date <= ?');
+          bindings.push(denNgay);
         }
 
         if (conditions.length) query += ' WHERE ' + conditions.join(' AND ');
@@ -3442,6 +3502,9 @@ export default {
       if (pathname === '/api/voucher' && request.method === 'POST') {
         const body = await request.json();
         const { site, loaiHoaDon, ngayXuat, ngayNhan, nguoiGiao, nguoiNhan, nhaCungCap, ghiChu, nguoiNhap, files } = body;
+        if (isAllSites(site)) {
+          return new Response(JSON.stringify({ success: false, error: 'Vui lòng chọn một Điểm bán (Site) cụ thể trước khi tạo chứng từ!' }), { headers: corsHeaders, status: 400 });
+        }
         const maCT = generateCode('CT', site);
         const nowStr = formatDate(new Date());
 
@@ -3541,7 +3604,6 @@ export default {
       if (pathname === '/api/voucher' && request.method === 'DELETE') {
         const auth = await requireCallerPermission(env, request, ['portal-voucher', 'portal-search'], 'delete', 'Bạn không có quyền XÓA chứng từ này');
         if (!auth.ok) return auth.response;
-        const caller = auth.caller;
 
         let maCT = searchParams.get('maCT');
         if (!maCT) {
@@ -3650,11 +3712,12 @@ export default {
         if (request.method === 'GET') {
           const site = searchParams.get('site') || '';
           const siteCode = extractSiteCode(site);
+          const allSitesMode = isAllSites(site) || isAllSites(siteCode);
           let results = [];
 
-          // 1. First priority: Load items from dim_article_stock for the selected site
-          if (siteCode && siteCode !== 'ALL') {
-            try {
+          // 1. First priority: Load items from dim_article_stock for selected site or all sites
+          try {
+            if (!allSitesMode) {
               const res = await db.query(env, `
                 SELECT 
                   d.id,
@@ -3676,20 +3739,46 @@ export default {
                 LEFT JOIN branches b ON d.site = b.code
                 LEFT JOIN kiemke_tonkho k ON d.site = k.site_code AND d.material = k.item_code
                 LEFT JOIN fnb_stock_balances bal ON d.site = bal.site_code AND d.material = bal.item_code
-                WHERE d.site = ?
+                WHERE UPPER(d.site) = UPPER(?)
                 ORDER BY d.nhom_hang, d.material
               `, [siteCode]);
               results = res.rows || [];
-            } catch (e) {
-              console.warn('dim_article_stock audit query failed:', e.message);
+            } else {
+              const res = await db.query(env, `
+                SELECT 
+                  MIN(d.id) as id,
+                  'ALL' as site_code,
+                  'Tất cả điểm bán' as site_name,
+                  d.material as item_code,
+                  MAX(d.material_desc) as item_name,
+                  COALESCE(MAX(d.nganh_hang), 'Chưa phân loại') as nganh_hang,
+                  COALESCE(MAX(d.nhom_hang), 'Chưa phân loại') as nhom_hang,
+                  MAX(d.entry_unit) as unit,
+                  COALESCE(MAX(d.price), 0) as price,
+                  COALESCE(SUM(COALESCE(k.closing_t10, bal.book_qty, 0)), 0) as closing_t10,
+                  COALESCE(SUM(COALESCE(k.closing_t9, bal.opening_qty, 0)), 0) as closing_t9,
+                  SUM(k.usage_t11) as usage_t11,
+                  SUM(k.closing_t11) as closing_t11,
+                  COALESCE(MAX(k.warehouse_code), 'KHO') as warehouse_code,
+                  'Toàn chuỗi' as warehouse_name
+                FROM dim_article_stock d
+                LEFT JOIN kiemke_tonkho k ON d.site = k.site_code AND d.material = k.item_code
+                LEFT JOIN fnb_stock_balances bal ON d.site = bal.site_code AND d.material = bal.item_code
+                GROUP BY d.material
+                ORDER BY nhom_hang, d.material
+                LIMIT 1500
+              `);
+              results = res.rows || [];
             }
+          } catch (e) {
+            console.warn('dim_article_stock audit query failed:', e.message);
           }
 
-          // 2. Fallback to kiemke_tonkho if dim_article_stock has no rows for this site (or ALL)
+          // 2. Fallback to kiemke_tonkho if dim_article_stock has no rows
           if (!results.length) {
             let query = `SELECT * FROM kiemke_tonkho`;
             const bindings = [];
-            if (siteCode && siteCode !== 'ALL') {
+            if (!allSitesMode) {
               query += ` WHERE site_code = ? OR site_name = ? OR full_site_name LIKE ?`;
               bindings.push(siteCode, site, `%${siteCode}%`);
             }
@@ -3744,18 +3833,132 @@ export default {
         }
       }
 
+      // 2.10a Helper: Đảm bảo bảng chấm công ca bếp & bảng lương nhân sự tồn tại
+      async function ensureLaborTables(envRef) {
+        const isPgBackend = db.isPg(envRef);
+        const idCol = isPgBackend ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+        const numCol = (p, s) => (isPgBackend ? `NUMERIC(${p},${s})` : 'REAL');
+        const tsCol = isPgBackend ? 'TIMESTAMPTZ DEFAULT NOW()' : 'DATETIME DEFAULT CURRENT_TIMESTAMP';
+        await db.exec(envRef, `
+          CREATE TABLE IF NOT EXISTS catering_staff_attendance (
+            id ${idCol},
+            report_id TEXT NOT NULL,
+            site_code TEXT NOT NULL,
+            report_date TEXT NOT NULL,
+            shift_code TEXT DEFAULT 'CA_HC',
+            emp_code TEXT NOT NULL,
+            full_name TEXT NOT NULL,
+            job_title TEXT,
+            work_days ${numCol(6, 2)} DEFAULT 0,
+            ot_hours ${numCol(6, 2)} DEFAULT 0,
+            created_at ${tsCol}
+          )
+        `).catch(() => {});
+        await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_catering_att_date_site ON catering_staff_attendance(report_date, site_code)`).catch(() => {});
+        await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_catering_att_report ON catering_staff_attendance(report_id)`).catch(() => {});
+        await db.exec(envRef, `
+          CREATE TABLE IF NOT EXISTS hr_employee_salaries (
+            id ${idCol},
+            emp_code TEXT UNIQUE NOT NULL,
+            base_monthly_salary ${numCol(18, 2)} DEFAULT 0,
+            standard_work_days ${numCol(6, 2)} DEFAULT 26,
+            daily_rate ${numCol(18, 2)} DEFAULT 0,
+            ot_hourly_rate ${numCol(18, 2)} DEFAULT 0,
+            allowance_daily ${numCol(18, 2)} DEFAULT 0,
+            notes TEXT,
+            updated_by TEXT,
+            updated_at ${tsCol}
+          )
+        `).catch(() => {});
+      }
+
+      function matchHrWorkLocationToSite(workLocation, targetSiteCode, siteFullName) {
+        const codeUpper = String(targetSiteCode || '').trim().toUpperCase();
+        if (!codeUpper || codeUpper === 'ALL') return true;
+        const loc = String(workLocation || '').toLowerCase().trim();
+        if (!loc) return false;
+        if (loc.includes(codeUpper.toLowerCase())) return true;
+        const rawFull = String(siteFullName || '').toLowerCase().trim();
+        const stripped = rawFull
+          .replace(/^[a-z]\d{3}\s*-\s*/i, '')
+          .replace(/^(mn|mb)\s+a\.?kitchen\s*-\s*/i, '')
+          .trim();
+        if (stripped && (loc.includes(stripped) || stripped.includes(loc))) return true;
+        const noSitePrefix = stripped.replace(/^site\s+/i, '').trim();
+        const locNoPrefix = loc.replace(/^(site|hub)\s+/i, '').trim();
+        if (noSitePrefix && locNoPrefix && (locNoPrefix.includes(noSitePrefix) || noSitePrefix.includes(locNoPrefix))) return true;
+        return false;
+      }
+
+      // 2.10b GET /api/report/staff - Lấy danh sách nhân viên từ QLNS của site để chấm công báo cáo ca (KHÔNG trả thông tin lương)
+      if (pathname === '/api/report/staff' && request.method === 'GET') {
+        const auth = await requireCallerPermission(env, request, ['portal-baocao', 'hr-employees'], 'view', 'Bạn không có quyền truy cập danh sách nhân sự báo cáo ca');
+        if (!auth.ok) return auth.response;
+
+        const caller = auth.caller;
+        const requestedSiteRaw = searchParams.get('site') || '';
+        let siteCode = extractSiteCode(requestedSiteRaw);
+        const userAssigned = caller?.user?.assigned_site ? extractSiteCode(caller.user.assigned_site) : '';
+        if (!caller.isMaster && caller.user.role_code !== 'ADMIN' && userAssigned && userAssigned !== 'ALL') {
+          siteCode = userAssigned;
+        }
+        if (!siteCode || siteCode === 'ALL') {
+          return new Response(JSON.stringify({ success: true, data: [], siteCode: siteCode || 'ALL' }), { headers: corsHeaders });
+        }
+
+        try {
+          let siteFullName = '';
+          const siteRow = await db.queryOne(env, `SELECT site_code, site_name, name FROM sites WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [siteCode]).catch(() => null);
+          if (siteRow) {
+            siteFullName = siteRow.site_name || siteRow.name || '';
+          } else {
+            const fb = MASTER_14_SITES_FALLBACK.find(s => s.code.toUpperCase() === siteCode.toUpperCase());
+            if (fb) siteFullName = fb.name;
+          }
+
+          const { rows: empRows } = await db.query(env, `
+            SELECT id, emp_code, full_name, job_title, work_location, emp_type,
+                   COALESCE(NULLIF(status, ''), 'Đang làm việc') as status
+            FROM hr_employees
+            WHERE COALESCE(NULLIF(status, ''), 'Đang làm việc') <> 'Đã nghỉ'
+            ORDER BY full_name ASC
+          `).catch(() => ({ rows: [] }));
+
+          const matched = (empRows || [])
+            .filter(e => matchHrWorkLocationToSite(e.work_location, siteCode, siteFullName))
+            .map(e => ({
+              id: e.id,
+              emp_code: e.emp_code,
+              full_name: e.full_name,
+              job_title: e.job_title || '',
+              work_location: e.work_location || '',
+              emp_type: e.emp_type || 'Fulltime'
+            }));
+
+          return new Response(JSON.stringify({
+            success: true,
+            siteCode,
+            siteName: siteFullName || siteCode,
+            data: matched
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
       // 2.10 GET & POST /api/report & /api/daily-report
       if ((pathname === '/api/report' || pathname === '/api/daily-report') && request.method === 'GET') {
-        const branch = searchParams.get('branch') || 'ALL';
+        const branch = searchParams.get('branch') || searchParams.get('site') || 'ALL';
         let query = `
           SELECT r.*, b.name as branch_name, b.code as branch_code
           FROM daily_catering_reports r
           LEFT JOIN branches b ON r.branch_id = b.id
         `;
         let bindings = [];
-        if (branch && branch !== 'ALL') {
-          query += ` WHERE b.code = ? OR r.branch_id = ? `;
-          bindings.push(branch, branch);
+        if (!isAllSites(branch)) {
+          const cleanCode = extractSiteCode(branch);
+          query += ` WHERE UPPER(b.code) = UPPER(?) OR UPPER(r.branch_id) = UPPER(?) `;
+          bindings.push(cleanCode, cleanCode);
         }
         query += ` ORDER BY r.report_date DESC, r.created_at DESC LIMIT 100`;
         const { rows: results } = await db.query(env, query, bindings);
@@ -3765,17 +3968,26 @@ export default {
       if ((pathname === '/api/report' || pathname === '/api/daily-report') && request.method === 'POST') {
         const body = await request.json();
         const {
-          branchCode, site, reportDate, reporterName,
+          branchCode, site, reportDate, reporterName, shiftCode,
           plannedMeals, actualMeals, wastedMeals, staffActual, staffStandard,
           foodQualityNote, feedback, extraCost, images,
-          reportData
+          staffAttendance, reportData
         } = body;
         const nowStr = formatDate(new Date());
         const id = 'RPT-' + Date.now();
-        const siteCode = extractSiteCode(site || branchCode || 'k001').toLowerCase();
+        const siteCodeUpper = extractSiteCode(site || branchCode || 'k001').toUpperCase();
+        const siteCode = siteCodeUpper.toLowerCase();
         const branchRow = await db.queryOne(env, `SELECT id FROM branches WHERE id = ? OR LOWER(code) = ? LIMIT 1`, [siteCode, siteCode]);
         const validBranchId = branchRow ? branchRow.id : 'k505';
         const imgLinkStr = Array.isArray(images) ? images.map(im => im.name || im.url).join(' , ') : (images || '');
+
+        const attList = Array.isArray(staffAttendance) ? staffAttendance : [];
+        const computedStaffActual = attList.length > 0
+          ? attList.filter(a => (Number(a.work_days) || 0) > 0).length
+          : (Number(staffActual) || 0);
+        const computedStaffStandard = attList.length > 0
+          ? attList.length
+          : (Number(staffStandard) || 0);
 
         await db.exec(env, `
           INSERT INTO daily_catering_reports (
@@ -3784,20 +3996,43 @@ export default {
             created_at, reporter_name, report_data, images_link
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [
-          id, validBranchId, reportDate || nowStr,
+          id, validBranchId, reportDate || nowStr.slice(0, 10),
           Number(plannedMeals) || 0, Number(actualMeals) || 0, Number(wastedMeals) || 0,
-          Number(staffActual) || 0, Number(staffStandard) || 0,
+          computedStaffActual, computedStaffStandard,
           foodQualityNote || '', feedback || '', Number(extraCost) || 0,
           nowStr, reporterName || 'Quản lý Site',
           typeof reportData === 'object' ? JSON.stringify(reportData) : (reportData || '{}'),
           imgLinkStr
         ]);
 
+        if (attList.length > 0) {
+          await ensureLaborTables(env);
+          const cleanShift = String(shiftCode || reportData?.['Ca báo cáo'] || 'CA_HC').trim() || 'CA_HC';
+          const cleanDate = String(reportDate || nowStr.slice(0, 10)).slice(0, 10);
+          for (const row of attList) {
+            const empCode = String(row.emp_code || '').trim();
+            const fullName = String(row.full_name || '').trim();
+            if (!empCode || !fullName) continue;
+            const workDays = Math.max(0, Number(row.work_days) || 0);
+            const otHours = Math.max(0, Number(row.ot_hours) || 0);
+            await db.exec(env, `
+              INSERT INTO catering_staff_attendance (
+                report_id, site_code, report_date, shift_code, emp_code, full_name, job_title, work_days, ot_hours
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `, [
+              id, siteCodeUpper, cleanDate, cleanShift,
+              empCode, fullName, String(row.job_title || '').trim(),
+              workDays, otHours
+            ]);
+          }
+        }
+
         return new Response(JSON.stringify({
           success: true,
           data: {
             id,
-            tongSuatAn: Number(actualMeals) || Number(plannedMeals) || 0
+            tongSuatAn: Number(actualMeals) || Number(plannedMeals) || 0,
+            staffAttendanceSaved: attList.length
           }
         }), { headers: corsHeaders });
       }
@@ -4949,6 +5184,226 @@ export default {
         }
       }
 
+      // 2.11.4b BẢNG LƯƠNG NHÂN SỰ (CHỈ ADMIN & KẾ TOÁN — SITE KHÔNG ĐƯỢC XEM)
+      if (pathname === '/api/hr/salaries') {
+        try {
+          const caller = await getCallerPermissions(env, request);
+          const role = caller?.user?.role_code;
+          const canViewSalary = Boolean(caller && caller.user && caller.user.status !== 'LOCKED' && (caller.isMaster || role === 'ADMIN' || role === 'KE_TOAN'));
+          if (!canViewSalary) {
+            return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền truy cập bảng lương nhân sự' }), { headers: corsHeaders, status: 403 });
+          }
+
+          await ensureLaborTables(env);
+
+          if (request.method === 'GET') {
+            const siteFilter = extractSiteCode(searchParams.get('site') || '');
+            let siteFullName = '';
+            if (siteFilter && siteFilter !== 'ALL') {
+              const siteRow = await db.queryOne(env, `SELECT site_name, name FROM sites WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [siteFilter]).catch(() => null);
+              siteFullName = siteRow?.site_name || siteRow?.name || '';
+            }
+            const { rows } = await db.query(env, `
+              SELECT e.id, e.emp_code, e.full_name, e.job_title, e.work_location, e.emp_type,
+                     COALESCE(NULLIF(e.status, ''), 'Đang làm việc') as status,
+                     COALESCE(s.base_monthly_salary, 0) as base_monthly_salary,
+                     COALESCE(s.standard_work_days, 26) as standard_work_days,
+                     COALESCE(s.daily_rate, 0) as daily_rate,
+                     COALESCE(s.ot_hourly_rate, 0) as ot_hourly_rate,
+                     COALESCE(s.allowance_daily, 0) as allowance_daily,
+                     COALESCE(s.notes, '') as salary_notes,
+                     s.updated_by, s.updated_at
+              FROM hr_employees e
+              LEFT JOIN hr_employee_salaries s ON e.emp_code = s.emp_code
+              ORDER BY CASE WHEN e.status = 'Đã nghỉ' THEN 1 ELSE 0 END ASC, e.work_location ASC, e.full_name ASC
+            `);
+
+            const filtered = (siteFilter && siteFilter !== 'ALL')
+              ? (rows || []).filter(r => matchHrWorkLocationToSite(r.work_location, siteFilter, siteFullName))
+              : (rows || []);
+
+            return new Response(JSON.stringify({ success: true, data: filtered }), { headers: corsHeaders });
+          }
+
+          if (request.method === 'POST' || request.method === 'PUT') {
+            const body = await request.json().catch(() => ({}));
+            const list = Array.isArray(body.salaries) ? body.salaries : [body];
+            const updatedBy = caller.user?.email || 'admin';
+            let saved = 0;
+
+            for (const item of list) {
+              const empCode = String(item.emp_code || '').trim();
+              if (!empCode) continue;
+              const baseMonthly = Math.max(0, Number(item.base_monthly_salary) || 0);
+              const stdDays = Math.max(1, Number(item.standard_work_days) || 26);
+              const dailyRateInput = Number(item.daily_rate);
+              const dailyRate = (!Number.isNaN(dailyRateInput) && dailyRateInput > 0)
+                ? dailyRateInput
+                : (baseMonthly > 0 ? Math.round(baseMonthly / stdDays) : 0);
+              const otRateInput = Number(item.ot_hourly_rate);
+              const otRate = (!Number.isNaN(otRateInput) && otRateInput > 0)
+                ? otRateInput
+                : (dailyRate > 0 ? Math.round((dailyRate / 8) * 1.5) : 0);
+              const allowanceDaily = Math.max(0, Number(item.allowance_daily) || 0);
+              const notes = String(item.notes || item.salary_notes || '').trim();
+
+              await db.exec(env, `
+                INSERT INTO hr_employee_salaries (
+                  emp_code, base_monthly_salary, standard_work_days, daily_rate, ot_hourly_rate, allowance_daily, notes, updated_by, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT (emp_code) DO UPDATE SET
+                  base_monthly_salary = EXCLUDED.base_monthly_salary,
+                  standard_work_days = EXCLUDED.standard_work_days,
+                  daily_rate = EXCLUDED.daily_rate,
+                  ot_hourly_rate = EXCLUDED.ot_hourly_rate,
+                  allowance_daily = EXCLUDED.allowance_daily,
+                  notes = EXCLUDED.notes,
+                  updated_by = EXCLUDED.updated_by,
+                  updated_at = CURRENT_TIMESTAMP
+              `, [empCode, baseMonthly, stdDays, dailyRate, otRate, allowanceDaily, notes, updatedBy]);
+              saved++;
+            }
+
+            return new Response(JSON.stringify({ success: true, saved }), { headers: corsHeaders });
+          }
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { headers: corsHeaders, status: 500 });
+        }
+      }
+
+      // 2.11.4c CHI PHÍ NHÂN SỰ THEO NGÀY DỰA TRÊN DỮ LIỆU SITE BÁO CÁO (CHỈ ADMIN & KẾ TOÁN)
+      if (pathname === '/api/hr/daily-labor-cost' && request.method === 'GET') {
+        try {
+          const caller = await getCallerPermissions(env, request);
+          const role = caller?.user?.role_code;
+          const canViewLaborCost = Boolean(caller && caller.user && caller.user.status !== 'LOCKED' && (caller.isMaster || role === 'ADMIN' || role === 'KE_TOAN'));
+          if (!canViewLaborCost) {
+            return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền xem chi phí nhân sự' }), { headers: corsHeaders, status: 403 });
+          }
+
+          await ensureLaborTables(env);
+
+          const rawSiteParam = searchParams.get('site') || '';
+          const siteFilter = isAllSites(rawSiteParam) ? 'ALL' : extractSiteCode(rawSiteParam);
+          const { startDate, endDate } = resolveDateRange(searchParams, 1);
+
+          let q = `
+            SELECT a.id, a.report_id, a.site_code, a.report_date, a.shift_code,
+                   a.emp_code, a.full_name, a.job_title,
+                   COALESCE(a.work_days, 0) as work_days,
+                   COALESCE(a.ot_hours, 0) as ot_hours,
+                   COALESCE(s.base_monthly_salary, 0) as base_monthly_salary,
+                   COALESCE(s.standard_work_days, 26) as standard_work_days,
+                   COALESCE(s.daily_rate, 0) as daily_rate,
+                   COALESCE(s.ot_hourly_rate, 0) as ot_hourly_rate,
+                   COALESCE(s.allowance_daily, 0) as allowance_daily
+            FROM catering_staff_attendance a
+            LEFT JOIN hr_employee_salaries s ON a.emp_code = s.emp_code
+            WHERE a.report_date >= ? AND a.report_date <= ?
+          `;
+          const params = [startDate, endDate];
+          if (siteFilter && siteFilter !== 'ALL') {
+            q += ` AND UPPER(a.site_code) = UPPER(?)`;
+            params.push(siteFilter);
+          }
+          q += ` ORDER BY a.report_date DESC, a.site_code ASC, a.full_name ASC`;
+
+          const { rows } = await db.query(env, q, params);
+          const dailyMap = new Map();
+          const details = [];
+          let totalWorkDays = 0;
+          let totalOtHours = 0;
+          let totalRegularCost = 0;
+          let totalOtCost = 0;
+          let missingSalaryCount = 0;
+
+          for (const r of (rows || [])) {
+            const workDays = Number(r.work_days) || 0;
+            const otHours = Number(r.ot_hours) || 0;
+            const stdDays = Math.max(1, Number(r.standard_work_days) || 26);
+            const rawDaily = Number(r.daily_rate) || 0;
+            const baseMonthly = Number(r.base_monthly_salary) || 0;
+            const effDailyRate = rawDaily > 0 ? rawDaily : (baseMonthly > 0 ? Math.round(baseMonthly / stdDays) : 0);
+            const allowanceDaily = Number(r.allowance_daily) || 0;
+            const rawOt = Number(r.ot_hourly_rate) || 0;
+            const effOtRate = rawOt > 0 ? rawOt : (effDailyRate > 0 ? Math.round((effDailyRate / 8) * 1.5) : 0);
+
+            if ((workDays > 0 || otHours > 0) && effDailyRate <= 0) {
+              missingSalaryCount++;
+            }
+
+            const regularCost = Math.round(workDays * (effDailyRate + allowanceDaily));
+            const otCost = Math.round(otHours * effOtRate);
+            const totalCost = regularCost + otCost;
+
+            totalWorkDays += workDays;
+            totalOtHours += otHours;
+            totalRegularCost += regularCost;
+            totalOtCost += otCost;
+
+            details.push({
+              id: r.id,
+              report_id: r.report_id,
+              site_code: r.site_code,
+              report_date: r.report_date,
+              shift_code: r.shift_code,
+              emp_code: r.emp_code,
+              full_name: r.full_name,
+              job_title: r.job_title,
+              work_days: workDays,
+              ot_hours: otHours,
+              daily_rate: effDailyRate,
+              allowance_daily: allowanceDaily,
+              ot_hourly_rate: effOtRate,
+              regular_cost: regularCost,
+              ot_cost: otCost,
+              total_cost: totalCost
+            });
+
+            const key = `${r.report_date}__${r.site_code}`;
+            if (!dailyMap.has(key)) {
+              dailyMap.set(key, {
+                report_date: r.report_date,
+                site_code: r.site_code,
+                staff_present: 0,
+                total_work_days: 0,
+                total_ot_hours: 0,
+                regular_cost: 0,
+                ot_cost: 0,
+                total_cost: 0
+              });
+            }
+            const dRow = dailyMap.get(key);
+            if (workDays > 0) dRow.staff_present += 1;
+            dRow.total_work_days += workDays;
+            dRow.total_ot_hours += otHours;
+            dRow.regular_cost += regularCost;
+            dRow.ot_cost += otCost;
+            dRow.total_cost += totalCost;
+          }
+
+          return new Response(JSON.stringify({
+            success: true,
+            data: {
+              startDate,
+              endDate,
+              dailySummary: Array.from(dailyMap.values()),
+              details,
+              totals: {
+                total_work_days: Math.round(totalWorkDays * 100) / 100,
+                total_ot_hours: Math.round(totalOtHours * 100) / 100,
+                total_regular_cost: totalRegularCost,
+                total_ot_cost: totalOtCost,
+                total_labor_cost: totalRegularCost + totalOtCost,
+                missing_salary_count: missingSalaryCount
+              }
+            }
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { headers: corsHeaders, status: 500 });
+        }
+      }
+
       if (pathname === '/api/system/config' && request.method === 'GET') {
         const cfg = await getSystemConfig(env);
         const { rows } = await db.query(env, `SELECT setting_key, updated_by, updated_at FROM system_settings`).catch(() => ({ rows: [] }));
@@ -5590,7 +6045,7 @@ export default {
       if (pathname === '/api/fnb/pl' && request.method === 'GET') {
         const site = searchParams.get('site') || '';
         const thang = normalizeMonth(searchParams.get('thang') || '2026-11');
-        const siteCode = extractSiteCode(site);
+        const siteCode = isAllSites(site) ? 'ALL' : extractSiteCode(site);
 
         // Lấy thông tin site
         let siteRow = null;
@@ -6033,7 +6488,7 @@ export default {
       // 3.3 GET /api/fnb/pos - Thống kê doanh thu POS từ bảng transactions trên D1 hoặc Postgres
       if (pathname === '/api/fnb/pos' && request.method === 'GET') {
         const site = searchParams.get('site') || '';
-        const siteCode = extractSiteCode(site);
+        const siteCode = isAllSites(site) ? 'ALL' : extractSiteCode(site);
         let date = searchParams.get('date') || '';
 
         // Nếu không có ngày, lấy ngày có giao dịch mới nhất trong bảng transactions
@@ -6191,7 +6646,7 @@ export default {
         // 1. Lấy danh sách điểm bán từ bảng sites
         let sitesQuery = `SELECT site_code as id, site_code as code, site_name as name, region FROM sites`;
         let sitesBinds = [];
-        if (regionParam && regionParam !== 'all') {
+        if (regionParam && regionParam.toLowerCase() !== 'all') {
           const regionName = regionParam === 'MN' ? 'Miền Nam' : (regionParam === 'MB' ? 'Miền Bắc' : regionParam);
           sitesQuery += ` WHERE region = ?`;
           sitesBinds.push(regionName);
@@ -6247,7 +6702,7 @@ export default {
           }
         }
 
-        if (groupParam && groupParam !== 'all') {
+        if (groupParam && groupParam.toLowerCase() !== 'all') {
           itemsList = itemsList.filter(item => item.item_group === groupParam || (item.item_group && item.item_group.includes(groupParam)));
         }
 
@@ -6328,9 +6783,11 @@ export default {
 
 
 
-      // 3.5 GET /api/fnb/stock/items-for-site - Lấy các mặt hàng theo từng điểm bán (hỗ trợ in_stock_only=1 cho hủy hàng)
+      // 3.5 GET /api/fnb/stock/items-for-site - Lấy các mặt hàng theo từng điểm bán (hỗ trợ ALL cho toàn chuỗi và in_stock_only=1)
       if ((pathname === '/api/fnb/stock/items-for-site' || pathname === '/fnb/stock/items-for-site') && request.method === 'GET') {
-        const siteCode = searchParams.get('site_code') || 'K001';
+        const rawSiteCode = searchParams.get('site_code') || 'ALL';
+        const allSitesMode = isAllSites(rawSiteCode);
+        const siteCode = allSitesMode ? 'ALL' : extractSiteCode(rawSiteCode);
         const groupParam = searchParams.get('group') || 'all';
         const inStockOnly = searchParams.get('in_stock_only') === '1' || searchParams.get('in_stock_only') === 'true';
 
@@ -6339,207 +6796,400 @@ export default {
 
         const includeAll = searchParams.get('include_all') === '1' || searchParams.get('include_all') === 'true';
 
-        if (inStockOnly) {
-          query = {
-            pg: `
-              SELECT 
-                COALESCE(b.id, 0) as id,
-                b.item_code as code,
-                COALESCE(d.material_desc, p.article_desc, i.name, b.item_code) as name,
-                COALESCE(d.nhom_hang, d.nganh_hang, p.merch_category, i.item_group, 'Chưa phân loại') as item_group,
-                COALESCE(d.nganh_hang, p.merch_category, 'Chưa phân loại') as nganh_hang,
-                COALESCE(d.nhom_hang, p.merch_category, i.item_group, 'Chưa phân loại') as nhom_hang,
-                COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit,
-                COALESCE(d.price, p.net_price, i.unit_price, 0) as unit_price,
-                0 as min_stock,
-                COALESCE(b.book_qty, 0) as book_qty,
-                COALESCE(b.last_count_qty, NULL) as last_count_qty,
-                b.last_count_date,
-                COALESCE(b.no_opening, false) as no_opening,
-                ROUND((COALESCE(b.book_qty, 0) * COALESCE(d.price, p.net_price, i.unit_price, 0))::numeric, 0) as total_value
-              FROM fnb_stock_balances b
-              LEFT JOIN dim_article_stock d ON b.item_code = d.material AND UPPER(d.site) = UPPER(b.site_code)
-              LEFT JOIN (SELECT DISTINCT ON (article) article, article_desc, merch_category, order_unit, net_price FROM sap_po_items) p ON b.item_code = p.article
-              LEFT JOIN fnb_stock_items i ON b.item_code = i.code
-              WHERE UPPER(b.site_code) = UPPER(?) AND b.book_qty > 0
-            `,
-            d1: `
-              SELECT 
-                COALESCE(b.id, 0) as id,
-                b.item_code as code,
-                COALESCE(d.material_desc, p.article_desc, i.name, b.item_code) as name,
-                COALESCE(d.nhom_hang, d.nganh_hang, p.merch_category, i.item_group, 'Chưa phân loại') as item_group,
-                COALESCE(d.nganh_hang, p.merch_category, 'Chưa phân loại') as nganh_hang,
-                COALESCE(d.nhom_hang, p.merch_category, i.item_group, 'Chưa phân loại') as nhom_hang,
-                COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit,
-                COALESCE(d.price, p.net_price, i.unit_price, 0) as unit_price,
-                0 as min_stock,
-                COALESCE(b.book_qty, 0) as book_qty,
-                COALESCE(b.last_count_qty, NULL) as last_count_qty,
-                b.last_count_date,
-                COALESCE(b.no_opening, 0) as no_opening,
-                ROUND(COALESCE(b.book_qty, 0) * COALESCE(d.price, p.net_price, i.unit_price, 0)) as total_value
-              FROM fnb_stock_balances b
-              LEFT JOIN dim_article_stock d ON b.item_code = d.material AND UPPER(d.site) = UPPER(b.site_code)
-              LEFT JOIN (SELECT article, article_desc, merch_category, order_unit, net_price FROM sap_po_items GROUP BY article) p ON b.item_code = p.article
-              LEFT JOIN fnb_stock_items i ON b.item_code = i.code
-              WHERE UPPER(b.site_code) = UPPER(?) AND b.book_qty > 0
-            `
-          };
-          binds = [siteCode];
-        } else if (includeAll) {
-          query = {
-            pg: `
-              SELECT 
-                COALESCE(b.id, 0) as id,
-                sub.item_code as code,
-                COALESCE(d.material_desc, p.article_desc, i.name, sub.item_code) as name,
-                COALESCE(d.nhom_hang, d.nganh_hang, p.merch_category, i.item_group, 'Chưa phân loại') as item_group,
-                COALESCE(d.nganh_hang, p.merch_category, 'Chưa phân loại') as nganh_hang,
-                COALESCE(d.nhom_hang, p.merch_category, i.item_group, 'Chưa phân loại') as nhom_hang,
-                COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit,
-                COALESCE(d.price, p.net_price, i.unit_price, 0) as unit_price,
-                0 as min_stock,
-                COALESCE(b.book_qty, 0) as book_qty,
-                COALESCE(b.last_count_qty, NULL) as last_count_qty,
-                b.last_count_date,
-                COALESCE(b.no_opening, false) as no_opening,
-                COALESCE(b.total_value, 0) as total_value
-              FROM (
-                SELECT DISTINCT item_code FROM fnb_stock_balances
-                UNION
-                SELECT DISTINCT code as item_code FROM fnb_stock_items
-                UNION
-                SELECT DISTINCT material as item_code FROM dim_article_stock
-              ) sub
-              LEFT JOIN dim_article_stock d ON sub.item_code = d.material AND (UPPER(d.site) = UPPER(?) OR d.site IS NULL)
-              LEFT JOIN (SELECT DISTINCT ON (article) article, article_desc, merch_category, order_unit, net_price FROM sap_po_items) p ON sub.item_code = p.article
-              LEFT JOIN fnb_stock_items i ON sub.item_code = i.code
-              LEFT JOIN fnb_stock_balances b ON sub.item_code = b.item_code AND UPPER(b.site_code) = UPPER(?)
-            `,
-            d1: `
-              SELECT 
-                COALESCE(b.id, 0) as id,
-                sub.item_code as code,
-                COALESCE(d.material_desc, p.article_desc, i.name, sub.item_code) as name,
-                COALESCE(d.nhom_hang, d.nganh_hang, p.merch_category, i.item_group, 'Chưa phân loại') as item_group,
-                COALESCE(d.nganh_hang, p.merch_category, 'Chưa phân loại') as nganh_hang,
-                COALESCE(d.nhom_hang, p.merch_category, i.item_group, 'Chưa phân loại') as nhom_hang,
-                COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit,
-                COALESCE(d.price, p.net_price, i.unit_price, 0) as unit_price,
-                0 as min_stock,
-                COALESCE(b.book_qty, 0) as book_qty,
-                COALESCE(b.last_count_qty, NULL) as last_count_qty,
-                b.last_count_date,
-                COALESCE(b.no_opening, 0) as no_opening,
-                COALESCE(b.total_value, 0) as total_value
-              FROM (
-                SELECT DISTINCT item_code FROM fnb_stock_balances
-                UNION
-                SELECT DISTINCT code as item_code FROM fnb_stock_items
-                UNION
-                SELECT DISTINCT material as item_code FROM dim_article_stock
-              ) sub
-              LEFT JOIN dim_article_stock d ON sub.item_code = d.material AND (UPPER(d.site) = UPPER(?) OR d.site IS NULL)
-              LEFT JOIN (SELECT article, article_desc, merch_category, order_unit, net_price FROM sap_po_items GROUP BY article) p ON sub.item_code = p.article
-              LEFT JOIN fnb_stock_items i ON sub.item_code = i.code
-              LEFT JOIN fnb_stock_balances b ON sub.item_code = b.item_code AND UPPER(b.site_code) = UPPER(?)
-            `
-          };
-          binds = [siteCode, siteCode];
+        if (allSitesMode) {
+          if (inStockOnly) {
+            query = {
+              pg: `
+                SELECT * FROM (
+                  SELECT 
+                    0 as id,
+                    b.item_code as code,
+                    COALESCE(MAX(d.material_desc), MAX(p.article_desc), MAX(i.name), b.item_code) as name,
+                    COALESCE(MAX(d.nhom_hang), MAX(d.nganh_hang), MAX(p.merch_category), MAX(i.item_group), 'Chưa phân loại') as item_group,
+                    COALESCE(MAX(d.nganh_hang), MAX(p.merch_category), 'Chưa phân loại') as nganh_hang,
+                    COALESCE(MAX(d.nhom_hang), MAX(p.merch_category), MAX(i.item_group), 'Chưa phân loại') as nhom_hang,
+                    COALESCE(MAX(d.entry_unit), MAX(p.order_unit), MAX(i.unit), 'Phần') as unit,
+                    COALESCE(MAX(d.price), MAX(p.net_price), MAX(i.unit_price), 0) as unit_price,
+                    0 as min_stock,
+                    COALESCE(SUM(b.book_qty), 0) as book_qty,
+                    MAX(b.last_count_qty) as last_count_qty,
+                    MAX(b.last_count_date) as last_count_date,
+                    false as no_opening,
+                    ROUND(SUM(COALESCE(b.book_qty, 0) * COALESCE(d.price, p.net_price, i.unit_price, 0))::numeric, 0) as total_value
+                  FROM fnb_stock_balances b
+                  LEFT JOIN dim_article_stock d ON b.item_code = d.material AND UPPER(d.site) = UPPER(b.site_code)
+                  LEFT JOIN (SELECT DISTINCT ON (article) article, article_desc, merch_category, order_unit, net_price FROM sap_po_items) p ON b.item_code = p.article
+                  LEFT JOIN fnb_stock_items i ON b.item_code = i.code
+                  WHERE b.book_qty > 0
+                  GROUP BY b.item_code
+                ) agg
+              `,
+              d1: `
+                SELECT * FROM (
+                  SELECT 
+                    0 as id,
+                    b.item_code as code,
+                    COALESCE(MAX(d.material_desc), MAX(p.article_desc), MAX(i.name), b.item_code) as name,
+                    COALESCE(MAX(d.nhom_hang), MAX(d.nganh_hang), MAX(p.merch_category), MAX(i.item_group), 'Chưa phân loại') as item_group,
+                    COALESCE(MAX(d.nganh_hang), MAX(p.merch_category), 'Chưa phân loại') as nganh_hang,
+                    COALESCE(MAX(d.nhom_hang), MAX(p.merch_category), MAX(i.item_group), 'Chưa phân loại') as nhom_hang,
+                    COALESCE(MAX(d.entry_unit), MAX(p.order_unit), MAX(i.unit), 'Phần') as unit,
+                    COALESCE(MAX(d.price), MAX(p.net_price), MAX(i.unit_price), 0) as unit_price,
+                    0 as min_stock,
+                    COALESCE(SUM(b.book_qty), 0) as book_qty,
+                    MAX(b.last_count_qty) as last_count_qty,
+                    MAX(b.last_count_date) as last_count_date,
+                    0 as no_opening,
+                    ROUND(SUM(COALESCE(b.book_qty, 0) * COALESCE(d.price, p.net_price, i.unit_price, 0))) as total_value
+                  FROM fnb_stock_balances b
+                  LEFT JOIN dim_article_stock d ON b.item_code = d.material AND UPPER(d.site) = UPPER(b.site_code)
+                  LEFT JOIN (SELECT article, article_desc, merch_category, order_unit, net_price FROM sap_po_items GROUP BY article) p ON b.item_code = p.article
+                  LEFT JOIN fnb_stock_items i ON b.item_code = i.code
+                  WHERE b.book_qty > 0
+                  GROUP BY b.item_code
+                ) agg
+              `
+            };
+          } else if (includeAll) {
+            query = {
+              pg: `
+                SELECT * FROM (
+                  SELECT 
+                    0 as id,
+                    sub.item_code as code,
+                    COALESCE(d.material_desc, p.article_desc, i.name, sub.item_code) as name,
+                    COALESCE(d.nhom_hang, d.nganh_hang, p.merch_category, i.item_group, 'Chưa phân loại') as item_group,
+                    COALESCE(d.nganh_hang, p.merch_category, 'Chưa phân loại') as nganh_hang,
+                    COALESCE(d.nhom_hang, p.merch_category, i.item_group, 'Chưa phân loại') as nhom_hang,
+                    COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit,
+                    COALESCE(d.price, p.net_price, i.unit_price, 0) as unit_price,
+                    0 as min_stock,
+                    COALESCE(b.book_qty, 0) as book_qty,
+                    b.last_count_qty,
+                    b.last_count_date,
+                    false as no_opening,
+                    COALESCE(b.total_value, 0) as total_value
+                  FROM (
+                    SELECT DISTINCT item_code FROM fnb_stock_balances
+                    UNION
+                    SELECT DISTINCT code as item_code FROM fnb_stock_items
+                    UNION
+                    SELECT DISTINCT material as item_code FROM dim_article_stock
+                  ) sub
+                  LEFT JOIN (SELECT material, MAX(material_desc) as material_desc, MAX(nhom_hang) as nhom_hang, MAX(nganh_hang) as nganh_hang, MAX(entry_unit) as entry_unit, MAX(price) as price FROM dim_article_stock GROUP BY material) d ON sub.item_code = d.material
+                  LEFT JOIN (SELECT DISTINCT ON (article) article, article_desc, merch_category, order_unit, net_price FROM sap_po_items) p ON sub.item_code = p.article
+                  LEFT JOIN fnb_stock_items i ON sub.item_code = i.code
+                  LEFT JOIN (SELECT item_code, SUM(book_qty) as book_qty, SUM(total_value) as total_value, MAX(last_count_qty) as last_count_qty, MAX(last_count_date) as last_count_date FROM fnb_stock_balances GROUP BY item_code) b ON sub.item_code = b.item_code
+                ) agg
+              `,
+              d1: `
+                SELECT * FROM (
+                  SELECT 
+                    0 as id,
+                    sub.item_code as code,
+                    COALESCE(d.material_desc, p.article_desc, i.name, sub.item_code) as name,
+                    COALESCE(d.nhom_hang, d.nganh_hang, p.merch_category, i.item_group, 'Chưa phân loại') as item_group,
+                    COALESCE(d.nganh_hang, p.merch_category, 'Chưa phân loại') as nganh_hang,
+                    COALESCE(d.nhom_hang, p.merch_category, i.item_group, 'Chưa phân loại') as nhom_hang,
+                    COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit,
+                    COALESCE(d.price, p.net_price, i.unit_price, 0) as unit_price,
+                    0 as min_stock,
+                    COALESCE(b.book_qty, 0) as book_qty,
+                    b.last_count_qty,
+                    b.last_count_date,
+                    0 as no_opening,
+                    COALESCE(b.total_value, 0) as total_value
+                  FROM (
+                    SELECT DISTINCT item_code FROM fnb_stock_balances
+                    UNION
+                    SELECT DISTINCT code as item_code FROM fnb_stock_items
+                    UNION
+                    SELECT DISTINCT material as item_code FROM dim_article_stock
+                  ) sub
+                  LEFT JOIN (SELECT material, MAX(material_desc) as material_desc, MAX(nhom_hang) as nhom_hang, MAX(nganh_hang) as nganh_hang, MAX(entry_unit) as entry_unit, MAX(price) as price FROM dim_article_stock GROUP BY material) d ON sub.item_code = d.material
+                  LEFT JOIN (SELECT article, article_desc, merch_category, order_unit, net_price FROM sap_po_items GROUP BY article) p ON sub.item_code = p.article
+                  LEFT JOIN fnb_stock_items i ON sub.item_code = i.code
+                  LEFT JOIN (SELECT item_code, SUM(book_qty) as book_qty, SUM(total_value) as total_value, MAX(last_count_qty) as last_count_qty, MAX(last_count_date) as last_count_date FROM fnb_stock_balances GROUP BY item_code) b ON sub.item_code = b.item_code
+                ) agg
+              `
+            };
+          } else {
+            query = {
+              pg: `
+                SELECT * FROM (
+                  SELECT 
+                    0 as id,
+                    sub.item_code as code,
+                    COALESCE(d.material_desc, p.article_desc, i.name, sub.item_code) as name,
+                    COALESCE(d.nhom_hang, d.nganh_hang, p.merch_category, i.item_group, 'Chưa phân loại') as item_group,
+                    COALESCE(d.nganh_hang, p.merch_category, 'Chưa phân loại') as nganh_hang,
+                    COALESCE(d.nhom_hang, p.merch_category, i.item_group, 'Chưa phân loại') as nhom_hang,
+                    COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit,
+                    COALESCE(d.price, p.net_price, i.unit_price, 0) as unit_price,
+                    0 as min_stock,
+                    COALESCE(b.book_qty, 0) as book_qty,
+                    b.last_count_qty,
+                    b.last_count_date,
+                    false as no_opening,
+                    COALESCE(b.total_value, 0) as total_value
+                  FROM (
+                    SELECT DISTINCT l.item_code FROM fnb_stock_receipt_lines l
+                    UNION
+                    SELECT DISTINCT b2.item_code FROM fnb_stock_balances b2 WHERE (b2.receipt_qty > 0 OR b2.opening_qty > 0 OR b2.book_qty > 0)
+                    UNION
+                    SELECT DISTINCT article as item_code FROM sap_po_items WHERE (received_qty > 0 OR status = 'COMPLETED')
+                    UNION
+                    SELECT DISTINCT sku as item_code FROM inventory_batches
+                  ) sub
+                  LEFT JOIN (SELECT material, MAX(material_desc) as material_desc, MAX(nhom_hang) as nhom_hang, MAX(nganh_hang) as nganh_hang, MAX(entry_unit) as entry_unit, MAX(price) as price FROM dim_article_stock GROUP BY material) d ON sub.item_code = d.material
+                  LEFT JOIN (SELECT DISTINCT ON (article) article, article_desc, merch_category, order_unit, net_price FROM sap_po_items) p ON sub.item_code = p.article
+                  LEFT JOIN fnb_stock_items i ON sub.item_code = i.code
+                  LEFT JOIN (SELECT item_code, SUM(book_qty) as book_qty, SUM(total_value) as total_value, MAX(last_count_qty) as last_count_qty, MAX(last_count_date) as last_count_date FROM fnb_stock_balances GROUP BY item_code) b ON sub.item_code = b.item_code
+                ) agg
+              `,
+              d1: `
+                SELECT * FROM (
+                  SELECT 
+                    0 as id,
+                    sub.item_code as code,
+                    COALESCE(d.material_desc, p.article_desc, i.name, sub.item_code) as name,
+                    COALESCE(d.nhom_hang, d.nganh_hang, p.merch_category, i.item_group, 'Chưa phân loại') as item_group,
+                    COALESCE(d.nganh_hang, p.merch_category, 'Chưa phân loại') as nganh_hang,
+                    COALESCE(d.nhom_hang, p.merch_category, i.item_group, 'Chưa phân loại') as nhom_hang,
+                    COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit,
+                    COALESCE(d.price, p.net_price, i.unit_price, 0) as unit_price,
+                    0 as min_stock,
+                    COALESCE(b.book_qty, 0) as book_qty,
+                    b.last_count_qty,
+                    b.last_count_date,
+                    0 as no_opening,
+                    COALESCE(b.total_value, 0) as total_value
+                  FROM (
+                    SELECT DISTINCT l.item_code FROM fnb_stock_receipt_lines l
+                    UNION
+                    SELECT DISTINCT b2.item_code FROM fnb_stock_balances b2 WHERE (b2.receipt_qty > 0 OR b2.opening_qty > 0 OR b2.book_qty > 0)
+                    UNION
+                    SELECT DISTINCT article as item_code FROM sap_po_items WHERE (received_qty > 0 OR status = 'COMPLETED')
+                    UNION
+                    SELECT DISTINCT sku as item_code FROM inventory_batches
+                  ) sub
+                  LEFT JOIN (SELECT material, MAX(material_desc) as material_desc, MAX(nhom_hang) as nhom_hang, MAX(nganh_hang) as nganh_hang, MAX(entry_unit) as entry_unit, MAX(price) as price FROM dim_article_stock GROUP BY material) d ON sub.item_code = d.material
+                  LEFT JOIN (SELECT article, article_desc, merch_category, order_unit, net_price FROM sap_po_items GROUP BY article) p ON sub.item_code = p.article
+                  LEFT JOIN fnb_stock_items i ON sub.item_code = i.code
+                  LEFT JOIN (SELECT item_code, SUM(book_qty) as book_qty, SUM(total_value) as total_value, MAX(last_count_qty) as last_count_qty, MAX(last_count_date) as last_count_date FROM fnb_stock_balances GROUP BY item_code) b ON sub.item_code = b.item_code
+                ) agg
+              `
+            };
+          }
+          if (groupParam && groupParam !== 'all') {
+            query.pg += ` WHERE (nhom_hang = ? OR nganh_hang = ? OR nhom_hang LIKE ?)`;
+            query.d1 += ` WHERE (nhom_hang = ? OR nganh_hang = ? OR nhom_hang LIKE ?)`;
+            binds.push(groupParam, groupParam, `%${groupParam}%`);
+          }
+          query.pg += ` ORDER BY nhom_hang, code`;
+          query.d1 += ` ORDER BY nhom_hang, code`;
         } else {
-          // Mặc định & Kiểm kê hằng ngày: CHỈ LẤY CÁC MẶT HÀNG SITE ĐÓ ĐÃ NHẬP KHO
-          query = {
-            pg: `
-              SELECT 
-                COALESCE(b.id, 0) as id,
-                sub.item_code as code,
-                COALESCE(d.material_desc, p.article_desc, i.name, sub.item_code) as name,
-                COALESCE(d.nhom_hang, d.nganh_hang, p.merch_category, i.item_group, 'Chưa phân loại') as item_group,
-                COALESCE(d.nganh_hang, p.merch_category, 'Chưa phân loại') as nganh_hang,
-                COALESCE(d.nhom_hang, p.merch_category, i.item_group, 'Chưa phân loại') as nhom_hang,
-                COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit,
-                COALESCE(d.price, p.net_price, i.unit_price, 0) as unit_price,
-                0 as min_stock,
-                COALESCE(b.book_qty, 0) as book_qty,
-                COALESCE(b.last_count_qty, NULL) as last_count_qty,
-                b.last_count_date,
-                COALESCE(b.no_opening, false) as no_opening,
-                COALESCE(b.total_value, 0) as total_value
-              FROM (
-                SELECT DISTINCT l.item_code
-                FROM fnb_stock_receipt_lines l
-                JOIN fnb_stock_receipts r ON l.receipt_id = r.id
-                WHERE UPPER(r.site_code) = UPPER(?)
-                UNION
-                SELECT DISTINCT b2.item_code
-                FROM fnb_stock_balances b2
-                WHERE UPPER(b2.site_code) = UPPER(?) AND (b2.receipt_qty > 0 OR b2.opening_qty > 0 OR b2.book_qty > 0)
-                UNION
-                SELECT DISTINCT article as item_code
-                FROM sap_po_items
-                WHERE UPPER(site) = UPPER(?) AND (received_qty > 0 OR status = 'COMPLETED')
-                UNION
-                SELECT DISTINCT sku as item_code
-                FROM inventory_batches
-                WHERE UPPER(branch_id) = UPPER(?)
-              ) sub
-              LEFT JOIN dim_article_stock d ON sub.item_code = d.material AND UPPER(d.site) = UPPER(?)
-              LEFT JOIN (SELECT DISTINCT ON (article) article, article_desc, merch_category, order_unit, net_price FROM sap_po_items) p ON sub.item_code = p.article
-              LEFT JOIN fnb_stock_items i ON sub.item_code = i.code
-              LEFT JOIN fnb_stock_balances b ON sub.item_code = b.item_code AND UPPER(b.site_code) = UPPER(?)
-            `,
-            d1: `
-              SELECT 
-                COALESCE(b.id, 0) as id,
-                sub.item_code as code,
-                COALESCE(d.material_desc, p.article_desc, i.name, sub.item_code) as name,
-                COALESCE(d.nhom_hang, d.nganh_hang, p.merch_category, i.item_group, 'Chưa phân loại') as item_group,
-                COALESCE(d.nganh_hang, p.merch_category, 'Chưa phân loại') as nganh_hang,
-                COALESCE(d.nhom_hang, p.merch_category, i.item_group, 'Chưa phân loại') as nhom_hang,
-                COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit,
-                COALESCE(d.price, p.net_price, i.unit_price, 0) as unit_price,
-                0 as min_stock,
-                COALESCE(b.book_qty, 0) as book_qty,
-                COALESCE(b.last_count_qty, NULL) as last_count_qty,
-                b.last_count_date,
-                COALESCE(b.no_opening, 0) as no_opening,
-                COALESCE(b.total_value, 0) as total_value
-              FROM (
-                SELECT DISTINCT l.item_code
-                FROM fnb_stock_receipt_lines l
-                JOIN fnb_stock_receipts r ON l.receipt_id = r.id
-                WHERE UPPER(r.site_code) = UPPER(?)
-                UNION
-                SELECT DISTINCT b2.item_code
-                FROM fnb_stock_balances b2
-                WHERE UPPER(b2.site_code) = UPPER(?) AND (b2.receipt_qty > 0 OR b2.opening_qty > 0 OR b2.book_qty > 0)
-                UNION
-                SELECT DISTINCT article as item_code
-                FROM sap_po_items
-                WHERE UPPER(site) = UPPER(?) AND (received_qty > 0 OR status = 'COMPLETED')
-                UNION
-                SELECT DISTINCT sku as item_code
-                FROM inventory_batches
-                WHERE UPPER(branch_id) = UPPER(?)
-              ) sub
-              LEFT JOIN dim_article_stock d ON sub.item_code = d.material AND UPPER(d.site) = UPPER(?)
-              LEFT JOIN (SELECT article, article_desc, merch_category, order_unit, net_price FROM sap_po_items GROUP BY article) p ON sub.item_code = p.article
-              LEFT JOIN fnb_stock_items i ON sub.item_code = i.code
-              LEFT JOIN fnb_stock_balances b ON sub.item_code = b.item_code AND UPPER(b.site_code) = UPPER(?)
-            `
-          };
-          binds = [siteCode, siteCode, siteCode, siteCode, siteCode, siteCode];
+          if (inStockOnly) {
+            query = {
+              pg: `
+                SELECT 
+                  COALESCE(b.id, 0) as id,
+                  b.item_code as code,
+                  COALESCE(d.material_desc, p.article_desc, i.name, b.item_code) as name,
+                  COALESCE(d.nhom_hang, d.nganh_hang, p.merch_category, i.item_group, 'Chưa phân loại') as item_group,
+                  COALESCE(d.nganh_hang, p.merch_category, 'Chưa phân loại') as nganh_hang,
+                  COALESCE(d.nhom_hang, p.merch_category, i.item_group, 'Chưa phân loại') as nhom_hang,
+                  COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit,
+                  COALESCE(d.price, p.net_price, i.unit_price, 0) as unit_price,
+                  0 as min_stock,
+                  COALESCE(b.book_qty, 0) as book_qty,
+                  COALESCE(b.last_count_qty, NULL) as last_count_qty,
+                  b.last_count_date,
+                  COALESCE(b.no_opening, false) as no_opening,
+                  ROUND((COALESCE(b.book_qty, 0) * COALESCE(d.price, p.net_price, i.unit_price, 0))::numeric, 0) as total_value
+                FROM fnb_stock_balances b
+                LEFT JOIN dim_article_stock d ON b.item_code = d.material AND UPPER(d.site) = UPPER(b.site_code)
+                LEFT JOIN (SELECT DISTINCT ON (article) article, article_desc, merch_category, order_unit, net_price FROM sap_po_items) p ON b.item_code = p.article
+                LEFT JOIN fnb_stock_items i ON b.item_code = i.code
+                WHERE UPPER(b.site_code) = UPPER(?) AND b.book_qty > 0
+              `,
+              d1: `
+                SELECT 
+                  COALESCE(b.id, 0) as id,
+                  b.item_code as code,
+                  COALESCE(d.material_desc, p.article_desc, i.name, b.item_code) as name,
+                  COALESCE(d.nhom_hang, d.nganh_hang, p.merch_category, i.item_group, 'Chưa phân loại') as item_group,
+                  COALESCE(d.nganh_hang, p.merch_category, 'Chưa phân loại') as nganh_hang,
+                  COALESCE(d.nhom_hang, p.merch_category, i.item_group, 'Chưa phân loại') as nhom_hang,
+                  COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit,
+                  COALESCE(d.price, p.net_price, i.unit_price, 0) as unit_price,
+                  0 as min_stock,
+                  COALESCE(b.book_qty, 0) as book_qty,
+                  COALESCE(b.last_count_qty, NULL) as last_count_qty,
+                  b.last_count_date,
+                  COALESCE(b.no_opening, 0) as no_opening,
+                  ROUND(COALESCE(b.book_qty, 0) * COALESCE(d.price, p.net_price, i.unit_price, 0)) as total_value
+                FROM fnb_stock_balances b
+                LEFT JOIN dim_article_stock d ON b.item_code = d.material AND UPPER(d.site) = UPPER(b.site_code)
+                LEFT JOIN (SELECT article, article_desc, merch_category, order_unit, net_price FROM sap_po_items GROUP BY article) p ON b.item_code = p.article
+                LEFT JOIN fnb_stock_items i ON b.item_code = i.code
+                WHERE UPPER(b.site_code) = UPPER(?) AND b.book_qty > 0
+              `
+            };
+            binds = [siteCode];
+          } else if (includeAll) {
+            query = {
+              pg: `
+                SELECT 
+                  COALESCE(b.id, 0) as id,
+                  sub.item_code as code,
+                  COALESCE(d.material_desc, p.article_desc, i.name, sub.item_code) as name,
+                  COALESCE(d.nhom_hang, d.nganh_hang, p.merch_category, i.item_group, 'Chưa phân loại') as item_group,
+                  COALESCE(d.nganh_hang, p.merch_category, 'Chưa phân loại') as nganh_hang,
+                  COALESCE(d.nhom_hang, p.merch_category, i.item_group, 'Chưa phân loại') as nhom_hang,
+                  COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit,
+                  COALESCE(d.price, p.net_price, i.unit_price, 0) as unit_price,
+                  0 as min_stock,
+                  COALESCE(b.book_qty, 0) as book_qty,
+                  COALESCE(b.last_count_qty, NULL) as last_count_qty,
+                  b.last_count_date,
+                  COALESCE(b.no_opening, false) as no_opening,
+                  COALESCE(b.total_value, 0) as total_value
+                FROM (
+                  SELECT DISTINCT item_code FROM fnb_stock_balances
+                  UNION
+                  SELECT DISTINCT code as item_code FROM fnb_stock_items
+                  UNION
+                  SELECT DISTINCT material as item_code FROM dim_article_stock
+                ) sub
+                LEFT JOIN dim_article_stock d ON sub.item_code = d.material AND (UPPER(d.site) = UPPER(?) OR d.site IS NULL)
+                LEFT JOIN (SELECT DISTINCT ON (article) article, article_desc, merch_category, order_unit, net_price FROM sap_po_items) p ON sub.item_code = p.article
+                LEFT JOIN fnb_stock_items i ON sub.item_code = i.code
+                LEFT JOIN fnb_stock_balances b ON sub.item_code = b.item_code AND UPPER(b.site_code) = UPPER(?)
+              `,
+              d1: `
+                SELECT 
+                  COALESCE(b.id, 0) as id,
+                  sub.item_code as code,
+                  COALESCE(d.material_desc, p.article_desc, i.name, sub.item_code) as name,
+                  COALESCE(d.nhom_hang, d.nganh_hang, p.merch_category, i.item_group, 'Chưa phân loại') as item_group,
+                  COALESCE(d.nganh_hang, p.merch_category, 'Chưa phân loại') as nganh_hang,
+                  COALESCE(d.nhom_hang, p.merch_category, i.item_group, 'Chưa phân loại') as nhom_hang,
+                  COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit,
+                  COALESCE(d.price, p.net_price, i.unit_price, 0) as unit_price,
+                  0 as min_stock,
+                  COALESCE(b.book_qty, 0) as book_qty,
+                  COALESCE(b.last_count_qty, NULL) as last_count_qty,
+                  b.last_count_date,
+                  COALESCE(b.no_opening, 0) as no_opening,
+                  COALESCE(b.total_value, 0) as total_value
+                FROM (
+                  SELECT DISTINCT item_code FROM fnb_stock_balances
+                  UNION
+                  SELECT DISTINCT code as item_code FROM fnb_stock_items
+                  UNION
+                  SELECT DISTINCT material as item_code FROM dim_article_stock
+                ) sub
+                LEFT JOIN dim_article_stock d ON sub.item_code = d.material AND (UPPER(d.site) = UPPER(?) OR d.site IS NULL)
+                LEFT JOIN (SELECT article, article_desc, merch_category, order_unit, net_price FROM sap_po_items GROUP BY article) p ON sub.item_code = p.article
+                LEFT JOIN fnb_stock_items i ON sub.item_code = i.code
+                LEFT JOIN fnb_stock_balances b ON sub.item_code = b.item_code AND UPPER(b.site_code) = UPPER(?)
+              `
+            };
+            binds = [siteCode, siteCode];
+          } else {
+            query = {
+              pg: `
+                SELECT 
+                  COALESCE(b.id, 0) as id,
+                  sub.item_code as code,
+                  COALESCE(d.material_desc, p.article_desc, i.name, sub.item_code) as name,
+                  COALESCE(d.nhom_hang, d.nganh_hang, p.merch_category, i.item_group, 'Chưa phân loại') as item_group,
+                  COALESCE(d.nganh_hang, p.merch_category, 'Chưa phân loại') as nganh_hang,
+                  COALESCE(d.nhom_hang, p.merch_category, i.item_group, 'Chưa phân loại') as nhom_hang,
+                  COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit,
+                  COALESCE(d.price, p.net_price, i.unit_price, 0) as unit_price,
+                  0 as min_stock,
+                  COALESCE(b.book_qty, 0) as book_qty,
+                  COALESCE(b.last_count_qty, NULL) as last_count_qty,
+                  b.last_count_date,
+                  COALESCE(b.no_opening, false) as no_opening,
+                  COALESCE(b.total_value, 0) as total_value
+                FROM (
+                  SELECT DISTINCT l.item_code
+                  FROM fnb_stock_receipt_lines l
+                  JOIN fnb_stock_receipts r ON l.receipt_id = r.id
+                  WHERE UPPER(r.site_code) = UPPER(?)
+                  UNION
+                  SELECT DISTINCT b2.item_code
+                  FROM fnb_stock_balances b2
+                  WHERE UPPER(b2.site_code) = UPPER(?) AND (b2.receipt_qty > 0 OR b2.opening_qty > 0 OR b2.book_qty > 0)
+                  UNION
+                  SELECT DISTINCT article as item_code
+                  FROM sap_po_items
+                  WHERE UPPER(site) = UPPER(?) AND (received_qty > 0 OR status = 'COMPLETED')
+                  UNION
+                  SELECT DISTINCT sku as item_code
+                  FROM inventory_batches
+                  WHERE UPPER(branch_id) = UPPER(?)
+                ) sub
+                LEFT JOIN dim_article_stock d ON sub.item_code = d.material AND UPPER(d.site) = UPPER(?)
+                LEFT JOIN (SELECT DISTINCT ON (article) article, article_desc, merch_category, order_unit, net_price FROM sap_po_items) p ON sub.item_code = p.article
+                LEFT JOIN fnb_stock_items i ON sub.item_code = i.code
+                LEFT JOIN fnb_stock_balances b ON sub.item_code = b.item_code AND UPPER(b.site_code) = UPPER(?)
+              `,
+              d1: `
+                SELECT 
+                  COALESCE(b.id, 0) as id,
+                  sub.item_code as code,
+                  COALESCE(d.material_desc, p.article_desc, i.name, sub.item_code) as name,
+                  COALESCE(d.nhom_hang, d.nganh_hang, p.merch_category, i.item_group, 'Chưa phân loại') as item_group,
+                  COALESCE(d.nganh_hang, p.merch_category, 'Chưa phân loại') as nganh_hang,
+                  COALESCE(d.nhom_hang, p.merch_category, i.item_group, 'Chưa phân loại') as nhom_hang,
+                  COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit,
+                  COALESCE(d.price, p.net_price, i.unit_price, 0) as unit_price,
+                  0 as min_stock,
+                  COALESCE(b.book_qty, 0) as book_qty,
+                  COALESCE(b.last_count_qty, NULL) as last_count_qty,
+                  b.last_count_date,
+                  COALESCE(b.no_opening, 0) as no_opening,
+                  COALESCE(b.total_value, 0) as total_value
+                FROM (
+                  SELECT DISTINCT l.item_code
+                  FROM fnb_stock_receipt_lines l
+                  JOIN fnb_stock_receipts r ON l.receipt_id = r.id
+                  WHERE UPPER(r.site_code) = UPPER(?)
+                  UNION
+                  SELECT DISTINCT b2.item_code
+                  FROM fnb_stock_balances b2
+                  WHERE UPPER(b2.site_code) = UPPER(?) AND (b2.receipt_qty > 0 OR b2.opening_qty > 0 OR b2.book_qty > 0)
+                  UNION
+                  SELECT DISTINCT article as item_code
+                  FROM sap_po_items
+                  WHERE UPPER(site) = UPPER(?) AND (received_qty > 0 OR status = 'COMPLETED')
+                  UNION
+                  SELECT DISTINCT sku as item_code
+                  FROM inventory_batches
+                  WHERE UPPER(branch_id) = UPPER(?)
+                ) sub
+                LEFT JOIN dim_article_stock d ON sub.item_code = d.material AND UPPER(d.site) = UPPER(?)
+                LEFT JOIN (SELECT article, article_desc, merch_category, order_unit, net_price FROM sap_po_items GROUP BY article) p ON sub.item_code = p.article
+                LEFT JOIN fnb_stock_items i ON sub.item_code = i.code
+                LEFT JOIN fnb_stock_balances b ON sub.item_code = b.item_code AND UPPER(b.site_code) = UPPER(?)
+              `
+            };
+            binds = [siteCode, siteCode, siteCode, siteCode, siteCode, siteCode];
+          }
+          if (groupParam && groupParam !== 'all') {
+            const filterSql = inStockOnly ? ' AND' : ' WHERE';
+            query.pg += `${filterSql} (COALESCE(d.nhom_hang, p.merch_category, i.item_group) = ? OR COALESCE(d.nganh_hang, p.merch_category) = ? OR COALESCE(d.nhom_hang, p.merch_category, i.item_group) LIKE ?)`;
+            query.d1 += `${filterSql} (COALESCE(d.nhom_hang, p.merch_category, i.item_group) = ? OR COALESCE(d.nganh_hang, p.merch_category) = ? OR COALESCE(d.nhom_hang, p.merch_category, i.item_group) LIKE ?)`;
+            binds.push(groupParam, groupParam, `%${groupParam}%`);
+          }
+          const orderCodeCol = inStockOnly ? 'b.item_code' : 'sub.item_code';
+          query.pg += ` ORDER BY nhom_hang, ${orderCodeCol}`;
+          query.d1 += ` ORDER BY nhom_hang, ${orderCodeCol}`;
         }
-        if (groupParam && groupParam !== 'all') {
-          const filterSql = inStockOnly ? ' AND' : ' WHERE';
-          query.pg += `${filterSql} (COALESCE(d.nhom_hang, p.merch_category, i.item_group) = ? OR COALESCE(d.nganh_hang, p.merch_category) = ? OR COALESCE(d.nhom_hang, p.merch_category, i.item_group) LIKE ?)`;
-          query.d1 += `${filterSql} (COALESCE(d.nhom_hang, p.merch_category, i.item_group) = ? OR COALESCE(d.nganh_hang, p.merch_category) = ? OR COALESCE(d.nhom_hang, p.merch_category, i.item_group) LIKE ?)`;
-          binds.push(groupParam, groupParam, `%${groupParam}%`);
-        }
-        const orderCodeCol = inStockOnly ? 'b.item_code' : 'sub.item_code';
-        query.pg += ` ORDER BY nhom_hang, ${orderCodeCol}`;
-        query.d1 += ` ORDER BY nhom_hang, ${orderCodeCol}`;
 
         let results = [];
         try {
@@ -6566,9 +7216,9 @@ export default {
           const { startDate, endDate } = resolveDateRange(searchParams, 2);
           let q = `SELECT * FROM fnb_stock_counts WHERE SUBSTR(CAST(count_date AS TEXT), 1, 10) >= ? AND SUBSTR(CAST(count_date AS TEXT), 1, 10) <= ?`;
           let b = [startDate, endDate];
-          if (siteCode && siteCode !== 'all') {
-            q += ` AND site_code = ?`;
-            b.push(siteCode);
+          if (!isAllSites(siteCode)) {
+            q += ` AND UPPER(site_code) = UPPER(?)`;
+            b.push(extractSiteCode(siteCode));
           }
           q += ` ORDER BY count_date DESC, id DESC LIMIT 100`;
           const { rows: counts } = await db.query(env, q, b);
@@ -6611,8 +7261,8 @@ export default {
           try {
             const body = await request.json();
             const { site_code, count_date, count_type = 'DAILY', notes = '', created_by = 'Bếp trưởng', lines = [] } = body;
-            if (!site_code || !lines.length) {
-              return new Response(JSON.stringify({ success: false, error: 'Thiếu thông tin điểm bán hoặc danh sách kiểm' }), { headers: corsHeaders, status: 400 });
+            if (isAllSites(site_code) || !lines.length) {
+              return new Response(JSON.stringify({ success: false, error: isAllSites(site_code) ? 'Vui lòng chọn một Điểm bán (Site) cụ thể trước khi lưu phiếu kiểm kê!' : 'Thiếu danh sách hàng kiểm' }), { headers: corsHeaders, status: 400 });
             }
 
             const randSuffix = Math.floor(1000 + Math.random() * 9000);
@@ -6875,9 +7525,9 @@ export default {
             WHERE SUBSTR(CAST(doc_date AS TEXT), 1, 10) >= ? AND SUBSTR(CAST(doc_date AS TEXT), 1, 10) <= ?
         `;
         const params = [startDate, endDate];
-        if (siteCode && siteCode !== 'all') {
-          q += ` AND site = ?`;
-          params.push(siteCode.toUpperCase());
+        if (!isAllSites(siteCode)) {
+          q += ` AND UPPER(site) = UPPER(?)`;
+          params.push(extractSiteCode(siteCode));
         }
         if (search) {
           q += ` AND (po_number LIKE ? OR supplier_name LIKE ? OR supplier_code LIKE ?)`;
@@ -7102,9 +7752,9 @@ export default {
           const { startDate, endDate } = resolveDateRange(searchParams, 2);
           let q = `SELECT * FROM fnb_stock_receipts WHERE SUBSTR(CAST(receipt_date AS TEXT), 1, 10) >= ? AND SUBSTR(CAST(receipt_date AS TEXT), 1, 10) <= ?`;
           let b = [startDate, endDate];
-          if (siteCode && siteCode !== 'all') {
-            q += ` AND site_code = ?`;
-            b.push(siteCode);
+          if (!isAllSites(siteCode)) {
+            q += ` AND UPPER(site_code) = UPPER(?)`;
+            b.push(extractSiteCode(siteCode));
           }
           q += ` ORDER BY receipt_date DESC, id DESC LIMIT 100`;
           const { rows: receipts } = await db.query(env, q, b);
@@ -7144,8 +7794,8 @@ export default {
           try {
             const body = await request.json();
             const { site_code, receipt_date, supplier = '', invoice_no = '', notes = '', attachment_url = '', created_by = 'Thủ kho / Bếp trưởng', lines = [] } = body;
-            if (!site_code || !supplier || !lines.length) {
-              return new Response(JSON.stringify({ success: false, error: 'Thiếu thông tin điểm bán, nhà cung cấp hoặc danh sách hàng nhập' }), { headers: corsHeaders, status: 400 });
+            if (isAllSites(site_code) || !supplier || !lines.length) {
+              return new Response(JSON.stringify({ success: false, error: isAllSites(site_code) ? 'Vui lòng chọn một Điểm bán (Site) cụ thể trước khi nhập kho!' : 'Thiếu thông tin nhà cung cấp hoặc danh sách hàng nhập' }), { headers: corsHeaders, status: 400 });
             }
 
             const randSuffix = Math.floor(1000 + Math.random() * 9000);
@@ -7634,9 +8284,9 @@ export default {
           const { startDate, endDate } = resolveDateRange(searchParams, 2);
           let q = `SELECT * FROM fnb_stock_wastes WHERE SUBSTR(CAST(waste_date AS TEXT), 1, 10) >= ? AND SUBSTR(CAST(waste_date AS TEXT), 1, 10) <= ?`;
           let b = [startDate, endDate];
-          if (siteCode && siteCode !== 'all') {
-            q += ` AND site_code = ?`;
-            b.push(siteCode);
+          if (!isAllSites(siteCode)) {
+            q += ` AND UPPER(site_code) = UPPER(?)`;
+            b.push(extractSiteCode(siteCode));
           }
           q += ` ORDER BY waste_date DESC, id DESC LIMIT 100`;
           const { rows: wastes } = await db.query(env, q, b);
@@ -7672,8 +8322,8 @@ export default {
           try {
             const body = await request.json();
             const { site_code, waste_date, reason = 'Hàng hỏng / rách', confirmed_by = 'Bếp trưởng', notes = '', attachment_url = '', created_by = 'Bếp trưởng', lines = [] } = body;
-            if (!site_code || !lines.length) {
-              return new Response(JSON.stringify({ success: false, error: 'Thiếu thông tin điểm bán hoặc danh sách hàng hủy' }), { headers: corsHeaders, status: 400 });
+            if (isAllSites(site_code) || !lines.length) {
+              return new Response(JSON.stringify({ success: false, error: isAllSites(site_code) ? 'Vui lòng chọn một Điểm bán (Site) cụ thể trước khi tạo biên bản hủy hàng!' : 'Thiếu danh sách hàng hủy' }), { headers: corsHeaders, status: 400 });
             }
 
             const sysCfg = await getSystemConfig(env);
@@ -8070,11 +8720,13 @@ export default {
               qty REAL NOT NULL,
               unit_price REAL DEFAULT 0,
               amount REAL DEFAULT 0,
+              batch_hsd TEXT,
               notes TEXT,
               created_at ${timeType}
             )
           `).catch(() => {});
 
+          await db.exec(env, 'ALTER TABLE fnb_kitchen_issue_lines ADD COLUMN batch_hsd TEXT').catch(() => {});
           await db.exec(env, 'CREATE INDEX IF NOT EXISTS idx_kissue_site_date ON fnb_kitchen_issues(site_code, issue_date)').catch(() => {});
           await db.exec(env, 'CREATE INDEX IF NOT EXISTS idx_kissue_lines_iid ON fnb_kitchen_issue_lines(issue_id)').catch(() => {});
         } catch (e) {}
@@ -8099,9 +8751,9 @@ export default {
           const { startDate, endDate } = resolveDateRange(searchParams, 2);
           let q = `SELECT * FROM fnb_kitchen_issues WHERE SUBSTR(CAST(issue_date AS TEXT), 1, 10) >= ? AND SUBSTR(CAST(issue_date AS TEXT), 1, 10) <= ?`;
           let b = [startDate, endDate];
-          if (siteCode && siteCode !== 'all') {
+          if (!isAllSites(siteCode)) {
             q += ` AND UPPER(site_code) = UPPER(?)`;
-            b.push(siteCode);
+            b.push(extractSiteCode(siteCode));
           }
           q += ` ORDER BY issue_date DESC, id DESC LIMIT 100`;
           const { rows: issues } = await db.query(env, q, b);
@@ -8118,15 +8770,15 @@ export default {
             const {
               site_code,
               issue_date,
-              meal_shift = 'Nấu ăn ca trưa',
+              meal_shift = 'Ngoài định mức (đã có duyệt)',
               issuer_name = 'Bếp trưởng',
               receiver_name = 'Ca trưởng bếp',
               notes = '',
               lines = []
             } = body;
 
-            if (!site_code || !lines || lines.length === 0) {
-              return new Response(JSON.stringify({ success: false, error: 'Thiếu thông tin điểm bán hoặc danh sách hàng xuất' }), { headers: corsHeaders, status: 400 });
+            if (isAllSites(site_code) || !lines || lines.length === 0) {
+              return new Response(JSON.stringify({ success: false, error: isAllSites(site_code) ? 'Vui lòng chọn một Điểm bán (Site) cụ thể trước khi tạo phiếu xuất kho!' : 'Thiếu danh sách hàng xuất' }), { headers: corsHeaders, status: 400 });
             }
 
             const sysCfg = await getSystemConfig(env);
@@ -8179,9 +8831,9 @@ export default {
                 const stockBefore = Number(item.stock_before) || 0;
 
                 await tx.exec(`
-                  INSERT INTO fnb_kitchen_issue_lines (issue_id, item_code, item_name, unit, stock_before, qty, unit_price, amount, notes)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                `, [issueId, item.item_code, item.item_name || item.item_code, item.unit || 'Phần', stockBefore, qty, unitPrice, lineAmount, item.notes || '']);
+                  INSERT INTO fnb_kitchen_issue_lines (issue_id, item_code, item_name, unit, stock_before, qty, unit_price, amount, batch_hsd, notes)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `, [issueId, item.item_code, item.item_name || item.item_code, item.unit || 'Phần', stockBefore, qty, unitPrice, lineAmount, item.batch_hsd || '', item.notes || '']);
 
                 // Trừ tồn kho hiện hành trong fnb_stock_balances
                 if (allowNegative) {
@@ -8328,7 +8980,7 @@ export default {
             const {
               id,
               issue_date,
-              meal_shift = 'Nấu ăn ca trưa',
+              meal_shift = 'Ngoài định mức (đã có duyệt)',
               issuer_name = 'Bếp trưởng',
               receiver_name = 'Ca trưởng bếp',
               notes = '',
@@ -8385,9 +9037,9 @@ export default {
                 const stockBefore = Number(item.stock_before) || 0;
 
                 await tx.exec(`
-                  INSERT INTO fnb_kitchen_issue_lines (issue_id, item_code, item_name, unit, stock_before, qty, unit_price, amount, notes)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                `, [issueId, item.item_code, item.item_name || item.item_code, item.unit || 'Phần', stockBefore, qty, unitPrice, lineAmount, item.notes || '']);
+                  INSERT INTO fnb_kitchen_issue_lines (issue_id, item_code, item_name, unit, stock_before, qty, unit_price, amount, batch_hsd, notes)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `, [issueId, item.item_code, item.item_name || item.item_code, item.unit || 'Phần', stockBefore, qty, unitPrice, lineAmount, item.batch_hsd || '', item.notes || '']);
 
                 await tx.exec(`
                   UPDATE fnb_stock_balances

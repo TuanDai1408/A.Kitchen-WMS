@@ -231,16 +231,19 @@ export async function loadReorderROP(): Promise<void> {
   const globalSaved = localStorage.getItem('orbit_user_site');
   const globalSel = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value;
   const appBranch = (typeof App !== 'undefined' && App.currentBranch) ? App.currentBranch.toUpperCase() : null;
-  let activeSite = globalSaved || globalSel || appBranch || 'K001';
-  if (activeSite === 'ALL' || activeSite === 'all') activeSite = 'K001';
-  activeSite = activeSite.toUpperCase();
+  let activeSite = (globalSel || globalSaved || appBranch || 'ALL').trim().toUpperCase();
+  if (!activeSite || activeSite === 'ALL') activeSite = 'ALL';
 
   // Sync site badge
   const ropBadge = document.getElementById('whRopCurrentSiteBadge');
   if (ropBadge) {
-    const sites = (typeof (window as any).getAppSitesList === 'function') ? (window as any).getAppSitesList() : [];
-    const siteObj = sites.find((s: any) => s.code && s.code.toUpperCase() === activeSite.toUpperCase());
-    ropBadge.textContent = siteObj ? (siteObj.ten || siteObj.name) : activeSite;
+    if (activeSite === 'ALL') {
+      ropBadge.textContent = 'Tất cả điểm bán (Toàn chuỗi)';
+    } else {
+      const sites = (typeof (window as any).getAppSitesList === 'function') ? (window as any).getAppSitesList() : [];
+      const siteObj = sites.find((s: any) => s.code && s.code.toUpperCase() === activeSite);
+      ropBadge.textContent = siteObj ? (siteObj.ten || siteObj.name) : activeSite;
+    }
   }
 
   const tbody = document.getElementById('ropTableBody');

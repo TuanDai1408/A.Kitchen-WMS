@@ -46,11 +46,23 @@ export interface CateringReportImage {
   previewUrl?: string;
 }
 
+export interface CateringStaffRow {
+  id?: number;
+  emp_code: string;
+  full_name: string;
+  job_title: string;
+  work_location?: string;
+  emp_type?: string;
+  work_days: number;
+  ot_hours: number;
+}
+
 export interface CateringReportPayload {
   site: string;
   branchCode: string;
   reportDate: string;
   reporterName: string;
+  shiftCode?: string;
   plannedMeals: number;
   actualMeals: number;
   wastedMeals: number;
@@ -60,6 +72,13 @@ export interface CateringReportPayload {
   feedback?: string;
   extraCost: number;
   images?: Array<{ name: string }>;
+  staffAttendance?: Array<{
+    emp_code: string;
+    full_name: string;
+    job_title: string;
+    work_days: number;
+    ot_hours: number;
+  }>;
   reportData?: Record<string, any>;
 }
 

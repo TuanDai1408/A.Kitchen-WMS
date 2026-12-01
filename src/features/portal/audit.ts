@@ -26,7 +26,11 @@ function syncAppAudit(): void {
 }
 
 export async function loadAudit(): Promise<void> {
-  const site = (document.getElementById('kkSite') as HTMLSelectElement | null)?.value || '';
+  const rawKkSite = (document.getElementById('kkSite') as HTMLSelectElement | null)?.value || '';
+  const globalVal = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value || '';
+  const rawSite = rawKkSite || globalVal || localStorage.getItem('orbit_user_site') || '';
+  const isAll = !rawSite || rawSite.toUpperCase() === 'ALL' || rawSite.toLowerCase().includes('tất cả');
+  const site = isAll ? 'ALL' : rawSite;
   if (typeof showLoading === 'function') showLoading('Tải danh mục kiểm kê theo site...');
 
   try {
@@ -65,8 +69,15 @@ export async function loadAudit(): Promise<void> {
 }
 
 export async function loadPortalAuditHistory(siteArg?: string): Promise<void> {
-  const rawSite = siteArg || (document.getElementById('kkSite') as HTMLSelectElement | null)?.value || localStorage.getItem('orbit_user_site') || 'K001';
-  const siteCode = (typeof extractSiteCode === 'function' ? extractSiteCode(rawSite) : rawSite) || 'K001';
+  const rawSite = siteArg !== undefined
+    ? siteArg
+    : ((document.getElementById('kkSite') as HTMLSelectElement | null)?.value
+      || (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value
+      || localStorage.getItem('orbit_user_site')
+      || 'ALL');
+  const trimmed = String(rawSite || '').trim();
+  const isAll = !trimmed || trimmed.toUpperCase() === 'ALL' || trimmed.toLowerCase().includes('tất cả');
+  const siteCode = isAll ? 'ALL' : ((typeof extractSiteCode === 'function' ? extractSiteCode(trimmed) : trimmed) || 'ALL');
   try {
     const res = await fetch(`/api/fnb/counts?site_code=${encodeURIComponent(siteCode)}&no-cache=1`);
     const json = await res.json();
@@ -382,8 +393,11 @@ export function exportAuditExcel(): void {
     ];
   });
 
-  const site = (document.getElementById('kkSite') as HTMLSelectElement | null)?.value || 'Site';
-  const siteCode = (typeof extractSiteCode === 'function' ? extractSiteCode(site) : site) || 'Site';
+  const site = (document.getElementById('kkSite') as HTMLSelectElement | null)?.value
+    || (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value
+    || 'ALL';
+  const isAll = !site || site.toUpperCase() === 'ALL' || site.toLowerCase().includes('tất cả');
+  const siteCode = isAll ? 'ALL' : ((typeof extractSiteCode === 'function' ? extractSiteCode(site) : site) || 'ALL');
 
   if (typeof exportStyledExcel === 'function') {
     exportStyledExcel(`Kiem_Ke_Ton_Kho_${siteCode}.xlsx`, 'KiemKe', headers, rows, [6, 7, 8, 9, 10], [0, 4, 5]);

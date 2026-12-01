@@ -8,7 +8,10 @@ declare const window: any;
 export async function openCreateWasteModal(): Promise<void> {
   if (!assertPermission('fnb-waste', 'create', 'tạo biên bản hủy hàng')) return;
   const modal = document.getElementById('createWasteModal');
-  const siteCode = getActiveFnbWasteSite();
+  const rawSite = getActiveFnbWasteSite();
+  const allSites = (typeof window.getAppSitesList === 'function' ? window.getAppSitesList() : (typeof window.gFnbSitesList !== 'undefined' ? window.gFnbSitesList : []));
+  const specificSites = (Array.isArray(allSites) ? allSites : []).filter((s: any) => s && s.code && s.code.toUpperCase() !== 'ALL');
+  const siteCode = (!rawSite || rawSite === 'ALL') ? (specificSites[0]?.code || 'K001') : rawSite;
   const siteSel = document.getElementById('wasteModalSite') as HTMLSelectElement | null;
   const dateInput = document.getElementById('wasteModalDate') as HTMLInputElement | null;
 
@@ -16,8 +19,8 @@ export async function openCreateWasteModal(): Promise<void> {
 
   if (siteSel) {
     let opts = '';
-    (typeof window.gFnbSitesList !== 'undefined' ? window.gFnbSitesList : []).forEach((s: any) => {
-      opts += `<option value="${s.code}" ${s.code === siteCode ? 'selected' : ''}>${s.ten || s.name}</option>`;
+    specificSites.forEach((s: any) => {
+      opts += `<option value="${s.code}" ${s.code.toUpperCase() === siteCode.toUpperCase() ? 'selected' : ''}>${s.ten || s.name}</option>`;
     });
     siteSel.innerHTML = opts;
     siteSel.value = siteCode;
@@ -188,7 +191,11 @@ export async function submitCreateWaste(): Promise<void> {
     return;
   }
 
-  const siteCode = (document.getElementById('wasteModalSite') as HTMLSelectElement | null)?.value || getActiveFnbWasteSite();
+  const siteCode = ((document.getElementById('wasteModalSite') as HTMLSelectElement | null)?.value || getActiveFnbWasteSite() || '').trim().toUpperCase();
+  if (!siteCode || siteCode === 'ALL') {
+    if (typeof window.showToast === 'function') window.showToast('Vui lòng chọn một Điểm bán (Site) cụ thể trước khi tạo biên bản hủy!');
+    return;
+  }
   const wasteDate = (document.getElementById('wasteModalDate') as HTMLInputElement | null)?.value || new Date().toISOString().slice(0, 10);
   const reason = (document.getElementById('wasteModalReason') as HTMLSelectElement | null)?.value || 'Hàng hỏng / rách';
   const confirmedBy = (document.getElementById('wasteModalConfirmedBy') as HTMLInputElement | null)?.value || 'Bếp trưởng';

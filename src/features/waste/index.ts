@@ -61,7 +61,7 @@ export async function loadFnbWaste(): Promise<void> {
   }
 
   const sumEl = document.getElementById('fnbWasteSummary');
-  if (sumEl) sumEl.textContent = 'Đang tải hàng tồn của ' + siteCode + '...';
+  if (sumEl) sumEl.textContent = siteCode === 'ALL' ? 'Đang tải hàng tồn toàn chuỗi...' : ('Đang tải hàng tồn của ' + siteCode + '...');
 
   try {
     const res = await fetch(`/api/fnb/stock/items-for-site?site_code=${encodeURIComponent(siteCode)}&in_stock_only=1&no-cache=1`);

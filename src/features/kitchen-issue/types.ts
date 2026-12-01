@@ -11,6 +11,7 @@ export interface KitchenStockItem {
   // Dynamic fields for issue form
   selected?: boolean;
   issueQty?: number;
+  issueBatchHsd?: string;
   issueNote?: string;
 }
 
@@ -24,6 +25,7 @@ export interface KitchenIssueLine {
   qty: number;
   unit_price: number;
   amount: number;
+  batch_hsd?: string;
   notes?: string;
 }
 

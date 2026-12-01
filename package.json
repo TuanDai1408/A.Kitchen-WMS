@@ -5,7 +5,9 @@
   "description": "Hệ thống Quản lý Kho Vận, Vật tư, Cận date & Báo cáo Suất ăn A.Kitchen chạy trên Cloudflare Pages + Workers + D1",
   "main": "src/index.js",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "node server.js",
+    "start": "node server.js",
+    "lint": "tsc --noEmit",
     "type-check": "tsc --noEmit",
     "build:ts": "esbuild src/ts/index.ts --bundle --minify --format=esm --outfile=public/assets/wms-core.js",
     "build:css": "tailwindcss -i ./src/css/style.css -o ./public/assets/app.css --minify",
@@ -24,6 +26,7 @@
     "@tailwindcss/cli": "^4.3.5",
     "@tailwindcss/forms": "^0.5.11",
     "@types/node": "^26.6.6",
+    "esbuild": "^0.28.2",
     "playwright-core": "^1.65.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",

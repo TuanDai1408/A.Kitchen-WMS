@@ -21,7 +21,11 @@ import {
   bcXoaAnh,
   resetBaoCao,
   guiBaoCao,
-  submitCateringReport
+  submitCateringReport,
+  loadBcStaffList,
+  bcFilterStaffList,
+  bcSetAllWorkDays,
+  bcUpdateStaffField
 } from './catering-report';
 
 import {
@@ -85,6 +89,10 @@ if (typeof window !== 'undefined') {
   w.resetBaoCao = resetBaoCao;
   w.guiBaoCao = guiBaoCao;
   w.submitCateringReport = submitCateringReport;
+  w.loadBcStaffList = loadBcStaffList;
+  w.bcFilterStaffList = bcFilterStaffList;
+  w.bcSetAllWorkDays = bcSetAllWorkDays;
+  w.bcUpdateStaffField = bcUpdateStaffField;
 
   // Audit
   w.auditRawItems = auditRawItems;

@@ -198,13 +198,13 @@ export function assertPermission(featureCode: string, action: 'edit' | 'delete' 
  * vào tất cả các HTTP request gửi tới Backend để kiểm tra phân quyền phía Server.
  */
 export function setupAuthFetchInterceptor(): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || typeof window.fetch !== 'function') return;
   const w = window as any;
   if (w._authFetchInterceptorInstalled) return;
   w._authFetchInterceptorInstalled = true;
 
-  const originalFetch = window.fetch;
-  window.fetch = async function(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const originalFetch = window.fetch.bind(window);
+  const wrappedFetch = async function(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     try {
       const user = getCurrentAppUser();
       if (user && user.email) {
@@ -219,8 +219,24 @@ export function setupAuthFetchInterceptor(): void {
         init.headers = headers;
       }
     } catch {}
-    return originalFetch.call(this, input, init);
+    return originalFetch(input, init);
   };
+
+  try {
+    const desc = Object.getOwnPropertyDescriptor(window, 'fetch');
+    if (!desc || desc.configurable) {
+      Object.defineProperty(window, 'fetch', {
+        value: wrappedFetch,
+        writable: true,
+        enumerable: desc ? desc.enumerable : true,
+        configurable: true
+      });
+    } else if (desc.writable) {
+      window.fetch = wrappedFetch;
+    }
+  } catch (e) {
+    console.warn('[WMS] Could not install auth fetch interceptor:', e);
+  }
 }
 
 // Tự động khởi chạy interceptor

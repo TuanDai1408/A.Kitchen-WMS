@@ -1,6 +1,6 @@
 import { CurrentUserSession } from './types';
 import { cellCode, cellDate, cellBadge, cellFiles, cellPerson, cellSite, fmtDate } from '@/features/portal/helpers';
-import { canUserEdit, canUserDelete, isMasterAccount, assertPermission } from '@/features/auth';
+import { canUserEdit, canUserDelete, isMasterAccount, assertPermission, canUserSwitchSite } from '@/features/auth';
 import { uploadVoucherFileToSupabase, resolveVoucherImageThumbUrl, isImageFile } from '@/features/portal/supabase-storage';
 
 export let _pendingDeleteVoucherCode: string | null = null;
@@ -391,10 +391,18 @@ export async function executeDeleteVoucher(): Promise<void> {
 
 export async function searchVouchers(): Promise<void> {
   const user = getAppCurrentUser();
-  const activeSite = (typeof getActiveSite === 'function' ? getActiveSite() : (user ? user.assignedSite : '')) || '';
+  const globalSel = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value || '';
   const siteInput = document.getElementById('scSite') as HTMLSelectElement | null;
-  const rawSite = activeSite || (siteInput ? siteInput.value : '');
-  const site = (rawSite && rawSite.trim().toUpperCase() === 'ALL') ? '' : rawSite;
+  const siteInputVal = siteInput ? siteInput.value : '';
+  const savedSite = typeof localStorage !== 'undefined' ? (localStorage.getItem('orbit_user_site') || '') : '';
+  const canSwitch = typeof canUserSwitchSite === 'function' ? canUserSwitchSite(user as any) : (user?.role === 'ADMIN');
+  let site = '';
+  if (!canSwitch && user?.assignedSite && user.assignedSite.toUpperCase() !== 'ALL') {
+    site = user.assignedSite;
+  } else {
+    const candidate = siteInputVal || globalSel || savedSite || (user ? user.assignedSite : '') || 'ALL';
+    site = (!candidate || candidate.toUpperCase() === 'ALL' || candidate.toLowerCase().includes('tất cả')) ? 'ALL' : candidate;
+  }
   const loai = (document.getElementById('scLoai') as HTMLSelectElement | null)?.value || '';
   const w = typeof window !== 'undefined' ? (window as any) : {};
   const globalRange = typeof w.getGlobalDateRange === 'function' ? w.getGlobalDateRange() : null;

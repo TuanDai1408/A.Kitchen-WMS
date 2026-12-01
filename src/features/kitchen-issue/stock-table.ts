@@ -1,8 +1,9 @@
 import { KitchenStockItem, KitchenIssueLine } from './types';
-import { formatVND, formatNumber, getActiveKitchenIssueSite } from './helpers';
+import { formatVND, formatNumber, getActiveKitchenIssueSite, composeIssuePurpose } from './helpers';
 import { loadKitchenIssueHistory } from './history';
+import { exportKitchenIssueExcel } from './export-excel';
 import { assertPermission } from '@/features/auth';
-import { adjustListHeightForSubTable } from '@/ts/utils/formatters';
+import { adjustListHeightForSubTable, escapeHtml } from '@/ts/utils/formatters';
 
 declare const showToast: (msg: string, type?: string) => void;
 declare const showLoading: (msg?: string) => void;
@@ -11,6 +12,31 @@ declare const lucide: any;
 
 export let gKitchenStockItems: KitchenStockItem[] = [];
 export let gKitchenSelectedLines: Map<string, KitchenIssueLine> = new Map();
+
+/**
+ * Hiển thị / ẩn ô chi tiết mục đích xuất khi chọn Điều chuyển sang site khác hoặc Khác
+ */
+export function onKitchenIssuePurposeChange(): void {
+  const sel = document.getElementById('kitchenIssueMealShift') as HTMLSelectElement | null;
+  const wrap = document.getElementById('kitchenIssuePurposeDetailWrap');
+  const label = document.getElementById('kitchenIssuePurposeDetailLabel');
+  const input = document.getElementById('kitchenIssuePurposeDetail') as HTMLInputElement | null;
+  if (!sel || !wrap) return;
+
+  const val = sel.value;
+  if (val === 'Điều chuyển sang site khác') {
+    wrap.classList.remove('hidden');
+    if (label) label.innerHTML = 'Site nhận điều chuyển <span class="text-rose-500">*</span>';
+    if (input) input.placeholder = 'Nhập mã hoặc tên site nhận (VD: K002 - Bếp...)';
+  } else if (val === 'Khác') {
+    wrap.classList.remove('hidden');
+    if (label) label.innerHTML = 'Lý do xuất khác <span class="text-rose-500">*</span>';
+    if (input) input.placeholder = 'Nhập chi tiết lý do xuất kho...';
+  } else {
+    wrap.classList.add('hidden');
+    if (input) input.value = '';
+  }
+}
 
 /**
  * Tải danh sách mặt hàng có tồn kho khả dụng của site đang chọn
@@ -36,16 +62,14 @@ export async function loadKitchenStockForIssue(siteCode?: string): Promise<void>
         book_qty: Number(i.book_qty) || 0,
         selected: false,
         issueQty: 0,
+        issueBatchHsd: '',
         issueNote: ''
       }));
     } else {
       gKitchenStockItems = [];
     }
 
-    // Populate category dropdown
     populateKitchenGroupFilter();
-
-    // Render table
     renderKitchenStockTable();
 
     if (summaryEl) {
@@ -70,7 +94,7 @@ export function populateKitchenGroupFilter(): void {
   const groups = Array.from(new Set(gKitchenStockItems.map(i => i.item_group || i.nhom_hang || 'Chưa phân loại'))).filter(Boolean);
   let opts = '<option value="all">-- Tất cả nhóm hàng (' + groups.length + ') --</option>';
   groups.forEach(g => {
-    opts += `<option value="${g}">${g}</option>`;
+    opts += `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`;
   });
   sel.innerHTML = opts;
 }
@@ -94,7 +118,6 @@ export function renderKitchenStockTable(): void {
     return matchSearch && matchGroup;
   });
 
-  // Desktop Table
   if (tbody) {
     if (filtered.length === 0) {
       tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-gray-400 text-xs">Không tìm thấy mặt hàng nào phù hợp với bộ lọc</td></tr>`;
@@ -112,15 +135,15 @@ export function renderKitchenStockTable(): void {
               <input type="checkbox" onchange="toggleKitchenItemSelection('${item.code}', this.checked)" ${isSelected ? 'checked' : ''} class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-gray-300 dark:border-gray-700">
             </td>
             <td class="p-3 text-center text-xs font-mono font-medium text-gray-500 dark:text-gray-400">${idx + 1}</td>
-            <td class="p-3 font-mono font-bold text-xs text-brand-600 dark:text-brand-400">${item.code}</td>
+            <td class="p-3 font-mono font-bold text-xs text-brand-600 dark:text-brand-400">${escapeHtml(item.code)}</td>
             <td class="p-3 min-w-[200px]">
-              <div class="font-bold text-xs text-gray-900 dark:text-white leading-snug">${item.name}</div>
-              <span class="inline-block mt-0.5 text-[10px] px-2 py-0.2 rounded-full font-semibold bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300">${item.item_group || 'Chưa phân loại'}</span>
+              <div class="font-bold text-xs text-gray-900 dark:text-white leading-snug">${escapeHtml(item.name)}</div>
+              <span class="inline-block mt-0.5 text-[10px] px-2 py-0.2 rounded-full font-semibold bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300">${escapeHtml(item.item_group || 'Chưa phân loại')}</span>
             </td>
-            <td class="p-3 text-center text-xs font-semibold text-gray-600 dark:text-gray-300">${item.unit}</td>
+            <td class="p-3 text-center text-xs font-semibold text-gray-600 dark:text-gray-300">${escapeHtml(item.unit)}</td>
             <td class="p-3 text-right">
               <span class="inline-flex items-center gap-1 font-mono font-bold text-xs px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                ${formatNumber(item.book_qty)} ${item.unit}
+                ${formatNumber(item.book_qty)} ${escapeHtml(item.unit)}
               </span>
             </td>
             <td class="p-3 text-right">
@@ -139,7 +162,6 @@ export function renderKitchenStockTable(): void {
     }
   }
 
-  // Mobile Cards
   if (mobileContainer) {
     if (filtered.length === 0) {
       mobileContainer.innerHTML = `<div class="p-6 text-center text-gray-400 text-xs">Không tìm thấy mặt hàng nào</div>`;
@@ -157,10 +179,10 @@ export function renderKitchenStockTable(): void {
               <div class="flex items-start gap-2.5 min-w-0">
                 <input type="checkbox" onchange="toggleKitchenItemSelection('${item.code}', this.checked)" ${isSelected ? 'checked' : ''} class="mt-0.5 w-4 h-4 rounded text-brand-600 border-gray-300">
                 <div>
-                  <div class="font-bold text-xs text-gray-900 dark:text-white leading-tight">${item.name}</div>
+                  <div class="font-bold text-xs text-gray-900 dark:text-white leading-tight">${escapeHtml(item.name)}</div>
                   <div class="flex items-center gap-2 mt-1">
-                    <span class="font-mono text-[10px] text-brand-600 dark:text-brand-400 font-bold">${item.code}</span>
-                    <span class="text-[10px] text-gray-400">• ${item.unit}</span>
+                    <span class="font-mono text-[10px] text-brand-600 dark:text-brand-400 font-bold">${escapeHtml(item.code)}</span>
+                    <span class="text-[10px] text-gray-400">• ${escapeHtml(item.unit)}</span>
                   </div>
                 </div>
               </div>
@@ -209,6 +231,7 @@ export function toggleKitchenItemSelection(code: string, isChecked: boolean): vo
         qty: defaultQty,
         unit_price: item.unit_price,
         amount: defaultQty * item.unit_price,
+        batch_hsd: item.issueBatchHsd || '',
         notes: item.issueNote || ''
       });
       item.issueQty = defaultQty;
@@ -230,6 +253,7 @@ export function onKitchenLineQtyInput(code: string, rawVal: string): void {
   if (!item) return;
 
   item.issueQty = val;
+  const existing = gKitchenSelectedLines.get(code);
 
   if (val > 0) {
     gKitchenSelectedLines.set(code, {
@@ -240,13 +264,28 @@ export function onKitchenLineQtyInput(code: string, rawVal: string): void {
       qty: val,
       unit_price: item.unit_price,
       amount: val * item.unit_price,
-      notes: item.issueNote || ''
+      batch_hsd: existing?.batch_hsd ?? item.issueBatchHsd ?? '',
+      notes: existing?.notes ?? item.issueNote ?? ''
     });
   } else {
     gKitchenSelectedLines.delete(code);
   }
 
   updateKitchenIssueKPIs();
+}
+
+export function onKitchenLineBatchInput(code: string, val: string): void {
+  const item = gKitchenStockItems.find(i => i.code === code);
+  if (item) item.issueBatchHsd = val;
+  const line = gKitchenSelectedLines.get(code);
+  if (line) line.batch_hsd = val;
+}
+
+export function onKitchenLineNoteInput(code: string, val: string): void {
+  const item = gKitchenStockItems.find(i => i.code === code);
+  if (item) item.issueNote = val;
+  const line = gKitchenSelectedLines.get(code);
+  if (line) line.notes = val;
 }
 
 /**
@@ -286,10 +325,20 @@ export function updateKitchenIssueKPIs(): void {
     slipList.innerHTML = selectedList.map((l, idx) => `
       <tr class="hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 transition-colors">
         <td class="py-1.5 px-2.5 text-center font-mono text-gray-400">${idx + 1}</td>
-        <td class="py-1.5 px-2.5 font-mono font-semibold text-brand-600 dark:text-brand-400 whitespace-nowrap">${l.item_code}</td>
-        <td class="py-1.5 px-2.5 font-semibold text-gray-900 dark:text-white max-w-[200px] truncate">${l.item_name}</td>
-        <td class="py-1.5 px-2 text-center text-gray-500">${l.unit}</td>
+        <td class="py-1.5 px-2.5 font-mono font-semibold text-brand-600 dark:text-brand-400 whitespace-nowrap">${escapeHtml(l.item_code)}</td>
+        <td class="py-1.5 px-2.5 font-semibold text-gray-900 dark:text-white max-w-[200px] truncate">${escapeHtml(l.item_name)}</td>
+        <td class="py-1.5 px-2 text-center text-gray-500">${escapeHtml(l.unit)}</td>
         <td class="py-1.5 px-2.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">${formatNumber(l.qty)}</td>
+        <td class="py-1.5 px-2">
+          <input type="text" value="${escapeHtml(l.batch_hsd || '')}" placeholder="Số lô / HSD"
+            oninput="onKitchenLineBatchInput('${l.item_code}', this.value)"
+            class="w-full min-w-[110px] px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-[11px] text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+        </td>
+        <td class="py-1.5 px-2">
+          <input type="text" value="${escapeHtml(l.notes || '')}" placeholder="Ghi chú..."
+            oninput="onKitchenLineNoteInput('${l.item_code}', this.value)"
+            class="w-full min-w-[120px] px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-[11px] text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+        </td>
         <td class="py-1.5 px-2.5 text-right font-mono text-gray-500">${formatVND(l.unit_price)}</td>
         <td class="py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 dark:text-white">${formatVND(l.amount)}</td>
         <td class="py-1.5 px-2 text-center">
@@ -330,9 +379,13 @@ export function resetKitchenIssueForm(): void {
   gKitchenSelectedLines.clear();
   gKitchenStockItems.forEach(i => {
     i.issueQty = 0;
+    i.issueBatchHsd = '';
     i.issueNote = '';
     i.selected = false;
   });
+  const purposeSel = document.getElementById('kitchenIssueMealShift') as HTMLSelectElement | null;
+  if (purposeSel) purposeSel.value = 'Ngoài định mức (đã có duyệt)';
+  onKitchenIssuePurposeChange();
   const noteInput = document.getElementById('kitchenIssueNotes') as HTMLInputElement | null;
   if (noteInput) noteInput.value = '';
   renderKitchenStockTable();
@@ -340,13 +393,34 @@ export function resetKitchenIssueForm(): void {
 }
 
 /**
- * Xác nhận và gửi dữ liệu tạo phiếu xuất kho lên backend
+ * Xác nhận và gửi dữ liệu tạo phiếu xuất kho lên backend, đồng thời tự động xuất file Excel theo mẫu
  */
 export async function submitCreateKitchenIssue(): Promise<void> {
   if (!assertPermission('fnb-kitchen-issue', 'create', 'tạo phiếu xuất kho sử dụng')) return;
   const siteCode = getActiveKitchenIssueSite();
+  if (!siteCode || siteCode === 'ALL') {
+    if (typeof showToast === 'function') {
+      showToast('Vui lòng chọn một Điểm bán (Site) cụ thể trước khi tạo phiếu xuất kho!', 'warning');
+    }
+    return;
+  }
   const dateInput = (document.getElementById('kitchenIssueDate') as HTMLInputElement | null)?.value || new Date().toISOString().split('T')[0];
-  const mealShift = (document.getElementById('kitchenIssueMealShift') as HTMLSelectElement | null)?.value || 'Nấu ăn ca trưa';
+  const rawPurpose = (document.getElementById('kitchenIssueMealShift') as HTMLSelectElement | null)?.value || 'Ngoài định mức (đã có duyệt)';
+  const purposeDetail = (document.getElementById('kitchenIssuePurposeDetail') as HTMLInputElement | null)?.value?.trim() || '';
+
+  if ((rawPurpose === 'Điều chuyển sang site khác' || rawPurpose === 'Khác') && !purposeDetail) {
+    if (typeof showToast === 'function') {
+      showToast(
+        rawPurpose === 'Điều chuyển sang site khác'
+          ? 'Vui lòng nhập Site nhận điều chuyển!'
+          : 'Vui lòng nhập chi tiết lý do xuất khác!',
+        'warning'
+      );
+    }
+    return;
+  }
+
+  const mealShift = composeIssuePurpose(rawPurpose, purposeDetail);
   const issuerName = (document.getElementById('kitchenIssueIssuer') as HTMLInputElement | null)?.value?.trim() || 'Bếp trưởng';
   const receiverName = (document.getElementById('kitchenIssueReceiver') as HTMLInputElement | null)?.value?.trim() || 'Ca trưởng bếp';
   const notes = (document.getElementById('kitchenIssueNotes') as HTMLInputElement | null)?.value?.trim() || '';
@@ -358,7 +432,6 @@ export async function submitCreateKitchenIssue(): Promise<void> {
     return;
   }
 
-  // Kiểm tra nếu có dòng vượt quá tồn kho
   for (const line of lines) {
     if (line.qty > line.stock_before) {
       if (typeof showToast === 'function') {
@@ -395,16 +468,12 @@ export async function submitCreateKitchenIssue(): Promise<void> {
       showToast(`Xuất kho thành công! Mã phiếu: ${json.data.issue_code}`, 'success');
     }
 
-    // Tải lại tồn kho mới nhất
     await loadKitchenStockForIssue(siteCode);
-
-    // Tải lại lịch sử phiếu & đồng bộ tồn FEFO
     loadKitchenIssueHistory(siteCode);
     const winSync = typeof window !== 'undefined' ? (window as any) : {};
     if (typeof winSync.loadStockFEFO === 'function') winSync.loadStockFEFO();
     if (typeof winSync.loadWhInventory === 'function') winSync.loadWhInventory();
 
-    // Tạo object phiếu hoàn chỉnh để mở modal xem trước & xuất Excel
     const completedIssue: any = {
       id: json.data.issue_id,
       issue_code: json.data.issue_code,
@@ -420,14 +489,19 @@ export async function submitCreateKitchenIssue(): Promise<void> {
       lines
     };
 
-    // Mở modal phiếu xuất kho vừa tạo
     const w = typeof window !== 'undefined' ? (window as any) : {};
     if (typeof w.openKitchenIssueDetailModal === 'function') {
       w.openKitchenIssueDetailModal(completedIssue);
     }
 
-    // Reset selected
+    // Tự động xuất file Excel theo mẫu ngay khi tạo phiếu
+    await exportKitchenIssueExcel(completedIssue);
+
     gKitchenSelectedLines.clear();
+    const detailInput = document.getElementById('kitchenIssuePurposeDetail') as HTMLInputElement | null;
+    if (detailInput) detailInput.value = '';
+    const noteEl = document.getElementById('kitchenIssueNotes') as HTMLInputElement | null;
+    if (noteEl) noteEl.value = '';
     renderKitchenStockTable();
 
   } catch (err: any) {

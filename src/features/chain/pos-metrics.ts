@@ -10,7 +10,7 @@ declare const lucide: any;
 export async function loadFnbPOS(): Promise<void> {
   try {
     if (typeof showLoading === 'function') showLoading();
-    const site = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value || 'K001';
+    const site = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value || localStorage.getItem('orbit_user_site') || 'ALL';
     const dateInput = document.getElementById('posDatePicker') as HTMLInputElement | null;
     const date = dateInput?.value || '2026-11-19';
 

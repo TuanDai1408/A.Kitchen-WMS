@@ -669,6 +669,9 @@ export function applyUserSessionToUI(): void {
     }
   }
 
+  if (typeof (window as any).syncHrSalarySubTabVisibility === 'function') {
+    (window as any).syncHrSalarySubTabVisibility();
+  }
   if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
 }
 

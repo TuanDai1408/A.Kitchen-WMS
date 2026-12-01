@@ -7,7 +7,6 @@ export function getActiveFnbCountSite(): string {
   const appBranch = (typeof win.App !== 'undefined' && win.App.currentBranch) ? win.App.currentBranch.toUpperCase() : null;
   const sel = (document.getElementById('fnbCountSiteSelect') as HTMLSelectElement | null)?.value;
 
-  let siteCode = localSaved || globalSel || appBranch || sel || 'K001';
-  if (siteCode === 'ALL' || siteCode === 'all') siteCode = 'K001';
-  return siteCode.toUpperCase();
+  const siteCode = (globalSel || localSaved || appBranch || sel || 'ALL').trim().toUpperCase();
+  return siteCode || 'ALL';
 }

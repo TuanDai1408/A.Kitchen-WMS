@@ -203,7 +203,7 @@ export function renderFnbStock(): void {
     if (displayRows.length === 0) {
       mob.innerHTML = `<div class="text-center py-10 text-gray-400 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800">Không tìm thấy mặt hàng nào phù hợp với bộ lọc.</div>`;
     } else {
-      mob.innerHTML = filteredRows.map(r => {
+      mob.innerHTML = displayRows.map(r => {
         const groupLabel = groupMap[r.group] || r.group;
 
         const siteCards = sites.map(s => {

@@ -57,14 +57,15 @@ export function switchFnbReceiptSubView(view: ReceiptSubView): void {
 }
 
 export async function loadFnbReceipts(targetSite?: string): Promise<void> {
-  const siteCode = targetSite || getActiveFnbReceiptSite();
+  const siteCode = (targetSite || getActiveFnbReceiptSite()).toUpperCase();
+  const isAll = siteCode === 'ALL';
   const hiddenSel = document.getElementById('fnbReceiptFilterSite') as HTMLSelectElement | null;
   if (hiddenSel) hiddenSel.value = siteCode;
 
   // Sync site badge
   const sites = (typeof window.getAppSitesList === 'function' ? window.getAppSitesList() : []);
-  const siteObj = sites.find((s: any) => s.code.toUpperCase() === siteCode.toUpperCase());
-  const siteName = siteObj ? (siteObj.ten || siteObj.name) : siteCode;
+  const siteObj = sites.find((s: any) => s.code.toUpperCase() === siteCode);
+  const siteName = isAll ? 'Tất cả điểm bán (Toàn chuỗi)' : (siteObj ? (siteObj.ten || siteObj.name) : siteCode);
   const badgeEl = document.getElementById('fnbReceiptCurrentSiteBadge');
   if (badgeEl) badgeEl.textContent = siteName;
 

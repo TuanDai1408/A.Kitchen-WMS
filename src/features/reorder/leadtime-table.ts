@@ -143,18 +143,23 @@ export function filterLeadTimeSla(slaFilter: SlaFilter | string): void {
 /**
  * Fetch and load PO supplier Lead Time records from /api/leadtime
  */
-export async function loadLeadTime(): Promise<void> {
+export async function loadLeadTime(manualMonthChange: boolean = false): Promise<void> {
   const globalBranch = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value;
   const appBranch = (typeof App !== 'undefined' && App.currentBranch) ? App.currentBranch : '';
-  const globalSite = (appBranch || globalBranch || '').toUpperCase();
-  const monthInput = (document.getElementById('leadTimeMonth') as HTMLInputElement | null)?.value || '';
+  const rawSite = (globalBranch || appBranch || '').trim().toUpperCase();
+  const isAll = !rawSite || rawSite === 'ALL' || rawSite.includes('TẤT CẢ');
+  const monthEl = document.getElementById('leadTimeMonth') as HTMLInputElement | null;
+  const monthInput = monthEl?.value || '';
 
   const params = new URLSearchParams();
-  if (globalSite && globalSite !== 'ALL') {
-    params.set('site', globalSite);
+  if (!isAll) {
+    params.set('site', rawSite);
   }
   if (monthInput) {
     params.set('month', monthInput);
+  }
+  if (!manualMonthChange) {
+    params.set('auto_latest', '1');
   }
 
   const url = params.toString() ? `/api/leadtime?${params.toString()}` : '/api/leadtime';
@@ -162,6 +167,9 @@ export async function loadLeadTime(): Promise<void> {
     const res = await fetch(url);
     const json = await res.json();
     const items: LeadTimeItem[] = (json.success && json.data) ? json.data : [];
+    if (json.success && json.month && monthEl && !manualMonthChange && monthEl.value !== json.month) {
+      monthEl.value = json.month;
+    }
     if (typeof App !== 'undefined') {
       App.leadTimeRawData = items;
     }

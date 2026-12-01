@@ -13,14 +13,21 @@ export async function loadQuota(): Promise<void> {
   const win = window as any;
 
   // 1. Resolve site name dynamically from user's current site
-  const savedCode = localStorage.getItem('orbit_user_site') || (win.gCurrentUser && win.gCurrentUser.assignedSite) || 'K001';
+  const globalVal = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value;
+  const savedCode = (globalVal || localStorage.getItem('orbit_user_site') || (win.gCurrentUser && win.gCurrentUser.assignedSite) || 'K001').trim();
+  const isAll = savedCode.toUpperCase() === 'ALL' || savedCode.toLowerCase().includes('tất cả');
   const sites = (typeof getAppSitesList === 'function' ? getAppSitesList() : []) || (win.App && win.App.siteObjs) || [];
-  const found = sites.find((s: any) => (s.code || '').toLowerCase() === savedCode.toLowerCase());
-  const site = found ? (found.ten || found.name) : ((document.getElementById('orderSite') as HTMLSelectElement)?.value || savedCode);
+  const found = isAll ? null : sites.find((s: any) => (s.code || '').toLowerCase() === savedCode.toLowerCase());
+  const site = isAll ? 'ALL' : (found ? (found.ten || found.name) : ((document.getElementById('orderSite') as HTMLSelectElement)?.value || savedCode));
   const sel = document.getElementById('orderSite') as HTMLSelectElement | null;
   if (sel) {
-    sel.innerHTML = `<option value="${site}">${site}</option>`;
-    sel.value = site;
+    if (isAll) {
+      sel.innerHTML = '<option value="ALL">Tất cả điểm bán (Toàn chuỗi)</option>';
+      sel.value = 'ALL';
+    } else {
+      sel.innerHTML = `<option value="${site}">${site}</option>`;
+      sel.value = site;
+    }
   }
   if (!site) return;
 
@@ -103,6 +110,10 @@ export function reviewOrder(): void {
   }
 
   const site = (document.getElementById('orderSite') as HTMLSelectElement)?.value || '';
+  if (!site || site.toUpperCase() === 'ALL' || site.toLowerCase().includes('tất cả')) {
+    if (typeof showToast === 'function') showToast('Vui lòng chọn một Điểm bán (Site) cụ thể trước khi đặt hàng!');
+    return;
+  }
   const thang = (document.getElementById('orderMonth') as HTMLInputElement)?.value || '';
   const totalAmount = orderItems.reduce((s, it) => s + ((it.soLuongDat || 0) * (it.donGia || 0)), 0);
 
@@ -157,6 +168,10 @@ export async function submitOrder(): Promise<void> {
   const items = getAppItems();
   const orderItems = items.filter(i => (i.soLuongDat || 0) > 0);
   const site = (document.getElementById('orderSite') as HTMLSelectElement)?.value || '';
+  if (!site || site.toUpperCase() === 'ALL' || site.toLowerCase().includes('tất cả')) {
+    if (typeof showToast === 'function') showToast('Vui lòng chọn một Điểm bán (Site) cụ thể trước khi gửi đơn đặt hàng!');
+    return;
+  }
   const thang = (document.getElementById('orderMonth') as HTMLInputElement)?.value || '';
   const orderNoteEl = document.getElementById('orderNote') as HTMLTextAreaElement | null;
   const ghiChu = orderNoteEl ? orderNoteEl.value : '';

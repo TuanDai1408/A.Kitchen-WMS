@@ -228,9 +228,8 @@ export async function loadWhReceivedOrders(): Promise<void> {
   const globalSaved = localStorage.getItem('orbit_user_site');
   const globalSel = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value;
   const appBranch = (typeof App !== 'undefined' && App.currentBranch) ? App.currentBranch.toUpperCase() : null;
-  let activeSite = globalSaved || globalSel || appBranch || (siteSelect ? siteSelect.value : null) || 'K001';
-  if (activeSite === 'ALL' || activeSite === 'all') activeSite = 'K001';
-  activeSite = activeSite.toUpperCase();
+  let activeSite = (globalSel || globalSaved || appBranch || (siteSelect ? siteSelect.value : null) || 'ALL').trim().toUpperCase();
+  if (!activeSite) activeSite = 'ALL';
 
   if (siteSelect) {
     siteSelect.value = activeSite;

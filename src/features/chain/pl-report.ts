@@ -25,7 +25,7 @@ export async function loadFnbPL(): Promise<void> {
   try {
     if (typeof showLoading === 'function') showLoading();
     const globalSel = document.getElementById('globalBranchSelect') as HTMLSelectElement | null;
-    const site = globalSel?.value || localStorage.getItem('orbit_user_site') || 'K001';
+    const site = globalSel?.value || localStorage.getItem('orbit_user_site') || 'ALL';
     const monthInput = document.getElementById('globalMonthPicker') as HTMLInputElement | null;
     const month = monthInput?.value || '2026-11';
 
@@ -38,7 +38,12 @@ export async function loadFnbPL(): Promise<void> {
       }
       const plSel = document.getElementById('plSiteSelector') as HTMLSelectElement | null;
       if (plSel && res.data.siteCode) {
-        plSel.value = res.data.siteCode;
+        const code = String(res.data.siteCode);
+        if (!Array.from(plSel.options).some(o => o.value.toUpperCase() === code.toUpperCase())) {
+          const opt = new Option(code.toUpperCase() === 'ALL' ? 'Tất cả điểm bán (Toàn chuỗi)' : code, code);
+          plSel.add(opt, code.toUpperCase() === 'ALL' ? 0 : undefined);
+        }
+        plSel.value = code;
       }
       renderFnbPL(res.data);
       const focusVal = (document.getElementById('plFocusFilter') as HTMLSelectElement | null)?.value || 'ALL';

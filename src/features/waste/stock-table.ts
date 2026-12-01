@@ -418,6 +418,12 @@ export async function submitDirectWaste(): Promise<void> {
   }
 
   const siteCode = getActiveFnbWasteSite();
+  if (!siteCode || siteCode === 'ALL') {
+    if (typeof window.showToast === 'function') {
+      window.showToast('Vui lòng chọn một Điểm bán (Site) cụ thể trước khi tạo biên bản hủy hàng!', 'warning');
+    }
+    return;
+  }
   const today = new Date().toISOString().slice(0, 10);
   const createdBy = (window.gCurrentUser && window.gCurrentUser.name) || 'Bếp Trưởng / Quản Lý';
 

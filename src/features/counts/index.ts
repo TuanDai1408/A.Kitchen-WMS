@@ -39,15 +39,19 @@ declare const window: any;
 
 export async function loadFnbCounts(): Promise<void> {
   const siteCode = getActiveFnbCountSite();
+  const isAll = siteCode === 'ALL';
   const siteSel = document.getElementById('fnbCountSiteSelect') as HTMLSelectElement | null;
-  if (siteSel && siteSel.value !== siteCode) {
+  if (siteSel) {
+    if (!Array.from(siteSel.options).some(o => o.value.toUpperCase() === siteCode)) {
+      siteSel.add(new Option(isAll ? 'Tất cả điểm bán (Toàn chuỗi)' : siteCode, siteCode), isAll ? 0 : undefined);
+    }
     siteSel.value = siteCode;
   }
 
   // Sync site badge in UI
   const sites = (typeof window.getAppSitesList === 'function' ? window.getAppSitesList() : []);
   const siteObj = sites.find((s: any) => s.code.toUpperCase() === siteCode.toUpperCase());
-  const siteName = siteObj ? (siteObj.ten || siteObj.name) : siteCode;
+  const siteName = isAll ? 'Tất cả điểm bán (Toàn chuỗi)' : (siteObj ? (siteObj.ten || siteObj.name) : siteCode);
   const badgeEl = document.getElementById('fnbCountCurrentSiteBadge');
   if (badgeEl) badgeEl.textContent = siteName;
 

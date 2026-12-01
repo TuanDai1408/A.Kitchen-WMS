@@ -180,6 +180,7 @@ export function switchTab(tabId: string, btn?: HTMLElement, forceReload: boolean
         if (tabId === 'portal-order' && typeof w.loadQuota === 'function') w.loadQuota();
         if (tabId === 'portal-search' && typeof w.searchVouchers === 'function') w.searchVouchers();
         if (tabId === 'portal-history' && typeof w.loadHistory === 'function') w.loadHistory();
+        if (tabId === 'portal-baocao' && typeof w.loadBcStaffList === 'function') w.loadBcStaffList(true);
         if (tabId === 'portal-kiemke' && typeof w.loadAudit === 'function') w.loadAudit();
       }, 0);
     });
@@ -223,7 +224,7 @@ export function getGlobalDateRange(): { startDate: string; endDate: string; mont
 }
 
 export function installGlobalDateRangeFetchInterceptor(): void {
-  if (typeof window === 'undefined' || gDateFetchInterceptorInstalled) return;
+  if (typeof window === 'undefined' || gDateFetchInterceptorInstalled || typeof window.fetch !== 'function') return;
   gDateFetchInterceptorInstalled = true;
   const origFetch = window.fetch.bind(window);
   const TARGET_PATHS = [
@@ -239,7 +240,7 @@ export function installGlobalDateRangeFetchInterceptor(): void {
     '/api/system/deleted-records'
   ];
 
-  window.fetch = function (input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const wrappedFetch = function (input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     try {
       const method = (init?.method || (typeof input !== 'string' && !(input instanceof URL) ? input.method : 'GET') || 'GET').toUpperCase();
       if (method === 'GET' && typeof input === 'string' && input.startsWith('/api/')) {
@@ -255,6 +256,22 @@ export function installGlobalDateRangeFetchInterceptor(): void {
     } catch (_) {}
     return origFetch(input, init);
   };
+
+  try {
+    const desc = Object.getOwnPropertyDescriptor(window, 'fetch');
+    if (!desc || desc.configurable) {
+      Object.defineProperty(window, 'fetch', {
+        value: wrappedFetch,
+        writable: true,
+        enumerable: desc ? desc.enumerable : true,
+        configurable: true
+      });
+    } else if (desc.writable) {
+      window.fetch = wrappedFetch;
+    }
+  } catch (e) {
+    console.warn('[WMS] Could not install date range fetch interceptor:', e);
+  }
 }
 installGlobalDateRangeFetchInterceptor();
 
@@ -407,10 +424,19 @@ export function onGlobalBranchChange(code?: string): void {
 
   // Kiểm tra quyền hạn chuyển đổi cơ sở
   const canSwitch = typeof w.canUserSwitchSite === 'function' ? w.canUserSwitchSite(curUser) : (curUser?.role === 'ADMIN');
-  const targetCode = (!canSwitch || !code) ? userAssignedSite : code;
+  let targetCode = (!canSwitch || !code) ? userAssignedSite : code;
+  targetCode = String(targetCode || 'K001').trim();
+  if (!canSwitch && targetCode.toUpperCase() === 'ALL') {
+    targetCode = (userAssignedSite && String(userAssignedSite).toUpperCase() !== 'ALL') ? userAssignedSite : 'K001';
+  }
+  if (targetCode.toUpperCase() === 'ALL') {
+    targetCode = 'ALL';
+  }
 
-  // Luôn lưu bền vững site vào localStorage
-  if (targetCode && targetCode !== 'ALL') {
+  const isAll = targetCode.toUpperCase() === 'ALL';
+
+  // Luôn lưu bền vững site (bao gồm cả ALL cho Admin) vào localStorage
+  if (targetCode) {
     try {
       localStorage.setItem('orbit_user_site', targetCode);
       if (curUser) curUser.assignedSite = targetCode;
@@ -422,8 +448,8 @@ export function onGlobalBranchChange(code?: string): void {
 
   const sites = typeof w.getAppSitesList === 'function' ? w.getAppSitesList() : gFnbSitesList;
   const siteObj = sites.find((s: any) => s.code.toLowerCase() === targetCode.toLowerCase());
-  const region = siteObj ? siteObj.region : (targetCode === 'ALL' ? 'Toàn Quốc' : 'Miền Nam');
-  const siteName = siteObj ? siteObj.name : (targetCode === 'ALL' ? 'Tất Cả Điểm Bán (Chuỗi)' : targetCode);
+  const region = isAll ? 'Toàn Quốc' : (siteObj ? siteObj.region : 'Miền Nam');
+  const siteName = isAll ? 'Tất Cả Điểm Bán (Toàn Chuỗi)' : (siteObj ? (siteObj.ten || siteObj.name) : targetCode);
 
   // 1. Update Taskbar Interactive Display Pill
   const taskbarRegion = document.getElementById('taskbarRegionBadge');
@@ -458,14 +484,13 @@ export function onGlobalBranchChange(code?: string): void {
   }
 
   // 2b. Sync Site Selectors across Stock, Counts, Receipts, Waste, Wh-Inventory, Wh-ReceivedOrders, Kitchen-Issue, etc.
-  const targetSite = (targetCode && targetCode !== 'ALL') ? targetCode : userAssignedSite;
-  const allSiteSelectIds = [
-    'fnbStockFilterSite', 'fnbCountSiteSelect', 'fnbReceiptFilterSite', 
-    'fnbWasteFilterSite', 'receiptModalSite', 'wasteModalSite',
-    'whInvSiteSelect', 'whReceivedOrdersSiteFilter',
-    'kitchenIssueSiteSelect', 'ctSite', 'scSite', 'orderSite', 'hsSite', 'bcSite', 'kkSite'
+  const targetSite = isAll ? 'ALL' : targetCode;
+  const filterSiteSelectIds = [
+    'fnbStockFilterSite', 'fnbCountSiteSelect', 'fnbReceiptFilterSite',
+    'fnbWasteFilterSite', 'whInvSiteSelect', 'whReceivedOrdersSiteFilter',
+    'kitchenIssueSiteSelect', 'plSiteSelector', 'hrCostSiteFilter'
   ];
-  allSiteSelectIds.forEach(id => {
+  filterSiteSelectIds.forEach(id => {
     const el = document.getElementById(id) as HTMLSelectElement | null;
     if (el) {
       if (el.options && el.options.length > 0) {
@@ -479,13 +504,36 @@ export function onGlobalBranchChange(code?: string): void {
           }
         }
         if (!matched && targetSite) {
-          const opt = new Option(targetSite, targetSite);
-          el.add(opt);
+          const label = isAll ? 'Tất cả điểm bán (Toàn chuỗi)' : targetSite;
+          const opt = new Option(label, targetSite);
+          el.add(opt, isAll ? 0 : undefined);
           el.value = targetSite;
         }
       } else {
-        el.innerHTML = `<option value="${targetSite}" selected>${targetSite}</option>`;
+        const label = isAll ? 'Tất cả điểm bán (Toàn chuỗi)' : targetSite;
+        el.innerHTML = `<option value="${targetSite}" selected>${label}</option>`;
         el.value = targetSite;
+      }
+    }
+  });
+
+  // Sync HR Salary filter (uses '' for all-sites)
+  const hrSalSel = document.getElementById('hrSalarySiteFilter') as HTMLSelectElement | null;
+  if (hrSalSel) {
+    hrSalSel.value = isAll ? '' : targetSite.toUpperCase();
+  }
+
+  // Modal site selects only accept specific physical sites
+  const fallbackSpecificSite = isAll ? 'K001' : targetSite;
+  ['receiptModalSite', 'wasteModalSite'].forEach(id => {
+    const el = document.getElementById(id) as HTMLSelectElement | null;
+    if (el) {
+      if (el.options && el.options.length > 0) {
+        const hasMatch = Array.from(el.options).some(o => o.value.toUpperCase() === fallbackSpecificSite.toUpperCase());
+        if (hasMatch) el.value = fallbackSpecificSite.toUpperCase();
+      } else {
+        el.innerHTML = `<option value="${fallbackSpecificSite}" selected>${fallbackSpecificSite}</option>`;
+        el.value = fallbackSpecificSite;
       }
     }
   });
@@ -493,22 +541,24 @@ export function onGlobalBranchChange(code?: string): void {
   if (w.gFnbStockFilter) w.gFnbStockFilter.site = targetSite.toUpperCase();
 
   // Sync site badges in page headers
+  const badgeLabel = isAll ? 'Tất cả điểm bán (Toàn chuỗi)' : (siteObj ? (siteObj.ten || siteObj.name) : targetSite);
   const fnbBadge = document.getElementById('fnbCountCurrentSiteBadge');
-  if (fnbBadge) fnbBadge.textContent = siteObj ? (siteObj.ten || siteObj.name) : targetSite;
+  if (fnbBadge) fnbBadge.textContent = badgeLabel;
   const whBadge = document.getElementById('whInvCurrentSiteBadge');
-  if (whBadge) whBadge.textContent = siteObj ? (siteObj.ten || siteObj.name) : targetSite;
+  if (whBadge) whBadge.textContent = badgeLabel;
   const ropBadge = document.getElementById('whRopCurrentSiteBadge');
-  if (ropBadge) ropBadge.textContent = siteObj ? (siteObj.ten || siteObj.name) : targetSite;
+  if (ropBadge) ropBadge.textContent = badgeLabel;
   const hsBadge = document.getElementById('hsCurrentSiteBadge');
-  if (hsBadge) hsBadge.textContent = siteObj ? (siteObj.ten || siteObj.name) : (code === 'ALL' ? 'Tất cả điểm bán' : targetSite);
+  if (hsBadge) hsBadge.textContent = badgeLabel;
   const hrBadge = document.getElementById('hrCurrentSiteBadge');
-  if (hrBadge) hrBadge.textContent = siteObj ? (siteObj.ten || siteObj.name) : (code === 'ALL' ? 'Tất cả điểm bán' : targetSite);
+  if (hrBadge) hrBadge.textContent = badgeLabel;
 
   // Sync tab Xuất kho sử dụng badge
   const kitchenBadge = document.getElementById('kitchenIssueCurrentSiteBadge');
   if (kitchenBadge) {
-    const label = siteObj ? (siteObj.ten || siteObj.name) : targetSite;
-    kitchenBadge.textContent = label.startsWith(targetSite) ? label : `${targetSite} - ${label}`;
+    kitchenBadge.textContent = isAll
+      ? 'Tất cả điểm bán (Toàn chuỗi)'
+      : (badgeLabel.startsWith(targetSite) ? badgeLabel : `${targetSite} - ${badgeLabel}`);
   }
 
   // 3. Update all tab badges
@@ -525,13 +575,18 @@ export function onGlobalBranchChange(code?: string): void {
   });
 
   // 4. Update hidden selects for data fetching in all tabs
-  const fullTen = siteObj ? (siteObj.ten || siteObj.name) : (code !== 'ALL' ? code : '');
+  const fullTen = isAll ? '' : (siteObj ? (siteObj.ten || siteObj.name) : targetSite);
   ['order', 'ct', 'bc', 'sc', 'hs', 'kk'].forEach(prefix => {
     const sel = document.getElementById(prefix + 'Site') as HTMLSelectElement | null;
     if (sel) {
-      if (code === 'ALL' && ['sc', 'hs', 'kk'].includes(prefix)) {
-        sel.innerHTML = '<option value="">-- Tất cả Site --</option>';
-        sel.value = '';
+      if (isAll) {
+        if (['sc', 'hs', 'kk'].includes(prefix)) {
+          sel.innerHTML = '<option value="">-- Tất cả Site --</option>';
+          sel.value = '';
+        } else {
+          sel.innerHTML = '<option value="ALL">Tất cả điểm bán (Toàn chuỗi)</option>';
+          sel.value = 'ALL';
+        }
       } else if (fullTen) {
         sel.innerHTML = `<option value="${fullTen}">${fullTen}</option>`;
         sel.value = fullTen;
@@ -539,22 +594,36 @@ export function onGlobalBranchChange(code?: string): void {
     }
   });
 
-  // 5. Trigger data reload for active views
+  // 5. Trigger data reload for active tab & header summary
   try {
-    if (typeof w.loadQuota === 'function') w.loadQuota();
+    const activeTab = document.querySelector('.tab-panel.active')?.id || localStorage.getItem('orbit_active_tab') || 'wh-dashboard';
     if (typeof w.loadDashboardSummary === 'function') w.loadDashboardSummary();
-    if (typeof w.loadStockFEFO === 'function') w.loadStockFEFO();
-    if (typeof w.loadReorderROP === 'function') w.loadReorderROP();
-    if (typeof w.loadFnbCounts === 'function') w.loadFnbCounts();
-    if (typeof w.loadFnbReceipts === 'function') w.loadFnbReceipts();
-    if (typeof w.loadAudit === 'function') w.loadAudit();
-    if (typeof w.loadLeadTime === 'function') w.loadLeadTime();
-    if (typeof w.loadWhInventory === 'function') w.loadWhInventory();
-    if (typeof w.loadWhReceivedOrders === 'function') w.loadWhReceivedOrders();
-    if (typeof w.loadHistory === 'function') w.loadHistory();
-    if (typeof w.filterHrEmployees === 'function') w.filterHrEmployees();
-    if (typeof w.searchVouchers === 'function') w.searchVouchers();
-    else if (typeof w.loadPoSap === 'function') w.loadPoSap();
+
+    if (activeTab === 'fnb-chain' && typeof w.loadFnbChain === 'function') w.loadFnbChain();
+    if (activeTab === 'fnb-pl' && typeof w.loadFnbPL === 'function') w.loadFnbPL();
+    if (activeTab === 'fnb-pos' && typeof w.loadFnbPOS === 'function') w.loadFnbPOS();
+    if (activeTab === 'fnb-stock' && typeof w.loadFnbStock === 'function') w.loadFnbStock();
+    if (activeTab === 'fnb-counts' && typeof w.loadFnbCounts === 'function') w.loadFnbCounts();
+    if (activeTab === 'fnb-receipts' && typeof w.loadFnbReceipts === 'function') w.loadFnbReceipts();
+    if (activeTab === 'fnb-kitchen-issue' && typeof w.loadFnbKitchenIssue === 'function') w.loadFnbKitchenIssue();
+    if (activeTab === 'fnb-waste' && typeof w.loadFnbWaste === 'function') w.loadFnbWaste();
+    if (activeTab === 'wh-stock' && typeof w.loadStockFEFO === 'function') w.loadStockFEFO();
+    if (activeTab === 'wh-reorder' && typeof w.loadReorderROP === 'function') w.loadReorderROP();
+    if (activeTab === 'wh-leadtime' && typeof w.loadLeadTime === 'function') w.loadLeadTime();
+    if (activeTab === 'wh-posap') {
+      if (typeof w.loadWhInventory === 'function') w.loadWhInventory();
+      if (typeof w.loadWhReceivedOrders === 'function') w.loadWhReceivedOrders();
+    }
+    if (activeTab === 'portal-order' && typeof w.loadQuota === 'function') w.loadQuota();
+    if (activeTab === 'portal-search' && typeof w.searchVouchers === 'function') w.searchVouchers();
+    if (activeTab === 'portal-history' && typeof w.loadHistory === 'function') w.loadHistory();
+    if (activeTab === 'portal-baocao' && typeof w.loadBcStaffList === 'function') w.loadBcStaffList(true);
+    if (activeTab === 'portal-kiemke' && typeof w.loadAudit === 'function') w.loadAudit();
+    if (activeTab === 'hr-employees') {
+      if (typeof w.filterHrEmployees === 'function') w.filterHrEmployees();
+      if (typeof w.loadHrSalaries === 'function') w.loadHrSalaries();
+      if (typeof w.loadHrDailyLaborCost === 'function') w.loadHrDailyLaborCost();
+    }
   } catch (e) {
     console.warn('Reload notice:', e);
   }
@@ -593,10 +662,11 @@ export function initFnbSiteSelectors(): void {
   selectors.forEach(sid => {
     const el = document.getElementById(sid) as HTMLSelectElement | null;
     if (!el || !el.options || el.options.length > 2) return;
-    const isFilter = sid.includes('Filter');
-    let opts = isFilter ? '<option value="all">Tất cả 14 điểm</option>' : '';
+    const isFilter = sid.includes('Filter') || sid === 'fnbCountSiteSelect';
+    let opts = isFilter ? '<option value="ALL">Tất cả điểm bán (Toàn chuỗi)</option>' : '';
     const sites = (typeof w.getAppSitesList === 'function' ? w.getAppSitesList() : gFnbSitesList);
     sites.forEach((s: any) => {
+      if (!s.code || s.code.toUpperCase() === 'ALL') return;
       opts += `<option value="${s.code}">${s.ten || s.name} (${s.region === 'Miền Nam' ? 'MN' : 'MB'})</option>`;
     });
     el.innerHTML = opts;

@@ -5,6 +5,9 @@ import {
   populateKitchenGroupFilter,
   toggleKitchenItemSelection,
   onKitchenLineQtyInput,
+  onKitchenLineBatchInput,
+  onKitchenLineNoteInput,
+  onKitchenIssuePurposeChange,
   updateKitchenIssueKPIs,
   removeKitchenSelectedLine,
   resetKitchenIssueForm,
@@ -15,7 +18,9 @@ import {
   renderKitchenIssueHistoryTable,
   exportKitchenIssueById,
   openEditKitchenIssueModal,
+  onEditKitchenIssueShiftChange,
   onEditKitchenIssueQtyChange,
+  onEditKitchenIssueBatchChange,
   onEditKitchenIssueNoteChange,
   removeEditKitchenIssueLine,
   closeEditKitchenIssueModal,
@@ -46,12 +51,6 @@ declare const window: any;
 export async function loadFnbKitchenIssue(): Promise<void> {
   const siteCode = getActiveKitchenIssueSite();
   updateKitchenIssueSiteDisplay(siteCode);
-
-  const siteSel = document.getElementById('kitchenIssueSiteSelect') as HTMLSelectElement | null;
-  if (siteSel) {
-    siteSel.innerHTML = `<option value="${siteCode}" selected>${siteCode}</option>`;
-    siteSel.value = siteCode;
-  }
 
   // Set default date to today
   const dateInput = document.getElementById('kitchenIssueDate') as HTMLInputElement | null;
@@ -162,6 +161,9 @@ win.renderKitchenStockTable = renderKitchenStockTable;
 win.populateKitchenGroupFilter = populateKitchenGroupFilter;
 win.toggleKitchenItemSelection = toggleKitchenItemSelection;
 win.onKitchenLineQtyInput = onKitchenLineQtyInput;
+win.onKitchenLineBatchInput = onKitchenLineBatchInput;
+win.onKitchenLineNoteInput = onKitchenLineNoteInput;
+win.onKitchenIssuePurposeChange = onKitchenIssuePurposeChange;
 win.updateKitchenIssueKPIs = updateKitchenIssueKPIs;
 win.removeKitchenSelectedLine = removeKitchenSelectedLine;
 win.resetKitchenIssueForm = resetKitchenIssueForm;
@@ -173,7 +175,9 @@ win.renderKitchenIssueHistoryTable = renderKitchenIssueHistoryTable;
 win.exportKitchenIssueById = exportKitchenIssueById;
 win.exportKitchenIssueExcel = exportKitchenIssueExcel;
 win.openEditKitchenIssueModal = openEditKitchenIssueModal;
+win.onEditKitchenIssueShiftChange = onEditKitchenIssueShiftChange;
 win.onEditKitchenIssueQtyChange = onEditKitchenIssueQtyChange;
+win.onEditKitchenIssueBatchChange = onEditKitchenIssueBatchChange;
 win.onEditKitchenIssueNoteChange = onEditKitchenIssueNoteChange;
 win.removeEditKitchenIssueLine = removeEditKitchenIssueLine;
 win.closeEditKitchenIssueModal = closeEditKitchenIssueModal;

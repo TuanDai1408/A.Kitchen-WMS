@@ -1,5 +1,5 @@
 import { KitchenIssueSlip, KitchenIssueLine } from './types';
-import { formatVND, formatNumber, getActiveKitchenIssueSite } from './helpers';
+import { formatVND, formatNumber, getActiveKitchenIssueSite, parseIssuePurpose, composeIssuePurpose } from './helpers';
 import { exportKitchenIssueExcel } from './export-excel';
 import { loadKitchenStockForIssue } from './stock-table';
 import { canUserEdit, canUserDelete, assertPermission } from '@/features/auth';
@@ -101,7 +101,7 @@ export function renderKitchenIssueHistoryTable(): void {
                 <button onclick="viewKitchenIssueDetail('${slip.id}')" class="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 transition-colors" title="Xem chi tiết phiếu">
                   <i data-lucide="eye" class="w-4 h-4 text-brand-600"></i>
                 </button>
-                <button onclick="exportKitchenIssueById('${slip.id}')" class="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 transition-colors" title="Xuất file Excel (Aptos)">
+                <button onclick="exportKitchenIssueById('${slip.id}')" class="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 transition-colors" title="Xuất File Excel (Mẫu Phiếu Xuất)">
                   <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
                 </button>
                 ${canEdit ? `
@@ -175,7 +175,7 @@ export async function exportKitchenIssueById(issueId: string): Promise<void> {
       ...json.data.issue,
       lines: json.data.lines || []
     };
-    exportKitchenIssueExcel(fullIssue);
+    await exportKitchenIssueExcel(fullIssue);
   } catch (err: any) {
     console.error('exportKitchenIssueById error:', err);
     if (typeof showToast === 'function') showToast('Lỗi xuất Excel: ' + err.message, 'error');
@@ -213,6 +213,7 @@ export async function openEditKitchenIssueModal(issueId: string | number): Promi
         qty: Number(l.qty) || 0,
         unit_price: Number(l.unit_price) || 0,
         amount: Number(l.amount) || (Number(l.qty) || 0) * (Number(l.unit_price) || 0),
+        batch_hsd: l.batch_hsd || '',
         notes: l.notes || ''
       }))
     };
@@ -220,22 +221,20 @@ export async function openEditKitchenIssueModal(issueId: string | number): Promi
     const subEl = document.getElementById('editKitchenIssueSubtitle');
     const dateEl = document.getElementById('editKitchenIssueDate') as HTMLInputElement | null;
     const shiftEl = document.getElementById('editKitchenIssueShift') as HTMLSelectElement | null;
+    const detailEl = document.getElementById('editKitchenIssuePurposeDetail') as HTMLInputElement | null;
     const issuerEl = document.getElementById('editKitchenIssueIssuer') as HTMLInputElement | null;
     const receiverEl = document.getElementById('editKitchenIssueReceiver') as HTMLInputElement | null;
     const notesEl = document.getElementById('editKitchenIssueNotes') as HTMLInputElement | null;
 
     if (subEl) subEl.textContent = `${_editKitchenIssueData.issue_code} • ${_editKitchenIssueData.site_code}`;
     if (dateEl) dateEl.value = issue.issue_date ? String(issue.issue_date).slice(0, 10) : new Date().toISOString().slice(0, 10);
+    const parsedPurpose = parseIssuePurpose(issue.meal_shift);
     if (shiftEl) {
-      const shiftVal = issue.meal_shift || 'Nấu ăn ca trưa';
-      const hasOption = Array.from(shiftEl.options).some(o => o.value === shiftVal);
-      if (!hasOption) {
-        const opt = document.createElement('option');
-        opt.value = shiftVal;
-        opt.textContent = shiftVal;
-        shiftEl.appendChild(opt);
-      }
-      shiftEl.value = shiftVal;
+      shiftEl.value = parsedPurpose.purpose;
+    }
+    onEditKitchenIssueShiftChange();
+    if (detailEl) {
+      detailEl.value = parsedPurpose.detail;
     }
     if (issuerEl) issuerEl.value = issue.issuer_name || '';
     if (receiverEl) receiverEl.value = issue.receiver_name || '';
@@ -249,6 +248,28 @@ export async function openEditKitchenIssueModal(issueId: string | number): Promi
     if (typeof showToast === 'function') showToast('Lỗi tải phiếu xuất: ' + err.message, 'error');
   } finally {
     if (typeof hideLoading === 'function') hideLoading();
+  }
+}
+
+export function onEditKitchenIssueShiftChange(): void {
+  const shiftEl = document.getElementById('editKitchenIssueShift') as HTMLSelectElement | null;
+  const wrap = document.getElementById('editKitchenIssuePurposeDetailWrap');
+  const label = document.getElementById('editKitchenIssuePurposeDetailLabel');
+  const detailEl = document.getElementById('editKitchenIssuePurposeDetail') as HTMLInputElement | null;
+  if (!shiftEl || !wrap) return;
+
+  const val = shiftEl.value;
+  if (val === 'Điều chuyển sang site khác') {
+    wrap.classList.remove('hidden');
+    if (label) label.textContent = 'Site nhận điều chuyển';
+    if (detailEl) detailEl.placeholder = 'Nhập mã hoặc tên site nhận...';
+  } else if (val === 'Khác') {
+    wrap.classList.remove('hidden');
+    if (label) label.textContent = 'Lý do xuất khác';
+    if (detailEl) detailEl.placeholder = 'Nhập chi tiết lý do xuất kho...';
+  } else {
+    wrap.classList.add('hidden');
+    if (detailEl) detailEl.value = '';
   }
 }
 
@@ -273,7 +294,7 @@ function renderEditKitchenIssueLines(): void {
 
   if (!tbody) return;
   if (_editKitchenIssueData.lines.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-gray-400 text-xs">Không có mặt hàng nào</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-gray-400 text-xs">Không có mặt hàng nào</td></tr>`;
     return;
   }
 
@@ -285,6 +306,9 @@ function renderEditKitchenIssueLines(): void {
       </td>
       <td class="p-2.5 text-center">
         <input type="number" step="0.01" min="0" value="${l.qty}" onchange="onEditKitchenIssueQtyChange(${idx}, this.value)" class="w-24 px-2 py-1 text-center font-mono font-bold rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800">
+      </td>
+      <td class="p-2.5">
+        <input type="text" value="${escapeHtml(l.batch_hsd || '')}" onchange="onEditKitchenIssueBatchChange(${idx}, this.value)" placeholder="Số lô / HSD" class="w-full px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs">
       </td>
       <td class="p-2.5 text-right font-mono text-gray-500">${formatVND(l.unit_price)}</td>
       <td class="p-2.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">${formatVND(l.amount)}</td>
@@ -306,6 +330,11 @@ export function onEditKitchenIssueQtyChange(idx: number, val: string): void {
   if (!_editKitchenIssueData || !_editKitchenIssueData.lines[idx]) return;
   _editKitchenIssueData.lines[idx].qty = Math.max(0, Number(val) || 0);
   renderEditKitchenIssueLines();
+}
+
+export function onEditKitchenIssueBatchChange(idx: number, val: string): void {
+  if (!_editKitchenIssueData || !_editKitchenIssueData.lines[idx]) return;
+  _editKitchenIssueData.lines[idx].batch_hsd = val;
 }
 
 export function onEditKitchenIssueNoteChange(idx: number, val: string): void {
@@ -339,7 +368,20 @@ export async function saveEditKitchenIssue(): Promise<void> {
   }
 
   const issueDate = (document.getElementById('editKitchenIssueDate') as HTMLInputElement | null)?.value || '';
-  const mealShift = (document.getElementById('editKitchenIssueShift') as HTMLSelectElement | null)?.value || 'Nấu ăn ca trưa';
+  const rawPurpose = (document.getElementById('editKitchenIssueShift') as HTMLSelectElement | null)?.value || 'Ngoài định mức (đã có duyệt)';
+  const purposeDetail = (document.getElementById('editKitchenIssuePurposeDetail') as HTMLInputElement | null)?.value?.trim() || '';
+  if ((rawPurpose === 'Điều chuyển sang site khác' || rawPurpose === 'Khác') && !purposeDetail) {
+    if (typeof showToast === 'function') {
+      showToast(
+        rawPurpose === 'Điều chuyển sang site khác'
+          ? 'Vui lòng nhập Site nhận điều chuyển!'
+          : 'Vui lòng nhập chi tiết lý do xuất khác!',
+        'warning'
+      );
+    }
+    return;
+  }
+  const mealShift = composeIssuePurpose(rawPurpose, purposeDetail);
   const issuerName = (document.getElementById('editKitchenIssueIssuer') as HTMLInputElement | null)?.value?.trim() || 'Bếp trưởng';
   const receiverName = (document.getElementById('editKitchenIssueReceiver') as HTMLInputElement | null)?.value?.trim() || 'Ca trưởng bếp';
   const notes = (document.getElementById('editKitchenIssueNotes') as HTMLInputElement | null)?.value?.trim() || '';

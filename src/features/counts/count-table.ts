@@ -86,10 +86,11 @@ export function onFnbCountSiteChange(): void {
     return;
   }
 
-  if (sel && sel.value && sel.value !== 'all') {
-    try { localStorage.setItem('orbit_user_site', sel.value); } catch {}
+  if (sel && sel.value) {
+    const val = sel.value.toUpperCase() === 'ALL' ? 'ALL' : sel.value;
+    try { localStorage.setItem('orbit_user_site', val); } catch {}
     const gb = document.getElementById('globalBranchSelect') as HTMLSelectElement | null;
-    if (gb) gb.value = sel.value;
+    if (gb) gb.value = val;
   }
   if (typeof window.loadFnbCounts === 'function') {
     window.loadFnbCounts();
@@ -312,6 +313,12 @@ export function renderFnbCountsTable(): void {
 
 export async function saveFnbCountAudit(): Promise<void> {
   const siteCode = getActiveFnbCountSite();
+  if (!siteCode || siteCode === 'ALL') {
+    if (typeof window.showToast === 'function') {
+      window.showToast('Vui lòng chọn một Điểm bán (Site) cụ thể trước khi lưu phiếu kiểm kê!', 'warning');
+    }
+    return;
+  }
   const countDate = (document.getElementById('fnbCountDatePicker') as HTMLInputElement | null)?.value || new Date().toISOString().slice(0, 10);
   const countType = 'DAILY';
 

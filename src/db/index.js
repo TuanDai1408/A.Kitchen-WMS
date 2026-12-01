@@ -8,12 +8,20 @@ import pg from 'pg';
 const { Client } = pg;
 
 export function getBackend(env) {
-  return (env.DB_BACKEND || 'd1').toLowerCase();
+  return (env?.DB_BACKEND || 'd1').toLowerCase();
+}
+
+export function hasPgConfig(env) {
+  return Boolean(
+    env?.HYPERDRIVE?.connectionString ||
+    env?.SUPABASE_DB_URL ||
+    env?.DATABASE_URL
+  );
 }
 
 export function isPg(env) {
   const b = getBackend(env);
-  return b === 'supabase' || b === 'pg';
+  return (b === 'supabase' || b === 'pg') && hasPgConfig(env);
 }
 
 /**
@@ -111,7 +119,10 @@ export async function query(env, sql, params = []) {
       return { rows: res.rows || [] };
     });
   } else {
-    // D1
+    // D1 (or in-memory local D1 mock)
+    if (!env?.DB) {
+      return { rows: [] };
+    }
     const targetSql = resolveSql(sql, false);
     const stmt = env.DB.prepare(targetSql).bind(...params);
     const res = await stmt.all();
@@ -127,7 +138,10 @@ export async function queryOne(env, sql, params = []) {
     const res = await query(env, sql, params);
     return res.rows[0] || null;
   } else {
-    // D1
+    // D1 (or in-memory local D1 mock)
+    if (!env?.DB) {
+      return null;
+    }
     const targetSql = resolveSql(sql, false);
     const stmt = env.DB.prepare(targetSql).bind(...params);
     const res = await stmt.first();
@@ -151,7 +165,10 @@ export async function exec(env, sql, params = []) {
       };
     });
   } else {
-    // D1
+    // D1 (or in-memory local D1 mock)
+    if (!env?.DB) {
+      return { rowCount: 0, rows: [], lastRowId: null };
+    }
     const targetSql = resolveSql(sql, false);
     const stmt = env.DB.prepare(targetSql).bind(...params);
     const res = await stmt.run();
@@ -204,18 +221,21 @@ export async function withTransaction(env, callback) {
       }
     });
   } else {
-    // D1
+    // D1 (or in-memory local D1 mock)
     const tx = {
       query: async (sql, params = []) => {
+        if (!env?.DB) return { rows: [] };
         const targetSql = resolveSql(sql, false);
         const res = await env.DB.prepare(targetSql).bind(...params).all();
         return { rows: res.results || [] };
       },
       queryOne: async (sql, params = []) => {
+        if (!env?.DB) return null;
         const targetSql = resolveSql(sql, false);
         return await env.DB.prepare(targetSql).bind(...params).first();
       },
       exec: async (sql, params = []) => {
+        if (!env?.DB) return { rowCount: 0, rows: [], lastRowId: null };
         const targetSql = resolveSql(sql, false);
         const res = await env.DB.prepare(targetSql).bind(...params).run();
         return {
@@ -225,6 +245,7 @@ export async function withTransaction(env, callback) {
         };
       },
       batch: async (statements) => {
+        if (!env?.DB) return [];
         return await env.DB.batch(statements);
       },
     };

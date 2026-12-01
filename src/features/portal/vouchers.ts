@@ -111,8 +111,8 @@ export async function luuChungTuForm(): Promise<void> {
   const ngayXuat = (document.getElementById('ctNgayXuat') as HTMLInputElement | null)?.value || '';
   const ngayNhan = (document.getElementById('ctNgayNhan') as HTMLInputElement | null)?.value || '';
 
-  if (!site) {
-    if (typeof showToast === 'function') showToast('Vui lòng chọn Site áp dụng!');
+  if (!site || site.toUpperCase() === 'ALL' || site.toLowerCase().includes('tất cả')) {
+    if (typeof showToast === 'function') showToast('Vui lòng chọn một Điểm bán (Site) cụ thể trước khi lưu chứng từ!', 'warning');
     return;
   }
   if (!loai) {

@@ -251,9 +251,8 @@ export async function loadWhInventory(): Promise<void> {
   const globalSaved = localStorage.getItem('orbit_user_site');
   const globalSel = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value;
   const appBranch = (typeof App !== 'undefined' && App.currentBranch) ? App.currentBranch.toUpperCase() : null;
-  let activeSite = globalSaved || globalSel || appBranch || (siteSelect ? siteSelect.value : null) || 'K001';
-  if (activeSite === 'ALL' || activeSite === 'all') activeSite = 'K001';
-  activeSite = activeSite.toUpperCase();
+  let activeSite = (globalSel || globalSaved || appBranch || (siteSelect ? siteSelect.value : null) || 'ALL').trim().toUpperCase();
+  if (!activeSite) activeSite = 'ALL';
 
   if (siteSelect) {
     if (!siteSelect.options || siteSelect.options.length <= 1) {
@@ -266,9 +265,13 @@ export async function loadWhInventory(): Promise<void> {
   // Sync badge
   const curBadge = document.getElementById('whInvCurrentSiteBadge');
   if (curBadge) {
-    const sites = (typeof (window as any).getAppSitesList === 'function') ? (window as any).getAppSitesList() : [];
-    const siteObj = sites.find((s: any) => s.code && s.code.toUpperCase() === activeSite.toUpperCase());
-    curBadge.textContent = siteObj ? (siteObj.ten || siteObj.name) : activeSite;
+    if (activeSite === 'ALL') {
+      curBadge.textContent = 'Tất cả điểm bán (Toàn chuỗi)';
+    } else {
+      const sites = (typeof (window as any).getAppSitesList === 'function') ? (window as any).getAppSitesList() : [];
+      const siteObj = sites.find((s: any) => s.code && s.code.toUpperCase() === activeSite);
+      curBadge.textContent = siteObj ? (siteObj.ten || siteObj.name) : activeSite;
+    }
   }
 
   const site = activeSite;

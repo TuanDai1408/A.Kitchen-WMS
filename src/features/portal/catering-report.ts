@@ -1,7 +1,10 @@
-import { CateringReportImage, CateringReportPayload } from './types';
+import { CateringReportImage, CateringReportPayload, CateringStaffRow } from './types';
 import { escapeHtml } from '@/ts/utils/formatters';
 
 export let bcAnhFiles: CateringReportImage[] = [];
+let bcStaffRows: CateringStaffRow[] = [];
+let bcStaffSearchQuery = '';
+let bcLastLoadedSite = '';
 
 declare const showLoading: (msg?: string) => void;
 declare const hideLoading: () => void;
@@ -9,6 +12,257 @@ declare const showToast: (msg: string, type?: string) => void;
 declare const openGeneralModal: (title: string, bodyHtml: string) => void;
 declare const closeGeneralModal: () => void;
 declare const lucide: any;
+
+function getActiveBcSiteCode(): string {
+  const w = typeof window !== 'undefined' ? (window as any) : {};
+  const globalSel = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value || '';
+  const bcSiteVal = (document.getElementById('bcSite') as HTMLSelectElement | null)?.value || '';
+  const assigned = w.gCurrentUser?.assignedSite || '';
+  const saved = typeof localStorage !== 'undefined' ? (localStorage.getItem('orbit_user_site') || '') : '';
+
+  const pickCode = (raw: string): string => {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    if (s.toUpperCase() === 'ALL' || s.toLowerCase().includes('tất cả')) return 'ALL';
+    const m = s.match(/\b([KD][0-9]{3}|R[0-9]{3})\b/i);
+    if (m) return m[1].toUpperCase();
+    return s.toUpperCase();
+  };
+
+  const canSwitch = typeof w.canUserSwitchSite === 'function' ? w.canUserSwitchSite(w.gCurrentUser) : (w.gCurrentUser?.role === 'ADMIN');
+  if (!canSwitch && assigned && assigned.toUpperCase() !== 'ALL') {
+    return pickCode(assigned);
+  }
+  const fromGlobal = pickCode(globalSel);
+  if (fromGlobal === 'ALL') return 'ALL';
+  if (fromGlobal) return fromGlobal;
+  const fromBc = pickCode(bcSiteVal);
+  if (fromBc) return fromBc;
+  const fromSaved = pickCode(saved);
+  if (fromSaved) return fromSaved;
+  return 'ALL';
+}
+
+export function bcUpdateStaffSummary(): void {
+  const badge = document.getElementById('bcStaffSummaryBadge');
+  if (!badge) return;
+  const total = bcStaffRows.length;
+  const present = bcStaffRows.filter(r => (Number(r.work_days) || 0) > 0).length;
+  const totalDays = bcStaffRows.reduce((s, r) => s + (Number(r.work_days) || 0), 0);
+  const totalOt = bcStaffRows.reduce((s, r) => s + (Number(r.ot_hours) || 0), 0);
+  badge.textContent = `Có mặt: ${present}/${total} NV • Tổng công: ${Math.round(totalDays * 100) / 100} • OT: ${Math.round(totalOt * 100) / 100} giờ`;
+}
+
+export function bcRenderStaffList(): void {
+  const tbody = document.getElementById('bcStaffTableBody');
+  const mob = document.getElementById('bcStaffMobileList');
+  const q = bcStaffSearchQuery.toLowerCase().trim();
+
+  const indexed = bcStaffRows.map((row, idx) => ({ row, idx }));
+  const filtered = q
+    ? indexed.filter(({ row }) =>
+        row.emp_code.toLowerCase().includes(q) ||
+        row.full_name.toLowerCase().includes(q) ||
+        (row.job_title || '').toLowerCase().includes(q)
+      )
+    : indexed;
+
+  bcUpdateStaffSummary();
+
+  const siteCode = getActiveBcSiteCode();
+  if (!bcStaffRows.length) {
+    const emptyMsg = siteCode === 'ALL'
+      ? 'Vui lòng chọn một Điểm bán (Site) cụ thể trên thanh điều hướng phía trên để tải danh sách nhân viên ca bếp.'
+      : `Chưa có nhân viên đang làm việc nào thuộc site ${escapeHtml(siteCode)} trong danh mục Quản lý nhân sự.`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-xs text-gray-500 dark:text-gray-400">${emptyMsg}</td></tr>`;
+    if (mob) mob.innerHTML = `<div class="p-4 text-center text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-900/40 rounded-xl border border-gray-200 dark:border-gray-800">${emptyMsg}</div>`;
+    return;
+  }
+
+  if (!filtered.length) {
+    const noMatch = 'Không tìm thấy nhân viên nào khớp từ khóa lọc.';
+    if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-xs text-gray-400">${noMatch}</td></tr>`;
+    if (mob) mob.innerHTML = `<div class="p-4 text-center text-xs text-gray-400 bg-gray-50 dark:bg-gray-900/40 rounded-xl border border-gray-200 dark:border-gray-800">${noMatch}</div>`;
+    return;
+  }
+
+  if (tbody) {
+    tbody.innerHTML = filtered.map(({ row, idx }, displayIdx) => `
+      <tr class="hover:bg-gray-50/70 dark:hover:bg-gray-800/40 transition-colors">
+        <td class="p-2.5 text-center font-mono text-xs text-gray-500">${displayIdx + 1}</td>
+        <td class="p-2.5 font-mono font-bold text-xs text-brand-600 dark:text-brand-400 whitespace-nowrap">${escapeHtml(row.emp_code)}</td>
+        <td class="p-2.5 text-xs font-semibold text-gray-900 dark:text-white">${escapeHtml(row.full_name)}</td>
+        <td class="p-2.5 text-xs text-gray-600 dark:text-gray-300">${escapeHtml(row.job_title || '—')}</td>
+        <td class="p-2.5 text-center">
+          <input
+            type="number"
+            min="0"
+            max="2"
+            step="0.5"
+            value="${row.work_days}"
+            data-staff-idx="${idx}"
+            data-staff-field="work_days"
+            oninput="bcUpdateStaffField(${idx}, 'work_days', this.value)"
+            class="input num text-center font-semibold w-24 mx-auto py-1 text-xs"
+            title="Nếu đi làm thì để số 1, nghỉ để 0"
+          >
+        </td>
+        <td class="p-2.5 text-center">
+          <input
+            type="number"
+            min="0"
+            max="24"
+            step="0.5"
+            value="${row.ot_hours}"
+            data-staff-idx="${idx}"
+            data-staff-field="ot_hours"
+            oninput="bcUpdateStaffField(${idx}, 'ot_hours', this.value)"
+            class="input num text-center font-medium w-24 mx-auto py-1 text-xs"
+            title="Số giờ tăng ca (OT)"
+          >
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  if (mob) {
+    mob.innerHTML = filtered.map(({ row, idx }, displayIdx) => `
+      <div class="p-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40 space-y-2.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-mono text-gray-400">#${displayIdx + 1}</span>
+              <span class="font-mono font-bold text-xs text-brand-600 dark:text-brand-400">${escapeHtml(row.emp_code)}</span>
+            </div>
+            <div class="font-semibold text-xs text-gray-900 dark:text-white mt-0.5">${escapeHtml(row.full_name)}</div>
+            <div class="text-[11px] text-gray-500 dark:text-gray-400">${escapeHtml(row.job_title || '—')}</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-1">Ngày công (Đi làm = 1)</label>
+            <input
+              type="number"
+              min="0"
+              max="2"
+              step="0.5"
+              value="${row.work_days}"
+              data-staff-idx="${idx}"
+              data-staff-field="work_days"
+              oninput="bcUpdateStaffField(${idx}, 'work_days', this.value)"
+              class="input num text-center font-semibold w-full py-1.5 text-xs"
+            >
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-1">Số giờ OT</label>
+            <input
+              type="number"
+              min="0"
+              max="24"
+              step="0.5"
+              value="${row.ot_hours}"
+              data-staff-idx="${idx}"
+              data-staff-field="ot_hours"
+              oninput="bcUpdateStaffField(${idx}, 'ot_hours', this.value)"
+              class="input num text-center font-medium w-full py-1.5 text-xs"
+            >
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+}
+
+export function bcUpdateStaffField(idx: number, field: 'work_days' | 'ot_hours', rawValue: string): void {
+  const row = bcStaffRows[idx];
+  if (!row) return;
+  const num = Math.max(0, parseFloat(rawValue) || 0);
+  if (field === 'work_days') {
+    row.work_days = Math.min(2, num);
+  } else {
+    row.ot_hours = Math.min(24, num);
+  }
+  // Sync mirrored desktop/mobile inputs without destroying focus
+  document.querySelectorAll<HTMLInputElement>(`input[data-staff-idx="${idx}"][data-staff-field="${field}"]`).forEach(el => {
+    if (document.activeElement !== el) {
+      el.value = String(row[field]);
+    }
+  });
+  bcUpdateStaffSummary();
+}
+
+export function bcSetAllWorkDays(val: number): void {
+  const cleanVal = Math.max(0, Number(val) || 0);
+  bcStaffRows.forEach(r => {
+    r.work_days = cleanVal;
+  });
+  bcRenderStaffList();
+}
+
+export function bcFilterStaffList(query: string): void {
+  bcStaffSearchQuery = String(query || '');
+  bcRenderStaffList();
+}
+
+export async function loadBcStaffList(forceReload = false): Promise<void> {
+  const siteCode = getActiveBcSiteCode();
+  const siteBadge = document.getElementById('bcStaffSiteBadge');
+  if (siteBadge) {
+    siteBadge.textContent = siteCode === 'ALL' ? 'Chưa chọn Site cụ thể' : `Site: ${siteCode}`;
+  }
+
+  if (!forceReload && bcLastLoadedSite === siteCode && bcStaffRows.length > 0) {
+    bcRenderStaffList();
+    return;
+  }
+
+  const tbody = document.getElementById('bcStaffTableBody');
+  if (tbody && siteCode !== 'ALL') {
+    tbody.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-xs text-gray-400">Đang tải danh sách nhân viên từ QLNS...</td></tr>';
+  }
+
+  if (!siteCode || siteCode === 'ALL') {
+    bcStaffRows = [];
+    bcLastLoadedSite = 'ALL';
+    bcRenderStaffList();
+    return;
+  }
+
+  try {
+    const w = typeof window !== 'undefined' ? (window as any) : {};
+    const curEmail = w.gCurrentUser?.email || '';
+    const reqHeaders: Record<string, string> = {};
+    if (curEmail) reqHeaders['X-User-Email'] = curEmail;
+    const res = await fetch(`/api/report/staff?site=${encodeURIComponent(siteCode)}&no-cache=1`, { headers: reqHeaders });
+    const json = await res.json();
+    if (!json.success) {
+      throw new Error(json.error || 'Không tải được danh sách nhân viên');
+    }
+    const list = Array.isArray(json.data) ? json.data : [];
+    bcLastLoadedSite = siteCode;
+    if (siteBadge && json.siteName) {
+      siteBadge.textContent = json.siteName;
+    }
+    bcStaffRows = list.map((emp: any) => ({
+      id: emp.id,
+      emp_code: String(emp.emp_code || ''),
+      full_name: String(emp.full_name || ''),
+      job_title: String(emp.job_title || ''),
+      work_location: String(emp.work_location || ''),
+      emp_type: String(emp.emp_type || 'Fulltime'),
+      work_days: 1,
+      ot_hours: 0
+    }));
+    bcRenderStaffList();
+  } catch (err: any) {
+    console.error('loadBcStaffList error:', err);
+    bcStaffRows = [];
+    bcRenderStaffList();
+    if (typeof showToast === 'function') {
+      showToast('Lỗi tải danh sách nhân sự ca bếp: ' + err.message, 'error');
+    }
+  }
+}
 
 export function bcNguoiBaoCaoChange(): void {
   const sel = document.getElementById('bcNguoiBaoCao') as HTMLSelectElement | null;
@@ -93,6 +347,14 @@ export function resetBaoCao(): void {
     khac.classList.add('hidden');
     khac.value = '';
   }
+  const searchEl = document.getElementById('bcStaffSearch') as HTMLInputElement | null;
+  if (searchEl) searchEl.value = '';
+  bcStaffSearchQuery = '';
+  bcStaffRows.forEach(r => {
+    r.work_days = 1;
+    r.ot_hours = 0;
+  });
+  bcRenderStaffList();
   bcAnhFiles.length = 0;
   if (typeof window !== 'undefined') (window as any).bcAnhFiles = bcAnhFiles;
   bcRenderAnh();
@@ -102,9 +364,13 @@ export function resetBaoCao(): void {
 }
 
 export async function guiBaoCao(): Promise<void> {
-  const site = (document.getElementById('bcSite') as HTMLSelectElement | null)?.value || '';
-  if (!site) {
-    if (typeof showToast === 'function') showToast('Vui lòng chọn Site ở thanh điều hướng phía trên!');
+  const siteSelVal = (document.getElementById('bcSite') as HTMLSelectElement | null)?.value || '';
+  const activeCode = getActiveBcSiteCode();
+  const site = (siteSelVal && siteSelVal.toUpperCase() !== 'ALL' && !siteSelVal.toLowerCase().includes('tất cả'))
+    ? siteSelVal
+    : (activeCode !== 'ALL' ? activeCode : '');
+  if (!site || site.toUpperCase() === 'ALL') {
+    if (typeof showToast === 'function') showToast('Vui lòng chọn Site cụ thể ở thanh điều hướng phía trên!', 'warning');
     return;
   }
 
@@ -138,33 +404,50 @@ export async function guiBaoCao(): Promise<void> {
     });
   }
 
+  const shiftCode = (document.getElementById('bcShiftSelect') as HTMLSelectElement | null)?.value || 'CA_HC';
+  const staffAttendance = bcStaffRows.map(r => ({
+    emp_code: r.emp_code,
+    full_name: r.full_name,
+    job_title: r.job_title,
+    work_days: Math.max(0, Number(r.work_days) || 0),
+    ot_hours: Math.max(0, Number(r.ot_hours) || 0)
+  }));
+  const staffCoMat = staffAttendance.filter(r => r.work_days > 0).length;
+  const staffStandard = staffAttendance.length;
+  const totalWorkDays = Math.round(staffAttendance.reduce((s, r) => s + r.work_days, 0) * 100) / 100;
+  const totalOtHours = Math.round(staffAttendance.reduce((s, r) => s + r.ot_hours, 0) * 100) / 100;
+
   if (typeof showLoading === 'function') showLoading('Đang gửi báo cáo vận hành ca bếp...');
   const btn = document.getElementById('btnGuiBaoCao') as HTMLButtonElement | null;
   if (btn) btn.disabled = true;
 
   try {
-    const staffCoMat = parseFloat((document.getElementById('bcStaffCoMat') as HTMLInputElement | null)?.value || '0') || 0;
-    const staffVang = parseFloat((document.getElementById('bcStaffVang') as HTMLInputElement | null)?.value || '0') || 0;
-
     const payload: CateringReportPayload = {
       site,
-      branchCode: site,
+      branchCode: activeCode !== 'ALL' ? activeCode : site,
       reportDate: ngay,
       reporterName: nguoiBC,
+      shiftCode,
       plannedMeals: tongXuat,
       actualMeals: tongXuat - huy,
       wastedMeals: huy,
       staffActual: staffCoMat,
-      staffStandard: staffCoMat + staffVang,
+      staffStandard,
       foodQualityNote: (document.getElementById('bcTinhTrangNVL') as HTMLInputElement | null)?.value || '',
-      feedback: (document.getElementById('bcChiTietPhanHoi') as HTMLInputElement | null)?.value || '',
-      extraCost: (document.getElementById('bcPhatSinhChiPhi') as HTMLSelectElement | null)?.value === 'Có' ? 1 : 0,
+      feedback: '',
+      extraCost: 0,
       images: bcAnhFiles.map((im) => ({ name: im.name })),
+      staffAttendance,
       reportData: {
         ...formData,
         'Site': site,
+        'Ca báo cáo': shiftCode,
         'Người báo cáo': nguoiBC,
         'Tổng suất ăn đã xuất': tongXuat,
+        'Số nhân viên có mặt': staffCoMat,
+        'Tổng ngày công': totalWorkDays,
+        'Tổng giờ OT': totalOtHours,
+        'Chấm công nhân sự': staffAttendance,
         'Ảnh đính kèm': bcAnhFiles.map((im) => im.name)
       }
     };
@@ -182,10 +465,11 @@ export async function guiBaoCao(): Promise<void> {
             <div class="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-title-sm font-bold">✓</div>
             <div class="text-base font-semibold text-gray-800 dark:text-gray-100">Đã gửi báo cáo ca bếp thành công!</div>
             <div class="text-xs text-gray-500 dark:text-gray-400">Site: <b>${escapeHtml(site)}</b> · Ngày: <b>${escapeHtml(ngay)}</b></div>
-            <div class="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-xl border border-gray-200 dark:border-gray-800 inline-block font-mono tabular-nums text-xs">
-              Tổng suất ăn đã xuất: <b class="text-emerald-700 text-sm font-semibold">${Math.round(tongXuat).toLocaleString('vi-VN')} suất</b>
+            <div class="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-xl border border-gray-200 dark:border-gray-800 inline-block font-mono tabular-nums text-xs space-y-1">
+              <div>Tổng suất ăn đã xuất: <b class="text-emerald-700 text-sm font-semibold">${Math.round(tongXuat).toLocaleString('vi-VN')} suất</b></div>
+              <div>Nhân sự chấm công: <b>${staffCoMat}/${staffStandard} NV</b> · Tổng công: <b>${totalWorkDays}</b> · OT: <b>${totalOtHours} giờ</b></div>
             </div>
-            <div class="text-xs text-gray-500 dark:text-gray-400">Dữ liệu đã được lưu trữ an toàn trên Cloudflare D1.</div>
+            <div class="text-xs text-gray-500 dark:text-gray-400">Dữ liệu đã được lưu trữ an toàn trên hệ thống.</div>
             <button onclick="closeGeneralModal();" class="mt-2 px-6 py-2 bg-brand-600 text-white rounded-xl text-xs font-bold shadow-sm">
               Đã Hiểu
             </button>
