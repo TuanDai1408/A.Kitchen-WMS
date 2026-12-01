@@ -1018,6 +1018,10 @@ async function ensureDatabaseIndexes(env) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.hostname === 'warehouse.akitchen.site') {
+      url.hostname = 'ops.akitchen.site';
+      return Response.redirect(url.toString(), 301);
+    }
     const { pathname, searchParams } = url;
 
     const corsHeaders = {

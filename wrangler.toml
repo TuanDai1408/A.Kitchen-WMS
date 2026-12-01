@@ -5,6 +5,7 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
 routes = [
+  { pattern = "ops.akitchen.site", custom_domain = true },
   { pattern = "warehouse.akitchen.site", custom_domain = true }
 ]
 
@@ -19,6 +20,7 @@ crons = ["0 */12 * * *"]
 [assets]
 directory = "./public"
 binding = "ASSETS"
+run_worker_first = true
 
 # Cloudflare D1 Database (SQLite on Edge)
 [[d1_databases]]
