@@ -31,13 +31,22 @@ import {
 import {
   auditRawItems,
   auditItems,
+  switchKkSubView,
   loadAudit,
+  onAuditSapDateChange,
+  loadPortalAuditHistory,
+  filterPortalAuditHistory,
   populateAuditFilters,
   onAuditNganhChange,
   filterAuditItems,
   onKkDiscrepancyFilterChange,
   resetAuditFilters,
   updateAuditCounts,
+  toggleAuditItemSelection,
+  removeAuditSelectedItem,
+  clearAuditSelection,
+  onAuditNoteChange,
+  renderAuditSelectedSlip,
   renderAuditList,
   onAuditChange,
   saveAudit,
@@ -97,13 +106,22 @@ if (typeof window !== 'undefined') {
   // Audit
   w.auditRawItems = auditRawItems;
   w.auditItems = auditItems;
+  w.switchKkSubView = switchKkSubView;
   w.loadAudit = loadAudit;
+  w.onAuditSapDateChange = onAuditSapDateChange;
+  w.loadPortalAuditHistory = loadPortalAuditHistory;
+  w.filterPortalAuditHistory = filterPortalAuditHistory;
   w.populateAuditFilters = populateAuditFilters;
   w.onAuditNganhChange = onAuditNganhChange;
   w.filterAuditItems = filterAuditItems;
   w.onKkDiscrepancyFilterChange = onKkDiscrepancyFilterChange;
   w.resetAuditFilters = resetAuditFilters;
   w.updateAuditCounts = updateAuditCounts;
+  w.toggleAuditItemSelection = toggleAuditItemSelection;
+  w.removeAuditSelectedItem = removeAuditSelectedItem;
+  w.clearAuditSelection = clearAuditSelection;
+  w.onAuditNoteChange = onAuditNoteChange;
+  w.renderAuditSelectedSlip = renderAuditSelectedSlip;
   w.renderAuditList = renderAuditList;
   w.onAuditChange = onAuditChange;
   w.saveAudit = saveAudit;

@@ -1,9 +1,17 @@
 import { AuditItem, AuditMeta } from './types';
 import { cellCode } from './helpers';
-import { escapeHtml } from '@/ts/utils/formatters';
+import { escapeHtml, adjustListHeightForSubTable } from '@/ts/utils/formatters';
+import { gCurrentUser, repairAtobMojibake } from '@/features/auth';
+import { exportStockCountSlipExcel } from '@/features/counts/export-slip';
 
 export let auditRawItems: AuditItem[] = [];
 export let auditItems: AuditItem[] = [];
+
+const auditSelectedKeys = new Set<string>();
+const auditNotesMap = new Map<string, string>();
+let auditHistoryCache: any[] = [];
+let auditHistorySiteCode = 'ALL';
+let currentAuditMeta: AuditMeta | null = null;
 
 declare const showLoading: (msg?: string) => void;
 declare const hideLoading: () => void;
@@ -13,6 +21,86 @@ declare const updateAuditKpisAndChart: (items: any[]) => void;
 declare const extractSiteCode: (site: string) => string;
 declare const lucide: any;
 declare const App: any;
+
+function getLoggedInAuditUser(): { fullName: string; email: string } {
+  let u: any = (typeof window !== 'undefined' ? (window as any).gCurrentUser : null) || gCurrentUser;
+  if (!u || (!u.email && !u.fullName && !u.full_name)) {
+    try {
+      const raw = localStorage.getItem('orbit_user');
+      if (raw) u = JSON.parse(raw);
+    } catch {}
+  }
+  if (!u || (!u.email && !u.fullName && !u.full_name)) {
+    try {
+      const savedRaw = localStorage.getItem('orbit_saved_accounts');
+      if (savedRaw) {
+        const arr = JSON.parse(savedRaw);
+        if (Array.isArray(arr) && arr.length) u = arr[0];
+      }
+    } catch {}
+  }
+  const rawName = String(u?.fullName || u?.full_name || u?.name || '').trim();
+  const fullName = rawName ? repairAtobMojibake(rawName) : '';
+  const email = String(u?.email || '').trim();
+  return { fullName, email };
+}
+
+function getCurrentAuditAccountLabel(): string {
+  const { fullName, email } = getLoggedInAuditUser();
+  if (fullName && email && fullName.toLowerCase() !== email.toLowerCase()) {
+    return `${fullName} (${email})`;
+  }
+  return fullName || email || 'Nhân sự kho';
+}
+
+function getAuditItemKey(it: AuditItem): string {
+  const code = String(it?.item_code || '').trim();
+  const site = String(it?.site_code || '').trim();
+  if (code && site) return `${site}::${code}`;
+  return code || String(it?.id ?? '');
+}
+
+function formatAuditQty(val: number): string {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return '0';
+  return Number(n.toFixed(3)).toLocaleString('vi-VN', { maximumFractionDigits: 3 });
+}
+
+function formatAuditDateVi(isoDate?: string | null): string {
+  if (!isoDate) return '—';
+  const clean = String(isoDate).slice(0, 10);
+  const parts = clean.split('-');
+  if (parts.length !== 3) return clean;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function getOpeningQty(it: AuditItem): number {
+  const c10 = Number(it?.closing_t10);
+  const c9 = Number(it?.closing_t9);
+  if (Number.isFinite(c10) && c10 !== 0) return c10;
+  if (Number.isFinite(c9) && c9 !== 0) return c9;
+  return Number.isFinite(c10) ? c10 : 0;
+}
+
+function getReceiptQty(it: AuditItem): number {
+  const n = Number(it?.receipt_qty);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function getUsageQty(it: AuditItem): number {
+  if (it?.usage_t11 === null || it?.usage_t11 === undefined || String(it.usage_t11) === '') return 0;
+  const n = Number(it.usage_t11);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function getPriceVal(it: AuditItem): number {
+  const p = parseFloat(String(it?.price || 0));
+  return Number.isFinite(p) ? p : 0;
+}
+
+function findAuditItemByKey(key: string): AuditItem | undefined {
+  return auditRawItems.find((it) => getAuditItemKey(it) === key || String(it.item_code || '').trim() === key);
+}
 
 function syncAppAudit(): void {
   if (typeof App !== 'undefined') {
@@ -25,40 +113,141 @@ function syncAppAudit(): void {
   }
 }
 
-export async function loadAudit(): Promise<void> {
+export function switchKkSubView(view: 'create' | 'history'): void {
+  const createView = document.getElementById('kkCreateView');
+  const historyView = document.getElementById('kkHistoryView');
+  const btnCreate = document.getElementById('btnSubTabKkCreate');
+  const btnHistory = document.getElementById('btnSubTabKkHistory');
+
+  const activeCls = ['border-brand-500', 'text-brand-600', 'dark:text-brand-400', 'font-bold'];
+  const inactiveCls = ['border-transparent', 'text-gray-500', 'hover:text-gray-800', 'dark:text-gray-400', 'dark:hover:text-gray-200', 'font-medium'];
+
+  if (view === 'history') {
+    createView?.classList.add('hidden');
+    historyView?.classList.remove('hidden');
+    btnHistory?.classList.add(...activeCls);
+    btnHistory?.classList.remove(...inactiveCls);
+    btnCreate?.classList.remove(...activeCls);
+    btnCreate?.classList.add(...inactiveCls);
+    loadPortalAuditHistory();
+  } else {
+    historyView?.classList.add('hidden');
+    createView?.classList.remove('hidden');
+    btnCreate?.classList.add(...activeCls);
+    btnCreate?.classList.remove(...inactiveCls);
+    btnHistory?.classList.remove(...activeCls);
+    btnHistory?.classList.add(...inactiveCls);
+  }
+
+  if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+    lucide.createIcons();
+  }
+}
+
+export function onAuditSapDateChange(dateVal: string): void {
+  loadAudit(dateVal);
+}
+
+export async function loadAudit(dateOverride?: string): Promise<void> {
   const rawKkSite = (document.getElementById('kkSite') as HTMLSelectElement | null)?.value || '';
   const globalVal = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value || '';
   const rawSite = rawKkSite || globalVal || localStorage.getItem('orbit_user_site') || '';
   const isAll = !rawSite || rawSite.toUpperCase() === 'ALL' || rawSite.toLowerCase().includes('tất cả');
   const site = isAll ? 'ALL' : rawSite;
-  if (typeof showLoading === 'function') showLoading('Tải danh mục kiểm kê theo site...');
+  const sapDateSel = document.getElementById('kkSapDateSelect') as HTMLSelectElement | null;
+  const monthVal = (document.getElementById('kkMonth') as HTMLInputElement | null)?.value || '';
+  const requestedDate = dateOverride !== undefined ? dateOverride : (sapDateSel?.value || '');
+  if (typeof showLoading === 'function') showLoading('Tải tồn kho hệ thống SAP (MB52) cho kiểm kê...');
+
+  auditSelectedKeys.clear();
+  auditNotesMap.clear();
+  const slipNoteEl = document.getElementById('kkSlipNote') as HTMLInputElement | null;
+  if (slipNoteEl) slipNoteEl.value = '';
 
   try {
-    const res = await fetch(`/api/inventory-audit?site=${encodeURIComponent(site)}&no-cache=1`);
+    const params = new URLSearchParams({ site, 'no-cache': '1' });
+    if (monthVal && /^\d{4}-\d{2}$/.test(monthVal)) {
+      params.set('month', monthVal);
+    }
+    if (requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) {
+      params.set('date', requestedDate);
+    }
+
+    const res = await fetch(`/api/inventory-audit?${params.toString()}`);
     const json = await res.json();
     const tbody = document.getElementById('kkBody');
     const mob = document.getElementById('kkMobileCards');
+    const meta: AuditMeta = json.meta || {};
+    currentAuditMeta = meta;
+
+    // Đồng bộ kỳ kiểm kê (Tháng) nếu người dùng chưa chọn tay
+    const monthEl = document.getElementById('kkMonth') as HTMLInputElement | null;
+    if (monthEl && !monthEl.value && meta.period_month && /^\d{4}-\d{2}$/.test(meta.period_month)) {
+      monthEl.value = meta.period_month;
+    }
+
+    // Populate SAP snapshot date dropdown (ưu tiên mốc cuối tháng trước làm Tồn đầu kỳ)
+    if (sapDateSel) {
+      const dates = meta.available_dates || [];
+      const activeOpeningDate = meta.opening_date || meta.active_date || '';
+      if (dates.length > 0) {
+        sapDateSel.innerHTML = dates.map((d) => {
+          const ds = String(d.stock_date).slice(0, 10);
+          const tags: string[] = [];
+          if (meta.prev_month_end_date && ds === meta.prev_month_end_date) {
+            tags.push('Cuối tháng trước');
+          }
+          if (meta.latest_date && ds === meta.latest_date) {
+            tags.push('Mới nhất');
+          }
+          const tagStr = tags.length ? ` (${tags.join(' • ')})` : '';
+          return `<option value="${escapeHtml(ds)}">${escapeHtml(formatAuditDateVi(ds))}${tagStr} — ${Number(d.total_rows || 0).toLocaleString('vi-VN')} mã</option>`;
+        }).join('');
+        if (activeOpeningDate) {
+          sapDateSel.value = activeOpeningDate;
+        }
+      } else {
+        sapDateSel.innerHTML = '<option value="">Không có ngày SAP</option>';
+      }
+    }
+
+    // Hiển thị ghi chú công thức & mốc ngày chốt đầu kỳ / kỳ nhập kho
+    const hintEl = document.getElementById('kkFormulaHint');
+    if (hintEl) {
+      const openDateStr = meta.opening_date ? formatAuditDateVi(meta.opening_date) : '—';
+      const periodStr = meta.period_month
+        ? `${meta.period_month.slice(5, 7)}/${meta.period_month.slice(0, 4)}`
+        : '—';
+      const isPrevEnd = !!(meta.opening_date && meta.prev_month_end_date && meta.opening_date === meta.prev_month_end_date);
+      const openBadge = isPrevEnd ? 'cuối tháng trước' : 'mốc SAP chọn';
+      hintEl.textContent = `Tồn cuối kỳ = Tồn đầu kỳ (${openDateStr} – ${openBadge}) + Nhập kho kỳ (${periodStr}) − Sử dụng kỳ`;
+    }
+    const openColHint = document.getElementById('kkOpeningDateColHint');
+    if (openColHint) {
+      openColHint.textContent = meta.opening_date ? ` (${formatAuditDateVi(meta.opening_date)})` : '';
+    }
 
     if (json.success && json.data && json.data.length) {
       auditRawItems = json.data;
       auditItems = json.data;
       syncAppAudit();
 
-      populateAuditFilters(json.meta || {});
+      populateAuditFilters(meta);
       filterAuditItems();
     } else {
       auditRawItems = [];
       auditItems = [];
       syncAppAudit();
 
-      if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="p-8 text-center text-gray-400 dark:text-gray-500 text-xs">Điểm bán này chưa có danh mục mặt hàng nào trong dim_article_stock.</td></tr>';
+      if (tbody) tbody.innerHTML = '<tr><td colspan="11" class="p-8 text-center text-gray-400 dark:text-gray-500 text-xs">Điểm bán này chưa có dữ liệu tồn kho trong bảng SAP (wms.mb52_stock_daily).</td></tr>';
       if (mob) mob.innerHTML = '<div class="p-6 text-center text-gray-400 dark:text-gray-500 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800 text-xs">Điểm bán này chưa có mặt hàng nào.</div>';
       updateAuditCounts(0, 0);
+      renderAuditSelectedSlip();
       if (typeof updateAuditKpisAndChart === 'function') updateAuditKpisAndChart([]);
     }
   } catch (e: any) {
     console.error('loadAudit error:', e);
-    if (typeof showToast === 'function') showToast('Lỗi tải bảng kiểm kê: ' + e.message);
+    if (typeof showToast === 'function') showToast('Lỗi tải bảng kiểm kê: ' + e.message, 'error');
   } finally {
     if (typeof hideLoading === 'function') hideLoading();
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -78,19 +267,41 @@ export async function loadPortalAuditHistory(siteArg?: string): Promise<void> {
   const trimmed = String(rawSite || '').trim();
   const isAll = !trimmed || trimmed.toUpperCase() === 'ALL' || trimmed.toLowerCase().includes('tất cả');
   const siteCode = isAll ? 'ALL' : ((typeof extractSiteCode === 'function' ? extractSiteCode(trimmed) : trimmed) || 'ALL');
+  auditHistorySiteCode = siteCode;
+
   try {
     const res = await fetch(`/api/fnb/counts?site_code=${encodeURIComponent(siteCode)}&no-cache=1`);
     const json = await res.json();
-    if (json.success && typeof (window as any).renderCountsHistoryInto === 'function') {
-      (window as any).renderCountsHistoryInto(json.data?.counts || [], siteCode, 'kkCountsHistoryBody', 'kkCountsHistoryMobileCards');
+    if (json.success) {
+      auditHistoryCache = json.data?.counts || [];
+      const badge = document.getElementById('kkHistoryTabBadge');
+      if (badge) {
+        badge.textContent = String(auditHistoryCache.length);
+        badge.classList.toggle('hidden', auditHistoryCache.length === 0);
+      }
+      filterPortalAuditHistory();
     }
   } catch (e) {
     console.error('loadPortalAuditHistory error:', e);
   }
 }
 
-if (typeof window !== 'undefined') {
-  (window as any).loadPortalAuditHistory = loadPortalAuditHistory;
+export function filterPortalAuditHistory(): void {
+  const searchEl = document.getElementById('kkHistorySearch') as HTMLInputElement | null;
+  const q = (searchEl?.value || '').trim().toLowerCase();
+  const filtered = q
+    ? auditHistoryCache.filter((c: any) =>
+        String(c.count_code || '').toLowerCase().includes(q)
+        || String(c.site_code || '').toLowerCase().includes(q)
+        || String(c.notes || '').toLowerCase().includes(q)
+        || String(c.count_date || '').toLowerCase().includes(q)
+        || String(c.created_by || '').toLowerCase().includes(q)
+      )
+    : auditHistoryCache;
+
+  if (typeof (window as any).renderCountsHistoryInto === 'function') {
+    (window as any).renderCountsHistoryInto(filtered, auditHistorySiteCode, 'kkCountsHistoryBody', 'kkCountsHistoryMobileCards');
+  }
 }
 
 export function populateAuditFilters(meta?: AuditMeta): void {
@@ -146,7 +357,6 @@ export function filterAuditItems(): void {
   if (badge) badge.classList.toggle('hidden', !isFiltering);
 
   const filtered = auditRawItems.filter((it) => {
-    // 1. Text search
     if (search) {
       const matchCode = (it.item_code || '').toLowerCase().includes(search);
       const matchName = (it.item_name || '').toLowerCase().includes(search);
@@ -155,26 +365,23 @@ export function filterAuditItems(): void {
       if (!matchCode && !matchName && !matchNganh && !matchNhom) return false;
     }
 
-    // 2. Filter ngành
     if (nganh && it.nganh_hang !== nganh) return false;
-
-    // 3. Filter nhóm
     if (nhom && it.nhom_hang !== nhom) return false;
 
-    // 4. Filter đơn giá
-    const price = parseFloat(String(it.price || 0)) || 0;
+    const price = getPriceVal(it);
     if (priceStatus === 'WITH_PRICE' && price <= 0) return false;
     if (priceStatus === 'NO_PRICE' && price > 0) return false;
 
-    // 5. Filter trạng thái kiểm kê
-    const tonTruoc = it.closing_t10 || it.closing_t9 || 0;
+    const tonDau = getOpeningQty(it);
+    const nhapKy = getReceiptQty(it);
     const suDung = it.usage_t11;
     const isCounted = suDung !== null && suDung !== undefined;
     if (status === 'COUNTED' && !isCounted) return false;
     if (status === 'UNCOUNTED' && isCounted) return false;
     if (status === 'DIFF') {
-      const tonCuoi = tonTruoc - (suDung || 0);
-      if (Math.abs(tonCuoi - tonTruoc) < 0.0001 && (!suDung || suDung === 0)) return false;
+      const tonKhaDung = tonDau + nhapKy;
+      const tonCuoi = tonKhaDung - getUsageQty(it);
+      if (Math.abs(tonCuoi - tonKhaDung) < 0.0001 && (!suDung || Number(suDung) === 0)) return false;
     }
 
     return true;
@@ -220,29 +427,201 @@ export function updateAuditCounts(filteredCount: number, totalCount: number): vo
   if (tEl) tEl.textContent = Math.round(totalCount).toLocaleString('vi-VN');
 }
 
+function updateRowSelectionVisual(item: AuditItem, isSelected: boolean): void {
+  const rowEl = document.getElementById(`aud-row-${item.id}`);
+  if (rowEl) {
+    rowEl.classList.toggle('bg-emerald-50/40', isSelected);
+    rowEl.classList.toggle('dark:bg-emerald-950/20', isSelected);
+  }
+  const cbDesk = document.getElementById(`aud-cb-${item.id}`) as HTMLInputElement | null;
+  if (cbDesk) cbDesk.checked = isSelected;
+
+  const cardEl = document.getElementById(`aud-mob-card-${item.id}`);
+  if (cardEl) {
+    cardEl.classList.toggle('ring-1', isSelected);
+    cardEl.classList.toggle('ring-emerald-400', isSelected);
+  }
+  const cbMob = document.getElementById(`aud-mob-cb-${item.id}`) as HTMLInputElement | null;
+  if (cbMob) cbMob.checked = isSelected;
+}
+
+export function toggleAuditItemSelection(itemKey: string, isChecked: boolean): void {
+  const item = findAuditItemByKey(itemKey);
+  if (!item) return;
+  const key = getAuditItemKey(item);
+  if (isChecked) {
+    auditSelectedKeys.add(key);
+  } else {
+    auditSelectedKeys.delete(key);
+  }
+  updateRowSelectionVisual(item, isChecked);
+  renderAuditSelectedSlip();
+}
+
+export function removeAuditSelectedItem(itemKey: string): void {
+  toggleAuditItemSelection(itemKey, false);
+}
+
+export function clearAuditSelection(): void {
+  auditSelectedKeys.clear();
+  auditNotesMap.clear();
+  const slipNoteEl = document.getElementById('kkSlipNote') as HTMLInputElement | null;
+  if (slipNoteEl) slipNoteEl.value = '';
+  renderAuditList(auditItems);
+}
+
+export function onAuditNoteChange(itemKey: string, val: string): void {
+  auditNotesMap.set(itemKey, val);
+}
+
+function updateAuditSlipTotals(): void {
+  const selectedItems = auditRawItems.filter((it) => auditSelectedKeys.has(getAuditItemKey(it)));
+  let totalReceipt = 0;
+  let totalUsage = 0;
+  let totalValue = 0;
+  for (const it of selectedItems) {
+    const tonDau = getOpeningQty(it);
+    const nhapKy = getReceiptQty(it);
+    const suDung = getUsageQty(it);
+    const tonCuoi = tonDau + nhapKy - suDung;
+    const price = getPriceVal(it);
+    totalReceipt += nhapKy;
+    totalUsage += suDung;
+    totalValue += tonCuoi * price;
+  }
+
+  const count = selectedItems.length;
+  const slipCountEl = document.getElementById('kkSlipCount');
+  const totalItemsEl = document.getElementById('kkSelectedTotalItems');
+  const totalReceiptEl = document.getElementById('kkSelectedTotalReceipt');
+  const totalUsageEl = document.getElementById('kkSelectedTotalUsage');
+  const totalValEl = document.getElementById('kkSelectedTotalValue');
+  const btnSave = document.getElementById('btnSaveAuditBottom') as HTMLButtonElement | null;
+
+  if (slipCountEl) slipCountEl.textContent = String(count);
+  if (totalItemsEl) totalItemsEl.textContent = String(count);
+  if (totalReceiptEl) totalReceiptEl.textContent = formatAuditQty(totalReceipt);
+  if (totalUsageEl) totalUsageEl.textContent = formatAuditQty(totalUsage);
+  if (totalValEl) totalValEl.textContent = Math.round(totalValue).toLocaleString('vi-VN') + ' ₫';
+
+  if (btnSave) {
+    btnSave.disabled = count === 0;
+    btnSave.classList.toggle('opacity-50', count === 0);
+    btnSave.classList.toggle('cursor-not-allowed', count === 0);
+  }
+}
+
+export function renderAuditSelectedSlip(): void {
+  const slipBox = document.getElementById('kkSelectedSlip');
+  const slipList = document.getElementById('kkSelectedSlipList');
+  const selectedItems = auditRawItems.filter((it) => auditSelectedKeys.has(getAuditItemKey(it)));
+  const count = selectedItems.length;
+
+  updateAuditSlipTotals();
+
+  adjustListHeightForSubTable(
+    count > 0,
+    'kkTableScrollWrap',
+    'kkMobileCards',
+    '420px',
+    '400px',
+    '280px',
+    '260px'
+  );
+
+  if (!slipBox || !slipList) return;
+  if (count === 0) {
+    slipBox.classList.add('hidden');
+    slipList.innerHTML = '';
+    return;
+  }
+
+  slipBox.classList.remove('hidden');
+  slipList.innerHTML = selectedItems.map((it, idx) => {
+    const key = getAuditItemKey(it);
+    const keySafe = escapeHtml(key).replace(/'/g, '&#39;');
+    const tonDau = getOpeningQty(it);
+    const nhapKy = getReceiptQty(it);
+    const suDung = getUsageQty(it);
+    const tonCuoi = tonDau + nhapKy - suDung;
+    const price = getPriceVal(it);
+    const thanhTien = tonCuoi * price;
+    const noteVal = auditNotesMap.get(key) || '';
+    const closeColorCls = tonCuoi < -0.0001
+      ? 'text-rose-600 dark:text-rose-400'
+      : 'text-brand-600 dark:text-brand-400';
+
+    return `
+      <tr class="hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20">
+        <td class="py-1.5 px-2.5 text-center font-mono text-[11px] text-gray-400">${idx + 1}</td>
+        <td class="py-1.5 px-2.5 font-mono text-[11px] font-semibold text-gray-700 dark:text-gray-300">${escapeHtml(it.item_code)}</td>
+        <td class="py-1.5 px-2.5 font-medium text-gray-900 dark:text-white text-xs truncate max-w-[200px]" title="${escapeHtml(it.item_name)}">${escapeHtml(it.item_name)}</td>
+        <td class="py-1.5 px-2 text-center text-[11px] text-gray-500">${escapeHtml(it.unit || '')}</td>
+        <td class="py-1.5 px-2.5 text-right font-mono text-xs text-gray-700 dark:text-gray-300">${formatAuditQty(tonDau)}</td>
+        <td class="py-1.5 px-2.5 text-right font-mono text-xs ${nhapKy > 0 ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'text-gray-400'}">${nhapKy > 0 ? '+' + formatAuditQty(nhapKy) : formatAuditQty(nhapKy)}</td>
+        <td class="py-1.5 px-2.5 text-right">
+          <input type="number" id="aud-slip-input-${it.id}" min="0" step="any" value="${suDung}"
+            class="input num text-right h-7 py-0.5 w-24 text-xs font-mono"
+            oninput="onAuditChange(${it.id}, this.value, ${tonDau}, ${price}, 'slip')">
+        </td>
+        <td class="py-1.5 px-2.5 text-right font-mono font-semibold text-xs ${closeColorCls}" id="aud-slip-close-${it.id}">${formatAuditQty(tonCuoi)}</td>
+        <td class="py-1.5 px-2.5 text-right font-mono font-semibold text-xs text-gray-900 dark:text-white" id="aud-slip-value-${it.id}">${Math.round(thanhTien).toLocaleString('vi-VN')} ₫</td>
+        <td class="py-1.5 px-2.5">
+          <input type="text" value="${escapeHtml(noteVal)}" placeholder="Ghi chú..."
+            class="input h-7 py-0.5 px-2 text-[11px] w-full"
+            oninput="onAuditNoteChange('${keySafe}', this.value)">
+        </td>
+        <td class="py-1.5 px-2 text-center">
+          <button type="button" onclick="removeAuditSelectedItem('${keySafe}')" title="Bỏ chọn mặt hàng này"
+            class="p-1 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+    lucide.createIcons();
+  }
+}
+
 export function renderAuditList(items?: AuditItem[]): void {
   const tbody = document.getElementById('kkBody');
   const mob = document.getElementById('kkMobileCards');
   const list = items || auditItems;
 
   if (!list || !list.length) {
-    if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="p-8 text-center text-gray-400 dark:text-gray-500 text-xs">Không tìm thấy sản phẩm nào khớp với bộ lọc / từ khóa.</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="11" class="p-8 text-center text-gray-400 dark:text-gray-500 text-xs">Không tìm thấy sản phẩm nào khớp với bộ lọc / từ khóa.</td></tr>';
     if (mob) mob.innerHTML = '<div class="p-6 text-center text-gray-400 dark:text-gray-500 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800 text-xs">Không tìm thấy sản phẩm nào khớp với bộ lọc.</div>';
+    renderAuditSelectedSlip();
     return;
   }
 
   // Desktop Table
   if (tbody) {
     tbody.innerHTML = list.map((it) => {
-      const tonTruoc = it.closing_t10 || it.closing_t9 || 0;
-      const suDung = it.usage_t11 !== null && it.usage_t11 !== undefined ? it.usage_t11 : 0;
-      const tonCuoi = tonTruoc - suDung;
-      const price = parseFloat(String(it.price || 0)) || 0;
+      const key = getAuditItemKey(it);
+      const keySafe = escapeHtml(key).replace(/'/g, '&#39;');
+      const isSelected = auditSelectedKeys.has(key);
+      const tonDau = getOpeningQty(it);
+      const nhapKy = getReceiptQty(it);
+      const suDung = getUsageQty(it);
+      const tonCuoi = tonDau + nhapKy - suDung;
+      const price = getPriceVal(it);
       const thanhTien = tonCuoi * price;
       const catLabel = (it.nhom_hang && it.nhom_hang !== 'Chưa phân loại') ? it.nhom_hang : (it.nganh_hang || 'Vật tư');
+      const closeColorCls = tonCuoi < -0.0001
+        ? 'text-rose-600 dark:text-rose-400'
+        : 'text-brand-600 dark:text-brand-400';
 
       return `
-        <tr class="hover:bg-gray-50/70 dark:hover:bg-gray-800/40 transition-colors">
+        <tr id="aud-row-${it.id}" class="${isSelected ? 'bg-emerald-50/40 dark:bg-emerald-950/20 ' : ''}hover:bg-gray-50/70 dark:hover:bg-gray-800/40 transition-colors">
+          <td class="p-3 text-center">
+            <input type="checkbox" id="aud-cb-${it.id}" ${isSelected ? 'checked' : ''}
+              onchange="toggleAuditItemSelection('${keySafe}', this.checked)"
+              class="w-4 h-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500 cursor-pointer">
+          </td>
           <td class="col-code">${cellCode(it.item_code)}</td>
           <td>
             <div class="font-medium text-gray-900 dark:text-white text-xs">${escapeHtml(it.item_name)}</div>
@@ -255,13 +634,14 @@ export function renderAuditList(items?: AuditItem[]): void {
           </td>
           <td class="text-center text-gray-600 dark:text-gray-300 font-medium text-xs">${escapeHtml(it.unit || '')}</td>
           <td class="col-num text-right num font-mono text-xs">${price > 0 ? Math.round(price).toLocaleString('vi-VN') + ' ₫' : '<span class="text-gray-400">0 ₫</span>'}</td>
-          <td class="col-num text-right num font-medium text-gray-900 dark:text-white font-mono text-xs">${Math.round(tonTruoc).toLocaleString('vi-VN')}</td>
+          <td class="col-num text-right num font-medium text-gray-900 dark:text-white font-mono text-xs">${formatAuditQty(tonDau)}</td>
+          <td class="col-num text-right num font-mono text-xs ${nhapKy > 0 ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'text-gray-400 dark:text-gray-500'}">${nhapKy > 0 ? '+' + formatAuditQty(nhapKy) : formatAuditQty(nhapKy)}</td>
           <td class="text-right">
-            <input type="number" min="0" step="any" value="${suDung}"
+            <input type="number" id="aud-input-${it.id}" min="0" step="any" value="${suDung}"
               class="input num text-right h-8 py-1 w-24 text-xs font-mono"
-              oninput="onAuditChange(${it.id}, this.value, ${tonTruoc}, ${price})">
+              oninput="onAuditChange(${it.id}, this.value, ${tonDau}, ${price}, 'table')">
           </td>
-          <td class="col-num text-right num font-semibold text-brand-600 dark:text-brand-400 font-mono text-xs" id="aud-close-${it.id}">${Math.round(tonCuoi).toLocaleString('vi-VN')}</td>
+          <td class="col-num text-right num font-semibold ${closeColorCls} font-mono text-xs" id="aud-close-${it.id}">${formatAuditQty(tonCuoi)}</td>
           <td class="col-num text-right num font-semibold text-gray-900 dark:text-white font-mono text-xs" id="aud-value-${it.id}">${Math.round(thanhTien).toLocaleString('vi-VN')} ₫</td>
         </tr>
       `;
@@ -271,36 +651,52 @@ export function renderAuditList(items?: AuditItem[]): void {
   // Mobile Cards
   if (mob) {
     mob.innerHTML = list.map((it) => {
-      const tonTruoc = it.closing_t10 || it.closing_t9 || 0;
-      const suDung = it.usage_t11 !== null && it.usage_t11 !== undefined ? it.usage_t11 : 0;
-      const tonCuoi = tonTruoc - suDung;
-      const price = parseFloat(String(it.price || 0)) || 0;
+      const key = getAuditItemKey(it);
+      const keySafe = escapeHtml(key).replace(/'/g, '&#39;');
+      const isSelected = auditSelectedKeys.has(key);
+      const tonDau = getOpeningQty(it);
+      const nhapKy = getReceiptQty(it);
+      const suDung = getUsageQty(it);
+      const tonCuoi = tonDau + nhapKy - suDung;
+      const price = getPriceVal(it);
       const thanhTien = tonCuoi * price;
       const catLabel = (it.nhom_hang && it.nhom_hang !== 'Chưa phân loại') ? it.nhom_hang : (it.nganh_hang || 'Vật tư');
+      const closeColorCls = tonCuoi < -0.0001
+        ? 'text-rose-600 dark:text-rose-400'
+        : 'text-brand-600 dark:text-brand-400';
 
       return `
-        <div class="data-card space-y-2.5">
+        <div id="aud-mob-card-${it.id}" class="data-card space-y-2.5 ${isSelected ? 'ring-1 ring-emerald-400' : ''}">
           <div class="flex items-start justify-between gap-2">
-            <div>
-              <div class="font-medium text-sm text-gray-900 dark:text-white">${escapeHtml(it.item_name)}</div>
-              <div class="code text-gray-400 mt-0.5 text-xs font-mono">Mã: ${escapeHtml(it.item_code)} • ĐVT: ${escapeHtml(it.unit || '')} • Giá: <span class="num">${Math.round(price).toLocaleString('vi-VN')} ₫</span></div>
+            <div class="flex items-start gap-2.5 min-w-0">
+              <input type="checkbox" id="aud-mob-cb-${it.id}" ${isSelected ? 'checked' : ''}
+                onchange="toggleAuditItemSelection('${keySafe}', this.checked)"
+                class="mt-0.5 w-4 h-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500 cursor-pointer shrink-0">
+              <div class="min-w-0">
+                <div class="font-medium text-sm text-gray-900 dark:text-white">${escapeHtml(it.item_name)}</div>
+                <div class="code text-gray-400 mt-0.5 text-xs font-mono">Mã: ${escapeHtml(it.item_code)} • ĐVT: ${escapeHtml(it.unit || '')} • Giá: <span class="num">${Math.round(price).toLocaleString('vi-VN')} ₫</span></div>
+              </div>
             </div>
             <span class="badge badge-neutral shrink-0 max-w-[120px] truncate text-xs">${escapeHtml(catLabel)}</span>
           </div>
-          <div class="grid grid-cols-3 gap-2 text-xs p-2.5 rounded-lg bg-gray-50 dark:bg-gray-800/50">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs p-2.5 rounded-lg bg-gray-50 dark:bg-gray-800/50">
             <div class="text-center">
               <div class="text-[10px] text-gray-500 dark:text-gray-400">Tồn đầu kỳ</div>
-              <div class="num font-semibold text-gray-900 dark:text-white font-mono">${Math.round(tonTruoc).toLocaleString('vi-VN')}</div>
+              <div class="num font-semibold text-gray-900 dark:text-white font-mono">${formatAuditQty(tonDau)}</div>
+            </div>
+            <div class="text-center">
+              <div class="text-[10px] text-gray-500 dark:text-gray-400">Nhập kho kỳ</div>
+              <div class="num font-semibold font-mono ${nhapKy > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-400'}">${nhapKy > 0 ? '+' + formatAuditQty(nhapKy) : formatAuditQty(nhapKy)}</div>
             </div>
             <div class="text-center">
               <div class="text-[10px] text-gray-500 dark:text-gray-400">Sử dụng kỳ</div>
-              <input type="number" min="0" step="any" value="${suDung}"
+              <input type="number" id="aud-mob-input-${it.id}" min="0" step="any" value="${suDung}"
                 class="input num text-center h-8 py-1 w-full text-xs font-mono"
-                oninput="onAuditChange(${it.id}, this.value, ${tonTruoc}, ${price}); const c = document.getElementById('aud-mob-close-${it.id}'); if(c) c.innerText = Math.round(${tonTruoc} - (parseFloat(this.value)||0)).toLocaleString('vi-VN'); const v = document.getElementById('aud-mob-value-${it.id}'); if(v) v.innerText = Math.round((${tonTruoc} - (parseFloat(this.value)||0)) * ${price}).toLocaleString('vi-VN') + ' ₫';">
+                oninput="onAuditChange(${it.id}, this.value, ${tonDau}, ${price}, 'mobile')">
             </div>
             <div class="text-center">
               <div class="text-[10px] text-gray-500 dark:text-gray-400">Tồn cuối kỳ</div>
-              <div class="num font-semibold text-brand-600 dark:text-brand-400 font-mono" id="aud-mob-close-${it.id}">${Math.round(tonCuoi).toLocaleString('vi-VN')}</div>
+              <div class="num font-semibold ${closeColorCls} font-mono" id="aud-mob-close-${it.id}">${formatAuditQty(tonCuoi)}</div>
             </div>
           </div>
           <div class="flex items-center justify-between text-xs pt-1 px-1">
@@ -311,96 +707,214 @@ export function renderAuditList(items?: AuditItem[]): void {
       `;
     }).join('');
   }
+
+  renderAuditSelectedSlip();
 }
 
-export function onAuditChange(id: any, val: any, tonTruoc: number, price: number = 0): void {
+export function onAuditChange(
+  id: any,
+  val: any,
+  tonTruoc: number,
+  price: number = 0,
+  source: 'table' | 'mobile' | 'slip' = 'table'
+): void {
   const it = auditRawItems.find((i) => i.id == id);
-  if (it) {
-    it.usage_t11 = val === '' ? null : (parseFloat(val) || 0);
-    const tonCuoi = tonTruoc - (it.usage_t11 || 0);
-    const el = document.getElementById(`aud-close-${id}`);
-    if (el) el.textContent = Math.round(tonCuoi).toLocaleString('vi-VN');
-    const valEl = document.getElementById(`aud-value-${id}`);
-    if (valEl) valEl.textContent = Math.round(tonCuoi * (parseFloat(String(it.price)) || price || 0)).toLocaleString('vi-VN') + ' ₫';
+  if (!it) return;
+
+  const parsedVal = val === '' ? null : (parseFloat(val) || 0);
+  it.usage_t11 = parsedVal;
+  const tonDau = Number.isFinite(getOpeningQty(it)) ? getOpeningQty(it) : tonTruoc;
+  const nhapKy = getReceiptQty(it);
+  const suDung = parsedVal || 0;
+  const tonCuoi = tonDau + nhapKy - suDung;
+  const effectivePrice = getPriceVal(it) || price || 0;
+  const formattedClose = formatAuditQty(tonCuoi);
+  const formattedValue = Math.round(tonCuoi * effectivePrice).toLocaleString('vi-VN') + ' ₫';
+  const isNeg = tonCuoi < -0.0001;
+
+  const closeIds = [`aud-close-${id}`, `aud-mob-close-${id}`, `aud-slip-close-${id}`];
+  for (const cid of closeIds) {
+    const el = document.getElementById(cid);
+    if (el) {
+      el.textContent = formattedClose;
+      el.classList.toggle('text-rose-600', isNeg);
+      el.classList.toggle('dark:text-rose-400', isNeg);
+      el.classList.toggle('text-brand-600', !isNeg);
+      el.classList.toggle('dark:text-brand-400', !isNeg);
+    }
+  }
+
+  const valIds = [`aud-value-${id}`, `aud-mob-value-${id}`, `aud-slip-value-${id}`];
+  for (const vid of valIds) {
+    const el = document.getElementById(vid);
+    if (el) el.textContent = formattedValue;
+  }
+
+  const inputValueStr = val === '' ? '' : String(suDung);
+  if (source !== 'table') {
+    const deskIn = document.getElementById(`aud-input-${id}`) as HTMLInputElement | null;
+    if (deskIn) deskIn.value = inputValueStr;
+  }
+  if (source !== 'mobile') {
+    const mobIn = document.getElementById(`aud-mob-input-${id}`) as HTMLInputElement | null;
+    if (mobIn) mobIn.value = inputValueStr;
+  }
+  if (source !== 'slip') {
+    const slipIn = document.getElementById(`aud-slip-input-${id}`) as HTMLInputElement | null;
+    if (slipIn) slipIn.value = inputValueStr;
+  }
+
+  const key = getAuditItemKey(it);
+  const wasSelected = auditSelectedKeys.has(key);
+  if (!wasSelected) {
+    auditSelectedKeys.add(key);
+    updateRowSelectionVisual(it, true);
+    renderAuditSelectedSlip();
+  } else {
+    updateAuditSlipTotals();
   }
 }
 
 export async function saveAudit(): Promise<void> {
   if (!auditRawItems || !auditRawItems.length) {
-    if (typeof showToast === 'function') showToast('Không có dữ liệu mặt hàng để lưu!');
+    if (typeof showToast === 'function') showToast('Không có dữ liệu mặt hàng để lưu!', 'warning');
     return;
   }
-  if (typeof showLoading === 'function') showLoading('Lưu kết quả kiểm kê...');
+
+  const rawSite = (document.getElementById('kkSite') as HTMLSelectElement | null)?.value
+    || (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value
+    || localStorage.getItem('orbit_user_site')
+    || '';
+  const isAllSelected = !rawSite || rawSite.toUpperCase() === 'ALL' || rawSite.toLowerCase().includes('tất cả');
+  const allRowsAreAll = auditRawItems.every((it) => !it.site_code || String(it.site_code).toUpperCase() === 'ALL');
+  if (isAllSelected || allRowsAreAll) {
+    if (typeof showToast === 'function') showToast('Vui lòng chọn một Điểm bán (Site) cụ thể trước khi lưu kiểm kê!', 'warning');
+    return;
+  }
+
+  const selectedItems = auditRawItems.filter((it) => auditSelectedKeys.has(getAuditItemKey(it)));
+  if (!selectedItems.length) {
+    if (typeof showToast === 'function') showToast('Vui lòng tích chọn hoặc nhập số lượng ít nhất 1 mặt hàng cần lưu kiểm kê!', 'warning');
+    return;
+  }
+
+  if (typeof showLoading === 'function') showLoading('Đang lưu phiếu kiểm kê...');
 
   try {
+    const monthVal = (document.getElementById('kkMonth') as HTMLInputElement | null)?.value || '';
+    const slipNote = (document.getElementById('kkSlipNote') as HTMLInputElement | null)?.value?.trim() || '';
+    const todayIso = new Date().toISOString().split('T')[0];
+    const currentUserName = getCurrentAuditAccountLabel();
+
     const payload = {
-      items: auditRawItems.map((it) => {
-        const tonTruoc = it.closing_t10 || it.closing_t9 || 0;
-        const suDung = it.usage_t11 !== null && it.usage_t11 !== undefined ? it.usage_t11 : 0;
+      count_date: todayIso,
+      month_period: monthVal || currentAuditMeta?.period_month || '',
+      opening_date: currentAuditMeta?.opening_date || '',
+      notes: slipNote,
+      created_by: currentUserName,
+      items: selectedItems.map((it) => {
+        const key = getAuditItemKey(it);
+        const tonDau = getOpeningQty(it);
+        const nhapKy = getReceiptQty(it);
+        const suDung = getUsageQty(it);
+        const price = getPriceVal(it);
         return {
           id: it.id,
           site_code: it.site_code,
           item_code: it.item_code,
           item_name: it.item_name,
           unit: it.unit,
+          price,
+          opening: tonDau,
+          receipt_qty: nhapKy,
           usage: suDung,
-          closing: tonTruoc - suDung
+          closing: tonDau + nhapKy - suDung,
+          note: auditNotesMap.get(key) || ''
         };
       })
     };
+
+    const { email: callerEmail } = getLoggedInAuditUser();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (callerEmail) headers['X-User-Email'] = callerEmail;
+
     const res = await fetch('/api/inventory-audit', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(payload)
     });
     const json = await res.json();
     if (json.success) {
-      if (typeof showToast === 'function') showToast('Lưu kết quả kiểm kê thành công!');
+      const codeStr = json.data?.count_code ? ` (${json.data.count_code})` : '';
+      if (typeof showToast === 'function') {
+        showToast(`Lưu phiếu kiểm kê${codeStr} thành công (${selectedItems.length} mã)!`, 'success');
+      }
+      auditSelectedKeys.clear();
+      auditNotesMap.clear();
+      const slipNoteEl = document.getElementById('kkSlipNote') as HTMLInputElement | null;
+      if (slipNoteEl) slipNoteEl.value = '';
+      renderAuditList(auditItems);
+      if (typeof updateAuditKpisAndChart === 'function') updateAuditKpisAndChart(auditItems);
+      await loadPortalAuditHistory();
     } else {
-      if (typeof showToast === 'function') showToast('Lỗi lưu kiểm kê: ' + (json.error || 'Thất bại'));
+      if (typeof showToast === 'function') showToast('Lỗi lưu kiểm kê: ' + (json.error || 'Thất bại'), 'error');
     }
   } catch (e: any) {
-    if (typeof showToast === 'function') showToast('Lỗi: ' + e.message);
+    if (typeof showToast === 'function') showToast('Lỗi: ' + e.message, 'error');
   } finally {
     if (typeof hideLoading === 'function') hideLoading();
   }
 }
 
-export function exportAuditExcel(): void {
-  if (!auditItems || !auditItems.length) {
-    if (typeof showToast === 'function') showToast('Không có dữ liệu để xuất Excel!');
+export async function exportAuditExcel(): Promise<void> {
+  const selectedItems = auditRawItems.filter((it) => auditSelectedKeys.has(getAuditItemKey(it)));
+  const sourceItems = selectedItems.length > 0 ? selectedItems : auditItems;
+
+  if (!sourceItems || !sourceItems.length) {
+    if (typeof showToast === 'function') showToast('Không có dữ liệu để xuất Excel!', 'warning');
     return;
   }
 
-  const headers = ['Mã Hàng', 'Tên Hàng Hóa', 'Ngành Hàng', 'Nhóm Hàng', 'Kho', 'ĐVT', 'Đơn Giá (₫)', 'Tồn Kỳ Trước', 'Sử Dụng Kỳ', 'Tồn Cuối Kỳ', 'Thành Tiền Tồn (₫)'];
-  const rows = auditItems.map((it) => {
-    const tonTruoc = it.closing_t10 || it.closing_t9 || 0;
-    const suDung = it.usage_t11 !== null && it.usage_t11 !== undefined ? it.usage_t11 : 0;
-    const tonCuoi = tonTruoc - suDung;
-    const price = parseFloat(String(it.price || 0)) || 0;
-    return [
-      it.item_code,
-      it.item_name,
-      it.nganh_hang || '',
-      it.nhom_hang || '',
-      it.warehouse_code || 'Kho',
-      it.unit || '',
-      price,
-      tonTruoc,
-      suDung,
-      tonCuoi,
-      tonCuoi * price
-    ];
-  });
-
   const site = (document.getElementById('kkSite') as HTMLSelectElement | null)?.value
     || (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value
+    || localStorage.getItem('orbit_user_site')
     || 'ALL';
   const isAll = !site || site.toUpperCase() === 'ALL' || site.toLowerCase().includes('tất cả');
   const siteCode = isAll ? 'ALL' : ((typeof extractSiteCode === 'function' ? extractSiteCode(site) : site) || 'ALL');
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const monthVal = (document.getElementById('kkMonth') as HTMLInputElement | null)?.value || currentAuditMeta?.period_month || '';
+  const slipNote = (document.getElementById('kkSlipNote') as HTMLInputElement | null)?.value?.trim() || '';
+  const creatorLabel = getCurrentAuditAccountLabel();
 
-  if (typeof exportStyledExcel === 'function') {
-    exportStyledExcel(`Kiem_Ke_Ton_Kho_${siteCode}.xlsx`, 'KiemKe', headers, rows, [6, 7, 8, 9, 10], [0, 4, 5]);
-    if (typeof showToast === 'function') showToast(`Đã xuất báo cáo kiểm kê ${siteCode} thành công!`);
-  }
+  await exportStockCountSlipExcel({
+    count_code: `KK-${todayIso.replace(/-/g, '')}-${siteCode}`,
+    site_code: siteCode,
+    count_date: todayIso,
+    count_type: 'PERIODIC',
+    month_period: monthVal,
+    opening_date: currentAuditMeta?.opening_date || undefined,
+    created_by: creatorLabel,
+    status_label: selectedItems.length > 0 ? 'PHIẾU KIỂM KÊ CÁC MÃ ĐÃ CHỌN' : 'BẢNG KIỂM KÊ TỒN KHO KỲ',
+    notes: slipNote || (monthVal ? `Kiểm kê tồn kho kỳ ${monthVal}` : 'Kiểm kê tồn kho kỳ tại điểm bán'),
+    lines: sourceItems.map((it) => {
+      const key = getAuditItemKey(it);
+      const tonDau = getOpeningQty(it);
+      const nhapKy = getReceiptQty(it);
+      const suDung = getUsageQty(it);
+      const tonCuoi = tonDau + nhapKy - suDung;
+      const price = getPriceVal(it);
+      return {
+        item_code: it.item_code,
+        item_name: it.item_name,
+        unit: it.unit || '',
+        book_qty: tonDau,
+        receipt_qty: nhapKy,
+        usage_qty: suDung,
+        count_qty: tonCuoi,
+        diff_qty: tonCuoi - (tonDau + nhapKy),
+        unit_price: price,
+        note: auditNotesMap.get(key) || ''
+      };
+    })
+  });
 }

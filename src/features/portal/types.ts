@@ -94,10 +94,29 @@ export interface AuditItem {
   price?: number | string;
   closing_t9?: number;
   closing_t10?: number;
+  receipt_qty?: number;
   usage_t11?: number | null;
+  closing_t11?: number | null;
+  stock_date?: string;
+  period_month?: string;
+}
+
+export interface AuditSapDateOption {
+  stock_date: string;
+  total_rows?: number;
+  in_stock_rows?: number;
 }
 
 export interface AuditMeta {
+  site_code?: string;
+  source?: string;
+  period_month?: string;
+  opening_date?: string | null;
+  active_date?: string | null;
+  prev_month_end_date?: string | null;
+  latest_date?: string | null;
+  available_dates?: AuditSapDateOption[];
   nganh_hang?: string[];
   nhom_hang?: string[];
+  total?: number;
 }

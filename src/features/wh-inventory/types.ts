@@ -70,3 +70,40 @@ export interface WhReceivedOrderLine {
   batch_code?: string;
   exp_date?: string | null;
 }
+
+export type WhSapStockFilterStatus = 'ALL' | 'IN_STOCK' | 'ZERO' | 'NEGATIVE';
+
+export interface WhSapStockItem {
+  id?: string | number;
+  site: string;
+  site_name?: string;
+  stock_date: string;
+  slinh?: string;
+  slinh_desc?: string;
+  article: string;
+  article_desc?: string;
+  qty_unrestricted: number | string;
+  base_uom?: string;
+  value_unrestricted: number | string;
+  material_group?: string;
+  merch_category_desc?: string;
+  description_2?: string;
+  updated_at?: string;
+}
+
+export interface WhSapStockDateInfo {
+  stock_date: string;
+  last_synced_at?: string;
+  total_rows: number;
+  in_stock_rows: number;
+}
+
+export interface WhSapStockMeta {
+  site: string;
+  active_date: string | null;
+  latest_date: string | null;
+  min_date_30d: string | null;
+  available_dates: WhSapStockDateInfo[];
+  total_rows: number;
+}
+

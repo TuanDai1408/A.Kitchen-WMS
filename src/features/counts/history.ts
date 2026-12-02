@@ -1,6 +1,7 @@
 import { escapeHtml } from '@/ts/utils/formatters';
 import { getActiveFnbCountSite } from './helpers';
 import { canUserEdit, canUserDelete, assertPermission } from '@/features/auth';
+import { exportStockCountSlipExcel, CountSlipExportData } from './export-slip';
 
 declare const window: any;
 
@@ -33,7 +34,7 @@ export function renderCountsHistoryInto(
   const canDelete = canUserDelete('fnb-counts') || canUserDelete('portal-kiemke');
 
   if (!counts.length) {
-    if (tbody) tbody.innerHTML = `<tr><td colspan="9" class="text-center py-6 text-gray-400">Chưa có phiếu kiểm kê nào cho điểm ${escapeHtml(siteCode)}.</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="10" class="text-center py-6 text-gray-400">Chưa có phiếu kiểm kê nào cho điểm ${escapeHtml(siteCode)}.</td></tr>`;
     if (mob) mob.innerHTML = `<div class="card p-6 text-center text-gray-400 text-sm">Chưa có phiếu kiểm kê nào cho điểm ${escapeHtml(siteCode)}.</div>`;
     return;
   }
@@ -42,6 +43,7 @@ export function renderCountsHistoryInto(
     tbody.innerHTML = counts.map(c => {
       const diffVal = Number(c.total_diff_val ?? c.diff_value ?? 0);
       const countDateStr = c.count_date ? String(c.count_date).slice(0, 10) : '—';
+      const createdBy = c.created_by_display || c.created_by || '—';
       return `
         <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40">
           <td class="py-2.5 px-3 tabular-nums font-bold text-blue-600 dark:text-blue-400 cursor-pointer font-mono" onclick="viewCountDetail(${c.id})">${escapeHtml(c.count_code)}</td>
@@ -51,11 +53,20 @@ export function renderCountsHistoryInto(
           <td class="py-2.5 px-3 text-right tabular-nums font-mono">${c.total_items || 0}</td>
           <td class="py-2.5 px-3 text-right tabular-nums font-mono ${Number(c.diff_items) > 0 ? 'text-rose-600 font-bold' : 'text-emerald-600'}">${c.diff_items || 0}</td>
           <td class="py-2.5 px-3 text-right tabular-nums font-bold font-mono ${diffVal !== 0 ? 'text-rose-600' : 'text-emerald-600'}">${Math.round(diffVal).toLocaleString('vi-VN')} đ</td>
-          <td class="py-2.5 px-3 text-gray-500 text-xs truncate max-w-[160px]">${escapeHtml(c.notes || '—')}</td>
+          <td class="py-2.5 px-3 text-xs max-w-[220px]" title="${escapeHtml(createdBy)}">
+            <span class="inline-flex items-center gap-1 text-gray-800 dark:text-gray-200 font-medium text-xs truncate max-w-[210px]">
+              <i data-lucide="user-check" class="w-3.5 h-3.5 text-brand-500 shrink-0"></i>
+              <span class="truncate">${escapeHtml(createdBy)}</span>
+            </span>
+          </td>
+          <td class="py-2.5 px-3 text-gray-500 text-xs truncate max-w-[150px]" title="${escapeHtml(c.notes || '')}">${escapeHtml(c.notes || '—')}</td>
           <td class="py-2.5 px-3 text-center whitespace-nowrap">
             <div class="inline-flex items-center gap-1 justify-center">
               <button type="button" onclick="viewCountDetail(${c.id})" class="btn btn-sm btn-ghost text-gray-600 hover:text-brand-600 dark:text-gray-300 px-2 py-1" title="Xem chi tiết">
                 <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" onclick="exportCountById(${c.id})" class="btn btn-sm btn-ghost text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 px-2 py-1" title="Xuất phiếu kiểm kê Excel (Aptos)">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
               </button>
               ${canEdit ? `
                 <button type="button" onclick="openEditCountModal(${c.id})" class="btn btn-sm btn-ghost text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 px-2 py-1" title="Sửa phiếu kiểm kê">
@@ -78,6 +89,7 @@ export function renderCountsHistoryInto(
     mob.innerHTML = counts.map(c => {
       const diffVal = Number(c.total_diff_val ?? c.diff_value ?? 0);
       const countDateStr = c.count_date ? String(c.count_date).slice(0, 10) : '—';
+      const createdBy = c.created_by_display || c.created_by || '—';
       return `
         <div class="data-card p-4 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-white/3 space-y-2.5">
           <div class="data-card-header flex items-center justify-between">
@@ -88,6 +100,11 @@ export function renderCountsHistoryInto(
             <div class="flex justify-between items-center text-xs">
               <span class="text-gray-400">Điểm bán: <b class="text-gray-700 dark:text-gray-200">${escapeHtml(c.site_code)}</b></span>
               <span class="num text-gray-500 font-mono">${escapeHtml(countDateStr)}</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 truncate">
+              <i data-lucide="user-check" class="w-3.5 h-3.5 text-brand-500 shrink-0"></i>
+              <span class="shrink-0">Người lập:</span>
+              <span class="font-medium text-gray-800 dark:text-gray-200 truncate">${escapeHtml(createdBy)}</span>
             </div>
             <div class="grid grid-cols-3 gap-2 pt-2 border-t border-gray-100 dark:border-gray-800 text-xs">
               <div>
@@ -104,9 +121,12 @@ export function renderCountsHistoryInto(
               </div>
             </div>
           </div>
-          <div class="flex items-center gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+          <div class="flex items-center gap-1.5 pt-2 border-t border-gray-100 dark:border-gray-800 flex-wrap">
             <button type="button" onclick="viewCountDetail(${c.id})" class="btn btn-secondary btn-sm flex-1 text-xs">
               <i data-lucide="eye" class="w-3.5 h-3.5"></i> Xem
+            </button>
+            <button type="button" onclick="exportCountById(${c.id})" class="btn btn-secondary btn-sm text-emerald-600 text-xs">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel
             </button>
             ${canEdit ? `
               <button type="button" onclick="openEditCountModal(${c.id})" class="btn btn-secondary btn-sm text-blue-600 text-xs">
@@ -149,21 +169,56 @@ export async function viewCountDetail(countId: number | string): Promise<void> {
     const json = await res.json();
     if (!json.success) throw new Error('Không tải được phiếu');
 
+    const counts: any[] = json.data.counts || [];
+    const header = json.data.count
+      || counts.find((c: any) => String(c.id) === String(countId))
+      || (window.gFnbCountsList || []).find((c: any) => String(c.id) === String(countId))
+      || { id: countId, count_code: `KK-${countId}`, site_code: getActiveFnbCountSite(), count_date: new Date().toISOString().slice(0, 10) };
     const lines: any[] = json.data.lines || [];
+
+    window.gCurrentViewingCountSlip = {
+      id: header.id || countId,
+      count_code: header.count_code || `KK-${countId}`,
+      site_code: header.site_code || getActiveFnbCountSite(),
+      count_date: header.count_date ? String(header.count_date).slice(0, 10) : new Date().toISOString().slice(0, 10),
+      count_type: header.count_type || 'PERIODIC',
+      notes: header.notes || '',
+      created_by: header.created_by || 'Nhân sự kho',
+      lines
+    };
+
     const modal = document.getElementById('invDetailModal');
     const titleEl = document.getElementById('invDetailModalTitle');
     const subEl = document.getElementById('invDetailModalSub');
-    if (titleEl) titleEl.textContent = `Chi Tiết Phiếu Kiểm Kê #${countId}`;
-    if (subEl) subEl.textContent = `${lines.length} mặt hàng kiểm kê`;
+    if (titleEl) titleEl.textContent = `Chi Tiết Phiếu Kiểm Kê ${header.count_code || '#' + countId}`;
+    if (subEl) subEl.textContent = `${lines.length} mặt hàng kiểm kê • Điểm bán ${header.site_code || ''}`;
+
+    const countDateStr = header.count_date ? String(header.count_date).slice(0, 10) : '—';
+    const createdByStr = header.created_by_display || header.created_by || '—';
 
     const html = `
+      <div class="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-gray-100 dark:border-gray-800">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-gray-500 dark:text-gray-400">
+          <span>Ngày kiểm: <b class="font-mono text-gray-800 dark:text-gray-200">${escapeHtml(countDateStr)}</b></span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-950/40 border border-brand-200/70 dark:border-brand-800/60 text-brand-700 dark:text-brand-300">
+            <i data-lucide="user-check" class="w-3.5 h-3.5 shrink-0"></i>
+            <span>Người lập phiếu:</span>
+            <b class="font-semibold">${escapeHtml(createdByStr)}</b>
+          </span>
+          ${header.notes ? `<span>Ghi chú: <span class="text-gray-700 dark:text-gray-300">${escapeHtml(header.notes)}</span></span>` : ''}
+        </div>
+        <button type="button" onclick="exportCurrentCountDetail()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition-all shrink-0">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>Xuất Phiếu Excel (Aptos)</span>
+        </button>
+      </div>
       <div class="overflow-x-auto">
         <table class="data-table">
           <thead class="bg-gray-50 dark:bg-gray-800 text-gray-500 border-b border-gray-200 dark:border-gray-800">
             <tr>
               <th class="py-2 px-3">Mặt Hàng</th>
-              <th class="py-2 px-3 text-right">Số lượng tồn kho</th>
-              <th class="py-2 px-3 text-right">SL Đếm</th>
+              <th class="py-2 px-3 text-right">Tồn Kỳ Trước</th>
+              <th class="py-2 px-3 text-right">Tồn Cuối Kỳ</th>
               <th class="py-2 px-3 text-right">Lệch</th>
               <th class="py-2 px-3 text-right">Tiền Lệch</th>
               <th class="py-2 px-3">Ghi Chú</th>
@@ -193,6 +248,61 @@ export async function viewCountDetail(countId: number | string): Promise<void> {
   } finally {
     if (typeof window.hideLoading === 'function') window.hideLoading();
   }
+}
+
+export async function exportCountById(countId: number | string): Promise<void> {
+  if (typeof window.showLoading === 'function') window.showLoading('Đang lấy chi tiết phiếu kiểm kê để xuất Excel...');
+  try {
+    const res = await fetch(`/api/fnb/counts?id=${encodeURIComponent(String(countId))}&no-cache=1`);
+    const json = await res.json();
+    if (!json.success || !json.data) throw new Error(json.error || 'Không tải được phiếu kiểm kê');
+
+    const header = json.data.count
+      || (json.data.counts || []).find((c: any) => String(c.id) === String(countId))
+      || (window.gFnbCountsList || []).find((c: any) => String(c.id) === String(countId));
+    if (!header) throw new Error('Không tìm thấy thông tin phiếu kiểm kê');
+
+    const slip: CountSlipExportData = {
+      id: header.id || countId,
+      count_code: header.count_code || `KK-${countId}`,
+      site_code: header.site_code || getActiveFnbCountSite(),
+      count_date: header.count_date ? String(header.count_date).slice(0, 10) : new Date().toISOString().slice(0, 10),
+      count_type: header.count_type || 'PERIODIC',
+      notes: header.notes || '',
+      created_by: header.created_by || 'Nhân sự kho',
+      status_label: 'ĐÃ KIỂM KÊ & CẬP NHẬT TỒN',
+      lines: (json.data.lines || []).map((l: any) => ({
+        item_code: l.item_code,
+        item_name: l.item_name || l.item_code,
+        unit: l.unit || '',
+        book_qty: Number(l.book_qty) || 0,
+        count_qty: Number(l.count_qty) || 0,
+        diff_qty: Number(l.diff_qty),
+        unit_price: Number(l.unit_price) || 0,
+        diff_val: Number(l.diff_val) || 0,
+        note: l.note || ''
+      }))
+    };
+
+    await exportStockCountSlipExcel(slip);
+  } catch (err: any) {
+    console.error('exportCountById error:', err);
+    if (typeof window.showToast === 'function') window.showToast('Lỗi xuất Excel: ' + err.message, 'error');
+  } finally {
+    if (typeof window.hideLoading === 'function') window.hideLoading();
+  }
+}
+
+export async function exportCurrentCountDetail(): Promise<void> {
+  const slip = window.gCurrentViewingCountSlip as CountSlipExportData | undefined;
+  if (!slip || !slip.lines || !slip.lines.length) {
+    if (typeof window.showToast === 'function') window.showToast('Không có dữ liệu chi tiết phiếu kiểm kê để xuất Excel', 'warning');
+    return;
+  }
+  await exportStockCountSlipExcel({
+    ...slip,
+    status_label: 'ĐÃ KIỂM KÊ & CẬP NHẬT TỒN'
+  });
 }
 
 export function closeInvDetailModal(): void {
@@ -300,6 +410,19 @@ export function closeEditCountModal(): void {
   document.getElementById('modalEditStockCount')?.classList.add('hidden');
 }
 
+function buildCountMutationHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  let email = String(window.gCurrentUser?.email || '').trim();
+  if (!email) {
+    try {
+      const raw = localStorage.getItem('orbit_user');
+      if (raw) email = String(JSON.parse(raw)?.email || '').trim();
+    } catch {}
+  }
+  if (email) headers['X-User-Email'] = email;
+  return headers;
+}
+
 export async function saveEditCount(): Promise<void> {
   if (!canEditAnyCountTab()) {
     assertPermission('fnb-counts', 'edit', 'chỉnh sửa phiếu kiểm kê');
@@ -318,7 +441,7 @@ export async function saveEditCount(): Promise<void> {
     if (typeof window.showLoading === 'function') window.showLoading('Đang lưu thay đổi phiếu kiểm kê...');
     const res = await fetch('/api/fnb/counts', {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildCountMutationHeaders(),
       body: JSON.stringify({
         id: _editCountData.id,
         count_date: countDate,
@@ -334,6 +457,10 @@ export async function saveEditCount(): Promise<void> {
     closeEditCountModal();
     await loadFnbCountsHistory();
     if (typeof window.loadPortalAuditHistory === 'function') await window.loadPortalAuditHistory();
+    if (typeof window.loadAudit === 'function') await window.loadAudit();
+    if (document.getElementById('fnb-counts')?.classList.contains('active') && typeof window.loadFnbCounts === 'function') {
+      await window.loadFnbCounts();
+    }
   } catch (e: any) {
     if (typeof window.showToast === 'function') window.showToast('Lỗi cập nhật: ' + e.message, 'error');
   } finally {
@@ -371,19 +498,23 @@ export async function executeDeleteCount(): Promise<void> {
   if (btn) btn.disabled = true;
 
   try {
-    if (typeof window.showLoading === 'function') window.showLoading('Đang xóa phiếu kiểm kê...');
+    if (typeof window.showLoading === 'function') window.showLoading('Đang xóa phiếu và hoàn tác tồn kiểm kê...');
     const res = await fetch(`/api/fnb/counts?id=${encodeURIComponent(String(id))}`, {
       method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildCountMutationHeaders(),
       body: JSON.stringify({ id })
     });
     const json = await res.json();
     if (!json.success) throw new Error(json.error || 'Xóa thất bại');
 
-    if (typeof window.showToast === 'function') window.showToast(json.message || 'Đã xóa phiếu kiểm kê!', 'success');
+    if (typeof window.showToast === 'function') window.showToast(json.message || 'Đã xóa phiếu kiểm kê và hoàn tác tồn kiểm kê!', 'success');
     closeDeleteCountModal();
     await loadFnbCountsHistory();
     if (typeof window.loadPortalAuditHistory === 'function') await window.loadPortalAuditHistory();
+    if (typeof window.loadAudit === 'function') await window.loadAudit();
+    if (document.getElementById('fnb-counts')?.classList.contains('active') && typeof window.loadFnbCounts === 'function') {
+      await window.loadFnbCounts();
+    }
   } catch (e: any) {
     if (typeof window.showToast === 'function') window.showToast('Lỗi xóa phiếu: ' + e.message, 'error');
   } finally {

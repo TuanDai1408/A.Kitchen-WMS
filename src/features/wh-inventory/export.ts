@@ -1,6 +1,7 @@
 import type { WhInventoryItem, WhTransactionHistoryItem } from './types';
 import { gWhFilteredInventory, gWhInventoryData } from './inventory-table';
 import { gWhActiveHistory } from './item-modals';
+import { exportWhSapStockToExcel } from './sap-stock';
 
 declare const XLSX: any;
 declare function showToast(msg: string, type?: string): void;
@@ -10,6 +11,12 @@ declare function showToast(msg: string, type?: string): void;
  * Compliant with User Rules: Font Aptos, Navy Header (#1F4E79), AutoFilter, Freeze Panes.
  */
 export function exportWhInventoryToExcel(): void {
+  const sapView = document.getElementById('whInvSapView');
+  if (sapView && !sapView.classList.contains('hidden')) {
+    exportWhSapStockToExcel();
+    return;
+  }
+
   const list: WhInventoryItem[] = (gWhFilteredInventory && gWhFilteredInventory.length)
     ? gWhFilteredInventory
     : gWhInventoryData;

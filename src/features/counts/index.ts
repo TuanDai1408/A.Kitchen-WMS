@@ -17,6 +17,8 @@ import {
   loadFnbCountsHistory,
   renderCountsHistoryInto,
   viewCountDetail,
+  exportCountById,
+  exportCurrentCountDetail,
   closeInvDetailModal,
   openEditCountModal,
   onEditCountLineQtyChange,
@@ -28,12 +30,14 @@ import {
   executeDeleteCount
 } from './history';
 import { exportCountSheetExcel } from './export';
+import { exportStockCountSlipExcel } from './export-slip';
 
 export * from './types';
 export * from './helpers';
 export * from './count-table';
 export * from './history';
 export * from './export';
+export * from './export-slip';
 
 declare const window: any;
 
@@ -139,3 +143,6 @@ win.executeDeleteCount = executeDeleteCount;
 
 // Excel Export
 win.exportCountSheetExcel = exportCountSheetExcel;
+win.exportStockCountSlipExcel = exportStockCountSlipExcel;
+win.exportCountById = exportCountById;
+win.exportCurrentCountDetail = exportCurrentCountDetail;

@@ -36,11 +36,25 @@ import {
   exportWhItemHistoryToExcel
 } from './export';
 
+import {
+  gWhSapStockData,
+  gWhSapFilteredData,
+  gWhSapMeta,
+  loadWhSapStock,
+  onWhSapDateChange,
+  filterWhSapStockTable,
+  resetWhSapFilters,
+  changeWhSapPage,
+  changeWhSapPageSize,
+  exportWhSapStockToExcel
+} from './sap-stock';
+
 export * from './types';
 export * from './inventory-table';
 export * from './item-modals';
 export * from './received-orders';
 export * from './export';
+export * from './sap-stock';
 
 // Bind to window for HTML inline handlers & backwards compatibility
 if (typeof window !== 'undefined') {
@@ -52,6 +66,9 @@ if (typeof window !== 'undefined') {
   w.gWhActiveBatches = gWhActiveBatches;
   w.gWhReceivedOrders = gWhReceivedOrders;
   w.gWhCurrentReceivedDetail = gWhCurrentReceivedDetail;
+  w.gWhSapStockData = gWhSapStockData;
+  w.gWhSapFilteredData = gWhSapFilteredData;
+  w.gWhSapMeta = gWhSapMeta;
 
   w.loadWhInventory = loadWhInventory;
   w.loadPoSap = loadWhInventory; // Alias for compatibility
@@ -77,4 +94,12 @@ if (typeof window !== 'undefined') {
 
   w.exportWhInventoryToExcel = exportWhInventoryToExcel;
   w.exportWhItemHistoryToExcel = exportWhItemHistoryToExcel;
+
+  w.loadWhSapStock = loadWhSapStock;
+  w.onWhSapDateChange = onWhSapDateChange;
+  w.filterWhSapStockTable = filterWhSapStockTable;
+  w.resetWhSapFilters = resetWhSapFilters;
+  w.changeWhSapPage = changeWhSapPage;
+  w.changeWhSapPageSize = changeWhSapPageSize;
+  w.exportWhSapStockToExcel = exportWhSapStockToExcel;
 }

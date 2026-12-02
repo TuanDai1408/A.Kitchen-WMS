@@ -250,9 +250,10 @@ export function updateAuditKpisAndChart(items: any[]): void {
   let totalClosingValue = 0;
 
   items.forEach(it => {
-    const tonTruoc = parseFloat(it.closing_t10 || it.closing_t9 || 0) || 0;
+    const tonDau = parseFloat(it.closing_t10 || it.closing_t9 || 0) || 0;
+    const nhapKy = parseFloat(it.receipt_qty || 0) || 0;
     const suDung = (it.usage_t11 !== null && it.usage_t11 !== undefined) ? (parseFloat(it.usage_t11) || 0) : 0;
-    const tonCuoi = tonTruoc - suDung;
+    const tonCuoi = tonDau + nhapKy - suDung;
     const price = parseFloat(it.price) || 0;
     totalClosingValue += Math.max(0, tonCuoi) * price;
     if (it.usage_t11 === null || it.usage_t11 === undefined || suDung === 0) {
@@ -268,10 +269,12 @@ export function updateAuditKpisAndChart(items: any[]): void {
   const actualData: number[] = [];
 
   topItems.forEach(it => {
-    const tonTruoc = parseFloat(it.closing_t10 || it.closing_t9 || 0) || 0;
+    const tonDau = parseFloat(it.closing_t10 || it.closing_t9 || 0) || 0;
+    const nhapKy = parseFloat(it.receipt_qty || 0) || 0;
+    const tonKhaDung = tonDau + nhapKy;
     const suDung = (it.usage_t11 !== null && it.usage_t11 !== undefined) ? (parseFloat(it.usage_t11) || 0) : 0;
-    const tonCuoi = tonTruoc - suDung;
-    bookData.push(parseFloat(tonTruoc.toFixed(1)));
+    const tonCuoi = tonKhaDung - suDung;
+    bookData.push(parseFloat(tonKhaDung.toFixed(1)));
     actualData.push(parseFloat(tonCuoi.toFixed(1)));
   });
 

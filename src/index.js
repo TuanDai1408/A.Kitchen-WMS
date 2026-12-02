@@ -2033,6 +2033,124 @@ export default {
         return new Response(JSON.stringify({ success: true, data: results }), { headers: corsHeaders });
       }
 
+      // 1.8.5 GET /api/wh/sap-stock - Tồn kho hệ thống SAP (wms.mb52_stock_daily, chỉ load trong 1 tháng gần nhất)
+      if (pathname === '/api/wh/sap-stock' && request.method === 'GET') {
+        const rawSiteParam = searchParams.get('site') || searchParams.get('branch') || 'ALL';
+        const siteParam = isAllSites(rawSiteParam) ? 'ALL' : extractSiteCode(rawSiteParam);
+        const requestedDateRaw = String(searchParams.get('date') || '').trim();
+        const requestedDate = /^\d{4}-\d{2}-\d{2}$/.test(requestedDateRaw) ? requestedDateRaw : '';
+
+        if (!db.isPg(env)) {
+          return new Response(JSON.stringify({
+            success: true,
+            data: [],
+            meta: { site: siteParam, active_date: null, latest_date: null, min_date_30d: null, available_dates: [], total_rows: 0 }
+          }), { headers: corsHeaders });
+        }
+
+        try {
+          // 1. Tìm ngày mới nhất trong bảng wms.mb52_stock_daily (theo site hoặc toàn chuỗi)
+          let maxDateRow = null;
+          if (siteParam !== 'ALL') {
+            maxDateRow = await db.queryOne(
+              env,
+              `SELECT MAX(stock_date)::text AS max_date FROM wms.mb52_stock_daily WHERE UPPER(site) = UPPER(?)`,
+              [siteParam]
+            );
+          }
+          if (!maxDateRow?.max_date) {
+            maxDateRow = await db.queryOne(
+              env,
+              `SELECT MAX(stock_date)::text AS max_date FROM wms.mb52_stock_daily`
+            );
+          }
+
+          const latestDate = maxDateRow?.max_date ? String(maxDateRow.max_date).slice(0, 10) : null;
+          if (!latestDate) {
+            return createCachedResponse({
+              success: true,
+              data: [],
+              meta: { site: siteParam, active_date: null, latest_date: null, min_date_30d: null, available_dates: [], total_rows: 0 }
+            }, 60, corsHeaders, isNoCache, url, request, ctx);
+          }
+
+          // 2. Chỉ lấy danh sách các thời điểm (ngày) trong 1 tháng gần nhất (30 ngày) để tối ưu tốc độ load
+          const datesSql = siteParam !== 'ALL'
+            ? `SELECT stock_date::text AS stock_date,
+                      MAX(updated_at) AS last_synced_at,
+                      COUNT(*)::int AS total_rows,
+                      SUM(CASE WHEN qty_unrestricted > 0 THEN 1 ELSE 0 END)::int AS in_stock_rows
+               FROM wms.mb52_stock_daily
+               WHERE stock_date >= (?::date - INTERVAL '30 days')
+                 AND stock_date <= ?::date
+                 AND UPPER(site) = UPPER(?)
+               GROUP BY stock_date
+               ORDER BY stock_date DESC`
+            : `SELECT stock_date::text AS stock_date,
+                      MAX(updated_at) AS last_synced_at,
+                      COUNT(*)::int AS total_rows,
+                      SUM(CASE WHEN qty_unrestricted > 0 THEN 1 ELSE 0 END)::int AS in_stock_rows
+               FROM wms.mb52_stock_daily
+               WHERE stock_date >= (?::date - INTERVAL '30 days')
+                 AND stock_date <= ?::date
+               GROUP BY stock_date
+               ORDER BY stock_date DESC`;
+          const datesParams = siteParam !== 'ALL' ? [latestDate, latestDate, siteParam] : [latestDate, latestDate];
+          const { rows: availableDates } = await db.query(env, datesSql, datesParams);
+
+          const validDateStrings = new Set((availableDates || []).map((d) => String(d.stock_date).slice(0, 10)));
+          const activeDate = (requestedDate && validDateStrings.has(requestedDate))
+            ? requestedDate
+            : (availableDates?.[0]?.stock_date ? String(availableDates[0].stock_date).slice(0, 10) : latestDate);
+
+          const minDate30d = availableDates?.length
+            ? String(availableDates[availableDates.length - 1].stock_date).slice(0, 10)
+            : latestDate;
+
+          // 3. Lấy chi tiết tồn kho SAP đúng thời điểm activeDate (1 ngày duy nhất => cực nhanh)
+          const rowsSql = siteParam !== 'ALL'
+            ? `SELECT id, site, site_name, stock_date::text AS stock_date,
+                      slinh, slinh_desc, article, article_desc,
+                      qty_unrestricted, base_uom, value_unrestricted,
+                      material_group, merch_category_desc, description_2,
+                      updated_at
+               FROM wms.mb52_stock_daily
+               WHERE stock_date = ?::date
+                 AND UPPER(site) = UPPER(?)
+               ORDER BY slinh ASC, article ASC`
+            : `SELECT id, site, site_name, stock_date::text AS stock_date,
+                      slinh, slinh_desc, article, article_desc,
+                      qty_unrestricted, base_uom, value_unrestricted,
+                      material_group, merch_category_desc, description_2,
+                      updated_at
+               FROM wms.mb52_stock_daily
+               WHERE stock_date = ?::date
+               ORDER BY site ASC, slinh ASC, article ASC`;
+          const rowsParams = siteParam !== 'ALL' ? [activeDate, siteParam] : [activeDate];
+          const { rows } = await db.query(env, rowsSql, rowsParams);
+
+          const payload = {
+            success: true,
+            data: rows || [],
+            meta: {
+              site: siteParam,
+              active_date: activeDate,
+              latest_date: latestDate,
+              min_date_30d: minDate30d,
+              available_dates: availableDates || [],
+              total_rows: (rows || []).length
+            }
+          };
+          return createCachedResponse(payload, 120, corsHeaders, isNoCache, url, request, ctx);
+        } catch (err) {
+          console.error('GET /api/wh/sap-stock error:', err);
+          return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi tải dữ liệu tồn kho SAP' }), {
+            headers: corsHeaders,
+            status: 500
+          });
+        }
+      }
+
       // 1.9 GET /api/wh/inventory - Báo cáo số lượng mặt hàng đã nhập kho & tồn kho WMS
       if (pathname === '/api/wh/inventory' && request.method === 'GET') {
         const rawSiteParam = searchParams.get('site') || searchParams.get('branch') || 'ALL';
@@ -3717,69 +3835,468 @@ export default {
           const site = searchParams.get('site') || '';
           const siteCode = extractSiteCode(site);
           const allSitesMode = isAllSites(site) || isAllSites(siteCode);
-          let results = [];
+          const rawDateParam = String(searchParams.get('date') || '').trim();
+          const requestedDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDateParam) ? rawDateParam : '';
+          const rawMonthParam = String(searchParams.get('month') || '').trim();
+          const requestedMonth = /^\d{4}-\d{2}$/.test(rawMonthParam) ? rawMonthParam : '';
 
-          // 1. First priority: Load items from dim_article_stock for selected site or all sites
-          try {
-            if (!allSitesMode) {
-              const res = await db.query(env, `
-                SELECT 
-                  d.id,
-                  d.site as site_code,
-                  COALESCE(d.site_name, b.name, d.site) as site_name,
-                  d.material as item_code,
-                  d.material_desc as item_name,
-                  COALESCE(d.nganh_hang, 'Chưa phân loại') as nganh_hang,
-                  COALESCE(d.nhom_hang, 'Chưa phân loại') as nhom_hang,
-                  d.entry_unit as unit,
-                  COALESCE(d.price, 0) as price,
-                  COALESCE(k.closing_t10, bal.book_qty, 0) as closing_t10,
-                  COALESCE(k.closing_t9, bal.opening_qty, 0) as closing_t9,
-                  k.usage_t11,
-                  k.closing_t11,
-                  COALESCE(k.warehouse_code, 'KHO') as warehouse_code,
-                  k.warehouse_name
-                FROM dim_article_stock d
-                LEFT JOIN branches b ON d.site = b.code
-                LEFT JOIN kiemke_tonkho k ON d.site = k.site_code AND d.material = k.item_code
-                LEFT JOIN fnb_stock_balances bal ON d.site = bal.site_code AND d.material = bal.item_code
-                WHERE UPPER(d.site) = UPPER(?)
-                ORDER BY d.nhom_hang, d.material
-              `, [siteCode]);
-              results = res.rows || [];
-            } else {
-              const res = await db.query(env, `
-                SELECT 
-                  MIN(d.id) as id,
-                  'ALL' as site_code,
-                  'Tất cả điểm bán' as site_name,
-                  d.material as item_code,
-                  MAX(d.material_desc) as item_name,
-                  COALESCE(MAX(d.nganh_hang), 'Chưa phân loại') as nganh_hang,
-                  COALESCE(MAX(d.nhom_hang), 'Chưa phân loại') as nhom_hang,
-                  MAX(d.entry_unit) as unit,
-                  COALESCE(MAX(d.price), 0) as price,
-                  COALESCE(SUM(COALESCE(k.closing_t10, bal.book_qty, 0)), 0) as closing_t10,
-                  COALESCE(SUM(COALESCE(k.closing_t9, bal.opening_qty, 0)), 0) as closing_t9,
-                  SUM(k.usage_t11) as usage_t11,
-                  SUM(k.closing_t11) as closing_t11,
-                  COALESCE(MAX(k.warehouse_code), 'KHO') as warehouse_code,
-                  'Toàn chuỗi' as warehouse_name
-                FROM dim_article_stock d
-                LEFT JOIN kiemke_tonkho k ON d.site = k.site_code AND d.material = k.item_code
-                LEFT JOIN fnb_stock_balances bal ON d.site = bal.site_code AND d.material = bal.item_code
-                GROUP BY d.material
-                ORDER BY nhom_hang, d.material
-                LIMIT 1500
-              `);
-              results = res.rows || [];
+          let results = [];
+          let dataSource = 'wms.mb52_stock_daily';
+          let activeMonth = requestedMonth || new Date().toISOString().slice(0, 7);
+          let openingDate = null;
+          let prevMonthEndDate = null;
+          let latestDate = null;
+          let availableDates = [];
+
+          // 1. Primary source: wms.mb52_stock_daily (Tồn đầu kỳ = Tồn cuối kỳ tháng trước)
+          //    + Nhập kho trong kỳ (mb51_material_docs 101/102 + fnb_stock_receipts chưa đồng bộ SAP)
+          if (db.isPg(env)) {
+            try {
+              const latestRes = allSitesMode
+                ? await db.queryOne(env, `SELECT MAX(stock_date)::text AS latest_date FROM wms.mb52_stock_daily`)
+                : await db.queryOne(env, `SELECT MAX(stock_date)::text AS latest_date FROM wms.mb52_stock_daily WHERE UPPER(site) = UPPER(?)`, [siteCode]);
+
+              latestDate = latestRes?.latest_date ? String(latestRes.latest_date).slice(0, 10) : null;
+
+              if (latestDate) {
+                if (!requestedMonth) {
+                  activeMonth = latestDate.slice(0, 7);
+                }
+                const periodStart = `${activeMonth}-01`;
+
+                // Ngày cuối cùng có dữ liệu của tháng trước (< ngày 01 tháng đang kiểm kê)
+                const prevEndRes = allSitesMode
+                  ? await db.queryOne(env, `SELECT MAX(stock_date)::text AS prev_end FROM wms.mb52_stock_daily WHERE stock_date < ?::date`, [periodStart])
+                  : await db.queryOne(env, `SELECT MAX(stock_date)::text AS prev_end FROM wms.mb52_stock_daily WHERE UPPER(site) = UPPER(?) AND stock_date < ?::date`, [siteCode, periodStart]);
+                prevMonthEndDate = prevEndRes?.prev_end ? String(prevEndRes.prev_end).slice(0, 10) : null;
+
+                // Nếu tháng trước chưa có snapshot (vd chọn tháng đầu tiên có dữ liệu), lấy ngày sớm nhất trong tháng đang chọn
+                let fallbackMonthStartDate = null;
+                if (!prevMonthEndDate) {
+                  const firstInMonthRes = allSitesMode
+                    ? await db.queryOne(env, `SELECT MIN(stock_date)::text AS first_d FROM wms.mb52_stock_daily WHERE SUBSTR(stock_date::text, 1, 7) = ?`, [activeMonth])
+                    : await db.queryOne(env, `SELECT MIN(stock_date)::text AS first_d FROM wms.mb52_stock_daily WHERE UPPER(site) = UPPER(?) AND SUBSTR(stock_date::text, 1, 7) = ?`, [siteCode, activeMonth]);
+                  fallbackMonthStartDate = firstInMonthRes?.first_d ? String(firstInMonthRes.first_d).slice(0, 10) : null;
+                }
+
+                // Danh sách ngày khả dụng trong 30 ngày gần nhất (+ mốc cuối tháng trước để không bị rơi khi qua ngày 31)
+                const datesSql = allSitesMode
+                  ? `
+                    SELECT stock_date::text AS stock_date,
+                           COUNT(DISTINCT article)::int AS total_rows,
+                           COUNT(DISTINCT CASE WHEN COALESCE(qty_unrestricted, 0) > 0 THEN article END)::int AS in_stock_rows
+                    FROM wms.mb52_stock_daily
+                    WHERE (stock_date >= (?::date - INTERVAL '30 days') AND stock_date <= ?::date)
+                       OR (? <> '' AND stock_date = NULLIF(?, '')::date)
+                    GROUP BY stock_date
+                    ORDER BY stock_date DESC
+                  `
+                  : `
+                    SELECT stock_date::text AS stock_date,
+                           COUNT(DISTINCT article)::int AS total_rows,
+                           COUNT(DISTINCT CASE WHEN COALESCE(qty_unrestricted, 0) > 0 THEN article END)::int AS in_stock_rows
+                    FROM wms.mb52_stock_daily
+                    WHERE UPPER(site) = UPPER(?)
+                      AND (
+                        (stock_date >= (?::date - INTERVAL '30 days') AND stock_date <= ?::date)
+                        OR (? <> '' AND stock_date = NULLIF(?, '')::date)
+                      )
+                    GROUP BY stock_date
+                    ORDER BY stock_date DESC
+                  `;
+                const prevBind = prevMonthEndDate || fallbackMonthStartDate || '';
+                const datesBinds = allSitesMode
+                  ? [latestDate, latestDate, prevBind, prevBind]
+                  : [siteCode, latestDate, latestDate, prevBind, prevBind];
+                const { rows: dateRows } = await db.query(env, datesSql, datesBinds);
+                availableDates = (dateRows || []).map((r) => ({
+                  stock_date: String(r.stock_date).slice(0, 10),
+                  total_rows: Number(r.total_rows || 0),
+                  in_stock_rows: Number(r.in_stock_rows || 0)
+                }));
+
+                const validDateSet = new Set(availableDates.map((d) => d.stock_date));
+                if (requestedDate && validDateSet.has(requestedDate)) {
+                  openingDate = requestedDate;
+                } else if (prevMonthEndDate) {
+                  openingDate = prevMonthEndDate;
+                } else if (fallbackMonthStartDate) {
+                  openingDate = fallbackMonthStartDate;
+                } else {
+                  openingDate = latestDate;
+                }
+
+                if (!allSitesMode) {
+                  const res = await db.query(env, `
+                    WITH sap_agg AS (
+                      SELECT
+                        MIN(m.id) AS id,
+                        UPPER(m.site) AS site_code,
+                        MAX(m.site_name) AS site_name,
+                        m.article AS item_code,
+                        MAX(NULLIF(TRIM(m.article_desc), '')) AS article_desc,
+                        MAX(NULLIF(TRIM(m.base_uom), '')) AS base_uom,
+                        MAX(NULLIF(TRIM(m.merch_category_desc), '')) AS merch_category_desc,
+                        MAX(NULLIF(TRIM(m.description_2), '')) AS description_2,
+                        MAX(NULLIF(TRIM(m.material_group), '')) AS material_group,
+                        STRING_AGG(DISTINCT NULLIF(TRIM(m.slinh), ''), ', ' ORDER BY NULLIF(TRIM(m.slinh), '')) AS warehouse_code,
+                        MAX(NULLIF(TRIM(m.slinh_desc), '')) AS warehouse_name,
+                        COALESCE(SUM(m.qty_unrestricted), 0)::numeric AS qty_unrestricted,
+                        COALESCE(SUM(m.value_unrestricted), 0)::numeric AS value_unrestricted
+                      FROM wms.mb52_stock_daily m
+                      WHERE UPPER(m.site) = UPPER(?) AND m.stock_date = ?::date
+                      GROUP BY UPPER(m.site), m.article
+                    ),
+                    sap_gr AS (
+                      SELECT
+                        m.material AS item_code,
+                        COALESCE(SUM(m.quantity), 0)::numeric AS sap_receipt_qty,
+                        COALESCE(SUM(COALESCE(m.amount_lc, 0)), 0)::numeric AS sap_receipt_amt,
+                        MAX(NULLIF(TRIM(m.material_desc), '')) AS material_desc,
+                        MAX(NULLIF(TRIM(m.entry_unit), '')) AS entry_unit,
+                        MAX(NULLIF(TRIM(m.nganh_hang), '')) AS nganh_hang,
+                        MAX(NULLIF(TRIM(m.nhom_hang), '')) AS nhom_hang
+                      FROM mb51_material_docs m
+                      WHERE UPPER(m.site) = UPPER(?)
+                        AND SUBSTR(m.posting_date::text, 1, 7) = ?
+                        AND m.mov_type IN ('101', '102')
+                      GROUP BY m.material
+                    ),
+                    wms_gr AS (
+                      SELECT
+                        l.item_code,
+                        COALESCE(SUM(l.qty), 0)::numeric AS wms_receipt_qty,
+                        MAX(COALESCE(l.unit_price, 0))::numeric AS wms_unit_price
+                      FROM fnb_stock_receipts r
+                      INNER JOIN fnb_stock_receipt_lines l ON l.receipt_id = r.id
+                      WHERE UPPER(r.site_code) = UPPER(?)
+                        AND SUBSTR(CAST(r.receipt_date AS TEXT), 1, 7) = ?
+                        AND NOT EXISTS (
+                          SELECT 1
+                          FROM mb51_material_docs m2
+                          WHERE UPPER(m2.site) = UPPER(?)
+                            AND m2.material = l.item_code
+                            AND SUBSTR(m2.posting_date::text, 1, 7) = ?
+                            AND m2.mov_type IN ('101', '102')
+                            AND NULLIF(TRIM(r.invoice_no), '') IS NOT NULL
+                            AND TRIM(m2.purch_order) = TRIM(r.invoice_no)
+                        )
+                      GROUP BY l.item_code
+                    ),
+                    receipt_agg AS (
+                      SELECT
+                        COALESCE(sg.item_code, wg.item_code) AS item_code,
+                        (COALESCE(sg.sap_receipt_qty, 0) + COALESCE(wg.wms_receipt_qty, 0))::numeric AS receipt_qty,
+                        sg.sap_receipt_qty,
+                        sg.sap_receipt_amt,
+                        wg.wms_unit_price,
+                        sg.material_desc,
+                        sg.entry_unit,
+                        sg.nganh_hang,
+                        sg.nhom_hang
+                      FROM sap_gr sg
+                      FULL OUTER JOIN wms_gr wg ON sg.item_code = wg.item_code
+                    ),
+                    merged AS (
+                      SELECT
+                        COALESCE(s.item_code, r.item_code) AS item_code,
+                        s.id AS sap_id,
+                        s.site_code,
+                        s.site_name,
+                        s.article_desc,
+                        s.base_uom,
+                        s.merch_category_desc,
+                        s.description_2,
+                        s.material_group,
+                        s.warehouse_code,
+                        s.warehouse_name,
+                        COALESCE(s.qty_unrestricted, 0)::numeric AS opening_qty,
+                        COALESCE(s.value_unrestricted, 0)::numeric AS opening_val,
+                        COALESCE(r.receipt_qty, 0)::numeric AS receipt_qty,
+                        r.sap_receipt_qty,
+                        r.sap_receipt_amt,
+                        r.wms_unit_price,
+                        r.material_desc AS rec_desc,
+                        r.entry_unit AS rec_unit,
+                        r.nganh_hang AS rec_nganh,
+                        r.nhom_hang AS rec_nhom
+                      FROM sap_agg s
+                      FULL OUTER JOIN receipt_agg r ON s.item_code = r.item_code
+                    ),
+                    dim_agg AS (
+                      SELECT
+                        material,
+                        MAX(NULLIF(TRIM(material_desc), '')) AS material_desc,
+                        MAX(NULLIF(TRIM(nganh_hang), '')) AS nganh_hang,
+                        MAX(NULLIF(TRIM(nhom_hang), '')) AS nhom_hang,
+                        MAX(NULLIF(TRIM(entry_unit), '')) AS entry_unit,
+                        MAX(COALESCE(price, 0)) AS price
+                      FROM dim_article_stock
+                      WHERE UPPER(site) = UPPER(?)
+                      GROUP BY material
+                    ),
+                    kk_agg AS (
+                      SELECT DISTINCT ON (item_code)
+                        item_code,
+                        usage_t11,
+                        closing_t11
+                      FROM kiemke_tonkho
+                      WHERE UPPER(site_code) = UPPER(?)
+                      ORDER BY item_code, id DESC
+                    )
+                    SELECT
+                      COALESCE(mg.sap_id, ROW_NUMBER() OVER (ORDER BY mg.item_code) + 900000000) AS id,
+                      COALESCE(mg.site_code, UPPER(?)) AS site_code,
+                      COALESCE(NULLIF(TRIM(mg.site_name), ''), b.name, COALESCE(mg.site_code, UPPER(?))) AS site_name,
+                      mg.item_code,
+                      COALESCE(mg.article_desc, mg.rec_desc, d.material_desc, mg.item_code) AS item_name,
+                      COALESCE(d.nganh_hang, mg.merch_category_desc, mg.description_2, mg.rec_nganh, mg.material_group, 'Chưa phân loại') AS nganh_hang,
+                      COALESCE(mg.merch_category_desc, mg.description_2, mg.rec_nhom, d.nhom_hang, mg.material_group, 'Chưa phân loại') AS nhom_hang,
+                      COALESCE(mg.base_uom, mg.rec_unit, d.entry_unit, '') AS unit,
+                      CASE
+                        WHEN ABS(mg.opening_qty) > 0.0001 AND ABS(mg.opening_val) > 0 THEN ROUND(ABS(mg.opening_val / mg.opening_qty)::numeric, 2)
+                        WHEN ABS(COALESCE(mg.sap_receipt_qty, 0)) > 0.0001 AND ABS(COALESCE(mg.sap_receipt_amt, 0)) > 0 THEN ROUND(ABS(mg.sap_receipt_amt / mg.sap_receipt_qty)::numeric, 2)
+                        WHEN COALESCE(mg.wms_unit_price, 0) > 0 THEN ROUND(mg.wms_unit_price::numeric, 2)
+                        ELSE COALESCE(d.price, 0)
+                      END AS price,
+                      mg.opening_qty AS closing_t10,
+                      mg.receipt_qty AS receipt_qty,
+                      0::numeric AS closing_t9,
+                      k.usage_t11,
+                      k.closing_t11,
+                      COALESCE(mg.warehouse_code, 'KHO') AS warehouse_code,
+                      COALESCE(mg.warehouse_name, '') AS warehouse_name,
+                      ?::text AS stock_date,
+                      ?::text AS period_month
+                    FROM merged mg
+                    LEFT JOIN branches b ON UPPER(b.code) = COALESCE(mg.site_code, UPPER(?))
+                    LEFT JOIN dim_agg d ON mg.item_code = d.material
+                    LEFT JOIN kk_agg k ON mg.item_code = k.item_code
+                    ORDER BY nhom_hang, mg.item_code
+                  `, [
+                    siteCode, openingDate,
+                    siteCode, activeMonth,
+                    siteCode, activeMonth, siteCode, activeMonth,
+                    siteCode,
+                    siteCode,
+                    siteCode, siteCode,
+                    openingDate, activeMonth,
+                    siteCode
+                  ]);
+                  results = res.rows || [];
+                } else {
+                  const res = await db.query(env, `
+                    WITH sap_agg AS (
+                      SELECT
+                        MIN(m.id) AS id,
+                        m.article AS item_code,
+                        MAX(NULLIF(TRIM(m.article_desc), '')) AS article_desc,
+                        MAX(NULLIF(TRIM(m.base_uom), '')) AS base_uom,
+                        MAX(NULLIF(TRIM(m.merch_category_desc), '')) AS merch_category_desc,
+                        MAX(NULLIF(TRIM(m.description_2), '')) AS description_2,
+                        MAX(NULLIF(TRIM(m.material_group), '')) AS material_group,
+                        STRING_AGG(DISTINCT NULLIF(TRIM(m.slinh), ''), ', ' ORDER BY NULLIF(TRIM(m.slinh), '')) AS warehouse_code,
+                        COALESCE(SUM(m.qty_unrestricted), 0)::numeric AS qty_unrestricted,
+                        COALESCE(SUM(m.value_unrestricted), 0)::numeric AS value_unrestricted
+                      FROM wms.mb52_stock_daily m
+                      WHERE m.stock_date = ?::date
+                      GROUP BY m.article
+                    ),
+                    sap_gr AS (
+                      SELECT
+                        m.material AS item_code,
+                        COALESCE(SUM(m.quantity), 0)::numeric AS sap_receipt_qty,
+                        COALESCE(SUM(COALESCE(m.amount_lc, 0)), 0)::numeric AS sap_receipt_amt,
+                        MAX(NULLIF(TRIM(m.material_desc), '')) AS material_desc,
+                        MAX(NULLIF(TRIM(m.entry_unit), '')) AS entry_unit,
+                        MAX(NULLIF(TRIM(m.nganh_hang), '')) AS nganh_hang,
+                        MAX(NULLIF(TRIM(m.nhom_hang), '')) AS nhom_hang
+                      FROM mb51_material_docs m
+                      WHERE SUBSTR(m.posting_date::text, 1, 7) = ?
+                        AND m.mov_type IN ('101', '102')
+                      GROUP BY m.material
+                    ),
+                    wms_gr AS (
+                      SELECT
+                        l.item_code,
+                        COALESCE(SUM(l.qty), 0)::numeric AS wms_receipt_qty,
+                        MAX(COALESCE(l.unit_price, 0))::numeric AS wms_unit_price
+                      FROM fnb_stock_receipts r
+                      INNER JOIN fnb_stock_receipt_lines l ON l.receipt_id = r.id
+                      WHERE SUBSTR(CAST(r.receipt_date AS TEXT), 1, 7) = ?
+                        AND NOT EXISTS (
+                          SELECT 1
+                          FROM mb51_material_docs m2
+                          WHERE UPPER(m2.site) = UPPER(r.site_code)
+                            AND m2.material = l.item_code
+                            AND SUBSTR(m2.posting_date::text, 1, 7) = ?
+                            AND m2.mov_type IN ('101', '102')
+                            AND NULLIF(TRIM(r.invoice_no), '') IS NOT NULL
+                            AND TRIM(m2.purch_order) = TRIM(r.invoice_no)
+                        )
+                      GROUP BY l.item_code
+                    ),
+                    receipt_agg AS (
+                      SELECT
+                        COALESCE(sg.item_code, wg.item_code) AS item_code,
+                        (COALESCE(sg.sap_receipt_qty, 0) + COALESCE(wg.wms_receipt_qty, 0))::numeric AS receipt_qty,
+                        sg.sap_receipt_qty,
+                        sg.sap_receipt_amt,
+                        wg.wms_unit_price,
+                        sg.material_desc,
+                        sg.entry_unit,
+                        sg.nganh_hang,
+                        sg.nhom_hang
+                      FROM sap_gr sg
+                      FULL OUTER JOIN wms_gr wg ON sg.item_code = wg.item_code
+                    ),
+                    merged AS (
+                      SELECT
+                        COALESCE(s.item_code, r.item_code) AS item_code,
+                        s.id AS sap_id,
+                        s.article_desc,
+                        s.base_uom,
+                        s.merch_category_desc,
+                        s.description_2,
+                        s.material_group,
+                        s.warehouse_code,
+                        COALESCE(s.qty_unrestricted, 0)::numeric AS opening_qty,
+                        COALESCE(s.value_unrestricted, 0)::numeric AS opening_val,
+                        COALESCE(r.receipt_qty, 0)::numeric AS receipt_qty,
+                        r.sap_receipt_qty,
+                        r.sap_receipt_amt,
+                        r.wms_unit_price,
+                        r.material_desc AS rec_desc,
+                        r.entry_unit AS rec_unit,
+                        r.nganh_hang AS rec_nganh,
+                        r.nhom_hang AS rec_nhom
+                      FROM sap_agg s
+                      FULL OUTER JOIN receipt_agg r ON s.item_code = r.item_code
+                    ),
+                    dim_agg AS (
+                      SELECT
+                        material,
+                        MAX(NULLIF(TRIM(material_desc), '')) AS material_desc,
+                        MAX(NULLIF(TRIM(nganh_hang), '')) AS nganh_hang,
+                        MAX(NULLIF(TRIM(nhom_hang), '')) AS nhom_hang,
+                        MAX(NULLIF(TRIM(entry_unit), '')) AS entry_unit,
+                        MAX(COALESCE(price, 0)) AS price
+                      FROM dim_article_stock
+                      GROUP BY material
+                    ),
+                    kk_agg AS (
+                      SELECT
+                        item_code,
+                        SUM(usage_t11) AS usage_t11,
+                        SUM(closing_t11) AS closing_t11
+                      FROM kiemke_tonkho
+                      GROUP BY item_code
+                    )
+                    SELECT
+                      COALESCE(mg.sap_id, ROW_NUMBER() OVER (ORDER BY mg.item_code) + 900000000) AS id,
+                      'ALL' AS site_code,
+                      'Tất cả điểm bán' AS site_name,
+                      mg.item_code,
+                      COALESCE(mg.article_desc, mg.rec_desc, d.material_desc, mg.item_code) AS item_name,
+                      COALESCE(d.nganh_hang, mg.merch_category_desc, mg.description_2, mg.rec_nganh, mg.material_group, 'Chưa phân loại') AS nganh_hang,
+                      COALESCE(mg.merch_category_desc, mg.description_2, mg.rec_nhom, d.nhom_hang, mg.material_group, 'Chưa phân loại') AS nhom_hang,
+                      COALESCE(mg.base_uom, mg.rec_unit, d.entry_unit, '') AS unit,
+                      CASE
+                        WHEN ABS(mg.opening_qty) > 0.0001 AND ABS(mg.opening_val) > 0 THEN ROUND(ABS(mg.opening_val / mg.opening_qty)::numeric, 2)
+                        WHEN ABS(COALESCE(mg.sap_receipt_qty, 0)) > 0.0001 AND ABS(COALESCE(mg.sap_receipt_amt, 0)) > 0 THEN ROUND(ABS(mg.sap_receipt_amt / mg.sap_receipt_qty)::numeric, 2)
+                        WHEN COALESCE(mg.wms_unit_price, 0) > 0 THEN ROUND(mg.wms_unit_price::numeric, 2)
+                        ELSE COALESCE(d.price, 0)
+                      END AS price,
+                      mg.opening_qty AS closing_t10,
+                      mg.receipt_qty AS receipt_qty,
+                      0::numeric AS closing_t9,
+                      k.usage_t11,
+                      k.closing_t11,
+                      COALESCE(mg.warehouse_code, 'KHO') AS warehouse_code,
+                      'Toàn chuỗi' AS warehouse_name,
+                      ?::text AS stock_date,
+                      ?::text AS period_month
+                    FROM merged mg
+                    LEFT JOIN dim_agg d ON mg.item_code = d.material
+                    LEFT JOIN kk_agg k ON mg.item_code = k.item_code
+                    ORDER BY nhom_hang, mg.item_code
+                    LIMIT 2500
+                  `, [openingDate, activeMonth, activeMonth, activeMonth, openingDate, activeMonth]);
+                  results = res.rows || [];
+                }
+              }
+            } catch (e) {
+              console.warn('wms.mb52_stock_daily audit query failed, falling back:', e.message);
             }
-          } catch (e) {
-            console.warn('dim_article_stock audit query failed:', e.message);
           }
 
-          // 2. Fallback to kiemke_tonkho if dim_article_stock has no rows
+          // 2. Fallback to dim_article_stock if wms.mb52_stock_daily returned no rows
           if (!results.length) {
+            dataSource = 'dim_article_stock';
+            try {
+              if (!allSitesMode) {
+                const res = await db.query(env, `
+                  SELECT 
+                    d.id,
+                    d.site as site_code,
+                    COALESCE(d.site_name, b.name, d.site) as site_name,
+                    d.material as item_code,
+                    d.material_desc as item_name,
+                    COALESCE(d.nganh_hang, 'Chưa phân loại') as nganh_hang,
+                    COALESCE(d.nhom_hang, 'Chưa phân loại') as nhom_hang,
+                    d.entry_unit as unit,
+                    COALESCE(d.price, 0) as price,
+                    COALESCE(k.closing_t10, bal.book_qty, 0) as closing_t10,
+                    COALESCE(bal.receipt_qty, 0) as receipt_qty,
+                    COALESCE(k.closing_t9, bal.opening_qty, 0) as closing_t9,
+                    k.usage_t11,
+                    k.closing_t11,
+                    COALESCE(k.warehouse_code, 'KHO') as warehouse_code,
+                    k.warehouse_name
+                  FROM dim_article_stock d
+                  LEFT JOIN branches b ON d.site = b.code
+                  LEFT JOIN kiemke_tonkho k ON d.site = k.site_code AND d.material = k.item_code
+                  LEFT JOIN fnb_stock_balances bal ON d.site = bal.site_code AND d.material = bal.item_code
+                  WHERE UPPER(d.site) = UPPER(?)
+                  ORDER BY d.nhom_hang, d.material
+                `, [siteCode]);
+                results = res.rows || [];
+              } else {
+                const res = await db.query(env, `
+                  SELECT 
+                    MIN(d.id) as id,
+                    'ALL' as site_code,
+                    'Tất cả điểm bán' as site_name,
+                    d.material as item_code,
+                    MAX(d.material_desc) as item_name,
+                    COALESCE(MAX(d.nganh_hang), 'Chưa phân loại') as nganh_hang,
+                    COALESCE(MAX(d.nhom_hang), 'Chưa phân loại') as nhom_hang,
+                    MAX(d.entry_unit) as unit,
+                    COALESCE(MAX(d.price), 0) as price,
+                    COALESCE(SUM(COALESCE(k.closing_t10, bal.book_qty, 0)), 0) as closing_t10,
+                    COALESCE(SUM(COALESCE(bal.receipt_qty, 0)), 0) as receipt_qty,
+                    COALESCE(SUM(COALESCE(k.closing_t9, bal.opening_qty, 0)), 0) as closing_t9,
+                    SUM(k.usage_t11) as usage_t11,
+                    SUM(k.closing_t11) as closing_t11,
+                    COALESCE(MAX(k.warehouse_code), 'KHO') as warehouse_code,
+                    'Toàn chuỗi' as warehouse_name
+                  FROM dim_article_stock d
+                  LEFT JOIN kiemke_tonkho k ON d.site = k.site_code AND d.material = k.item_code
+                  LEFT JOIN fnb_stock_balances bal ON d.site = bal.site_code AND d.material = bal.item_code
+                  GROUP BY d.material
+                  ORDER BY nhom_hang, d.material
+                  LIMIT 1500
+                `);
+                results = res.rows || [];
+              }
+            } catch (e) {
+              console.warn('dim_article_stock audit query failed:', e.message);
+            }
+          }
+
+          // 3. Final fallback to kiemke_tonkho if both tables have no rows
+          if (!results.length) {
+            dataSource = 'kiemke_tonkho';
             let query = `SELECT * FROM kiemke_tonkho`;
             const bindings = [];
             if (!allSitesMode) {
@@ -3801,7 +4318,14 @@ export default {
             if (r.nhom_hang && r.nhom_hang !== 'Chưa phân loại') nhomSet.add(r.nhom_hang);
           }
           const meta = {
-            site_code: siteCode,
+            site_code: allSitesMode ? 'ALL' : siteCode,
+            source: dataSource,
+            period_month: activeMonth,
+            opening_date: openingDate,
+            active_date: openingDate,
+            prev_month_end_date: prevMonthEndDate,
+            latest_date: latestDate,
+            available_dates: availableDates,
             nganh_hang: Array.from(nganhSet).sort(),
             nhom_hang: Array.from(nhomSet).sort(),
             total: results.length
@@ -3810,30 +4334,270 @@ export default {
           return new Response(JSON.stringify({ success: true, data: results, meta }), { headers: corsHeaders });
         }
         if (request.method === 'POST') {
-          const body = await request.json();
-          const { items } = body;
-          if (items && items.length) {
+          try {
+            const body = await request.json();
+            const rawItems = Array.isArray(body?.items) ? body.items : [];
+            if (!rawItems.length) {
+              return new Response(JSON.stringify({ success: false, error: 'Không có dữ liệu mặt hàng để lưu!' }), { headers: corsHeaders, status: 400 });
+            }
+
+            const countDateRaw = String(body?.count_date || '').trim();
+            const validCountDate = /^\d{4}-\d{2}-\d{2}$/.test(countDateRaw)
+              ? countDateRaw
+              : new Date().toISOString().split('T')[0];
+            const monthPeriod = String(body?.month_period || '').trim();
+            const slipNotes = String(body?.notes || '').trim()
+              || (monthPeriod ? `Kiểm kê tồn kho kỳ ${monthPeriod}` : 'Kiểm kê tồn kho kỳ');
+            const rawCreatedBy = String(body?.created_by || '').trim();
+            const isGenericCreator = !rawCreatedBy || ['nhân sự kho', 'bếp trưởng', 'thủ kho'].includes(rawCreatedBy.toLowerCase());
+            let createdBy = rawCreatedBy;
+            if (isGenericCreator) {
+              const caller = await getCallerPermissions(env, request).catch(() => null);
+              const cName = String(caller?.user?.full_name || '').trim();
+              const cEmail = String(caller?.user?.email || '').trim();
+              if (cName && cEmail && cName.toLowerCase() !== cEmail.toLowerCase()) {
+                createdBy = `${cName} (${cEmail})`;
+              } else if (cName || cEmail) {
+                createdBy = cName || cEmail;
+              } else {
+                createdBy = rawCreatedBy || 'Nhân sự kho';
+              }
+            }
+
+            // Chuẩn hóa và khử trùng theo (site_code, item_code), chặn lưu chế độ ALL
+            const dedupMap = new Map();
+            let hasAllSite = false;
+            for (const it of rawItems) {
+              const rawSite = String(it?.site_code || '').trim();
+              if (isAllSites(rawSite)) {
+                hasAllSite = true;
+                continue;
+              }
+              const siteCode = extractSiteCode(rawSite);
+              const itemCode = String(it?.item_code || '').trim();
+              if (!siteCode || !itemCode) continue;
+
+              const opening = Number(it?.opening);
+              const receiptQty = Number(it?.receipt_qty);
+              const usage = Number(it?.usage);
+              const closing = Number(it?.closing);
+              const price = Number(it?.price);
+              const safeOpening = Number.isFinite(opening) ? opening : 0;
+              const safeReceipt = Number.isFinite(receiptQty) ? receiptQty : 0;
+              const safeUsage = Number.isFinite(usage) ? usage : 0;
+              const safeClosing = Number.isFinite(closing) ? closing : (safeOpening + safeReceipt - safeUsage);
+              const safePrice = Number.isFinite(price) ? price : 0;
+
+              dedupMap.set(`${siteCode}::${itemCode}`, {
+                site_code: siteCode,
+                item_code: itemCode,
+                item_name: String(it?.item_name || ''),
+                unit: String(it?.unit || ''),
+                opening: safeOpening,
+                receipt_qty: safeReceipt,
+                usage: safeUsage,
+                closing: safeClosing,
+                price: safePrice,
+                note: String(it?.note || '').trim()
+              });
+            }
+
+            const validItems = Array.from(dedupMap.values());
+            if (!validItems.length) {
+              const msg = hasAllSite
+                ? 'Vui lòng chọn một Điểm bán (Site) cụ thể trước khi lưu kiểm kê!'
+                : 'Không có mặt hàng hợp lệ để lưu kiểm kê!';
+              return new Response(JSON.stringify({ success: false, error: msg }), { headers: corsHeaders, status: 400 });
+            }
+
+            const distinctSites = Array.from(new Set(validItems.map((x) => x.site_code)));
+            const isPgBackend = db.isPg(env);
+            const createdSlips = [];
+
             await db.withTransaction(env, async (tx) => {
-              for (const it of items) {
-                const existing = await tx.queryOne(
-                  `SELECT id FROM kiemke_tonkho WHERE (id = ? AND ? IS NOT NULL) OR (site_code = ? AND item_code = ?) LIMIT 1`,
-                  [it.id, it.id, it.site_code, it.item_code]
+              // 1. Lấy danh sách dòng đã có theo từng site (chỉ 1 query/site thay vì N query)
+              const existingMap = new Map();
+              for (const sc of distinctSites) {
+                const { rows } = await tx.query(
+                  `SELECT id, UPPER(site_code) as site_code, item_code FROM kiemke_tonkho WHERE UPPER(site_code) = UPPER(?) ORDER BY id DESC`,
+                  [sc]
                 );
-                if (existing) {
+                for (const r of (rows || [])) {
+                  const key = `${String(r.site_code || '').toUpperCase()}::${String(r.item_code || '').trim()}`;
+                  if (!existingMap.has(key)) {
+                    existingMap.set(key, r.id);
+                  }
+                }
+              }
+
+              const toUpdate = [];
+              const toInsert = [];
+              for (const item of validItems) {
+                const key = `${item.site_code}::${item.item_code}`;
+                const existingId = existingMap.get(key);
+                if (existingId !== undefined && existingId !== null) {
+                  toUpdate.push({ ...item, existingId });
+                } else {
+                  toInsert.push(item);
+                }
+              }
+
+              if (isPgBackend) {
+                const CHUNK_SIZE = 100;
+                for (let i = 0; i < toUpdate.length; i += CHUNK_SIZE) {
+                  const chunk = toUpdate.slice(i, i + CHUNK_SIZE);
+                  const placeholders = chunk.map(() => '(?::bigint, ?::numeric, ?::numeric)').join(', ');
+                  const params = [];
+                  for (const row of chunk) {
+                    params.push(row.existingId, row.usage, row.closing);
+                  }
+                  await tx.exec(
+                    `UPDATE kiemke_tonkho AS k SET usage_t11 = v.usage_t11, closing_t11 = v.closing_t11 FROM (VALUES ${placeholders}) AS v(id, usage_t11, closing_t11) WHERE k.id = v.id`,
+                    params
+                  );
+                }
+                for (let i = 0; i < toInsert.length; i += CHUNK_SIZE) {
+                  const chunk = toInsert.slice(i, i + CHUNK_SIZE);
+                  const placeholders = chunk.map(() => '(?, ?, ?, ?, ?::numeric, ?::numeric, ?::numeric)').join(', ');
+                  const params = [];
+                  for (const row of chunk) {
+                    params.push(row.site_code, row.item_code, row.item_name, row.unit, row.opening, row.usage, row.closing);
+                  }
+                  await tx.exec(
+                    `INSERT INTO kiemke_tonkho (site_code, item_code, item_name, unit, closing_t10, usage_t11, closing_t11) VALUES ${placeholders}`,
+                    params
+                  );
+                }
+              } else {
+                for (const row of toUpdate) {
                   await tx.exec(
                     `UPDATE kiemke_tonkho SET usage_t11 = ?, closing_t11 = ? WHERE id = ?`,
-                    [it.usage, it.closing, existing.id]
+                    [row.usage, row.closing, row.existingId]
                   );
-                } else if (it.site_code && it.item_code) {
+                }
+                for (const row of toInsert) {
                   await tx.exec(
-                    `INSERT INTO kiemke_tonkho (site_code, item_code, item_name, unit, usage_t11, closing_t11) VALUES (?, ?, ?, ?, ?, ?)`,
-                    [it.site_code, it.item_code, it.item_name || '', it.unit || '', it.usage, it.closing]
+                    `INSERT INTO kiemke_tonkho (site_code, item_code, item_name, unit, closing_t10, usage_t11, closing_t11) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                    [row.site_code, row.item_code, row.item_name, row.unit, row.opening, row.usage, row.closing]
                   );
                 }
               }
+
+              // 2. Tạo phiếu kiểm kê định kỳ trong fnb_stock_counts & fnb_stock_count_lines cho từng site
+              for (const sc of distinctSites) {
+                const siteItems = validItems.filter((x) => x.site_code === sc);
+                if (!siteItems.length) continue;
+
+                const randSuffix = Math.floor(1000 + Math.random() * 9000);
+                const countCode = `KK-${validCountDate.replace(/-/g, '')}-${sc}-${randSuffix}`;
+
+                let matchedItems = 0;
+                let diffItems = 0;
+                let totalDiffVal = 0;
+                const lineRows = siteItems.map((row) => {
+                  const bookQty = row.opening + (row.receipt_qty || 0);
+                  const countQty = row.closing;
+                  const diffQty = countQty - bookQty;
+                  const unitPrice = row.price;
+                  const diffVal = diffQty * unitPrice;
+                  if (Math.abs(diffQty) < 0.001) matchedItems++;
+                  else diffItems++;
+                  totalDiffVal += diffVal;
+                  return {
+                    item_code: row.item_code,
+                    book_qty: bookQty,
+                    count_qty: countQty,
+                    diff_qty: diffQty,
+                    unit_price: unitPrice,
+                    diff_val: diffVal,
+                    note: row.note
+                  };
+                });
+
+                const insertedHeader = await tx.queryOne(
+                  `INSERT INTO fnb_stock_counts (count_code, site_code, count_date, count_type, total_items, matched_items, diff_items, total_diff_val, notes, created_by)
+                   VALUES (?, ?, ?, 'PERIODIC', ?, ?, ?, ?, ?, ?) RETURNING id`,
+                  [countCode, sc, validCountDate, lineRows.length, matchedItems, diffItems, totalDiffVal, slipNotes, createdBy]
+                );
+                const countId = insertedHeader?.id;
+
+                if (countId) {
+                  if (isPgBackend) {
+                    const CHUNK_SIZE = 100;
+                    for (let i = 0; i < lineRows.length; i += CHUNK_SIZE) {
+                      const chunk = lineRows.slice(i, i + CHUNK_SIZE);
+                      const placeholders = chunk.map(() => '(?::bigint, ?, ?::numeric, ?::numeric, ?::numeric, ?::numeric, ?::numeric, ?)').join(', ');
+                      const params = [];
+                      for (const lr of chunk) {
+                        params.push(countId, lr.item_code, lr.book_qty, lr.count_qty, lr.diff_qty, lr.unit_price, lr.diff_val, lr.note);
+                      }
+                      await tx.exec(
+                        `INSERT INTO fnb_stock_count_lines (count_id, item_code, book_qty, count_qty, diff_qty, unit_price, diff_val, note) VALUES ${placeholders}`,
+                        params
+                      );
+                    }
+                  } else {
+                    for (const lr of lineRows) {
+                      await tx.exec(
+                        `INSERT INTO fnb_stock_count_lines (count_id, item_code, book_qty, count_qty, diff_qty, unit_price, diff_val, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [countId, lr.item_code, lr.book_qty, lr.count_qty, lr.diff_qty, lr.unit_price, lr.diff_val, lr.note]
+                      );
+                    }
+                  }
+
+                  for (const lr of lineRows) {
+                    await tx.exec(
+                      `UPDATE fnb_stock_balances SET last_count_qty = ?, last_count_date = ? WHERE item_code = ? AND site_code = ?`,
+                      [lr.count_qty, validCountDate, lr.item_code, sc]
+                    );
+                  }
+
+                  createdSlips.push({
+                    count_id: countId,
+                    count_code: countCode,
+                    site_code: sc,
+                    total_items: lineRows.length,
+                    diff_items: diffItems,
+                    total_diff_val: totalDiffVal
+                  });
+                }
+              }
             });
+
+            invalidateMemoryCache('/api/fnb');
+            invalidateMemoryCache('/api/stock');
+            invalidateMemoryCache('/api/inventory-audit');
+            invalidateMemoryCache('/api/wh');
+
+            const primarySlip = createdSlips[0] || null;
+            if (primarySlip) {
+              await writeAuditLog(env, request, {
+                userEmail: createdBy,
+                action: 'CREATE',
+                entityType: 'COUNT',
+                entityId: primarySlip.count_id,
+                docCode: primarySlip.count_code,
+                siteCode: primarySlip.site_code,
+                summary: `Lưu kiểm kê kỳ ${primarySlip.count_code} (${primarySlip.total_items} mã, chênh lệch ${Math.round(primarySlip.total_diff_val).toLocaleString('vi-VN')} đ)`,
+                newData: { count_date: validCountDate, count_type: 'PERIODIC', notes: slipNotes, items_count: primarySlip.total_items }
+              });
+            }
+
+            return new Response(JSON.stringify({
+              success: true,
+              saved: validItems.length,
+              data: primarySlip
+                ? {
+                    count_code: primarySlip.count_code,
+                    count_id: primarySlip.count_id,
+                    total_diff_val: primarySlip.total_diff_val
+                  }
+                : null
+            }), { headers: corsHeaders });
+          } catch (err) {
+            console.error('POST /api/inventory-audit error:', err);
+            return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi lưu kiểm kê' }), { headers: corsHeaders, status: 500 });
           }
-          return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
         }
       }
 
@@ -7218,35 +7982,86 @@ export default {
         if (request.method === 'GET') {
           const siteCode = searchParams.get('site_code');
           const { startDate, endDate } = resolveDateRange(searchParams, 2);
-          let q = `SELECT * FROM fnb_stock_counts WHERE SUBSTR(CAST(count_date AS TEXT), 1, 10) >= ? AND SUBSTR(CAST(count_date AS TEXT), 1, 10) <= ?`;
+          let q = `
+            SELECT c.*,
+                   COALESCE(u.full_name, '') as creator_full_name,
+                   COALESCE(u.email, '') as creator_email
+            FROM fnb_stock_counts c
+            LEFT JOIN app_users u ON LOWER(c.created_by) = LOWER(u.email)
+            WHERE SUBSTR(CAST(c.count_date AS TEXT), 1, 10) >= ? AND SUBSTR(CAST(c.count_date AS TEXT), 1, 10) <= ?`;
           let b = [startDate, endDate];
           if (!isAllSites(siteCode)) {
-            q += ` AND UPPER(site_code) = UPPER(?)`;
+            q += ` AND UPPER(c.site_code) = UPPER(?)`;
             b.push(extractSiteCode(siteCode));
           }
-          q += ` ORDER BY count_date DESC, id DESC LIMIT 100`;
-          const { rows: counts } = await db.query(env, q, b);
+          q += ` ORDER BY c.count_date DESC, c.id DESC LIMIT 100`;
+          const { rows: rawCounts } = await db.query(env, q, b);
+          const formatCountCreator = (row) => {
+            if (!row) return row;
+            const fn = String(row.creator_full_name || '').trim();
+            const em = String(row.creator_email || '').trim();
+            if (fn && em && fn.toLowerCase() !== em.toLowerCase()) {
+              row.created_by_display = `${fn} (${em})`;
+            } else {
+              row.created_by_display = fn || row.created_by || '';
+            }
+            return row;
+          };
+          const counts = (rawCounts || []).map(formatCountCreator);
 
           // Lấy chi tiết các dòng nếu cần
           const countId = searchParams.get('id');
           let countHeader = null;
           let lines = [];
           if (countId) {
-            countHeader = await db.queryOne(env, `SELECT * FROM fnb_stock_counts WHERE id = ?`, [countId]).catch(() => null);
-            const { rows: l } = await db.query(env, `
-              SELECT l.*, 
-                     COALESCE(d.material_desc, i.name, l.item_code) as item_name, 
-                     COALESCE(d.entry_unit, i.unit, '') as unit, 
-                     COALESCE(d.nhom_hang, d.nganh_hang, i.item_group, '') as item_group
-              FROM fnb_stock_count_lines l
-              LEFT JOIN (
-                SELECT material, MAX(material_desc) as material_desc, MAX(nhom_hang) as nhom_hang, MAX(entry_unit) as entry_unit
-                FROM dim_article_stock
-                GROUP BY material
-              ) d ON l.item_code = d.material
-              LEFT JOIN fnb_stock_items i ON l.item_code = i.code
-              WHERE l.count_id = ?
-            `, [countId]);
+            const rawHeader = await db.queryOne(env, `
+              SELECT c.*,
+                     COALESCE(u.full_name, '') as creator_full_name,
+                     COALESCE(u.email, '') as creator_email
+              FROM fnb_stock_counts c
+              LEFT JOIN app_users u ON LOWER(c.created_by) = LOWER(u.email)
+              WHERE c.id = ?
+            `, [countId]).catch(() => null);
+            countHeader = formatCountCreator(rawHeader);
+            const linesQuery = db.isPg(env)
+              ? `
+                SELECT l.*, 
+                       COALESCE(NULLIF(TRIM(m.article_desc), ''), d.material_desc, i.name, l.item_code) as item_name, 
+                       COALESCE(NULLIF(TRIM(m.base_uom), ''), d.entry_unit, i.unit, '') as unit, 
+                       COALESCE(NULLIF(TRIM(m.merch_category_desc), ''), d.nhom_hang, d.nganh_hang, i.item_group, '') as item_group
+                FROM fnb_stock_count_lines l
+                LEFT JOIN (
+                  SELECT article,
+                         MAX(NULLIF(TRIM(article_desc), '')) as article_desc,
+                         MAX(NULLIF(TRIM(base_uom), '')) as base_uom,
+                         MAX(NULLIF(TRIM(merch_category_desc), '')) as merch_category_desc
+                  FROM wms.mb52_stock_daily
+                  WHERE stock_date = (SELECT MAX(stock_date) FROM wms.mb52_stock_daily)
+                  GROUP BY article
+                ) m ON l.item_code = m.article
+                LEFT JOIN (
+                  SELECT material, MAX(material_desc) as material_desc, MAX(nhom_hang) as nhom_hang, MAX(nganh_hang) as nganh_hang, MAX(entry_unit) as entry_unit
+                  FROM dim_article_stock
+                  GROUP BY material
+                ) d ON l.item_code = d.material
+                LEFT JOIN fnb_stock_items i ON l.item_code = i.code
+                WHERE l.count_id = ?
+              `
+              : `
+                SELECT l.*, 
+                       COALESCE(d.material_desc, i.name, l.item_code) as item_name, 
+                       COALESCE(d.entry_unit, i.unit, '') as unit, 
+                       COALESCE(d.nhom_hang, d.nganh_hang, i.item_group, '') as item_group
+                FROM fnb_stock_count_lines l
+                LEFT JOIN (
+                  SELECT material, MAX(material_desc) as material_desc, MAX(nhom_hang) as nhom_hang, MAX(nganh_hang) as nganh_hang, MAX(entry_unit) as entry_unit
+                  FROM dim_article_stock
+                  GROUP BY material
+                ) d ON l.item_code = d.material
+                LEFT JOIN fnb_stock_items i ON l.item_code = i.code
+                WHERE l.count_id = ?
+              `;
+            const { rows: l } = await db.query(env, linesQuery, [countId]);
             lines = l || [];
           }
 
@@ -7264,7 +8079,22 @@ export default {
         if (request.method === 'POST') {
           try {
             const body = await request.json();
-            const { site_code, count_date, count_type = 'DAILY', notes = '', created_by = 'Bếp trưởng', lines = [] } = body;
+            const { site_code, count_date, count_type = 'DAILY', notes = '', lines = [] } = body;
+            const rawCreatedBy = String(body?.created_by || '').trim();
+            const isGenericCreator = !rawCreatedBy || ['bếp trưởng', 'nhân sự kho', 'thủ kho'].includes(rawCreatedBy.toLowerCase());
+            let created_by = rawCreatedBy;
+            if (isGenericCreator) {
+              const caller = await getCallerPermissions(env, request).catch(() => null);
+              const cName = String(caller?.user?.full_name || '').trim();
+              const cEmail = String(caller?.user?.email || '').trim();
+              if (cName && cEmail && cName.toLowerCase() !== cEmail.toLowerCase()) {
+                created_by = `${cName} (${cEmail})`;
+              } else if (cName || cEmail) {
+                created_by = cName || cEmail;
+              } else {
+                created_by = rawCreatedBy || 'Bếp trưởng';
+              }
+            }
             if (isAllSites(site_code) || !lines.length) {
               return new Response(JSON.stringify({ success: false, error: isAllSites(site_code) ? 'Vui lòng chọn một Điểm bán (Site) cụ thể trước khi lưu phiếu kiểm kê!' : 'Thiếu danh sách hàng kiểm' }), { headers: corsHeaders, status: 400 });
             }
@@ -7388,6 +8218,12 @@ export default {
               totalDiffVal += diff * unitPrice;
             }
 
+            const { rows: prevLines } = await db.query(env, `SELECT item_code FROM fnb_stock_count_lines WHERE count_id = ?`, [id]).catch(() => ({ rows: [] }));
+            const affectedItemCodes = Array.from(new Set([
+              ...(prevLines || []).map((r) => String(r.item_code || '').trim()),
+              ...(Array.isArray(lines) ? lines.map((r) => String(r.item_code || '').trim()) : [])
+            ].filter(Boolean)));
+
             await db.withTransaction(env, async (tx) => {
               await tx.exec(`
                 UPDATE fnb_stock_counts
@@ -7397,6 +8233,11 @@ export default {
 
               if (Array.isArray(lines) && lines.length > 0) {
                 await tx.exec(`DELETE FROM fnb_stock_count_lines WHERE count_id = ?`, [id]);
+                await tx.exec(
+                  `DELETE FROM fnb_stock_transactions WHERE trans_code = ? AND trans_type = 'KIEM_KE'`,
+                  [existing.count_code]
+                );
+
                 for (const item of lines) {
                   const bookQty = Number(item.book_qty) || 0;
                   const countQty = Number(item.count_qty) || 0;
@@ -7409,17 +8250,74 @@ export default {
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                   `, [id, item.item_code, bookQty, countQty, diffQty, unitPrice, diffVal, item.note || '']);
 
-                  await tx.exec(`
-                    UPDATE fnb_stock_balances
-                    SET last_count_qty = ?, last_count_date = ?
-                    WHERE item_code = ? AND UPPER(site_code) = UPPER(?)
-                  `, [countQty, validDate, item.item_code, existing.site_code]);
+                  if (String(validType).toUpperCase() === 'DAILY' && Math.abs(diffQty) > 0.001) {
+                    await tx.exec(`
+                      INSERT INTO fnb_stock_transactions (trans_code, trans_type, item_code, site_code, qty, unit_price, total_amount, note, created_by)
+                      VALUES (?, 'KIEM_KE', ?, ?, ?, ?, ?, ?, ?)
+                    `, [existing.count_code, item.item_code, existing.site_code, diffQty, unitPrice, diffVal, `Chênh lệch kiểm kê: ${diffQty > 0 ? '+' : ''}${diffQty}`, existing.created_by || 'Nhân sự kho']);
+                  }
+                }
+
+                // Đồng bộ lại tồn kiểm kê mới nhất cho các mã bị ảnh hưởng
+                for (const itemCode of affectedItemCodes) {
+                  const latestAny = await tx.queryOne(`
+                    SELECT l.count_qty, c.count_date
+                    FROM fnb_stock_count_lines l
+                    INNER JOIN fnb_stock_counts c ON l.count_id = c.id
+                    WHERE UPPER(c.site_code) = UPPER(?) AND l.item_code = ?
+                    ORDER BY c.count_date DESC, c.id DESC
+                    LIMIT 1
+                  `, [existing.site_code, itemCode]);
+
+                  if (latestAny) {
+                    await tx.exec(`
+                      UPDATE fnb_stock_balances
+                      SET last_count_qty = ?, last_count_date = ?
+                      WHERE item_code = ? AND UPPER(site_code) = UPPER(?)
+                    `, [Number(latestAny.count_qty) || 0, latestAny.count_date, itemCode, existing.site_code]);
+                  } else {
+                    await tx.exec(`
+                      UPDATE fnb_stock_balances
+                      SET last_count_qty = NULL, last_count_date = NULL
+                      WHERE item_code = ? AND UPPER(site_code) = UPPER(?)
+                    `, [itemCode, existing.site_code]);
+                  }
+
+                  if (String(validType).toUpperCase() === 'PERIODIC' || String(existing.count_type || '').toUpperCase() === 'PERIODIC') {
+                    const latestPeriodic = await tx.queryOne(`
+                      SELECT l.book_qty, l.count_qty
+                      FROM fnb_stock_count_lines l
+                      INNER JOIN fnb_stock_counts c ON l.count_id = c.id
+                      WHERE UPPER(c.site_code) = UPPER(?) AND l.item_code = ?
+                        AND UPPER(COALESCE(c.count_type, '')) = 'PERIODIC'
+                      ORDER BY c.count_date DESC, c.id DESC
+                      LIMIT 1
+                    `, [existing.site_code, itemCode]);
+
+                    if (latestPeriodic) {
+                      const latestClosing = Number(latestPeriodic.count_qty) || 0;
+                      const latestUsage = (Number(latestPeriodic.book_qty) || 0) - latestClosing;
+                      await tx.exec(`
+                        UPDATE kiemke_tonkho
+                        SET usage_t11 = ?, closing_t11 = ?
+                        WHERE UPPER(site_code) = UPPER(?) AND item_code = ?
+                      `, [latestUsage, latestClosing, existing.site_code, itemCode]);
+                    } else {
+                      await tx.exec(`
+                        UPDATE kiemke_tonkho
+                        SET usage_t11 = NULL, closing_t11 = NULL
+                        WHERE UPPER(site_code) = UPPER(?) AND item_code = ?
+                      `, [existing.site_code, itemCode]);
+                    }
+                  }
                 }
               }
             });
 
             invalidateMemoryCache('/api/fnb');
             invalidateMemoryCache('/api/stock');
+            invalidateMemoryCache('/api/inventory-audit');
+            invalidateMemoryCache('/api/wh');
 
             await writeAuditLog(env, request, {
               action: 'UPDATE',
@@ -7442,7 +8340,7 @@ export default {
           }
         }
 
-        // 3.6.2 XÓA PHIẾU KIỂM KÊ: DELETE /api/fnb/counts
+        // 3.6.2 XÓA / HỦY PHIẾU KIỂM KÊ & ROLLBACK TỒN KIỂM KÊ: DELETE /api/fnb/counts
         if (request.method === 'DELETE') {
           const caller = await getCallerPermissions(env, request);
           if (caller && !caller.isMaster && caller.user.role_code !== 'ADMIN') {
@@ -7456,15 +8354,16 @@ export default {
           }
 
           try {
-            let countId = searchParams.get('id');
-            if (!countId) {
+            let rawCountId = searchParams.get('id');
+            if (!rawCountId) {
               try {
                 const body = await request.json();
-                countId = body.id;
+                rawCountId = body?.id;
               } catch (_) {}
             }
-            if (!countId) {
-              return new Response(JSON.stringify({ success: false, error: 'Thiếu id phiếu kiểm kê cần xóa' }), { status: 400, headers: corsHeaders });
+            const countId = parseInt(String(rawCountId || ''), 10);
+            if (!Number.isFinite(countId) || countId <= 0) {
+              return new Response(JSON.stringify({ success: false, error: 'Thiếu hoặc sai id phiếu kiểm kê cần xóa' }), { status: 400, headers: corsHeaders });
             }
 
             const existing = await db.queryOne(env, `SELECT * FROM fnb_stock_counts WHERE id = ?`, [countId]);
@@ -7472,14 +8371,79 @@ export default {
               return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy phiếu kiểm kê' }), { status: 404, headers: corsHeaders });
             }
             const { rows: oldCountLines } = await db.query(env, `SELECT * FROM fnb_stock_count_lines WHERE count_id = ?`, [countId]).catch(() => ({ rows: [] }));
+            const affectedItemCodes = Array.from(new Set((oldCountLines || []).map((l) => String(l.item_code || '').trim()).filter(Boolean)));
+            const siteCode = String(existing.site_code || '').trim();
 
             await db.withTransaction(env, async (tx) => {
+              // 1. Xóa chi tiết phiếu, header phiếu và các bút toán chênh lệch KIEM_KE gắn với mã phiếu này
               await tx.exec(`DELETE FROM fnb_stock_count_lines WHERE count_id = ?`, [countId]);
               await tx.exec(`DELETE FROM fnb_stock_counts WHERE id = ?`, [countId]);
+              if (existing.count_code) {
+                await tx.exec(
+                  `DELETE FROM fnb_stock_transactions WHERE trans_code = ? AND trans_type = 'KIEM_KE'`,
+                  [existing.count_code]
+                );
+              }
+
+              // 2. Rollback tồn kiểm kê cho từng mặt hàng trong phiếu đã xóa về trạng thái phiếu liền trước (hoặc chưa kiểm)
+              for (const itemCode of affectedItemCodes) {
+                // 2a. Rollback fnb_stock_balances (last_count_qty, last_count_date)
+                const prevAny = await tx.queryOne(`
+                  SELECT l.count_qty, c.count_date
+                  FROM fnb_stock_count_lines l
+                  INNER JOIN fnb_stock_counts c ON l.count_id = c.id
+                  WHERE UPPER(c.site_code) = UPPER(?) AND l.item_code = ?
+                  ORDER BY c.count_date DESC, c.id DESC
+                  LIMIT 1
+                `, [siteCode, itemCode]);
+
+                if (prevAny) {
+                  await tx.exec(`
+                    UPDATE fnb_stock_balances
+                    SET last_count_qty = ?, last_count_date = ?
+                    WHERE item_code = ? AND UPPER(site_code) = UPPER(?)
+                  `, [Number(prevAny.count_qty) || 0, prevAny.count_date, itemCode, siteCode]);
+                } else {
+                  await tx.exec(`
+                    UPDATE fnb_stock_balances
+                    SET last_count_qty = NULL, last_count_date = NULL
+                    WHERE item_code = ? AND UPPER(site_code) = UPPER(?)
+                  `, [itemCode, siteCode]);
+                }
+
+                // 2b. Rollback kiemke_tonkho (usage_t11, closing_t11) về phiếu kiểm kê kỳ gần nhất còn lại (hoặc NULL nếu không còn)
+                const prevPeriodic = await tx.queryOne(`
+                  SELECT l.book_qty, l.count_qty
+                  FROM fnb_stock_count_lines l
+                  INNER JOIN fnb_stock_counts c ON l.count_id = c.id
+                  WHERE UPPER(c.site_code) = UPPER(?) AND l.item_code = ?
+                    AND UPPER(COALESCE(c.count_type, '')) = 'PERIODIC'
+                  ORDER BY c.count_date DESC, c.id DESC
+                  LIMIT 1
+                `, [siteCode, itemCode]);
+
+                if (prevPeriodic) {
+                  const restoredClosing = Number(prevPeriodic.count_qty) || 0;
+                  const restoredUsage = (Number(prevPeriodic.book_qty) || 0) - restoredClosing;
+                  await tx.exec(`
+                    UPDATE kiemke_tonkho
+                    SET usage_t11 = ?, closing_t11 = ?
+                    WHERE UPPER(site_code) = UPPER(?) AND item_code = ?
+                  `, [restoredUsage, restoredClosing, siteCode, itemCode]);
+                } else {
+                  await tx.exec(`
+                    UPDATE kiemke_tonkho
+                    SET usage_t11 = NULL, closing_t11 = NULL
+                    WHERE UPPER(site_code) = UPPER(?) AND item_code = ?
+                  `, [siteCode, itemCode]);
+                }
+              }
             });
 
             invalidateMemoryCache('/api/fnb');
             invalidateMemoryCache('/api/stock');
+            invalidateMemoryCache('/api/inventory-audit');
+            invalidateMemoryCache('/api/wh');
 
             await writeAuditLog(env, request, {
               action: 'CANCEL',
@@ -7487,13 +8451,14 @@ export default {
               entityId: countId,
               docCode: existing.count_code,
               siteCode: existing.site_code,
-              summary: `Xóa/hủy phiếu kiểm kê ${existing.count_code}`,
+              summary: `Xóa/hủy phiếu kiểm kê ${existing.count_code} & rollback tồn kiểm kê (${affectedItemCodes.length} mã)`,
               oldData: { header: existing, lines: oldCountLines || [] }
             });
 
             return new Response(JSON.stringify({
               success: true,
-              message: `Đã xóa phiếu kiểm kê ${existing.count_code} thành công!`
+              rolled_back_items: affectedItemCodes.length,
+              message: `Đã xóa phiếu kiểm kê ${existing.count_code} và hoàn tác tồn kiểm kê cho ${affectedItemCodes.length} mặt hàng!`
             }), { headers: corsHeaders });
           } catch (e) {
             return new Response(JSON.stringify({ success: false, error: 'Lỗi xóa phiếu kiểm kê: ' + e.message }), { status: 500, headers: corsHeaders });

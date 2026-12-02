@@ -1,5 +1,6 @@
 import type { WhInventoryItem, WhInventoryFilterStatus } from './types';
 import { formatNumber, formatVND, paginateList } from '@/ts/utils/formatters';
+import { loadWhSapStock } from './sap-stock';
 
 declare const App: { currentBranch?: string; [key: string]: any };
 declare const lucide: any;
@@ -306,5 +307,11 @@ export async function loadWhInventory(): Promise<void> {
   } catch (e: any) {
     console.error('loadWhInventory error:', e);
     if (tbody) tbody.innerHTML = `<tr><td colspan="11" class="p-8 text-center text-rose-500">Lỗi kết nối: ${e.message}</td></tr>`;
+  }
+
+  // Nếu đang mở sub-tab Tồn kho hệ thống (SAP) thì tự động tải lại theo site hiện tại
+  const sapView = document.getElementById('whInvSapView');
+  if (sapView && !sapView.classList.contains('hidden')) {
+    loadWhSapStock();
   }
 }

@@ -1,6 +1,7 @@
 import type { WhReceivedOrder, WhReceivedOrderLine } from './types';
 import { formatNumber, formatDate, escapeHtml } from '@/ts/utils/formatters';
 import { canUserDelete, assertPermission } from '@/features/auth';
+import { loadWhSapStock } from './sap-stock';
 
 declare const App: { currentBranch?: string; [key: string]: any };
 declare const lucide: any;
@@ -15,27 +16,31 @@ export function getWhReceivedOrders(): WhReceivedOrder[] {
   return gWhReceivedOrders;
 }
 
-export function switchWhInvSubView(view: 'balance' | 'receipts'): void {
+export function switchWhInvSubView(view: 'balance' | 'receipts' | 'sap'): void {
   const btnBalance = document.getElementById('whInvTabBtnBalance');
   const btnReceipts = document.getElementById('whInvTabBtnReceipts');
+  const btnSap = document.getElementById('whInvTabBtnSap');
   const viewBalance = document.getElementById('whInvBalanceView');
   const viewReceipts = document.getElementById('whInvReceiptsView');
+  const viewSap = document.getElementById('whInvSapView');
 
   const activeTabClass = 'pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all';
   const inactiveTabClass = 'pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all';
 
-  if (view === 'balance') {
-    if (btnBalance) btnBalance.className = activeTabClass;
-    if (btnReceipts) btnReceipts.className = inactiveTabClass;
-    if (viewBalance) viewBalance.classList.remove('hidden');
-    if (viewReceipts) viewReceipts.classList.add('hidden');
-  } else {
-    if (btnBalance) btnBalance.className = inactiveTabClass;
-    if (btnReceipts) btnReceipts.className = activeTabClass;
-    if (viewBalance) viewBalance.classList.add('hidden');
-    if (viewReceipts) viewReceipts.classList.remove('hidden');
+  if (btnBalance) btnBalance.className = view === 'balance' ? activeTabClass : inactiveTabClass;
+  if (btnReceipts) btnReceipts.className = view === 'receipts' ? activeTabClass : inactiveTabClass;
+  if (btnSap) btnSap.className = view === 'sap' ? activeTabClass : inactiveTabClass;
+
+  if (viewBalance) viewBalance.classList.toggle('hidden', view !== 'balance');
+  if (viewReceipts) viewReceipts.classList.toggle('hidden', view !== 'receipts');
+  if (viewSap) viewSap.classList.toggle('hidden', view !== 'sap');
+
+  if (view === 'receipts') {
     loadWhReceivedOrders();
+  } else if (view === 'sap') {
+    loadWhSapStock();
   }
+
   if (typeof lucide !== 'undefined' && lucide.createIcons) {
     lucide.createIcons();
   }

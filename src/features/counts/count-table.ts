@@ -351,19 +351,35 @@ export async function saveFnbCountAudit(): Promise<void> {
     };
   });
 
+  let currentUser: any = (typeof window !== 'undefined' ? (window as any).gCurrentUser : null);
+  if (!currentUser) {
+    try {
+      const raw = localStorage.getItem('orbit_user');
+      if (raw) currentUser = JSON.parse(raw);
+    } catch {}
+  }
+  const uName = String(currentUser?.fullName || currentUser?.full_name || currentUser?.name || '').trim();
+  const uEmail = String(currentUser?.email || '').trim();
+  const creatorLabel = (uName && uEmail && uName.toLowerCase() !== uEmail.toLowerCase())
+    ? `${uName} (${uEmail})`
+    : (uName || uEmail || 'Bếp trưởng');
+
   const payload = {
     site_code: siteCode,
     count_date: countDate,
     count_type: countType,
     notes: `Kiểm kê hằng ngày điểm ${siteCode}`,
+    created_by: creatorLabel,
     lines
   };
 
   try {
     if (typeof window.showLoading === 'function') window.showLoading('Đang lưu phiếu kiểm kê...');
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (uEmail) headers['X-User-Email'] = uEmail;
     const res = await fetch('/api/fnb/counts', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(payload)
     });
     const json = await res.json();
