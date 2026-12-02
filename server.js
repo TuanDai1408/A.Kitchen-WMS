@@ -9,6 +9,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import nodemailer from 'nodemailer';
 import worker from './src/index.js';
 import { createLocalD1 } from './src/db/local-d1.js';
 
@@ -166,11 +167,55 @@ try {
 }
 
 const hasExternalPg = Boolean(process.env.DATABASE_URL || process.env.SUPABASE_DB_URL);
+
+// Optional Node.js SMTP transporter (activated only when SMTP_USER and SMTP_PASS exist in server env)
+let smtpTransporter = null;
+function getSmtpTransporter() {
+  const user = String(process.env.SMTP_USER || '').trim();
+  const pass = String(process.env.SMTP_PASS || '').trim();
+  if (!user || !pass) return null;
+  if (!smtpTransporter) {
+    const host = String(process.env.SMTP_HOST || 'smtp.gmail.com').trim();
+    const port = Number(process.env.SMTP_PORT || 465);
+    const secure = String(process.env.SMTP_SECURE ?? (port === 465 ? 'true' : 'false')).toLowerCase() !== 'false';
+    smtpTransporter = nodemailer.createTransport({
+      host,
+      port,
+      secure,
+      auth: { user, pass },
+    });
+  }
+  return smtpTransporter;
+}
+
 const env = {
   DB_BACKEND: process.env.DB_BACKEND || (hasExternalPg ? 'supabase' : 'd1'),
   DATABASE_URL: process.env.DATABASE_URL || '',
   SUPABASE_DB_URL: process.env.SUPABASE_DB_URL || '',
   ADMIN_KEY: process.env.ADMIN_KEY || '',
+  RESEND_API_KEY: process.env.RESEND_API_KEY || '',
+  BREVO_API_KEY: process.env.BREVO_API_KEY || '',
+  SMTP_HOST: process.env.SMTP_HOST || 'smtp.gmail.com',
+  SMTP_PORT: process.env.SMTP_PORT || '465',
+  SMTP_USER: process.env.SMTP_USER || '',
+  SMTP_PASS: process.env.SMTP_PASS || '',
+  TASK_MAIL_FROM: process.env.TASK_MAIL_FROM || '',
+  APP_PUBLIC_URL: process.env.APP_PUBLIC_URL || 'https://ops.akitchen.site',
+  async sendSmtpEmail({ from, to, cc, replyTo, subject, html }) {
+    const transporter = getSmtpTransporter();
+    if (!transporter) {
+      throw new Error('Chưa cấu hình SMTP_USER / SMTP_PASS trên server');
+    }
+    const mailOpts = {
+      from: from || process.env.SMTP_USER,
+      to,
+      subject,
+      html,
+    };
+    if (Array.isArray(cc) && cc.length > 0) mailOpts.cc = cc;
+    if (replyTo) mailOpts.replyTo = replyTo;
+    return await transporter.sendMail(mailOpts);
+  },
   DB: localDb,
   ASSETS: createAssetsFetcher(PUBLIC_DIR),
 };

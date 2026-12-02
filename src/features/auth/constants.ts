@@ -70,7 +70,8 @@ export const ALL_TAB_GROUPS: TabCategoryGroup[] = [
       { id: 'portal-order', name: 'Đặt Hàng Vật Tư', desc: 'Tạo đơn đặt nguyên vật liệu giao về điểm bán', icon: 'shopping-bag' },
       { id: 'portal-history', name: 'Lịch Sử Đặt Hàng', desc: 'Nhật ký thẻ kho và giao dịch kho tổng', icon: 'history' },
       { id: 'portal-baocao', name: 'Báo Cáo Suất Ăn Ca', desc: 'Báo cáo suất ăn và chi phí phát sinh', icon: 'bar-chart-2' },
-      { id: 'portal-kiemke', name: 'Kiểm Kê Tồn Kho Kỳ', desc: 'Đối soát và cân chỉnh tồn kho tổng', icon: 'check-square' }
+      { id: 'portal-kiemke', name: 'Kiểm Kê Tồn Kho Kỳ', desc: 'Đối soát và cân chỉnh tồn kho tổng', icon: 'check-square' },
+      { id: 'ops-tasks', name: 'Giao Việc & Điều Phối Site', desc: 'Giao task xuống site, nhắc việc qua email & popup, duyệt minh chứng', icon: 'send' }
     ]
   },
   {
@@ -120,6 +121,7 @@ export const FEATURE_TITLES: Record<string, FeatureTitleInfo> = {
   'portal-history': { name: 'Lịch Sử Đặt Hàng', role: 'KHO_TRUONG', desc: 'Nhật ký thẻ kho và giao dịch kho tổng' },
   'portal-baocao': { name: 'Báo Cáo Suất Ăn Ca', role: 'NHAN_VIEN', desc: 'Báo cáo suất ăn và chi phí phát sinh' },
   'portal-kiemke': { name: 'Kiểm Kê Tồn Kho Kỳ', role: 'KHO_TRUONG', desc: 'Đối soát và cân chỉnh tồn kho tổng' },
+  'ops-tasks': { name: 'Giao Việc & Điều Phối Site', role: 'BEP_TRUONG', desc: 'Giao task xuống site, thông báo email & popup và theo dõi hoàn thành' },
 
   // Nhóm 5: Hệ Thống & Danh Mục
   'fnb-sites': { name: 'Danh Mục 14 Điểm Bán', role: 'KHO_TRUONG', desc: 'Quản lý thông tin điểm bán, mã trạm và cấu hình hệ thống' },

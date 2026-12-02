@@ -140,6 +140,8 @@ const FEATURE_NAME_TO_CODE = {
   'Báo Cáo Suất Ăn & Vận Hành': 'portal-baocao',
   'portal-kiemke': 'portal-kiemke',
   'Kiểm Kê Kho Tổng': 'portal-kiemke',
+  'ops-tasks': 'ops-tasks',
+  'Giao Việc & Điều Phối Site': 'ops-tasks',
   'fnb-sites': 'fnb-sites',
   'Danh Mục 14 Điểm Bán & Mã SAP': 'fnb-sites',
   'hr-employees': 'hr-employees',
@@ -534,7 +536,7 @@ async function getSystemConfig(env) {
 const ALL_SYSTEM_FEATURES = [
   'fnb-chain', 'fnb-pl', 'fnb-pos', 'fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste',
   'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap',
-  'portal-voucher', 'portal-search', 'portal-order', 'portal-history', 'portal-baocao', 'portal-kiemke',
+  'portal-voucher', 'portal-search', 'portal-order', 'portal-history', 'portal-baocao', 'portal-kiemke', 'ops-tasks',
   'fnb-sites', 'hr-employees', 'user-matrix'
 ];
 
@@ -577,19 +579,19 @@ async function buildUserPermissions(env, user) {
 
     // Quyền cơ bản nếu chưa có trong role_permissions
     if (user.role_code === 'KHO_TRUONG') {
-      ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-sites', 'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap', 'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao'].forEach(f => {
+      ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-sites', 'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap', 'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao', 'ops-tasks'].forEach(f => {
         if (!permissions[f] || !permissions[f].canView) {
           permissions[f] = { canView: true, canCreate: true, canEdit: true, canDelete: false };
         }
       });
     } else if (user.role_code === 'BEP_TRUONG') {
-      ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste', 'fnb-sites', 'portal-baocao', 'portal-order', 'portal-kiemke', 'portal-history'].forEach(f => {
+      ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste', 'fnb-sites', 'portal-baocao', 'portal-order', 'portal-kiemke', 'portal-history', 'ops-tasks'].forEach(f => {
         if (!permissions[f] || !permissions[f].canView) {
           permissions[f] = { canView: true, canCreate: true, canEdit: true, canDelete: false };
         }
       });
     } else if (user.role_code === 'KE_TOAN') {
-      ['fnb-stock', 'fnb-sites', 'portal-baocao', 'portal-voucher', 'portal-search'].forEach(f => {
+      ['fnb-stock', 'fnb-sites', 'portal-baocao', 'portal-voucher', 'portal-search', 'ops-tasks'].forEach(f => {
         if (!permissions[f] || !permissions[f].canView) {
           permissions[f] = { canView: true, canCreate: true, canEdit: true, canDelete: false };
         }
@@ -624,6 +626,10 @@ async function buildUserPermissions(env, user) {
             permissions[f] = { canView: true, canCreate: true, canEdit: false, canDelete: false };
           }
         });
+      }
+      // Nhân viên luôn được xem và tiếp nhận/cập nhật task được giao (trừ khi admin cắt quyền riêng ở user_permissions)
+      if (!permissions['ops-tasks'] || !permissions['ops-tasks'].canView) {
+        permissions['ops-tasks'] = { canView: true, canCreate: false, canEdit: false, canDelete: false };
       }
     }
   }
@@ -1027,7 +1033,7 @@ export default {
     const corsHeaders = {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-user-email, x-user-role',
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
       'Pragma': 'no-cache'
@@ -5365,6 +5371,7 @@ export default {
           { code: 'portal-history', name: 'Lịch Sử Đặt Hàng', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'history', color: 'blue' },
           { code: 'portal-baocao', name: 'Báo Cáo Suất Ăn Ca', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'utensils', color: 'blue' },
           { code: 'portal-kiemke', name: 'Kiểm Kê Tồn Kho Kỳ', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'check-square', color: 'blue' },
+          { code: 'ops-tasks', name: 'Giao Việc & Điều Phối Site', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'send', color: 'blue' },
           
           // Nhóm 5: Hệ Thống
           { code: 'fnb-sites', name: 'Danh Mục 14 Điểm Bán', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'building-2', color: 'purple' },
@@ -10127,6 +10134,1535 @@ export default {
             console.error('kitchen-issues DELETE error:', e);
             return new Response(JSON.stringify({ success: false, error: e.message }), { headers: corsHeaders, status: 500 });
           }
+        }
+      }
+
+      // =====================================================================
+      // 3.9B GIAO VIỆC & ĐIỀU PHỐI SITE (OPS TASKS & NOTIFICATIONS ENGINE)
+      // =====================================================================
+      if (pathname.startsWith('/api/tasks')) {
+        const isPg = db.isPg(env);
+        const idType = isPg ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+
+        async function ensureTasksTables() {
+          await db.exec(env, `
+            CREATE TABLE IF NOT EXISTS ops_tasks (
+              id ${idType},
+              task_code TEXT NOT NULL UNIQUE,
+              batch_code TEXT,
+              title TEXT NOT NULL,
+              description TEXT,
+              category TEXT NOT NULL DEFAULT 'OTHER',
+              target_tab TEXT,
+              priority TEXT NOT NULL DEFAULT 'NORMAL',
+              status TEXT NOT NULL DEFAULT 'NEW',
+              site_code TEXT NOT NULL,
+              assignee_email TEXT,
+              assignee_name TEXT,
+              created_by_email TEXT NOT NULL,
+              created_by_name TEXT,
+              due_at TEXT,
+              recurrence TEXT DEFAULT 'NONE',
+              require_evidence INTEGER DEFAULT 0,
+              require_popup_ack INTEGER DEFAULT 1,
+              checklist_json TEXT,
+              linked_doc_code TEXT,
+              evidence_notes TEXT,
+              evidence_files_json TEXT,
+              review_note TEXT,
+              acknowledged_at TEXT,
+              submitted_at TEXT,
+              completed_at TEXT,
+              completed_by_email TEXT,
+              last_reminded_at TEXT,
+              created_at TEXT,
+              updated_at TEXT
+            )
+          `);
+          await db.exec(env, `
+            CREATE TABLE IF NOT EXISTS ops_task_comments (
+              id ${idType},
+              task_id INTEGER NOT NULL,
+              author_email TEXT NOT NULL,
+              author_name TEXT,
+              author_role TEXT,
+              comment_type TEXT DEFAULT 'COMMENT',
+              message TEXT NOT NULL,
+              created_at TEXT
+            )
+          `);
+          await db.exec(env, `
+            CREATE TABLE IF NOT EXISTS ops_task_notifications (
+              id ${idType},
+              task_id INTEGER NOT NULL,
+              recipient_email TEXT NOT NULL,
+              notif_type TEXT NOT NULL,
+              title TEXT NOT NULL,
+              message TEXT,
+              is_read INTEGER DEFAULT 0,
+              popup_dismissed INTEGER DEFAULT 0,
+              email_status TEXT DEFAULT 'PENDING',
+              email_error TEXT,
+              created_at TEXT,
+              read_at TEXT
+            )
+          `);
+          await db.exec(env, `
+            CREATE TABLE IF NOT EXISTS ops_task_email_config (
+              id INTEGER PRIMARY KEY,
+              enabled INTEGER DEFAULT 1,
+              sender_name TEXT DEFAULT 'A.Kitchen Ops',
+              sender_email TEXT DEFAULT '',
+              reply_to_email TEXT DEFAULT '',
+              default_cc_emails TEXT DEFAULT '',
+              subject_prefix TEXT DEFAULT '[A.Kitchen]',
+              app_public_url TEXT DEFAULT 'https://ops.akitchen.site',
+              notify_on_assign INTEGER DEFAULT 1,
+              notify_on_status_change INTEGER DEFAULT 0,
+              notify_on_submit INTEGER DEFAULT 1,
+              notify_on_revision INTEGER DEFAULT 1,
+              notify_on_approved INTEGER DEFAULT 0,
+              notify_on_remind INTEGER DEFAULT 1,
+              updated_by TEXT,
+              updated_at TEXT
+            )
+          `);
+          await db.exec(env, `CREATE INDEX IF NOT EXISTS idx_ops_tasks_assignee ON ops_tasks(assignee_email)`).catch(() => {});
+          await db.exec(env, `CREATE INDEX IF NOT EXISTS idx_ops_tasks_site ON ops_tasks(site_code)`).catch(() => {});
+          await db.exec(env, `CREATE INDEX IF NOT EXISTS idx_ops_tasks_status ON ops_tasks(status)`).catch(() => {});
+          await db.exec(env, `CREATE INDEX IF NOT EXISTS idx_ops_notif_recipient ON ops_task_notifications(recipient_email)`).catch(() => {});
+        }
+
+        const VALID_CATEGORIES = new Set([
+          'INVENTORY_COUNT', 'WASTE_REPORT', 'HR_SCHEDULE', 'RECEIPT_CHECK',
+          'FEFO_CHECK', 'ORDER_CHECK', 'CATERING_REPORT', 'HYGIENE_QA', 'OTHER'
+        ]);
+        const VALID_PRIORITIES = new Set(['URGENT', 'HIGH', 'NORMAL']);
+        const VALID_STATUSES = new Set([
+          'NEW', 'ACKNOWLEDGED', 'IN_PROGRESS', 'PENDING_REVIEW',
+          'COMPLETED', 'REVISION_REQUESTED', 'CANCELLED'
+        ]);
+        const VALID_RECURRENCES = new Set(['NONE', 'DAILY', 'WEEKLY', 'MONTHLY']);
+
+        function escHtml(str) {
+          return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        }
+
+        function nowIso() {
+          return new Date().toISOString();
+        }
+
+        function sanitizeFilesArray(rawFiles) {
+          if (!Array.isArray(rawFiles)) return [];
+          const clean = [];
+          for (const f of rawFiles.slice(0, 5)) {
+            if (!f || typeof f !== 'object') continue;
+            const name = String(f.name || 'tep-dinh-kem').slice(0, 180);
+            const type = String(f.type || 'application/octet-stream').slice(0, 100);
+            const size = Math.max(0, Number(f.size) || 0);
+            const urlVal = String(f.dataUrl || f.url || '').trim();
+            if (!urlVal) continue;
+            if (urlVal.length > 2600000) {
+              throw new Error(`Tệp "${name}" vượt quá giới hạn dung lượng cho phép (tối đa ~1.8MB).`);
+            }
+            const isSafeHttp = /^https?:\/\//i.test(urlVal);
+            const isSafeData = /^data:(image\/(png|jpeg|jpg|webp|gif)|application\/(pdf|vnd\.openxmlformats-officedocument\.[^\s;]+|vnd\.ms-excel|msword)|text\/(csv|plain));base64,[A-Za-z0-9+/=]+$/i.test(urlVal);
+            if (!isSafeHttp && !isSafeData) {
+              throw new Error(`Định dạng liên kết hoặc tệp đính kèm "${name}" không được hỗ trợ.`);
+            }
+            clean.push({ name, type, size, dataUrl: urlVal });
+          }
+          return clean;
+        }
+
+        function sanitizeChecklist(rawChecklist) {
+          if (!Array.isArray(rawChecklist)) return [];
+          return rawChecklist
+            .slice(0, 20)
+            .map((item) => {
+              if (typeof item === 'string') {
+                return { text: item.trim().slice(0, 240), done: false };
+              }
+              return {
+                text: String(item?.text || '').trim().slice(0, 240),
+                done: Boolean(item?.done)
+              };
+            })
+            .filter((x) => x.text.length > 0);
+        }
+
+        function computeNextDueAt(dueAtStr, recurrence) {
+          if (!dueAtStr || !recurrence || recurrence === 'NONE') return dueAtStr || '';
+          const dt = new Date(dueAtStr);
+          if (isNaN(dt.getTime())) return dueAtStr;
+          if (recurrence === 'DAILY') {
+            dt.setDate(dt.getDate() + 1);
+          } else if (recurrence === 'WEEKLY') {
+            dt.setDate(dt.getDate() + 7);
+          } else if (recurrence === 'MONTHLY') {
+            dt.setMonth(dt.getMonth() + 1);
+          }
+          const pad = (n) => String(n).padStart(2, '0');
+          return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+        }
+
+        const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        function parseEmailList(rawStr) {
+          return [...new Set(
+            String(rawStr || '')
+              .split(/[,;\n]+/)
+              .map(s => s.trim().toLowerCase())
+              .filter(s => EMAIL_RE.test(s))
+          )].slice(0, 5);
+        }
+
+        function maskEmailAddress(email) {
+          const clean = String(email || '').trim();
+          const at = clean.indexOf('@');
+          if (at <= 1) return clean;
+          return `${clean.slice(0, 2)}***${clean.slice(at)}`;
+        }
+
+        function getDefaultMailFromEmail() {
+          const envFromRaw = String(env.TASK_MAIL_FROM || '').trim();
+          const envFromEmailMatch = envFromRaw.match(/<([^>]+)>/);
+          return (envFromEmailMatch ? envFromEmailMatch[1] : (EMAIL_RE.test(envFromRaw) ? envFromRaw : ''))
+            || String(env.SMTP_USER || '').trim()
+            || 'noreply@akitchen.site';
+        }
+
+        function getMailTransportStatus() {
+          const hasSmtp = Boolean(String(env.SMTP_USER || '').trim() && String(env.SMTP_PASS || '').trim() && typeof env.sendSmtpEmail === 'function');
+          const hasResend = Boolean(String(env.RESEND_API_KEY || '').trim());
+          const hasBrevo = Boolean(String(env.BREVO_API_KEY || '').trim());
+          const envDefaultFrom = getDefaultMailFromEmail();
+          if (hasSmtp) {
+            return {
+              configured: true,
+              provider: 'SMTP',
+              label: `SMTP (${String(env.SMTP_HOST || 'smtp.gmail.com')} · ${maskEmailAddress(env.SMTP_USER)})`,
+              defaultFromEmail: String(env.SMTP_USER || '').trim()
+            };
+          }
+          if (hasResend) {
+            return {
+              configured: true,
+              provider: 'RESEND',
+              label: 'Resend API (Đã kết nối)',
+              defaultFromEmail: envDefaultFrom
+            };
+          }
+          if (hasBrevo) {
+            return {
+              configured: true,
+              provider: 'BREVO',
+              label: 'Brevo SMTP API (Đã kết nối)',
+              defaultFromEmail: envDefaultFrom
+            };
+          }
+          return {
+            configured: false,
+            provider: 'NONE',
+            label: 'Chưa cấu hình kênh gửi Email trên Server',
+            defaultFromEmail: envDefaultFrom
+          };
+        }
+
+        async function getTaskEmailConfig() {
+          const row = await db.queryOne(env, `SELECT * FROM ops_task_email_config WHERE id = 1`).catch(() => null);
+          const defaultSenderEmail = getDefaultMailFromEmail();
+          const defaultAppUrl = String(env.APP_PUBLIC_URL || 'https://ops.akitchen.site').replace(/\/+$/, '');
+
+          if (!row) {
+            return {
+              enabled: true,
+              sender_name: 'A.Kitchen Ops',
+              sender_email: defaultSenderEmail,
+              reply_to_email: '',
+              default_cc_emails: '',
+              subject_prefix: '[A.Kitchen]',
+              app_public_url: defaultAppUrl,
+              notify_on_assign: true,
+              notify_on_status_change: false,
+              notify_on_submit: true,
+              notify_on_revision: true,
+              notify_on_approved: false,
+              notify_on_remind: true,
+              updated_by: '',
+              updated_at: ''
+            };
+          }
+          return {
+            enabled: Number(row.enabled) !== 0,
+            sender_name: String(row.sender_name || 'A.Kitchen Ops').trim() || 'A.Kitchen Ops',
+            sender_email: String(row.sender_email || defaultSenderEmail).trim(),
+            reply_to_email: String(row.reply_to_email || '').trim(),
+            default_cc_emails: String(row.default_cc_emails || '').trim(),
+            subject_prefix: String(row.subject_prefix || '[A.Kitchen]').trim(),
+            app_public_url: String(row.app_public_url || defaultAppUrl).replace(/\/+$/, ''),
+            notify_on_assign: Number(row.notify_on_assign) !== 0,
+            notify_on_status_change: Number(row.notify_on_status_change) === 1,
+            notify_on_submit: Number(row.notify_on_submit) !== 0,
+            notify_on_revision: Number(row.notify_on_revision) !== 0,
+            notify_on_approved: Number(row.notify_on_approved) === 1,
+            notify_on_remind: Number(row.notify_on_remind) !== 0,
+            updated_by: row.updated_by || '',
+            updated_at: row.updated_at || ''
+          };
+        }
+
+        async function sendTaskEmail(recipientEmail, rawSubject, opts = {}, emailCfgArg = null) {
+          const cfg = emailCfgArg || await getTaskEmailConfig();
+          const transport = getMailTransportStatus();
+          const cleanRecipient = String(recipientEmail || '').toLowerCase().trim();
+
+          if (!cleanRecipient || !EMAIL_RE.test(cleanRecipient)) {
+            return { emailStatus: 'FAILED', emailError: 'Email người nhận không hợp lệ', provider: transport.provider };
+          }
+          if (!opts.forceTest && !cfg.enabled) {
+            return { emailStatus: 'SKIPPED_DISABLED', emailError: 'Tính năng gửi email đang tắt trong Cấu hình Email', provider: transport.provider };
+          }
+          if (!transport.configured) {
+            return { emailStatus: 'SKIPPED_NO_CONFIG', emailError: 'Chưa cấu hình SMTP_USER/SMTP_PASS hoặc RESEND_API_KEY trên server', provider: 'NONE' };
+          }
+
+          const senderName = String(cfg.sender_name || 'A.Kitchen Ops').replace(/[\r\n<>"]/g, '').trim() || 'A.Kitchen Ops';
+          const senderEmail = EMAIL_RE.test(cfg.sender_email)
+            ? cfg.sender_email
+            : (transport.defaultFromEmail || 'noreply@ops.akitchen.site');
+          const fromAddr = `${senderName} <${senderEmail}>`;
+          const replyTo = EMAIL_RE.test(cfg.reply_to_email) ? cfg.reply_to_email : '';
+          const ccList = opts.forceTest ? [] : parseEmailList(cfg.default_cc_emails).filter(em => em !== cleanRecipient);
+          const prefix = String(cfg.subject_prefix || '').trim();
+          const subject = (prefix && !rawSubject.startsWith(prefix)) ? `${prefix} ${rawSubject}` : rawSubject;
+
+          const appBase = /^https?:\/\//i.test(cfg.app_public_url) ? cfg.app_public_url : 'https://ops.akitchen.site';
+          const taskLink = opts.taskId ? `${appBase}/?task=${encodeURIComponent(String(opts.taskId))}` : appBase;
+          const priorityBadge = opts.priority === 'URGENT' ? 'KHẨN CẤP' : (opts.priority === 'HIGH' ? 'ƯU TIÊN CAO' : 'BÌNH THƯỜNG');
+          const html = `
+            <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;background:#ffffff;color:#111827;">
+              <div style="background:#19723C;color:#ffffff;padding:18px 24px;">
+                <div style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.85;">${escHtml(senderName)}</div>
+                <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">${escHtml(opts.heading || subject)}</h2>
+              </div>
+              <div style="padding:20px 24px;font-size:14px;line-height:1.6;">
+                <p style="margin:0 0 12px;">Xin chào <strong>${escHtml(opts.recipientName || cleanRecipient)}</strong>,</p>
+                <p style="margin:0 0 16px;">${escHtml(opts.intro || 'Bạn có một thông báo công việc mới trên hệ thống A.Kitchen:')}</p>
+                <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:18px;">
+                  <div style="font-size:12px;color:#64748b;font-family:monospace;">Mã việc: ${escHtml(opts.taskCode || 'TEST')} · Site: ${escHtml(opts.siteCode || 'ALL')} · Mức độ: ${escHtml(priorityBadge)}</div>
+                  <div style="font-size:16px;font-weight:700;color:#0f172a;margin:6px 0;">${escHtml(opts.title || subject)}</div>
+                  ${opts.dueAt ? `<div style="font-size:13px;color:#b45309;font-weight:600;">Hạn hoàn thành: ${escHtml(opts.dueAt.replace('T', ' '))}</div>` : ''}
+                  ${opts.description ? `<div style="font-size:13px;color:#334155;margin-top:8px;white-space:pre-line;">${escHtml(opts.description)}</div>` : ''}
+                </div>
+                <a href="${escHtml(taskLink)}" style="display:inline-block;background:#19723C;color:#ffffff;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:8px;font-size:13px;">Mở công việc trên A.Kitchen →</a>
+                <p style="margin:18px 0 0;font-size:12px;color:#64748b;">Người thực hiện / cập nhật: ${escHtml(opts.actorName || opts.actorEmail || senderName)}</p>
+              </div>
+            </div>
+          `;
+
+          try {
+            if (transport.provider === 'SMTP') {
+              await env.sendSmtpEmail({
+                from: fromAddr,
+                to: cleanRecipient,
+                cc: ccList,
+                replyTo: replyTo || undefined,
+                subject,
+                html
+              });
+              return { emailStatus: 'SENT', emailError: '', provider: 'SMTP' };
+            }
+
+            if (transport.provider === 'RESEND') {
+              const sendViaResend = async (fromHeader) => {
+                const payload = {
+                  from: fromHeader,
+                  to: [cleanRecipient],
+                  subject,
+                  html
+                };
+                if (ccList.length > 0) payload.cc = ccList;
+                if (replyTo) payload.reply_to = replyTo;
+
+                const mailRes = await fetch('https://api.resend.com/emails', {
+                  method: 'POST',
+                  headers: {
+                    Authorization: `Bearer ${String(env.RESEND_API_KEY).trim()}`,
+                    'Content-Type': 'application/json'
+                  },
+                  body: JSON.stringify(payload)
+                });
+                if (mailRes.ok) {
+                  return { ok: true, status: mailRes.status, message: '' };
+                }
+                const rawErr = await mailRes.text().catch(() => `HTTP ${mailRes.status}`);
+                let parsedMsg = rawErr;
+                try {
+                  const j = JSON.parse(rawErr);
+                  if (j?.message) parsedMsg = String(j.message);
+                } catch (_) {}
+                return { ok: false, status: mailRes.status, message: parsedMsg };
+              };
+
+              let attempt = await sendViaResend(fromAddr);
+              let usedFallbackFrom = '';
+
+              // If custom domain is not yet verified/authorized on this Resend key, retry once via onboarding@resend.dev
+              if (!attempt.ok && attempt.status === 403 && senderEmail.toLowerCase() !== 'onboarding@resend.dev' && /not authorized|not verified/i.test(attempt.message)) {
+                const fallbackAttempt = await sendViaResend(`${senderName} <onboarding@resend.dev>`);
+                if (fallbackAttempt.ok) {
+                  attempt = fallbackAttempt;
+                  usedFallbackFrom = 'onboarding@resend.dev';
+                } else {
+                  attempt = fallbackAttempt;
+                }
+              }
+
+              if (!attempt.ok) {
+                let friendlyErr = attempt.message.slice(0, 300);
+                if (/only send testing emails to your own email/i.test(attempt.message)) {
+                  friendlyErr = 'Resend đang ở chế độ test (chỉ gửi về email chủ tài khoản). Hãy xác thực domain akitchen.site trong Resend → Domains và cấp quyền domain cho API Key để gửi tới mọi nhân viên.';
+                } else if (/not authorized|not verified/i.test(attempt.message)) {
+                  friendlyErr = `Domain gửi "${senderEmail.split('@')[1] || senderEmail}" chưa được xác thực hoặc API Key chưa có quyền gửi trên domain này trong Resend.`;
+                }
+                return { emailStatus: 'FAILED', emailError: friendlyErr, provider: 'RESEND' };
+              }
+              return { emailStatus: 'SENT', emailError: '', provider: 'RESEND', usedFallbackFrom };
+            }
+
+            if (transport.provider === 'BREVO') {
+              const payload = {
+                sender: { name: senderName, email: senderEmail },
+                to: [{ email: cleanRecipient, name: opts.recipientName || cleanRecipient }],
+                subject,
+                htmlContent: html
+              };
+              if (ccList.length > 0) payload.cc = ccList.map(em => ({ email: em }));
+              if (replyTo) payload.replyTo = { email: replyTo };
+
+              const mailRes = await fetch('https://api.brevo.com/v3/smtp/email', {
+                method: 'POST',
+                headers: {
+                  'api-key': String(env.BREVO_API_KEY).trim(),
+                  'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+              });
+              if (!mailRes.ok) {
+                const errText = await mailRes.text().catch(() => `HTTP ${mailRes.status}`);
+                return { emailStatus: 'FAILED', emailError: errText.slice(0, 300), provider: 'BREVO' };
+              }
+              return { emailStatus: 'SENT', emailError: '', provider: 'BREVO' };
+            }
+
+            return { emailStatus: 'SKIPPED_NO_CONFIG', emailError: 'Chưa cấu hình kênh gửi Email trên server', provider: 'NONE' };
+          } catch (mailErr) {
+            return { emailStatus: 'FAILED', emailError: String(mailErr?.message || mailErr).slice(0, 300), provider: transport.provider };
+          }
+        }
+
+        async function resolveRecipientsForTask(task) {
+          const emails = new Map();
+          if (task.assignee_email && task.assignee_email.includes('@')) {
+            emails.set(task.assignee_email.toLowerCase().trim(), {
+              email: task.assignee_email.toLowerCase().trim(),
+              name: task.assignee_name || task.assignee_email
+            });
+          } else if (task.site_code) {
+            const { rows: siteUsers } = await db.query(env, `
+              SELECT email, full_name FROM app_users
+              WHERE (status IS NULL OR status != 'LOCKED')
+                AND UPPER(COALESCE(assigned_site, '')) = UPPER(?)
+            `, [task.site_code]).catch(() => ({ rows: [] }));
+            for (const u of (siteUsers || [])) {
+              if (u.email && u.email.includes('@')) {
+                emails.set(u.email.toLowerCase().trim(), {
+                  email: u.email.toLowerCase().trim(),
+                  name: repairAtobMojibake(u.full_name) || u.email
+                });
+              }
+            }
+          }
+          return Array.from(emails.values());
+        }
+
+        async function notifyUsersForTask(task, notifType, title, message, recipients, opts = {}) {
+          const deliverySummary = { total: 0, sent: 0, skipped: 0, failed: 0 };
+          const ts = nowIso();
+          const emailCfg = opts.sendEmail === false ? null : await getTaskEmailConfig();
+          for (const rec of recipients) {
+            if (!rec?.email) continue;
+            deliverySummary.total++;
+            const mailResult = opts.sendEmail === false
+              ? { emailStatus: 'SKIPPED_BY_OPTION', emailError: '' }
+              : await sendTaskEmail(rec.email, title, {
+                  taskId: task.id,
+                  taskCode: task.task_code,
+                  siteCode: task.site_code,
+                  priority: task.priority,
+                  title: task.title,
+                  dueAt: task.due_at,
+                  description: message || task.description,
+                  heading: title,
+                  intro: message,
+                  recipientName: rec.name,
+                  actorName: opts.actorName,
+                  actorEmail: opts.actorEmail
+                }, emailCfg);
+
+            if (mailResult.emailStatus === 'SENT') deliverySummary.sent++;
+            else if (mailResult.emailStatus.startsWith('SKIPPED')) deliverySummary.skipped++;
+            else deliverySummary.failed++;
+
+            await db.exec(env, `
+              INSERT INTO ops_task_notifications (task_id, recipient_email, notif_type, title, message, is_read, popup_dismissed, email_status, email_error, created_at)
+              VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?, ?)
+            `, [
+              task.id,
+              rec.email.toLowerCase().trim(),
+              notifType,
+              title.slice(0, 240),
+              String(message || '').slice(0, 1000),
+              mailResult.emailStatus,
+              mailResult.emailError || '',
+              ts
+            ]);
+          }
+          return deliverySummary;
+        }
+
+        function isTaskManager(caller) {
+          if (!caller) return false;
+          if (caller.isMaster || caller.user?.role_code === 'ADMIN') return true;
+          const p = caller.permissions?.['ops-tasks'];
+          return Boolean(p && !p.isRevoked && p.canView !== false && (p.canCreate || p.canEdit));
+        }
+
+        function canAccessSingleTask(caller, task) {
+          if (!caller || !task) return false;
+          if (isTaskManager(caller)) return true;
+          const callerEmail = String(caller.user?.email || '').toLowerCase().trim();
+          const callerSite = String(caller.user?.assigned_site || '').toUpperCase().trim();
+          const assigneeEmail = String(task.assignee_email || '').toLowerCase().trim();
+          const creatorEmail = String(task.created_by_email || '').toLowerCase().trim();
+          const taskSite = String(task.site_code || '').toUpperCase().trim();
+          if (callerEmail && (assigneeEmail === callerEmail || creatorEmail === callerEmail)) return true;
+          if (!assigneeEmail && callerSite && callerSite !== 'ALL' && taskSite === callerSite) return true;
+          if (callerSite === 'ALL') return true;
+          return false;
+        }
+
+        await ensureTasksTables();
+
+        // A. GET /api/tasks/assignees - Lấy danh sách nhân sự & site hợp lệ để giao việc
+        if (pathname === '/api/tasks/assignees' && request.method === 'GET') {
+          const auth = await requireCallerPermission(env, request, 'ops-tasks', 'view', 'Bạn chưa được cấp quyền truy cập Giao Việc & Điều Phối');
+          if (!auth.ok) return auth.response;
+
+          const { rows: rawUsers } = await db.query(env, `
+            SELECT email, full_name, role_code, assigned_site, status
+            FROM app_users
+            WHERE status IS NULL OR status != 'LOCKED'
+            ORDER BY full_name ASC, email ASC
+          `).catch(() => ({ rows: [] }));
+
+          const users = (rawUsers || [])
+            .filter(u => u.email)
+            .map(u => ({
+              email: String(u.email).toLowerCase().trim(),
+              full_name: repairAtobMojibake(u.full_name) || u.email,
+              role_code: u.role_code || 'NHAN_VIEN',
+              assigned_site: String(u.assigned_site || '').toUpperCase()
+            }));
+
+          const { rows: dbBranches } = await db.query(env, `SELECT code, name, region FROM branches ORDER BY code ASC`).catch(() => ({ rows: [] }));
+          const sites = (dbBranches && dbBranches.length > 0 ? dbBranches : MASTER_14_SITES_FALLBACK).map(s => ({
+            code: String(s.code || '').toUpperCase(),
+            name: s.name || s.code,
+            region: s.region || ''
+          }));
+
+          return new Response(JSON.stringify({
+            success: true,
+            data: { users, sites }
+          }), { headers: corsHeaders });
+        }
+
+        // B. GET /api/tasks/notifications - Lấy thông báo & danh sách việc cần bật popup khi mở app
+        if (pathname === '/api/tasks/notifications' && request.method === 'GET') {
+          const caller = await getCallerPermissions(env, request);
+          if (!caller || !caller.user || !caller.user.email) {
+            return new Response(JSON.stringify({ success: false, error: 'Chưa xác thực người dùng' }), { status: 401, headers: corsHeaders });
+          }
+          if (caller.user.status === 'LOCKED' || caller.user.role_code === 'UNKNOWN') {
+            return new Response(JSON.stringify({ success: true, data: { unreadCount: 0, notifications: [], popupTasks: [] } }), { headers: corsHeaders });
+          }
+          const taskPerm = caller.permissions?.['ops-tasks'];
+          if (!caller.isMaster && (!taskPerm || taskPerm.isRevoked || taskPerm.canView === false)) {
+            return new Response(JSON.stringify({ success: true, data: { unreadCount: 0, notifications: [], popupTasks: [] } }), { headers: corsHeaders });
+          }
+
+          const callerEmail = String(caller.user.email).toLowerCase().trim();
+          const callerSite = String(caller.user.assigned_site || '').toUpperCase().trim();
+
+          const { rows: notifRows } = await db.query(env, `
+            SELECT n.*, t.task_code, t.title as task_title, t.site_code, t.priority, t.status as task_status, t.due_at, t.target_tab, t.category
+            FROM ops_task_notifications n
+            LEFT JOIN ops_tasks t ON t.id = n.task_id
+            WHERE LOWER(n.recipient_email) = LOWER(?)
+            ORDER BY n.id DESC
+            LIMIT 30
+          `, [callerEmail]).catch(() => ({ rows: [] }));
+
+          const unreadCount = (notifRows || []).filter(n => Number(n.is_read) === 0).length;
+
+          // Popup tasks: các công việc đang giao cho user này (hoặc toàn site của user) mà chưa hoàn thành / cần chú ý / chưa dismiss popup
+          const { rows: candidateTasks } = await db.query(env, `
+            SELECT t.*
+            FROM ops_tasks t
+            WHERE t.status IN ('NEW', 'REVISION_REQUESTED', 'ACKNOWLEDGED', 'IN_PROGRESS')
+              AND (
+                LOWER(COALESCE(t.assignee_email, '')) = LOWER(?)
+                OR (COALESCE(t.assignee_email, '') = '' AND UPPER(t.site_code) = UPPER(?))
+              )
+            ORDER BY
+              CASE t.priority WHEN 'URGENT' THEN 1 WHEN 'HIGH' THEN 2 ELSE 3 END,
+              t.due_at ASC,
+              t.id DESC
+            LIMIT 25
+          `, [callerEmail, callerSite || '__NONE__']).catch(() => ({ rows: [] }));
+
+          const nowMs = Date.now();
+          const undismissedNotifTaskIds = new Set(
+            (notifRows || [])
+              .filter(n => Number(n.popup_dismissed) === 0 && ['ASSIGNED', 'REMINDER', 'REVISION'].includes(n.notif_type))
+              .map(n => Number(n.task_id))
+          );
+
+          const popupTasks = (candidateTasks || []).filter(t => {
+            const isOverdue = t.due_at ? (new Date(t.due_at).getTime() < nowMs) : false;
+            if (t.status === 'NEW' || t.status === 'REVISION_REQUESTED') return true;
+            if (Number(t.require_popup_ack) === 1 && undismissedNotifTaskIds.has(Number(t.id))) return true;
+            if (isOverdue && undismissedNotifTaskIds.has(Number(t.id))) return true;
+            return false;
+          }).map(t => ({
+            id: t.id,
+            task_code: t.task_code,
+            title: t.title,
+            description: t.description,
+            category: t.category,
+            target_tab: t.target_tab,
+            priority: t.priority,
+            status: t.status,
+            site_code: t.site_code,
+            due_at: t.due_at,
+            created_by_name: t.created_by_name || t.created_by_email,
+            require_evidence: Number(t.require_evidence) === 1,
+            review_note: t.review_note || '',
+            is_overdue: t.due_at ? (new Date(t.due_at).getTime() < nowMs) : false
+          }));
+
+          return new Response(JSON.stringify({
+            success: true,
+            data: {
+              unreadCount,
+              notifications: notifRows || [],
+              popupTasks
+            }
+          }), { headers: corsHeaders });
+        }
+
+        // C. POST /api/tasks/notifications/read - Đánh dấu đã đọc / tắt popup / xác nhận nhận việc
+        if (pathname === '/api/tasks/notifications/read' && request.method === 'POST') {
+          const auth = await requireCallerPermission(env, request, 'ops-tasks', 'view', 'Bạn không có quyền thao tác thông báo');
+          if (!auth.ok) return auth.response;
+
+          const body = await request.json().catch(() => ({}));
+          const callerEmail = String(auth.caller.user.email).toLowerCase().trim();
+          const action = String(body.action || 'read'); // 'read' | 'dismiss_popup' | 'acknowledge_task'
+          const notificationId = body.notification_id ? Number(body.notification_id) : null;
+          const taskIds = Array.isArray(body.task_ids) ? body.task_ids.map(Number).filter(n => n > 0) : [];
+          const ts = nowIso();
+
+          if (action === 'read') {
+            if (notificationId) {
+              await db.exec(env, `
+                UPDATE ops_task_notifications
+                SET is_read = 1, read_at = COALESCE(read_at, ?)
+                WHERE id = ? AND LOWER(recipient_email) = LOWER(?)
+              `, [ts, notificationId, callerEmail]);
+            } else {
+              await db.exec(env, `
+                UPDATE ops_task_notifications
+                SET is_read = 1, read_at = COALESCE(read_at, ?)
+                WHERE LOWER(recipient_email) = LOWER(?) AND is_read = 0
+              `, [ts, callerEmail]);
+            }
+          } else if (action === 'dismiss_popup') {
+            if (taskIds.length > 0) {
+              for (const tid of taskIds.slice(0, 30)) {
+                await db.exec(env, `
+                  UPDATE ops_task_notifications
+                  SET popup_dismissed = 1, is_read = 1, read_at = COALESCE(read_at, ?)
+                  WHERE task_id = ? AND LOWER(recipient_email) = LOWER(?)
+                `, [ts, tid, callerEmail]);
+              }
+            } else {
+              await db.exec(env, `
+                UPDATE ops_task_notifications
+                SET popup_dismissed = 1
+                WHERE LOWER(recipient_email) = LOWER(?) AND popup_dismissed = 0
+              `, [callerEmail]);
+            }
+          } else if (action === 'acknowledge_task' && taskIds.length > 0) {
+            for (const tid of taskIds.slice(0, 30)) {
+              const task = await db.queryOne(env, `SELECT * FROM ops_tasks WHERE id = ?`, [tid]);
+              if (task && canAccessSingleTask(auth.caller, task)) {
+                if (task.status === 'NEW') {
+                  await db.exec(env, `
+                    UPDATE ops_tasks
+                    SET status = 'ACKNOWLEDGED', acknowledged_at = COALESCE(acknowledged_at, ?), updated_at = ?
+                    WHERE id = ?
+                  `, [ts, ts, tid]);
+                  await db.exec(env, `
+                    INSERT INTO ops_task_comments (task_id, author_email, author_name, author_role, comment_type, message, created_at)
+                    VALUES (?, ?, ?, ?, 'STATUS_CHANGE', ?, ?)
+                  `, [tid, callerEmail, auth.caller.user.full_name || callerEmail, auth.caller.user.role_code || 'NHAN_VIEN', 'Đã xác nhận tiếp nhận công việc qua thông báo.', ts]);
+                }
+                await db.exec(env, `
+                  UPDATE ops_task_notifications
+                  SET popup_dismissed = 1, is_read = 1, read_at = COALESCE(read_at, ?)
+                  WHERE task_id = ? AND LOWER(recipient_email) = LOWER(?)
+                `, [ts, tid, callerEmail]);
+              }
+            }
+          }
+
+          return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
+        }
+
+        // D. GET /api/tasks/detail - Chi tiết 1 công việc + lịch sử trao đổi + log gửi mail
+        if (pathname === '/api/tasks/detail' && request.method === 'GET') {
+          const auth = await requireCallerPermission(env, request, 'ops-tasks', 'view', 'Bạn không có quyền xem chi tiết công việc');
+          if (!auth.ok) return auth.response;
+
+          const id = Number(searchParams.get('id'));
+          if (!id) {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu mã ID công việc' }), { status: 400, headers: corsHeaders });
+          }
+
+          const task = await db.queryOne(env, `SELECT * FROM ops_tasks WHERE id = ?`, [id]);
+          if (!task) {
+            return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy công việc' }), { status: 404, headers: corsHeaders });
+          }
+          if (!canAccessSingleTask(auth.caller, task)) {
+            return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền xem công việc này' }), { status: 403, headers: corsHeaders });
+          }
+
+          const { rows: comments } = await db.query(env, `SELECT * FROM ops_task_comments WHERE task_id = ? ORDER BY id ASC`, [id]);
+          const { rows: notifications } = await db.query(env, `SELECT id, recipient_email, notif_type, email_status, email_error, is_read, created_at, read_at FROM ops_task_notifications WHERE task_id = ? ORDER BY id DESC LIMIT 20`, [id]);
+
+          let checklist = [];
+          let evidenceFiles = [];
+          try { checklist = task.checklist_json ? JSON.parse(task.checklist_json) : []; } catch (_) {}
+          try { evidenceFiles = task.evidence_files_json ? JSON.parse(task.evidence_files_json) : []; } catch (_) {}
+
+          return new Response(JSON.stringify({
+            success: true,
+            data: {
+              task: { ...task, checklist, evidence_files: evidenceFiles },
+              comments: comments || [],
+              notifications: notifications || []
+            }
+          }), { headers: corsHeaders });
+        }
+
+        // E. GET /api/tasks - Danh sách công việc + KPI tổng hợp + Thống kê theo Site
+        if (pathname === '/api/tasks' && request.method === 'GET') {
+          const auth = await requireCallerPermission(env, request, 'ops-tasks', 'view', 'Bạn không có quyền xem danh sách công việc');
+          if (!auth.ok) return auth.response;
+
+          const caller = auth.caller;
+          const callerEmail = String(caller.user.email).toLowerCase().trim();
+          const callerSite = String(caller.user.assigned_site || '').toUpperCase().trim();
+          const manager = isTaskManager(caller);
+
+          const scope = String(searchParams.get('scope') || (manager ? 'all' : 'assigned_to_me')).toLowerCase();
+          const siteFilter = String(searchParams.get('site_code') || '').trim().toUpperCase();
+          const statusFilter = String(searchParams.get('status') || '').trim().toUpperCase();
+          const categoryFilter = String(searchParams.get('category') || '').trim().toUpperCase();
+          const priorityFilter = String(searchParams.get('priority') || '').trim().toUpperCase();
+          const keyword = String(searchParams.get('q') || '').trim().toLowerCase();
+
+          let sql = `SELECT * FROM ops_tasks WHERE 1=1`;
+          const params = [];
+
+          if (!manager) {
+            // Nhân viên chỉ xem được việc giao cho mình hoặc việc chung của site mình
+            sql += ` AND (LOWER(COALESCE(assignee_email, '')) = LOWER(?) OR (COALESCE(assignee_email, '') = '' AND UPPER(site_code) = UPPER(?)) OR LOWER(created_by_email) = LOWER(?))`;
+            params.push(callerEmail, callerSite || '__NONE__', callerEmail);
+          } else {
+            if (scope === 'assigned_to_me') {
+              sql += ` AND (LOWER(COALESCE(assignee_email, '')) = LOWER(?) OR (COALESCE(assignee_email, '') = '' AND UPPER(site_code) = UPPER(?)))`;
+              params.push(callerEmail, callerSite || '__NONE__');
+            } else if (scope === 'created_by_me') {
+              sql += ` AND LOWER(created_by_email) = LOWER(?)`;
+              params.push(callerEmail);
+            }
+          }
+
+          if (siteFilter && siteFilter !== 'ALL') {
+            sql += ` AND UPPER(site_code) = UPPER(?)`;
+            params.push(siteFilter);
+          }
+          if (categoryFilter && categoryFilter !== 'ALL') {
+            sql += ` AND UPPER(category) = UPPER(?)`;
+            params.push(categoryFilter);
+          }
+          if (priorityFilter && priorityFilter !== 'ALL') {
+            sql += ` AND UPPER(priority) = UPPER(?)`;
+            params.push(priorityFilter);
+          }
+
+          sql += ` ORDER BY id DESC LIMIT 400`;
+          const { rows: rawTasks } = await db.query(env, sql, params);
+
+          const nowMs = Date.now();
+          const enrichedAll = (rawTasks || []).map((t) => {
+            const dueMs = t.due_at ? new Date(t.due_at).getTime() : NaN;
+            const isOverdue = !isNaN(dueMs) && dueMs < nowMs && !['COMPLETED', 'CANCELLED'].includes(t.status);
+            let checklist = [];
+            try { checklist = t.checklist_json ? JSON.parse(t.checklist_json) : []; } catch (_) {}
+            return {
+              ...t,
+              checklist,
+              is_overdue: isOverdue,
+              require_evidence: Number(t.require_evidence) === 1,
+              require_popup_ack: Number(t.require_popup_ack) === 1
+            };
+          }).filter((t) => {
+            if (!keyword) return true;
+            return (
+              String(t.task_code || '').toLowerCase().includes(keyword) ||
+              String(t.title || '').toLowerCase().includes(keyword) ||
+              String(t.site_code || '').toLowerCase().includes(keyword) ||
+              String(t.assignee_name || t.assignee_email || '').toLowerCase().includes(keyword)
+            );
+          });
+
+          const summary = {
+            total: enrichedAll.length,
+            newCount: enrichedAll.filter(t => t.status === 'NEW').length,
+            inProgressCount: enrichedAll.filter(t => ['ACKNOWLEDGED', 'IN_PROGRESS', 'REVISION_REQUESTED'].includes(t.status)).length,
+            pendingReviewCount: enrichedAll.filter(t => t.status === 'PENDING_REVIEW').length,
+            completedCount: enrichedAll.filter(t => t.status === 'COMPLETED').length,
+            overdueCount: enrichedAll.filter(t => t.is_overdue).length,
+            onTimeRate: 0
+          };
+          const finishedTasks = enrichedAll.filter(t => t.status === 'COMPLETED');
+          if (finishedTasks.length > 0) {
+            const onTime = finishedTasks.filter(t => {
+              if (!t.due_at || !t.completed_at) return true;
+              return new Date(t.completed_at).getTime() <= new Date(t.due_at).getTime();
+            }).length;
+            summary.onTimeRate = Math.round((onTime / finishedTasks.length) * 100);
+          }
+
+          // Thống kê tuân thủ theo từng Site (Giai đoạn 2 Analytics)
+          const siteStatMap = new Map();
+          for (const t of enrichedAll) {
+            const sc = String(t.site_code || 'KHAC').toUpperCase();
+            if (!siteStatMap.has(sc)) {
+              siteStatMap.set(sc, { site_code: sc, total: 0, completed: 0, pending_review: 0, active: 0, overdue: 0, completion_rate: 0 });
+            }
+            const st = siteStatMap.get(sc);
+            if (t.status !== 'CANCELLED') {
+              st.total++;
+              if (t.status === 'COMPLETED') st.completed++;
+              else if (t.status === 'PENDING_REVIEW') st.pending_review++;
+              else st.active++;
+              if (t.is_overdue) st.overdue++;
+            }
+          }
+          const siteStats = Array.from(siteStatMap.values())
+            .map(s => ({ ...s, completion_rate: s.total > 0 ? Math.round((s.completed / s.total) * 100) : 0 }))
+            .sort((a, b) => a.site_code.localeCompare(b.site_code));
+
+          const filteredTasks = enrichedAll.filter((t) => {
+            if (!statusFilter || statusFilter === 'ALL') return true;
+            if (statusFilter === 'OVERDUE') return t.is_overdue;
+            if (statusFilter === 'ACTIVE') return ['NEW', 'ACKNOWLEDGED', 'IN_PROGRESS', 'REVISION_REQUESTED'].includes(t.status);
+            return t.status === statusFilter;
+          });
+
+          return new Response(JSON.stringify({
+            success: true,
+            data: {
+              tasks: filteredTasks,
+              summary,
+              siteStats,
+              canManage: manager
+            }
+          }), { headers: corsHeaders });
+        }
+
+        // F. POST /api/tasks - Tạo & giao việc mới (hỗ trợ giao 1 người, 1 site hoặc broadcast nhiều site)
+        if (pathname === '/api/tasks' && request.method === 'POST') {
+          const auth = await requireCallerPermission(env, request, 'ops-tasks', 'create', 'Bạn không có quyền giao việc xuống site');
+          if (!auth.ok) return auth.response;
+
+          const body = await request.json().catch(() => ({}));
+          const title = String(body.title || '').trim();
+          const description = String(body.description || '').trim();
+          const category = VALID_CATEGORIES.has(String(body.category || '').toUpperCase()) ? String(body.category).toUpperCase() : 'OTHER';
+          const priority = VALID_PRIORITIES.has(String(body.priority || '').toUpperCase()) ? String(body.priority).toUpperCase() : 'NORMAL';
+          const recurrence = VALID_RECURRENCES.has(String(body.recurrence || '').toUpperCase()) ? String(body.recurrence).toUpperCase() : 'NONE';
+          const targetTab = String(body.target_tab || '').trim().slice(0, 64);
+          const dueAt = String(body.due_at || '').trim();
+          const requireEvidence = body.require_evidence ? 1 : 0;
+          const requirePopupAck = body.require_popup_ack !== false ? 1 : 0;
+          const sendEmail = body.send_email !== false;
+          const checklist = sanitizeChecklist(body.checklist);
+          const checklistJson = JSON.stringify(checklist);
+
+          if (!title || title.length < 3) {
+            return new Response(JSON.stringify({ success: false, error: 'Vui lòng nhập tiêu đề công việc (ít nhất 3 ký tự)' }), { status: 400, headers: corsHeaders });
+          }
+
+          const targetMode = String(body.target_mode || 'SINGLE').toUpperCase(); // SINGLE | SITES | ALL_SITES
+          let targets = [];
+
+          if (targetMode === 'ALL_SITES') {
+            const { rows: dbBranches } = await db.query(env, `SELECT code FROM branches ORDER BY code ASC`).catch(() => ({ rows: [] }));
+            const allSites = (dbBranches && dbBranches.length > 0 ? dbBranches : MASTER_14_SITES_FALLBACK).map(s => String(s.code || '').toUpperCase()).filter(c => c && c !== 'ALL');
+            targets = allSites.map(sc => ({ site_code: sc, assignee_email: '', assignee_name: `Nhân sự Site ${sc}` }));
+          } else if (targetMode === 'SITES') {
+            const rawSites = Array.isArray(body.target_sites) ? body.target_sites : [];
+            const uniqueSites = [...new Set(rawSites.map(s => String(s || '').toUpperCase().trim()).filter(c => c && c !== 'ALL'))].slice(0, 25);
+            if (uniqueSites.length === 0) {
+              return new Response(JSON.stringify({ success: false, error: 'Vui lòng chọn ít nhất 1 site nhận việc' }), { status: 400, headers: corsHeaders });
+            }
+            targets = uniqueSites.map(sc => ({ site_code: sc, assignee_email: '', assignee_name: `Nhân sự Site ${sc}` }));
+          } else {
+            const assigneeEmail = String(body.assignee_email || '').toLowerCase().trim();
+            let siteCode = String(body.site_code || '').toUpperCase().trim();
+            let assigneeName = String(body.assignee_name || '').trim();
+
+            if (assigneeEmail) {
+              const userRow = await db.queryOne(env, `SELECT email, full_name, assigned_site FROM app_users WHERE LOWER(email) = LOWER(?) LIMIT 1`, [assigneeEmail]).catch(() => null);
+              if (userRow) {
+                assigneeName = repairAtobMojibake(userRow.full_name) || assigneeName || assigneeEmail;
+                if (!siteCode || siteCode === 'ALL') {
+                  siteCode = String(userRow.assigned_site || 'K001').toUpperCase();
+                }
+              }
+            }
+            if (!siteCode || siteCode === 'ALL') siteCode = 'K001';
+            targets = [{ site_code: siteCode, assignee_email: assigneeEmail, assignee_name: assigneeName || (assigneeEmail || `Nhân sự Site ${siteCode}`) }];
+          }
+
+          const creatorEmail = String(auth.caller.user.email).toLowerCase().trim();
+          const creatorName = repairAtobMojibake(auth.caller.user.full_name) || creatorEmail;
+          const ts = nowIso();
+          const pad = (n) => String(n).padStart(2, '0');
+          const d = new Date();
+          const dateSlug = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+          const randSlug = () => Math.random().toString(36).substring(2, 6).toUpperCase();
+          const batchCode = targets.length > 1 ? `BATCH-${dateSlug}-${randSlug()}` : '';
+
+          const createdTasks = [];
+          await db.withTransaction(env, async (tx) => {
+            for (const tgt of targets) {
+              const taskCode = `TASK-${dateSlug}-${randSlug()}`;
+              const ins = await tx.exec({
+                d1: `INSERT INTO ops_tasks (task_code, batch_code, title, description, category, target_tab, priority, status, site_code, assignee_email, assignee_name, created_by_email, created_by_name, due_at, recurrence, require_evidence, require_popup_ack, checklist_json, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                pg: `INSERT INTO ops_tasks (task_code, batch_code, title, description, category, target_tab, priority, status, site_code, assignee_email, assignee_name, created_by_email, created_by_name, due_at, recurrence, require_evidence, require_popup_ack, checklist_json, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
+              }, [
+                taskCode, batchCode, title, description, category, targetTab, priority,
+                tgt.site_code, tgt.assignee_email, tgt.assignee_name,
+                creatorEmail, creatorName, dueAt, recurrence,
+                requireEvidence, requirePopupAck, checklistJson, ts, ts
+              ]);
+              const newId = ins.lastRowId || ins.rows?.[0]?.id;
+              const taskObj = {
+                id: newId,
+                task_code: taskCode,
+                batch_code: batchCode,
+                title,
+                description,
+                category,
+                target_tab: targetTab,
+                priority,
+                status: 'NEW',
+                site_code: tgt.site_code,
+                assignee_email: tgt.assignee_email,
+                assignee_name: tgt.assignee_name,
+                created_by_email: creatorEmail,
+                created_by_name: creatorName,
+                due_at: dueAt,
+                recurrence,
+                require_evidence: requireEvidence,
+                require_popup_ack: requirePopupAck
+              };
+              createdTasks.push(taskObj);
+
+              await tx.exec(`
+                INSERT INTO ops_task_comments (task_id, author_email, author_name, author_role, comment_type, message, created_at)
+                VALUES (?, ?, ?, ?, 'STATUS_CHANGE', ?, ?)
+              `, [newId, creatorEmail, creatorName, auth.caller.user.role_code || 'ADMIN', `Đã giao công việc [${taskCode}] tới ${tgt.assignee_name} (${tgt.site_code}).`, ts]);
+            }
+          });
+
+          const emailCfg = await getTaskEmailConfig();
+          const shouldSendAssignEmail = sendEmail && emailCfg.notify_on_assign;
+          const totalMail = { total: 0, sent: 0, skipped: 0, failed: 0 };
+          for (const taskObj of createdTasks) {
+            const recipients = await resolveRecipientsForTask(taskObj);
+            const mailStat = await notifyUsersForTask(
+              taskObj,
+              'ASSIGNED',
+              `Giao việc mới (${taskObj.site_code}): ${taskObj.title}`,
+              `${creatorName} đã giao cho bạn công việc "${taskObj.title}"${taskObj.due_at ? ` (Hạn: ${taskObj.due_at.replace('T', ' ')})` : ''}.`,
+              recipients,
+              { sendEmail: shouldSendAssignEmail, actorName: creatorName, actorEmail: creatorEmail }
+            );
+            totalMail.total += mailStat.total;
+            totalMail.sent += mailStat.sent;
+            totalMail.skipped += mailStat.skipped;
+            totalMail.failed += mailStat.failed;
+          }
+
+          await writeAuditLog(env, request, {
+            action: 'CREATE',
+            entityType: 'OPS_TASK',
+            entityId: String(createdTasks[0]?.id || ''),
+            docCode: batchCode || createdTasks[0]?.task_code || '',
+            siteCode: createdTasks.length === 1 ? createdTasks[0].site_code : 'MULTI',
+            summary: `Giao ${createdTasks.length} công việc: ${title}`,
+            newData: { count: createdTasks.length, taskCodes: createdTasks.map(t => t.task_code) }
+          });
+
+          return new Response(JSON.stringify({
+            success: true,
+            message: createdTasks.length > 1
+              ? `Đã giao ${createdTasks.length} công việc xuống các site thành công!`
+              : `Đã giao công việc ${createdTasks[0].task_code} thành công!`,
+            data: {
+              tasks: createdTasks,
+              emailSummary: totalMail
+            }
+          }), { headers: corsHeaders });
+        }
+
+        // G. PUT /api/tasks - Cập nhật trạng thái, nộp kết quả minh chứng, duyệt hoặc yêu cầu làm lại
+        if (pathname === '/api/tasks' && request.method === 'PUT') {
+          const auth = await requireCallerPermission(env, request, 'ops-tasks', 'view', 'Bạn không có quyền thao tác công việc');
+          if (!auth.ok) return auth.response;
+
+          const body = await request.json().catch(() => ({}));
+          const taskId = Number(body.id);
+          if (!taskId) {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu ID công việc' }), { status: 400, headers: corsHeaders });
+          }
+
+          const existing = await db.queryOne(env, `SELECT * FROM ops_tasks WHERE id = ?`, [taskId]);
+          if (!existing) {
+            return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy công việc' }), { status: 404, headers: corsHeaders });
+          }
+          if (!canAccessSingleTask(auth.caller, existing)) {
+            return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền cập nhật công việc này' }), { status: 403, headers: corsHeaders });
+          }
+
+          const manager = isTaskManager(auth.caller);
+          const callerEmail = String(auth.caller.user.email).toLowerCase().trim();
+          const callerName = repairAtobMojibake(auth.caller.user.full_name) || callerEmail;
+          const callerRole = auth.caller.user.role_code || 'NHAN_VIEN';
+          const nextStatus = body.status ? String(body.status).toUpperCase().trim() : existing.status;
+
+          if (!VALID_STATUSES.has(nextStatus)) {
+            return new Response(JSON.stringify({ success: false, error: 'Trạng thái công việc không hợp lệ' }), { status: 400, headers: corsHeaders });
+          }
+
+          const managerOnlyStatuses = new Set(['COMPLETED', 'REVISION_REQUESTED', 'CANCELLED']);
+          const isEditingMetadata = Boolean(body.edit_metadata);
+          if ((managerOnlyStatuses.has(nextStatus) && nextStatus !== existing.status) || isEditingMetadata) {
+            if (!manager) {
+              return new Response(JSON.stringify({ success: false, error: 'Chỉ quản lý hoặc người được cấp quyền Sửa mới được duyệt / yêu cầu làm lại / chỉnh sửa thông tin công việc' }), { status: 403, headers: corsHeaders });
+            }
+          }
+
+          const ts = nowIso();
+          const linkedDocCode = body.linked_doc_code !== undefined ? String(body.linked_doc_code || '').trim().slice(0, 100) : (existing.linked_doc_code || '');
+          const evidenceNotes = body.evidence_notes !== undefined ? String(body.evidence_notes || '').trim().slice(0, 2000) : (existing.evidence_notes || '');
+          const reviewNote = body.review_note !== undefined ? String(body.review_note || '').trim().slice(0, 1000) : (existing.review_note || '');
+
+          let evidenceFilesJson = existing.evidence_files_json || '[]';
+          if (body.evidence_files !== undefined) {
+            const cleanFiles = sanitizeFilesArray(body.evidence_files);
+            evidenceFilesJson = JSON.stringify(cleanFiles);
+          }
+          let parsedFiles = [];
+          try { parsedFiles = JSON.parse(evidenceFilesJson || '[]'); } catch (_) {}
+
+          let checklistJson = existing.checklist_json || '[]';
+          if (body.checklist !== undefined) {
+            checklistJson = JSON.stringify(sanitizeChecklist(body.checklist));
+          }
+
+          if (nextStatus === 'PENDING_REVIEW' && Number(existing.require_evidence) === 1) {
+            const hasEvidence = Boolean(evidenceNotes || linkedDocCode || (Array.isArray(parsedFiles) && parsedFiles.length > 0));
+            if (!hasEvidence) {
+              return new Response(JSON.stringify({ success: false, error: 'Công việc này yêu cầu đính kèm minh chứng, mã phiếu hoặc ghi chú kết quả trước khi nộp duyệt' }), { status: 400, headers: corsHeaders });
+            }
+          }
+
+          if (nextStatus === 'REVISION_REQUESTED' && !reviewNote) {
+            return new Response(JSON.stringify({ success: false, error: 'Vui lòng nhập lý do yêu cầu làm lại' }), { status: 400, headers: corsHeaders });
+          }
+
+          const nextTitle = isEditingMetadata && body.title ? String(body.title).trim() : existing.title;
+          const nextDesc = isEditingMetadata && body.description !== undefined ? String(body.description).trim() : existing.description;
+          const nextPriority = isEditingMetadata && VALID_PRIORITIES.has(String(body.priority || '').toUpperCase()) ? String(body.priority).toUpperCase() : existing.priority;
+          const nextDueAt = isEditingMetadata && body.due_at !== undefined ? String(body.due_at).trim() : existing.due_at;
+          const nextTargetTab = isEditingMetadata && body.target_tab !== undefined ? String(body.target_tab).trim() : existing.target_tab;
+
+          const acknowledgedAt = (nextStatus === 'ACKNOWLEDGED' || nextStatus === 'IN_PROGRESS' || nextStatus === 'PENDING_REVIEW')
+            ? (existing.acknowledged_at || ts) : existing.acknowledged_at;
+          const submittedAt = nextStatus === 'PENDING_REVIEW' ? ts : existing.submitted_at;
+          const completedAt = nextStatus === 'COMPLETED' ? ts : existing.completed_at;
+          const completedByEmail = nextStatus === 'COMPLETED' ? callerEmail : existing.completed_by_email;
+
+          await db.exec(env, `
+            UPDATE ops_tasks
+            SET title = ?, description = ?, priority = ?, due_at = ?, target_tab = ?,
+                status = ?, linked_doc_code = ?, evidence_notes = ?, evidence_files_json = ?,
+                checklist_json = ?, review_note = ?,
+                acknowledged_at = ?, submitted_at = ?, completed_at = ?, completed_by_email = ?,
+                updated_at = ?
+            WHERE id = ?
+          `, [
+            nextTitle, nextDesc, nextPriority, nextDueAt, nextTargetTab,
+            nextStatus, linkedDocCode, evidenceNotes, evidenceFilesJson,
+            checklistJson, reviewNote,
+            acknowledgedAt, submittedAt, completedAt, completedByEmail,
+            ts, taskId
+          ]);
+
+          const statusLabels = {
+            NEW: 'Mới giao',
+            ACKNOWLEDGED: 'Đã tiếp nhận',
+            IN_PROGRESS: 'Đang thực hiện',
+            PENDING_REVIEW: 'Đã nộp chờ duyệt',
+            COMPLETED: 'Đã nghiệm thu hoàn thành',
+            REVISION_REQUESTED: 'Yêu cầu làm lại',
+            CANCELLED: 'Đã hủy'
+          };
+
+          if (nextStatus !== existing.status) {
+            const logMsg = nextStatus === 'REVISION_REQUESTED'
+              ? `Yêu cầu làm lại: ${reviewNote}`
+              : (nextStatus === 'PENDING_REVIEW'
+                ? `Đã nộp kết quả chờ duyệt${linkedDocCode ? ` (Mã phiếu: ${linkedDocCode})` : ''}. ${evidenceNotes || ''}`.trim()
+                : `Chuyển trạng thái sang [${statusLabels[nextStatus] || nextStatus}].`);
+
+            await db.exec(env, `
+              INSERT INTO ops_task_comments (task_id, author_email, author_name, author_role, comment_type, message, created_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?)
+            `, [taskId, callerEmail, callerName, callerRole, nextStatus === 'REVISION_REQUESTED' ? 'REVISION' : 'STATUS_CHANGE', logMsg, ts]);
+          }
+
+          // Trigger Notifications & Emails on key transitions (honoring saved Email Config)
+          const emailCfg = await getTaskEmailConfig();
+          const updatedTask = { ...existing, title: nextTitle, description: nextDesc, priority: nextPriority, due_at: nextDueAt, status: nextStatus };
+          if (nextStatus === 'PENDING_REVIEW' && existing.status !== 'PENDING_REVIEW') {
+            if (existing.created_by_email && existing.created_by_email.toLowerCase() !== callerEmail) {
+              await notifyUsersForTask(
+                updatedTask,
+                'SUBMITTED',
+                `${existing.site_code} đã nộp kết quả: ${nextTitle}`,
+                `${callerName} đã nộp báo cáo hoàn thành công việc "${nextTitle}" để bạn kiểm tra & nghiệm thu.`,
+                [{ email: existing.created_by_email, name: existing.created_by_name || existing.created_by_email }],
+                { sendEmail: emailCfg.notify_on_submit, actorName: callerName, actorEmail: callerEmail }
+              );
+            }
+          } else if (nextStatus === 'REVISION_REQUESTED' && existing.status !== 'REVISION_REQUESTED') {
+            const recipients = await resolveRecipientsForTask(updatedTask);
+            await notifyUsersForTask(
+              updatedTask,
+              'REVISION',
+              `Cần làm lại (${existing.site_code}): ${nextTitle}`,
+              `${callerName} yêu cầu chỉnh sửa công việc "${nextTitle}". Lý do: ${reviewNote}`,
+              recipients,
+              { sendEmail: emailCfg.notify_on_revision, actorName: callerName, actorEmail: callerEmail }
+            );
+          } else if (nextStatus === 'COMPLETED' && existing.status !== 'COMPLETED') {
+            const recipients = await resolveRecipientsForTask(updatedTask);
+            await notifyUsersForTask(
+              updatedTask,
+              'APPROVED',
+              `Đã nghiệm thu (${existing.site_code}): ${nextTitle}`,
+              `${callerName} đã duyệt hoàn thành công việc "${nextTitle}".`,
+              recipients.filter(r => r.email !== callerEmail),
+              { sendEmail: emailCfg.notify_on_approved, actorName: callerName, actorEmail: callerEmail }
+            );
+
+            // Auto-create next recurring cycle if applicable
+            let spawnedNextTask = null;
+            if (existing.recurrence && existing.recurrence !== 'NONE') {
+              const pad = (n) => String(n).padStart(2, '0');
+              const d = new Date();
+              const dateSlug = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+              const nextCode = `TASK-${dateSlug}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+              const nextDue = computeNextDueAt(existing.due_at || ts, existing.recurrence);
+              const resetChecklist = (() => {
+                try {
+                  const arr = JSON.parse(existing.checklist_json || '[]');
+                  return JSON.stringify(arr.map(x => ({ text: x.text, done: false })));
+                } catch (_) { return '[]'; }
+              })();
+              const nextIns = await db.exec(env, {
+                d1: `INSERT INTO ops_tasks (task_code, batch_code, title, description, category, target_tab, priority, status, site_code, assignee_email, assignee_name, created_by_email, created_by_name, due_at, recurrence, require_evidence, require_popup_ack, checklist_json, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                pg: `INSERT INTO ops_tasks (task_code, batch_code, title, description, category, target_tab, priority, status, site_code, assignee_email, assignee_name, created_by_email, created_by_name, due_at, recurrence, require_evidence, require_popup_ack, checklist_json, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
+              }, [
+                nextCode, existing.batch_code || '', nextTitle, nextDesc, existing.category, existing.target_tab,
+                existing.priority, existing.site_code, existing.assignee_email || '', existing.assignee_name || '',
+                existing.created_by_email, existing.created_by_name || '', nextDue, existing.recurrence,
+                Number(existing.require_evidence) === 1 ? 1 : 0, Number(existing.require_popup_ack) === 1 ? 1 : 0,
+                resetChecklist, ts, ts
+              ]);
+              const nextId = nextIns.lastRowId || nextIns.rows?.[0]?.id;
+              if (nextId) {
+                spawnedNextTask = { id: nextId, task_code: nextCode, title: nextTitle, site_code: existing.site_code, due_at: nextDue };
+                await db.exec(env, `
+                  INSERT INTO ops_task_comments (task_id, author_email, author_name, author_role, comment_type, message, created_at)
+                  VALUES (?, ?, ?, ?, 'STATUS_CHANGE', ?, ?)
+                `, [nextId, callerEmail, callerName, callerRole, `Tự động tạo chu kỳ định kỳ (${existing.recurrence}) từ ${existing.task_code}.`, ts]);
+                await notifyUsersForTask(
+                  { ...updatedTask, id: nextId, task_code: nextCode, due_at: nextDue },
+                  'ASSIGNED',
+                  `[A.Kitchen] Chu kỳ định kỳ mới (${existing.site_code}): ${nextTitle}`,
+                  `Hệ thống tự động tạo công việc chu kỳ tiếp theo từ ${existing.task_code}.`,
+                  recipients,
+                  { sendEmail: false, actorName: callerName, actorEmail: callerEmail }
+                );
+              }
+            }
+
+            return new Response(JSON.stringify({
+              success: true,
+              message: `Đã cập nhật công việc [${existing.task_code}] thành công!`,
+              data: spawnedNextTask ? { nextTask: spawnedNextTask } : undefined
+            }), { headers: corsHeaders });
+          } else if (nextStatus !== existing.status && emailCfg.notify_on_status_change) {
+            const targetList = [];
+            if (existing.created_by_email && existing.created_by_email.toLowerCase() !== callerEmail) {
+              targetList.push({ email: existing.created_by_email.toLowerCase(), name: existing.created_by_name || existing.created_by_email });
+            }
+            const assignedList = await resolveRecipientsForTask(updatedTask);
+            for (const r of assignedList) {
+              if (r.email && r.email !== callerEmail && !targetList.some(x => x.email === r.email)) {
+                targetList.push(r);
+              }
+            }
+            if (targetList.length > 0) {
+              await notifyUsersForTask(
+                updatedTask,
+                'STATUS_CHANGE',
+                `Cập nhật tiến độ (${existing.site_code}): ${nextTitle}`,
+                `${callerName} đã chuyển công việc "${nextTitle}" sang trạng thái "${statusLabels[nextStatus] || nextStatus}".`,
+                targetList,
+                { sendEmail: true, actorName: callerName, actorEmail: callerEmail }
+              );
+            }
+          }
+
+          return new Response(JSON.stringify({
+            success: true,
+            message: `Đã cập nhật công việc [${existing.task_code}] thành công!`
+          }), { headers: corsHeaders });
+        }
+
+        // H. POST /api/tasks/comment - Bình luận trao đổi trong task
+        if (pathname === '/api/tasks/comment' && request.method === 'POST') {
+          const auth = await requireCallerPermission(env, request, 'ops-tasks', 'view', 'Bạn không có quyền bình luận công việc');
+          if (!auth.ok) return auth.response;
+
+          const body = await request.json().catch(() => ({}));
+          const taskId = Number(body.task_id);
+          const message = String(body.message || '').trim().slice(0, 2000);
+          if (!taskId || !message) {
+            return new Response(JSON.stringify({ success: false, error: 'Vui lòng nhập nội dung trao đổi' }), { status: 400, headers: corsHeaders });
+          }
+
+          const task = await db.queryOne(env, `SELECT * FROM ops_tasks WHERE id = ?`, [taskId]);
+          if (!task) {
+            return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy công việc' }), { status: 404, headers: corsHeaders });
+          }
+          if (!canAccessSingleTask(auth.caller, task)) {
+            return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền trao đổi trong công việc này' }), { status: 403, headers: corsHeaders });
+          }
+
+          const callerEmail = String(auth.caller.user.email).toLowerCase().trim();
+          const callerName = repairAtobMojibake(auth.caller.user.full_name) || callerEmail;
+          const callerRole = auth.caller.user.role_code || 'NHAN_VIEN';
+          const ts = nowIso();
+
+          await db.exec(env, `
+            INSERT INTO ops_task_comments (task_id, author_email, author_name, author_role, comment_type, message, created_at)
+            VALUES (?, ?, ?, ?, 'COMMENT', ?, ?)
+          `, [taskId, callerEmail, callerName, callerRole, message, ts]);
+
+          // Notify counterpart in-app
+          const recipients = await resolveRecipientsForTask(task);
+          if (task.created_by_email && task.created_by_email.toLowerCase() !== callerEmail) {
+            recipients.push({ email: task.created_by_email.toLowerCase(), name: task.created_by_name || task.created_by_email });
+          }
+          const uniqueRecs = [];
+          const seen = new Set([callerEmail]);
+          for (const r of recipients) {
+            const em = String(r.email || '').toLowerCase();
+            if (em && !seen.has(em)) {
+              seen.add(em);
+              uniqueRecs.push(r);
+            }
+          }
+          await notifyUsersForTask(
+            task,
+            'COMMENT',
+            `Trao đổi mới (${task.task_code}): ${task.title}`,
+            `${callerName}: ${message}`,
+            uniqueRecs,
+            { sendEmail: false, actorName: callerName, actorEmail: callerEmail }
+          );
+
+          return new Response(JSON.stringify({ success: true, message: 'Đã gửi bình luận' }), { headers: corsHeaders });
+        }
+
+        // I. POST /api/tasks/remind - Gửi mail & kích hoạt lại popup nhắc việc
+        if (pathname === '/api/tasks/remind' && request.method === 'POST') {
+          const auth = await requireCallerPermission(env, request, 'ops-tasks', ['create', 'edit'], 'Bạn không có quyền gửi nhắc việc');
+          if (!auth.ok) return auth.response;
+
+          const body = await request.json().catch(() => ({}));
+          const taskId = Number(body.task_id);
+          const customNote = String(body.note || '').trim().slice(0, 500);
+          if (!taskId) {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu ID công việc' }), { status: 400, headers: corsHeaders });
+          }
+
+          const task = await db.queryOne(env, `SELECT * FROM ops_tasks WHERE id = ?`, [taskId]);
+          if (!task) {
+            return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy công việc' }), { status: 404, headers: corsHeaders });
+          }
+
+          const callerEmail = String(auth.caller.user.email).toLowerCase().trim();
+          const callerName = repairAtobMojibake(auth.caller.user.full_name) || callerEmail;
+          const ts = nowIso();
+
+          await db.exec(env, `UPDATE ops_tasks SET last_reminded_at = ?, require_popup_ack = 1, updated_at = ? WHERE id = ?`, [ts, ts, taskId]);
+          await db.exec(env, `
+            INSERT INTO ops_task_comments (task_id, author_email, author_name, author_role, comment_type, message, created_at)
+            VALUES (?, ?, ?, ?, 'REMINDER', ?, ?)
+          `, [taskId, callerEmail, callerName, auth.caller.user.role_code || 'ADMIN', customNote ? `Đã gửi nhắc việc: ${customNote}` : 'Đã gửi thông báo nhắc hoàn thành công việc (Email & Popup).', ts]);
+
+          const emailCfg = await getTaskEmailConfig();
+          const recipients = await resolveRecipientsForTask(task);
+          const mailStat = await notifyUsersForTask(
+            task,
+            'REMINDER',
+            `Nhắc việc (${task.site_code}): ${task.title}`,
+            customNote || `${callerName} nhắc bạn xử lý công việc "${task.title}"${task.due_at ? ` (Hạn: ${task.due_at.replace('T', ' ')})` : ''}.`,
+            recipients,
+            { sendEmail: emailCfg.notify_on_remind, actorName: callerName, actorEmail: callerEmail }
+          );
+
+          return new Response(JSON.stringify({
+            success: true,
+            message: `Đã gửi nhắc việc (Email gửi thành công: ${mailStat.sent}/${mailStat.total}, Popup bật lại khi user mở app).`,
+            data: { emailSummary: mailStat }
+          }), { headers: corsHeaders });
+        }
+
+        // J. DELETE /api/tasks - Xóa công việc (chỉ người có quyền Xóa hoặc Admin)
+        if (pathname === '/api/tasks' && request.method === 'DELETE') {
+          const auth = await requireCallerPermission(env, request, 'ops-tasks', 'delete', 'Bạn không có quyền xóa công việc');
+          if (!auth.ok) return auth.response;
+
+          const id = Number(searchParams.get('id'));
+          if (!id) {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu ID công việc' }), { status: 400, headers: corsHeaders });
+          }
+
+          const existing = await db.queryOne(env, `SELECT * FROM ops_tasks WHERE id = ?`, [id]);
+          if (!existing) {
+            return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy công việc' }), { status: 404, headers: corsHeaders });
+          }
+
+          await db.withTransaction(env, async (tx) => {
+            await tx.exec(`DELETE FROM ops_task_comments WHERE task_id = ?`, [id]);
+            await tx.exec(`DELETE FROM ops_task_notifications WHERE task_id = ?`, [id]);
+            await tx.exec(`DELETE FROM ops_tasks WHERE id = ?`, [id]);
+          });
+
+          await writeAuditLog(env, request, {
+            action: 'DELETE',
+            entityType: 'OPS_TASK',
+            entityId: String(id),
+            docCode: existing.task_code,
+            siteCode: existing.site_code,
+            summary: `Xóa công việc ${existing.task_code}: ${existing.title}`,
+            oldData: existing
+          });
+
+          return new Response(JSON.stringify({
+            success: true,
+            message: `Đã xóa công việc ${existing.task_code}`
+          }), { headers: corsHeaders });
+        }
+
+        // K. GET /api/tasks/email-config - Đọc cấu hình gửi email & trạng thái kênh gửi trên server
+        if (pathname === '/api/tasks/email-config' && request.method === 'GET') {
+          const auth = await requireCallerPermission(env, request, 'ops-tasks', ['create', 'edit'], 'Chỉ quản lý mới có quyền xem cấu hình Email');
+          if (!auth.ok) return auth.response;
+
+          const config = await getTaskEmailConfig();
+          const transport = getMailTransportStatus();
+          return new Response(JSON.stringify({
+            success: true,
+            data: { config, transport }
+          }), { headers: corsHeaders });
+        }
+
+        // L. PUT /api/tasks/email-config - Lưu cấu hình gửi email cho phân hệ Giao Việc
+        if (pathname === '/api/tasks/email-config' && request.method === 'PUT') {
+          const auth = await requireCallerPermission(env, request, 'ops-tasks', ['create', 'edit'], 'Chỉ quản lý mới có quyền cập nhật cấu hình Email');
+          if (!auth.ok) return auth.response;
+
+          const body = await request.json().catch(() => ({}));
+          const enabled = body.enabled !== false ? 1 : 0;
+          const senderName = String(body.sender_name || 'A.Kitchen Ops').replace(/[\r\n<>"]/g, '').trim().slice(0, 80) || 'A.Kitchen Ops';
+          const senderEmail = String(body.sender_email || '').trim().toLowerCase().slice(0, 120);
+          const replyToEmail = String(body.reply_to_email || '').trim().toLowerCase().slice(0, 120);
+          const defaultCcList = parseEmailList(body.default_cc_emails || '');
+          const defaultCcEmails = defaultCcList.join(', ');
+          const subjectPrefix = String(body.subject_prefix || '[A.Kitchen]').replace(/[\r\n]/g, '').trim().slice(0, 40);
+          const rawUrl = String(body.app_public_url || 'https://ops.akitchen.site').trim().replace(/\/+$/, '');
+
+          if (senderEmail && !EMAIL_RE.test(senderEmail)) {
+            return new Response(JSON.stringify({ success: false, error: 'Địa chỉ Email người gửi (From) không hợp lệ' }), { status: 400, headers: corsHeaders });
+          }
+          if (replyToEmail && !EMAIL_RE.test(replyToEmail)) {
+            return new Response(JSON.stringify({ success: false, error: 'Địa chỉ Email nhận phản hồi (Reply-To) không hợp lệ' }), { status: 400, headers: corsHeaders });
+          }
+          if (rawUrl && !/^https?:\/\/[^\s"'<>]+$/i.test(rawUrl)) {
+            return new Response(JSON.stringify({ success: false, error: 'Đường dẫn Webapp phải bắt đầu bằng https:// hoặc http://' }), { status: 400, headers: corsHeaders });
+          }
+
+          const notifyOnAssign = body.notify_on_assign !== false ? 1 : 0;
+          const notifyOnStatusChange = body.notify_on_status_change ? 1 : 0;
+          const notifyOnSubmit = body.notify_on_submit !== false ? 1 : 0;
+          const notifyOnRevision = body.notify_on_revision !== false ? 1 : 0;
+          const notifyOnApproved = body.notify_on_approved ? 1 : 0;
+          const notifyOnRemind = body.notify_on_remind !== false ? 1 : 0;
+          const updatedBy = String(auth.caller.user.email || '').toLowerCase().trim();
+          const ts = nowIso();
+
+          const existingCfg = await db.queryOne(env, `SELECT id FROM ops_task_email_config WHERE id = 1`).catch(() => null);
+          if (existingCfg) {
+            await db.exec(env, `
+              UPDATE ops_task_email_config
+              SET enabled = ?, sender_name = ?, sender_email = ?, reply_to_email = ?,
+                  default_cc_emails = ?, subject_prefix = ?, app_public_url = ?,
+                  notify_on_assign = ?, notify_on_status_change = ?, notify_on_submit = ?,
+                  notify_on_revision = ?, notify_on_approved = ?, notify_on_remind = ?,
+                  updated_by = ?, updated_at = ?
+              WHERE id = 1
+            `, [
+              enabled, senderName, senderEmail, replyToEmail,
+              defaultCcEmails, subjectPrefix, rawUrl || 'https://ops.akitchen.site',
+              notifyOnAssign, notifyOnStatusChange, notifyOnSubmit,
+              notifyOnRevision, notifyOnApproved, notifyOnRemind,
+              updatedBy, ts
+            ]);
+          } else {
+            await db.exec(env, `
+              INSERT INTO ops_task_email_config (
+                id, enabled, sender_name, sender_email, reply_to_email,
+                default_cc_emails, subject_prefix, app_public_url,
+                notify_on_assign, notify_on_status_change, notify_on_submit,
+                notify_on_revision, notify_on_approved, notify_on_remind,
+                updated_by, updated_at
+              ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `, [
+              enabled, senderName, senderEmail, replyToEmail,
+              defaultCcEmails, subjectPrefix, rawUrl || 'https://ops.akitchen.site',
+              notifyOnAssign, notifyOnStatusChange, notifyOnSubmit,
+              notifyOnRevision, notifyOnApproved, notifyOnRemind,
+              updatedBy, ts
+            ]);
+          }
+
+          const config = await getTaskEmailConfig();
+          const transport = getMailTransportStatus();
+          return new Response(JSON.stringify({
+            success: true,
+            message: 'Đã lưu cấu hình gửi Email công việc!',
+            data: { config, transport }
+          }), { headers: corsHeaders });
+        }
+
+        // M. POST /api/tasks/email-test - Gửi thử 1 email kiểm tra bằng cấu hình hiện tại
+        if (pathname === '/api/tasks/email-test' && request.method === 'POST') {
+          const auth = await requireCallerPermission(env, request, 'ops-tasks', ['create', 'edit'], 'Chỉ quản lý mới có quyền gửi Email kiểm tra');
+          if (!auth.ok) return auth.response;
+
+          const body = await request.json().catch(() => ({}));
+          const targetEmail = String(body.recipient_email || auth.caller.user.email || '').trim().toLowerCase();
+          if (!EMAIL_RE.test(targetEmail)) {
+            return new Response(JSON.stringify({ success: false, error: 'Địa chỉ email nhận thử nghiệm không hợp lệ' }), { status: 400, headers: corsHeaders });
+          }
+
+          const cfg = await getTaskEmailConfig();
+          const actorName = repairAtobMojibake(auth.caller.user.full_name) || auth.caller.user.email;
+          const resMail = await sendTaskEmail(targetEmail, 'Kiểm tra kết nối gửi Email tự động', {
+            forceTest: true,
+            taskCode: 'TEST-MAIL',
+            siteCode: 'ALL',
+            priority: 'NORMAL',
+            title: 'Email kiểm tra từ phân hệ Giao Việc & Điều Phối',
+            heading: 'Kiểm tra kết nối gửi Email thành công',
+            intro: 'Đây là email thử nghiệm xác nhận cấu hình gửi thông báo giao việc xuống nhân sự site trên hệ thống A.Kitchen đã hoạt động.',
+            description: 'Khi quản lý giao việc mới hoặc đôn đốc nhắc việc, nhân sự được phân công sẽ nhận email với giao diện tương tự kèm nút mở thẳng công việc.',
+            recipientName: actorName,
+            actorName,
+            actorEmail: auth.caller.user.email
+          }, cfg);
+
+          if (resMail.emailStatus === 'SENT') {
+            const fallbackNote = resMail.usedFallbackFrom
+              ? ` (đang dùng tạm ${resMail.usedFallbackFrom} — hãy xác thực domain akitchen.site trên Resend để gửi tới toàn bộ nhân viên)`
+              : '';
+            return new Response(JSON.stringify({
+              success: true,
+              message: `Đã gửi email kiểm tra thành công tới ${targetEmail} qua ${resMail.provider}${fallbackNote}!`,
+              data: resMail
+            }), { headers: corsHeaders });
+          }
+          return new Response(JSON.stringify({
+            success: false,
+            error: resMail.emailError || 'Không thể gửi email kiểm tra',
+            data: resMail
+          }), { status: 400, headers: corsHeaders });
         }
       }
 

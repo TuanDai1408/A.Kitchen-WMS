@@ -247,6 +247,11 @@ export async function syncCurrentUserPermissions(): Promise<void> {
       try { localStorage.setItem('orbit_user', JSON.stringify(curUser)); } catch (e) {}
       saveAccountToList(curUser);
       applyUserSessionToUI();
+
+      // Kiểm tra thông báo & popup giao việc mới khi mở app / đồng bộ phiên
+      if (typeof w.checkTaskNotificationsAndPopup === 'function') {
+        w.checkTaskNotificationsAndPopup();
+      }
     }
   } catch (e) {
     console.error('syncCurrentUserPermissions error:', e);
@@ -527,6 +532,7 @@ export function applyUserSessionToUI(): void {
     'portal-order': { title: 'Đặt Hàng', icon: 'shopping-cart' },
     'portal-history': { title: 'Lịch Sử ĐH', icon: 'history' },
     'portal-kiemke': { title: 'Kiểm Kê Kho', icon: 'clipboard-list' },
+    'ops-tasks': { title: 'Giao Việc', icon: 'send' },
     'sys-users': { title: 'Phân Quyền', icon: 'shield-check' },
     'sys-items': { title: 'Danh Mục', icon: 'list' },
     'sys-sites': { title: 'Chi Nhánh', icon: 'map-pin' },
@@ -560,7 +566,7 @@ export function applyUserSessionToUI(): void {
       group: 'suat-an',
       defaultTitle: 'Suất Ăn',
       defaultIcon: 'bar-chart-3',
-      candidates: ['portal-baocao', 'portal-order', 'portal-history', 'portal-kiemke'],
+      candidates: ['portal-baocao', 'ops-tasks', 'portal-order', 'portal-history', 'portal-kiemke'],
     },
   ];
 
@@ -731,16 +737,16 @@ export function canAccessTab(tabId: string): boolean {
   if (financeTabs.includes(tabId)) return false;
 
   if (curUser.role === 'KHO_TRUONG') {
-    return ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-sites', 'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap', 'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao'].includes(tabId);
+    return ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-sites', 'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap', 'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao', 'ops-tasks'].includes(tabId);
   }
   if (curUser.role === 'BEP_TRUONG') {
-    return ['wh-dashboard', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste', 'fnb-sites', 'portal-baocao', 'portal-order', 'portal-kiemke', 'portal-history'].includes(tabId);
+    return ['wh-dashboard', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste', 'fnb-sites', 'portal-baocao', 'portal-order', 'portal-kiemke', 'portal-history', 'ops-tasks'].includes(tabId);
   }
   if (curUser.role === 'KE_TOAN') {
-    return ['wh-dashboard', 'fnb-sites', 'portal-baocao', 'portal-voucher', 'portal-search'].includes(tabId);
+    return ['wh-dashboard', 'fnb-sites', 'portal-baocao', 'portal-voucher', 'portal-search', 'ops-tasks'].includes(tabId);
   }
   if (curUser.role === 'NHAN_VIEN') {
-    return ['fnb-stock', 'fnb-counts', 'fnb-kitchen-issue', 'portal-baocao', 'portal-order'].includes(tabId);
+    return ['fnb-stock', 'fnb-counts', 'fnb-kitchen-issue', 'portal-baocao', 'portal-order', 'ops-tasks'].includes(tabId);
   }
 
   return false;

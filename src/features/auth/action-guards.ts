@@ -96,15 +96,15 @@ export function canUserPerformAction(featureCode: string, action: 'edit' | 'dele
   // QUY TẮC BẢO VỆ 3: Thao tác SỬA ('edit') theo vai trò nghiệp vụ
   if (action === 'edit') {
     if (role === 'KHO_TRUONG') {
-      const allowed = ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'wh-stock', 'wh-reorder', 'portal-order', 'portal-kiemke'];
+      const allowed = ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'wh-stock', 'wh-reorder', 'portal-order', 'portal-kiemke', 'ops-tasks'];
       return allowed.includes(featureCode);
     }
     if (role === 'BEP_TRUONG') {
-      const allowed = ['fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste', 'portal-order', 'portal-kiemke', 'portal-baocao'];
+      const allowed = ['fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste', 'portal-order', 'portal-kiemke', 'portal-baocao', 'ops-tasks'];
       return allowed.includes(featureCode);
     }
     if (role === 'KE_TOAN') {
-      const allowed = ['portal-voucher', 'portal-search'];
+      const allowed = ['portal-voucher', 'portal-search', 'ops-tasks'];
       return allowed.includes(featureCode);
     }
     // NHAN_VIEN mặc định không được sửa dữ liệu hệ thống
@@ -114,13 +114,13 @@ export function canUserPerformAction(featureCode: string, action: 'edit' | 'dele
   // QUY TẮC BẢO VỆ 4: Thao tác TẠO MỚI ('create') theo vai trò nghiệp vụ
   if (action === 'create') {
     if (role === 'KHO_TRUONG') {
-      return ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'wh-stock', 'wh-reorder', 'portal-order', 'portal-kiemke'].includes(featureCode);
+      return ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'wh-stock', 'wh-reorder', 'portal-order', 'portal-kiemke', 'ops-tasks'].includes(featureCode);
     }
     if (role === 'BEP_TRUONG') {
-      return ['fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste', 'portal-order', 'portal-kiemke', 'portal-baocao'].includes(featureCode);
+      return ['fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste', 'portal-order', 'portal-kiemke', 'portal-baocao', 'ops-tasks'].includes(featureCode);
     }
     if (role === 'KE_TOAN') {
-      return ['portal-voucher', 'portal-search'].includes(featureCode);
+      return ['portal-voucher', 'portal-search', 'ops-tasks'].includes(featureCode);
     }
     if (role === 'NHAN_VIEN') {
       return ['portal-order', 'fnb-counts'].includes(featureCode);

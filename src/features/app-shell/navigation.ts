@@ -182,6 +182,7 @@ export function switchTab(tabId: string, btn?: HTMLElement, forceReload: boolean
         if (tabId === 'portal-history' && typeof w.loadHistory === 'function') w.loadHistory();
         if (tabId === 'portal-baocao' && typeof w.loadBcStaffList === 'function') w.loadBcStaffList(true);
         if (tabId === 'portal-kiemke' && typeof w.loadAudit === 'function') w.loadAudit();
+        if (tabId === 'ops-tasks' && typeof w.loadOpsTasks === 'function') w.loadOpsTasks();
       }, 0);
     });
   }
@@ -619,6 +620,7 @@ export function onGlobalBranchChange(code?: string): void {
     if (activeTab === 'portal-history' && typeof w.loadHistory === 'function') w.loadHistory();
     if (activeTab === 'portal-baocao' && typeof w.loadBcStaffList === 'function') w.loadBcStaffList(true);
     if (activeTab === 'portal-kiemke' && typeof w.loadAudit === 'function') w.loadAudit();
+    if (activeTab === 'ops-tasks' && typeof w.loadOpsTasks === 'function') w.loadOpsTasks();
     if (activeTab === 'hr-employees') {
       if (typeof w.filterHrEmployees === 'function') w.filterHrEmployees();
       if (typeof w.loadHrSalaries === 'function') w.loadHrSalaries();
