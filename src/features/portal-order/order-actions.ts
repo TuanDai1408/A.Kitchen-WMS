@@ -127,10 +127,10 @@ export function reviewOrder(): void {
       <!-- Desktop Table -->
       <div class="hidden sm:block overflow-x-auto max-h-56 rounded-xl border border-gray-200 dark:border-gray-800">
         <table class="data-table">
-          <thead class="bg-gray-50 dark:bg-gray-900/50"><tr><th class="p-2">Mã</th><th class="p-2">Tên</th><th class="p-2 text-right">SL</th><th class="p-2 text-right">Thành tiền</th></tr></thead>
+          <thead class="bg-gray-50 dark:bg-gray-900/50"><tr><th class="p-2">Mã</th><th class="p-2">Tên</th><th class="p-2 text-right">SL</th><th class="p-2 text-right price-col">Thành tiền</th></tr></thead>
           <tbody>
             ${orderItems.map(it => `
-              <tr><td class="p-2 tabular-nums">${it.maHang}</td><td class="p-2">${it.tenSP}</td><td class="p-2 text-right tabular-nums font-bold">${it.soLuongDat}</td><td class="p-2 text-right tabular-nums">${fmtVND((it.soLuongDat || 0) * it.donGia)}</td></tr>
+              <tr><td class="p-2 tabular-nums">${it.maHang}</td><td class="p-2">${it.tenSP}</td><td class="p-2 text-right tabular-nums font-bold">${it.soLuongDat}</td><td class="p-2 text-right tabular-nums price-col">${fmtVND((it.soLuongDat || 0) * it.donGia)}</td></tr>
             `).join('')}
           </tbody>
         </table>

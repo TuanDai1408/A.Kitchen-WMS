@@ -73,7 +73,7 @@ export async function loadFnbWasteHistory(siteCodeArg?: string): Promise<void> {
               <td class="py-3 px-3 tabular-nums text-gray-600 dark:text-gray-300 text-xs">${escapeHtml(String(w.waste_date || '').slice(0, 10))}</td>
               <td class="py-3 px-4 font-medium text-gray-900 dark:text-white text-xs">${escapeHtml(w.reason || 'Hàng hỏng')}</td>
               <td class="py-3 px-3 text-gray-600 dark:text-gray-300 text-xs">${escapeHtml(w.confirmed_by || 'Bếp trưởng')}</td>
-              <td class="py-3 px-4 text-right tabular-nums text-xs font-bold text-rose-600 dark:text-rose-400 font-mono">${Math.round(w.total_amount || 0).toLocaleString('vi-VN')} ₫</td>
+              <td class="py-3 px-4 text-right tabular-nums text-xs font-bold text-rose-600 dark:text-rose-400 font-mono price-col">${Math.round(w.total_amount || 0).toLocaleString('vi-VN')} ₫</td>
               <td class="py-3 px-4 text-gray-500 text-xs">${escapeHtml(w.notes || '—')}</td>
               <td class="py-3 px-3 text-center whitespace-nowrap">
                 <div class="inline-flex items-center gap-1 justify-center">
@@ -190,8 +190,8 @@ export async function viewWasteDetail(wasteId: number | string): Promise<void> {
                 </td>
                 <td class="py-2 px-2 text-center text-gray-500">${escapeHtml(l.unit || '')}</td>
                 <td class="py-2 px-3 text-right font-bold text-rose-600 font-mono">${Number(l.qty).toFixed(1)}</td>
-                <td class="py-2 px-3 text-right text-gray-500">${Number(l.unit_price).toLocaleString('vi-VN')} ₫</td>
-                <td class="py-2 px-3 text-right font-bold text-gray-900 dark:text-white">${Math.round(l.amount).toLocaleString('vi-VN')} ₫</td>
+                <td class="py-2 px-3 text-right text-gray-500 price-col">${Number(l.unit_price).toLocaleString('vi-VN')} ₫</td>
+                <td class="py-2 px-3 text-right font-bold text-gray-900 dark:text-white price-col">${Math.round(l.amount).toLocaleString('vi-VN')} ₫</td>
                 <td class="py-2 px-3 font-sans text-gray-500 text-xs">${escapeHtml(l.reason_detail || '--')}</td>
               </tr>
             `).join('')}
@@ -323,8 +323,8 @@ function renderEditWasteLines(): void {
       <td class="p-2.5 text-center">
         <input type="number" step="0.01" min="0" value="${l.qty}" onchange="onEditWasteLineQtyChange(${idx}, this.value)" class="w-24 px-2 py-1 text-center font-mono font-bold rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800">
       </td>
-      <td class="p-2.5 text-right font-mono text-gray-500">${Math.round(l.unit_price).toLocaleString('vi-VN')} ₫</td>
-      <td class="p-2.5 text-right font-mono font-bold text-rose-600 dark:text-rose-400">${Math.round(l.amount).toLocaleString('vi-VN')} ₫</td>
+      <td class="p-2.5 text-right font-mono text-gray-500 price-col">${Math.round(l.unit_price).toLocaleString('vi-VN')} ₫</td>
+      <td class="p-2.5 text-right font-mono font-bold text-rose-600 dark:text-rose-400 price-col">${Math.round(l.amount).toLocaleString('vi-VN')} ₫</td>
       <td class="p-2.5">
         <input type="text" value="${escapeHtml(l.reason_detail)}" onchange="onEditWasteLineReasonChange(${idx}, this.value)" placeholder="Lý do chi tiết..." class="w-full px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs">
       </td>

@@ -186,13 +186,13 @@ export function renderFnbWasteStockTable(): void {
           <td class="py-3 px-2 text-center text-xs font-semibold text-gray-600 dark:text-gray-300">
             ${escapeHtml(item.unit || 'Phần')}
           </td>
-          <td class="py-3 px-3 text-right tabular-nums text-xs text-gray-600 dark:text-gray-300 font-mono">
+          <td class="py-3 px-3 text-right tabular-nums text-xs text-gray-600 dark:text-gray-300 font-mono price-col">
             ${Math.round(uPrice).toLocaleString('vi-VN')} ₫
           </td>
           <td class="py-3 px-3 text-right tabular-nums text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20 font-mono">
             ${bQty.toFixed(1)}
           </td>
-          <td class="py-3 px-3 text-right tabular-nums text-xs text-gray-600 dark:text-gray-300 font-mono">
+          <td class="py-3 px-3 text-right tabular-nums text-xs text-gray-600 dark:text-gray-300 font-mono price-col">
             ${Math.round(stockVal).toLocaleString('vi-VN')} ₫
           </td>
           <td class="py-3 px-3 text-center bg-rose-50/30 dark:bg-rose-950/20">
@@ -205,7 +205,7 @@ export function renderFnbWasteStockTable(): void {
               ${reasonOptions.map(r => `<option value="${escapeHtml(r)}" ${item.wasteReason === r ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}
             </select>
           </td>
-          <td id="wasteLineTotal_${escapeHtml(item.code)}" class="py-3 px-3 text-right tabular-nums text-xs font-bold text-rose-600 dark:text-rose-400 font-mono">
+          <td id="wasteLineTotal_${escapeHtml(item.code)}" class="py-3 px-3 text-right tabular-nums text-xs font-bold text-rose-600 dark:text-rose-400 font-mono price-col">
             ${lineAmt > 0 ? Math.round(lineAmt).toLocaleString('vi-VN') + ' ₫' : '0 ₫'}
           </td>
           <td class="py-3 px-3">
@@ -373,8 +373,8 @@ export function updateWasteKPIs(): void {
           <td class="py-1.5 px-2.5 font-semibold text-gray-900 dark:text-white max-w-[200px] truncate">${escapeHtml(i.name || i.code)}</td>
           <td class="py-1.5 px-2 text-center text-gray-500">${escapeHtml(i.unit || '')}</td>
           <td class="py-1.5 px-2.5 text-right font-mono font-bold text-rose-600 dark:text-rose-400">${Number(i.wasteQty).toLocaleString('vi-VN')}</td>
-          <td class="py-1.5 px-2.5 text-right font-mono text-gray-500">${Math.round(uPrice).toLocaleString('vi-VN')} ₫</td>
-          <td class="py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 dark:text-white">${Math.round(lineAmt).toLocaleString('vi-VN')} ₫</td>
+          <td class="py-1.5 px-2.5 text-right font-mono text-gray-500 price-col">${Math.round(uPrice).toLocaleString('vi-VN')} ₫</td>
+          <td class="py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 dark:text-white price-col">${Math.round(lineAmt).toLocaleString('vi-VN')} ₫</td>
           <td class="py-1.5 px-2.5 hidden sm:table-cell text-gray-500 truncate max-w-[160px]">${escapeHtml(i.wasteReason || 'Hàng hỏng')}</td>
           <td class="py-1.5 px-2 text-center">
             <button type="button" onclick="removeDirectWasteLine('${escapeHtml(i.code)}')" class="p-1 rounded-md text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Bỏ mặt hàng này">

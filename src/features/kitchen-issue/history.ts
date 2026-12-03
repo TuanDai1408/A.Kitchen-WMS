@@ -93,7 +93,7 @@ export function renderKitchenIssueHistoryTable(): void {
             <td class="p-3 text-center font-mono font-bold text-xs text-gray-800 dark:text-gray-200">
               ${slip.total_items || 0} món • ${formatNumber(slip.total_qty || 0)}
             </td>
-            <td class="p-3 text-right font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400">
+            <td class="p-3 text-right font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400 price-col">
               ${formatVND(slip.total_amount || 0)}
             </td>
             <td class="p-3 text-center whitespace-nowrap">
@@ -310,8 +310,8 @@ function renderEditKitchenIssueLines(): void {
       <td class="p-2.5">
         <input type="text" value="${escapeHtml(l.batch_hsd || '')}" onchange="onEditKitchenIssueBatchChange(${idx}, this.value)" placeholder="Số lô / HSD" class="w-full px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs">
       </td>
-      <td class="p-2.5 text-right font-mono text-gray-500">${formatVND(l.unit_price)}</td>
-      <td class="p-2.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">${formatVND(l.amount)}</td>
+      <td class="p-2.5 text-right font-mono text-gray-500 price-col">${formatVND(l.unit_price)}</td>
+      <td class="p-2.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 price-col">${formatVND(l.amount)}</td>
       <td class="p-2.5">
         <input type="text" value="${escapeHtml(l.notes || '')}" onchange="onEditKitchenIssueNoteChange(${idx}, this.value)" placeholder="Ghi chú..." class="w-full px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs">
       </td>

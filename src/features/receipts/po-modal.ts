@@ -114,7 +114,7 @@ export function renderReceiptLinesTable(): void {
           <td class="py-2.5 px-2 text-center font-semibold text-gray-600 dark:text-gray-300 text-xs">
             ${escapeHtml(item.unit || '')}
           </td>
-          <td class="py-2.5 px-3 text-right tabular-nums text-xs text-gray-600 dark:text-gray-300">
+          <td class="py-2.5 px-3 text-right tabular-nums text-xs text-gray-600 dark:text-gray-300 price-col">
             ${Number(item.unit_price).toLocaleString('vi-VN')} đ
           </td>
           <td class="py-2.5 px-3 text-right tabular-nums text-xs font-semibold text-gray-500 dark:text-gray-400 bg-gray-50/50 dark:bg-gray-800/20">
@@ -152,7 +152,7 @@ export function renderReceiptLinesTable(): void {
               </div>
             </div>
           </td>
-          <td id="receiptLineTotal_${idx}" class="py-2.5 px-3 text-right tabular-nums text-xs font-bold text-gray-900 dark:text-white">
+          <td id="receiptLineTotal_${idx}" class="py-2.5 px-3 text-right tabular-nums text-xs font-bold text-gray-900 dark:text-white price-col">
             ${lineTotal > 0 ? Math.round(lineTotal).toLocaleString('vi-VN') + ' đ' : '0 đ'}
           </td>
           <td class="py-2.5 px-3">

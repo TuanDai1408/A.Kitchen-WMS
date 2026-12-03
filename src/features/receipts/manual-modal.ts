@@ -303,12 +303,12 @@ export function renderManualReceiptLinesTable(): void {
                    oninput="onManualLineQtyChange(${idx}, this.value)" 
                    class="w-20 text-center py-1.5 px-1.5 rounded-lg border border-brand-300 dark:border-brand-700 bg-brand-50/30 dark:bg-brand-950/20 font-bold font-mono text-xs tabular-nums text-gray-900 dark:text-white outline-none focus:ring-1 focus:ring-brand-500">
           </td>
-          <td class="py-2.5 px-2 text-right w-28">
+          <td class="py-2.5 px-2 text-right w-28 price-col">
             <input type="number" step="100" min="0" value="${item.unit_price}" 
                    oninput="onManualLinePriceChange(${idx}, this.value)" 
                    class="w-24 text-right py-1.5 px-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 font-mono text-xs tabular-nums text-gray-900 dark:text-white outline-none focus:border-brand-500">
           </td>
-          <td id="manualLineTotal_${idx}" class="py-2.5 px-2.5 text-right font-mono font-bold text-xs tabular-nums text-brand-600 dark:text-brand-400 whitespace-nowrap">
+          <td id="manualLineTotal_${idx}" class="py-2.5 px-2.5 text-right font-mono font-bold text-xs tabular-nums text-brand-600 dark:text-brand-400 whitespace-nowrap price-col">
             ${lineTotal > 0 ? Math.round(lineTotal).toLocaleString('vi-VN') + ' đ' : '0 đ'}
           </td>
           <td class="py-2.5 px-2 text-center">

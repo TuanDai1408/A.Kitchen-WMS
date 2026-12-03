@@ -155,10 +155,10 @@ export function renderWhInventoryPage(): void {
               ${formatNumber(bookQty, 1)}
             </span>
           </td>
-          <td class="px-2 py-2 text-right whitespace-nowrap font-mono text-gray-600 dark:text-gray-300 tabular-nums">
+          <td class="px-2 py-2 text-right whitespace-nowrap font-mono text-gray-600 dark:text-gray-300 tabular-nums price-col">
             ${formatVND(Number(r.unit_price) || 0)}
           </td>
-          <td class="px-2 py-2 text-right whitespace-nowrap font-mono font-semibold text-gray-900 dark:text-white tabular-nums">
+          <td class="px-2 py-2 text-right whitespace-nowrap font-mono font-semibold text-gray-900 dark:text-white tabular-nums price-col">
             ${formatVND(Number(r.total_value) || 0)}
           </td>
           <td class="px-1.5 py-2 text-center whitespace-nowrap">

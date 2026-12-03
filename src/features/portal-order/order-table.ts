@@ -64,13 +64,13 @@ export function renderOrderTable(): void {
             <td><span class="font-medium text-gray-900 dark:text-white">${it.tenSP}</span></td>
             <td>${safeCellBadge('neutral', it.tenLoai || 'CCDC')}</td>
             <td>${it.dvt || 'Cái'}</td>
-            <td class="col-num"><span class="num">${fmtVND(it.donGia)}</span></td>
+            <td class="col-num price-col"><span class="num">${fmtVND(it.donGia)}</span></td>
             <td class="col-num"><span class="num">${fmtNum(it.daDat)}</span></td>
             <td class="col-num text-right">
               <input type="number" min="0" value="${sl}" placeholder="0" class="input h-8 w-24 text-right num"
                 oninput="onQtyChange('${it.maHang}', this.value)">
             </td>
-            <td class="col-num font-semibold text-brand-600 dark:text-brand-400" id="subtotal-${it.maHang}">${fmtVND(thanhTien)}</td>
+            <td class="col-num font-semibold text-brand-600 dark:text-brand-400 price-col" id="subtotal-${it.maHang}">${fmtVND(thanhTien)}</td>
           </tr>
         `;
       }).join('');
@@ -292,8 +292,8 @@ export function renderOrderCartSummary(): void {
         <td class="py-1.5 px-2.5 font-medium text-gray-900 dark:text-white">${safeEscapeHtml(it.tenSP)}</td>
         <td class="py-1.5 px-2 text-center text-gray-600 dark:text-gray-300">${safeEscapeHtml(it.dvt || '')}</td>
         <td class="py-1.5 px-2.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">${qty}</td>
-        <td class="py-1.5 px-2.5 text-right font-mono text-gray-600 dark:text-gray-300 tabular-nums">${fmtVND(price)}</td>
-        <td class="py-1.5 px-2.5 text-right font-mono font-bold text-brand-600 dark:text-brand-400 tabular-nums">${fmtVND(lineAmt)}</td>
+        <td class="py-1.5 px-2.5 text-right font-mono text-gray-600 dark:text-gray-300 tabular-nums price-col">${fmtVND(price)}</td>
+        <td class="py-1.5 px-2.5 text-right font-mono font-bold text-brand-600 dark:text-brand-400 tabular-nums price-col">${fmtVND(lineAmt)}</td>
         <td class="py-1.5 px-2 text-center">
           <button type="button" onclick="removeOrderCartItem('${safeEscapeHtml(it.maHang)}')" class="p-2 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors" title="Bỏ mặt hàng này">
             <i data-lucide="x" class="w-4 h-4"></i>

@@ -1,4 +1,5 @@
 import { gCurrentUser, saveAccountToList } from './accounts';
+import { canUserViewPrices } from './action-guards';
 import { APP_SYSTEM_ROLES, repairAtobMojibake, loadPersistedUser, isMasterAccount } from './constants';
 import { checkAndPromptUserSite, renderSitesOptions } from './sites-modal';
 import { checkPendingAccessRequests } from './access-requests';
@@ -309,6 +310,9 @@ export function updateUIForUnauthenticated(): void {
     (cat as HTMLElement).style.display = 'none';
   });
 
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.classList.add('hide-price-columns');
+  }
   if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
 }
 
@@ -318,6 +322,9 @@ export function applyUserSessionToUI(): void {
   if (!curUser) {
     updateUIForUnauthenticated();
     return;
+  }
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.classList.toggle('hide-price-columns', !canUserViewPrices());
   }
 
   const nameEl = document.getElementById('sidebarUserName');

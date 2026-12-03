@@ -359,8 +359,8 @@ export async function openWhReceivedOrderDetail(receiptId: string, poNumber: str
             <td class="font-medium text-xs text-gray-900 dark:text-white">${escapeHtml(l.item_name || l.item_code)}</td>
             <td class="text-center text-xs font-semibold text-gray-600 dark:text-gray-300">${escapeHtml(l.unit || 'Phần')}</td>
             <td class="col-num text-right num font-bold text-emerald-600 dark:text-emerald-400 text-xs">${formatNumber(qty, 1)}</td>
-            <td class="col-num text-right num text-xs">${Math.round(price).toLocaleString('vi-VN')} ₫</td>
-            <td class="col-num text-right num font-semibold text-gray-900 dark:text-white text-xs">${Math.round(amt).toLocaleString('vi-VN')} ₫</td>
+            <td class="col-num text-right num text-xs price-col">${Math.round(price).toLocaleString('vi-VN')} ₫</td>
+            <td class="col-num text-right num font-semibold text-gray-900 dark:text-white text-xs price-col">${Math.round(amt).toLocaleString('vi-VN')} ₫</td>
             <td class="text-center font-mono text-xs text-gray-700 dark:text-gray-300">${escapeHtml(l.batch_code || '—')}</td>
             <td class="col-date text-center num text-xs text-gray-600 dark:text-gray-400">${expStr}</td>
           </tr>

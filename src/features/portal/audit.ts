@@ -565,7 +565,7 @@ export function renderAuditSelectedSlip(): void {
             oninput="onAuditChange(${it.id}, this.value, ${tonDau}, ${price}, 'slip')">
         </td>
         <td class="py-1.5 px-2.5 text-right font-mono font-semibold text-xs ${closeColorCls}" id="aud-slip-close-${it.id}">${formatAuditQty(tonCuoi)}</td>
-        <td class="py-1.5 px-2.5 text-right font-mono font-semibold text-xs text-gray-900 dark:text-white" id="aud-slip-value-${it.id}">${Math.round(thanhTien).toLocaleString('vi-VN')} ₫</td>
+        <td class="py-1.5 px-2.5 text-right font-mono font-semibold text-xs text-gray-900 dark:text-white price-col" id="aud-slip-value-${it.id}">${Math.round(thanhTien).toLocaleString('vi-VN')} ₫</td>
         <td class="py-1.5 px-2.5">
           <input type="text" value="${escapeHtml(noteVal)}" placeholder="Ghi chú..."
             class="input h-7 py-0.5 px-2 text-[11px] w-full"
@@ -633,7 +633,7 @@ export function renderAuditList(items?: AuditItem[]): void {
             </span>
           </td>
           <td class="text-center text-gray-600 dark:text-gray-300 font-medium text-xs">${escapeHtml(it.unit || '')}</td>
-          <td class="col-num text-right num font-mono text-xs">${price > 0 ? Math.round(price).toLocaleString('vi-VN') + ' ₫' : '<span class="text-gray-400">0 ₫</span>'}</td>
+          <td class="col-num text-right num font-mono text-xs price-col">${price > 0 ? Math.round(price).toLocaleString('vi-VN') + ' ₫' : '<span class="text-gray-400">0 ₫</span>'}</td>
           <td class="col-num text-right num font-medium text-gray-900 dark:text-white font-mono text-xs">${formatAuditQty(tonDau)}</td>
           <td class="col-num text-right num font-mono text-xs ${nhapKy > 0 ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'text-gray-400 dark:text-gray-500'}">${nhapKy > 0 ? '+' + formatAuditQty(nhapKy) : formatAuditQty(nhapKy)}</td>
           <td class="text-right">
@@ -642,7 +642,7 @@ export function renderAuditList(items?: AuditItem[]): void {
               oninput="onAuditChange(${it.id}, this.value, ${tonDau}, ${price}, 'table')">
           </td>
           <td class="col-num text-right num font-semibold ${closeColorCls} font-mono text-xs" id="aud-close-${it.id}">${formatAuditQty(tonCuoi)}</td>
-          <td class="col-num text-right num font-semibold text-gray-900 dark:text-white font-mono text-xs" id="aud-value-${it.id}">${Math.round(thanhTien).toLocaleString('vi-VN')} ₫</td>
+          <td class="col-num text-right num font-semibold text-gray-900 dark:text-white font-mono text-xs price-col" id="aud-value-${it.id}">${Math.round(thanhTien).toLocaleString('vi-VN')} ₫</td>
         </tr>
       `;
     }).join('');

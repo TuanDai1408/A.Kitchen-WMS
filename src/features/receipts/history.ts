@@ -108,7 +108,7 @@ export function renderFnbReceiptsHistoryTable(): void {
           <td class="py-3 px-3 tabular-nums font-mono text-gray-600 dark:text-gray-300 text-xs">${escapeHtml(formatReceiptDateYMD(r.receipt_date))}</td>
           <td class="py-3 px-4 font-medium text-gray-900 dark:text-white text-xs">${escapeHtml(r.supplier || 'Bếp Trung Tâm Siba')}</td>
           <td class="py-3 px-3 font-mono font-medium text-gray-600 dark:text-gray-400 text-xs">${escapeHtml(r.invoice_no || '—')}</td>
-          <td class="py-3 px-4 text-right tabular-nums text-xs font-bold text-gray-900 dark:text-white">${Math.round(r.total_amount || 0).toLocaleString('vi-VN')} đ</td>
+          <td class="py-3 px-4 text-right tabular-nums text-xs font-bold text-gray-900 dark:text-white price-col">${Math.round(r.total_amount || 0).toLocaleString('vi-VN')} đ</td>
           <td class="py-3 px-3 text-gray-500 text-xs">${escapeHtml(r.created_by || 'Thủ kho')}</td>
           <td class="py-3 px-3 text-center whitespace-nowrap">
             <div class="inline-flex items-center gap-1 justify-center">
@@ -245,8 +245,8 @@ export async function viewReceiptDetail(receiptId: number | string): Promise<voi
                 <td class="py-2 px-3 text-right font-bold text-brand-600 font-mono">${Number(l.qty).toFixed(1)}</td>
                 <td class="py-2 px-3 text-center font-mono text-xs text-gray-700 dark:text-gray-300 font-semibold whitespace-nowrap">${escapeHtml(l.batch_code || '--')}</td>
                 <td class="py-2 px-3 text-center font-mono text-xs whitespace-nowrap ${l.exp_date ? 'text-brand-600 dark:text-brand-400 font-semibold' : 'text-gray-400'}">${escapeHtml(l.exp_date ? String(l.exp_date).slice(0, 10) : '--')}</td>
-                <td class="py-2 px-3 text-right text-gray-500">${Number(l.unit_price).toLocaleString('vi-VN')} đ</td>
-                <td class="py-2 px-3 text-right font-bold text-gray-900 dark:text-white">${Math.round(l.amount).toLocaleString('vi-VN')} đ</td>
+                <td class="py-2 px-3 text-right text-gray-500 price-col">${Number(l.unit_price).toLocaleString('vi-VN')} đ</td>
+                <td class="py-2 px-3 text-right font-bold text-gray-900 dark:text-white price-col">${Math.round(l.amount).toLocaleString('vi-VN')} đ</td>
                 <td class="py-2 px-3 font-sans text-gray-500 text-xs">${escapeHtml(l.note || '--')}</td>
               </tr>
             `).join('')}
@@ -390,7 +390,7 @@ function renderEditReceiptLines(): void {
       <td class="p-2.5">
         <input type="date" value="${escapeHtml(l.exp_date)}" onchange="onEditReceiptLineExpChange(${idx}, this.value)" class="w-32 px-2 py-1 font-mono rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs">
       </td>
-      <td class="p-2.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">${Math.round(l.amount).toLocaleString('vi-VN')} ₫</td>
+      <td class="p-2.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 price-col">${Math.round(l.amount).toLocaleString('vi-VN')} ₫</td>
       <td class="p-2.5 text-center">
         <button type="button" onclick="removeEditReceiptLine(${idx})" class="p-1 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Bỏ dòng">
           <i data-lucide="x" class="w-3.5 h-3.5"></i>

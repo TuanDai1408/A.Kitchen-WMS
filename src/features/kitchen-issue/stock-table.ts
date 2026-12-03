@@ -154,8 +154,8 @@ export function renderKitchenStockTable(): void {
               </div>
               ${isOverStock ? '<div class="text-[10px] text-rose-500 font-bold mt-0.5 text-right">Vượt tồn kho!</div>' : ''}
             </td>
-            <td class="p-3 text-right font-mono text-xs text-gray-500 dark:text-gray-400">${formatVND(item.unit_price)}</td>
-            <td class="p-3 text-right font-mono font-bold text-xs text-gray-900 dark:text-white">${formatVND(amount)}</td>
+            <td class="p-3 text-right font-mono text-xs text-gray-500 dark:text-gray-400 price-col">${formatVND(item.unit_price)}</td>
+            <td class="p-3 text-right font-mono font-bold text-xs text-gray-900 dark:text-white price-col">${formatVND(amount)}</td>
           </tr>
         `;
       }).join('');
@@ -339,8 +339,8 @@ export function updateKitchenIssueKPIs(): void {
             oninput="onKitchenLineNoteInput('${l.item_code}', this.value)"
             class="w-full min-w-[120px] px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-[11px] text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
         </td>
-        <td class="py-1.5 px-2.5 text-right font-mono text-gray-500">${formatVND(l.unit_price)}</td>
-        <td class="py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 dark:text-white">${formatVND(l.amount)}</td>
+        <td class="py-1.5 px-2.5 text-right font-mono text-gray-500 price-col">${formatVND(l.unit_price)}</td>
+        <td class="py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 dark:text-white price-col">${formatVND(l.amount)}</td>
         <td class="py-1.5 px-2 text-center">
           <button type="button" onclick="removeKitchenSelectedLine('${l.item_code}')" class="p-1 rounded-md text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Bỏ mặt hàng này">
             <i data-lucide="x" class="w-3.5 h-3.5"></i>

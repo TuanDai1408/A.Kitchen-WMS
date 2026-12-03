@@ -208,7 +208,7 @@ export function renderFnbPoTable(query: string = ''): void {
               <div>${totalQty.toFixed(1)}</div>
               ${isPartial && totalReceived > 0 ? `<div class="text-[11px] font-medium text-blue-600 dark:text-blue-400">Đã nhập: ${totalReceived.toFixed(1)}</div>` : ''}
             </td>
-            <td class="py-3 px-4 text-right tabular-nums text-xs font-bold text-gray-900 dark:text-white">
+            <td class="py-3 px-4 text-right tabular-nums text-xs font-bold text-gray-900 dark:text-white price-col">
               ${totalAmt > 0 ? Math.round(totalAmt).toLocaleString('vi-VN') + ' đ' : 'Theo điều chuyển'}
             </td>
             <td class="py-3 px-3 text-center">

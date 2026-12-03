@@ -81,7 +81,7 @@ export function renderHsOrdersList(items: OrderHistoryItem[]): void {
           <td class="min-w-[130px]">${safeCellPerson(o.nguoiDat)}</td>
           <td class="col-num">${o.soDong}</td>
           <td class="col-num font-medium">${fmtNum(o.tongSL)}</td>
-          <td class="col-num font-semibold text-brand-600 dark:text-brand-400">${fmtVND(o.tongTien)}</td>
+          <td class="col-num font-semibold text-brand-600 dark:text-brand-400 price-col">${fmtVND(o.tongTien)}</td>
           <td class="col-badge min-w-[140px] text-center">${safeCellBadge('neutral', o.trangThai || 'Mới tạo')}</td>
           <td class="text-center min-w-[170px]">
             ${renderJourneyBadge(o.currentStep, o.currentStepName, o.maDon)}
@@ -275,9 +275,9 @@ export async function viewOrderDetail(orderCode: string): Promise<void> {
           <!-- Desktop Table -->
           <div class="hidden sm:block overflow-x-auto max-h-48 rounded-xl border border-gray-200 dark:border-gray-800">
             <table class="data-table">
-              <thead class="bg-gray-50 dark:bg-gray-900/50"><tr><th class="p-2">Mã</th><th class="p-2">Tên</th><th class="p-2">ĐVT</th><th class="p-2 text-right">SL</th><th class="p-2 text-right">Đơn giá</th><th class="p-2 text-right">Thành tiền</th></tr></thead>
+              <thead class="bg-gray-50 dark:bg-gray-900/50"><tr><th class="p-2">Mã</th><th class="p-2">Tên</th><th class="p-2">ĐVT</th><th class="p-2 text-right">SL</th><th class="p-2 text-right price-col">Đơn giá</th><th class="p-2 text-right price-col">Thành tiền</th></tr></thead>
               <tbody>
-                ${(items || []).map((it: any) => `<tr><td class="p-2 tabular-nums">${it.maHang}</td><td class="p-2">${it.tenSP}</td><td class="p-2">${it.dvt}</td><td class="p-2 text-right tabular-nums font-bold">${it.soLuong}</td><td class="p-2 text-right tabular-nums">${fmtVND(it.donGia)}</td><td class="p-2 text-right tabular-nums font-bold">${fmtVND(it.thanhTien)}</td></tr>`).join('')}
+                ${(items || []).map((it: any) => `<tr><td class="p-2 tabular-nums">${it.maHang}</td><td class="p-2">${it.tenSP}</td><td class="p-2">${it.dvt}</td><td class="p-2 text-right tabular-nums font-bold">${it.soLuong}</td><td class="p-2 text-right tabular-nums price-col">${fmtVND(it.donGia)}</td><td class="p-2 text-right tabular-nums font-bold price-col">${fmtVND(it.thanhTien)}</td></tr>`).join('')}
               </tbody>
             </table>
           </div>

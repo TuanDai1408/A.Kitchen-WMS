@@ -108,7 +108,7 @@ export function resolveUserFeaturePermission(
     const khoFeatures = [
       'fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-sites',
       'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap',
-      'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao', 'ops-tasks'
+      'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao', 'ops-tasks', 'view-prices'
     ];
     if (khoFeatures.includes(feature.code)) {
       return { isGranted: true, type: 'ROLE_DEFAULT', label: 'Role', badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' };
@@ -116,13 +116,13 @@ export function resolveUserFeaturePermission(
   } else if (user.role_code === 'BEP_TRUONG') {
     const bepFeatures = [
       'fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste', 'fnb-sites',
-      'portal-baocao', 'portal-order', 'portal-kiemke', 'portal-history', 'ops-tasks'
+      'portal-baocao', 'portal-order', 'portal-kiemke', 'portal-history', 'ops-tasks', 'view-prices'
     ];
     if (bepFeatures.includes(feature.code)) {
       return { isGranted: true, type: 'ROLE_DEFAULT', label: 'Role', badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' };
     }
   } else if (user.role_code === 'KE_TOAN') {
-    const keToanFeatures = ['fnb-stock', 'fnb-sites', 'portal-baocao', 'portal-voucher', 'portal-search', 'ops-tasks'];
+    const keToanFeatures = ['fnb-stock', 'fnb-sites', 'portal-baocao', 'portal-voucher', 'portal-search', 'ops-tasks', 'view-prices'];
     if (keToanFeatures.includes(feature.code)) {
       return { isGranted: true, type: 'ROLE_DEFAULT', label: 'Role', badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' };
     }

@@ -153,6 +153,26 @@ export function canUserCreate(featureCode: string): boolean {
 }
 
 /**
+ * Kiểm tra xem người dùng hiện tại có được phép xem cột Đơn giá / Thành tiền / Giá trị hàng hóa hay không.
+ */
+export function canUserViewPrices(): boolean {
+  const user = getCurrentAppUser();
+  if (!user) return false;
+  if (isMasterAccount(user.email)) return true;
+  if (user.status === 'LOCKED' || user.isLocked === true) return false;
+
+  if (user.permissions && typeof user.permissions === 'object') {
+    const p = user.permissions['view-prices'];
+    if (p !== undefined) {
+      return !p.isRevoked && p.canView !== false;
+    }
+  }
+
+  const role = user.role || user.roleCode || user.role_code || 'NHAN_VIEN';
+  return ['ADMIN', 'KE_TOAN', 'KHO_TRUONG', 'BEP_TRUONG'].includes(role);
+}
+
+/**
  * Kiểm tra xem người dùng có quyền quản trị tài khoản & phân quyền hay không
  */
 export function canUserManageUsers(): boolean {

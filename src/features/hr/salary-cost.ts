@@ -592,11 +592,11 @@ function renderHrLaborCostTables(data: HrDailyLaborResponse): void {
             <td class="p-2.5 text-xs text-gray-600 dark:text-gray-300">${escapeHtml(r.job_title || '—')}</td>
             <td class="p-2.5 text-right font-mono text-xs font-semibold">${r.work_days}</td>
             <td class="p-2.5 text-right font-mono text-xs text-amber-600 dark:text-amber-400">${r.ot_hours}</td>
-            <td class="p-2.5 text-right font-mono text-xs ${missingRate ? 'text-rose-600 font-bold' : ''}">
+            <td class="p-2.5 text-right font-mono text-xs price-col ${missingRate ? 'text-rose-600 font-bold' : ''}">
               ${missingRate ? 'Chưa cài lương' : `${fmtMoney(unitDayTotal)} ₫`}
             </td>
-            <td class="p-2.5 text-right font-mono text-xs">${fmtMoney(r.ot_hourly_rate)} ₫</td>
-            <td class="p-2.5 text-right font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">${fmtMoney(r.total_cost)} ₫</td>
+            <td class="p-2.5 text-right font-mono text-xs price-col">${fmtMoney(r.ot_hourly_rate)} ₫</td>
+            <td class="p-2.5 text-right font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400 price-col">${fmtMoney(r.total_cost)} ₫</td>
           </tr>
         `;
       }).join('');

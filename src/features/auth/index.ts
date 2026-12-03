@@ -114,6 +114,7 @@ import {
   canUserEdit,
   canUserDelete,
   canUserCreate,
+  canUserViewPrices,
   canUserManageUsers,
   assertPermission
 } from './action-guards';
@@ -238,6 +239,7 @@ if (typeof window !== 'undefined') {
   w.canUserEdit = canUserEdit;
   w.canUserDelete = canUserDelete;
   w.canUserCreate = canUserCreate;
+  w.canUserViewPrices = canUserViewPrices;
   w.canUserManageUsers = canUserManageUsers;
   w.assertPermission = assertPermission;
 

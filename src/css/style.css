@@ -298,6 +298,12 @@ html {
   scroll-behavior: smooth;
 }
 
+/* RBAC: Ẩn cột Đơn giá / Thành tiền / Giá trị khi user không có quyền xem giá */
+body.hide-price-columns .price-col,
+body.hide-price-columns [data-price-col] {
+  display: none !important;
+}
+
 /* ==========================================================================
    DESIGN SYSTEM: FORM CONTROLS & BUTTONS (PHASE 2)
    Standard Controls Height: 40px (h-10)

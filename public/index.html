@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261203_1035">
+  <link rel="stylesheet" href="/assets/app.css?v=20261203_1045">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261203_1035"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261203_1045"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -1934,8 +1934,8 @@
                     <th class="min-w-[130px]">Nơi làm việc</th>
                     <th class="text-right min-w-[135px]">Lương tháng (đ)</th>
                     <th class="text-right w-24">Công chuẩn</th>
-                    <th class="text-right min-w-[125px]">Đơn giá ngày (đ)</th>
-                    <th class="text-right min-w-[120px]">Đơn giá OT/giờ (đ)</th>
+                    <th class="text-right min-w-[125px] price-col">Đơn giá ngày (đ)</th>
+                    <th class="text-right min-w-[120px] price-col">Đơn giá OT/giờ (đ)</th>
                     <th class="text-right min-w-[115px]">Phụ cấp/ngày (đ)</th>
                     <th class="text-center w-20">Lưu</th>
                   </tr>
@@ -2051,9 +2051,9 @@
                     <th>Chức danh</th>
                     <th class="text-right">Ngày công</th>
                     <th class="text-right">Giờ OT</th>
-                    <th class="text-right">Đơn giá ngày</th>
-                    <th class="text-right">Đơn giá OT</th>
-                    <th class="text-right font-bold">Thành tiền</th>
+                    <th class="text-right price-col">Đơn giá ngày</th>
+                    <th class="text-right price-col">Đơn giá OT</th>
+                    <th class="text-right font-bold price-col">Thành tiền</th>
                   </tr>
                 </thead>
                 <tbody id="hrCostDetailBody">
@@ -3000,7 +3000,7 @@
                   <th>Loại phiếu</th>
                   <th class="col-num text-right">Tổng món</th>
                   <th class="col-num text-right">Số lệch</th>
-                  <th class="col-num text-right">Giá trị lệch</th>
+                  <th class="col-num text-right price-col">Giá trị lệch</th>
                   <th>Tài khoản lập (Gmail)</th>
                   <th>Ghi chú</th>
                   <th class="col-actions text-center w-36">Thao tác</th>
@@ -3099,7 +3099,7 @@
                     <th>Nhà cung cấp / Bếp trung tâm</th>
                     <th class="col-num text-center">Số mặt hàng</th>
                     <th class="col-num text-right">Tổng SL đặt</th>
-                    <th class="col-num text-right">Tổng tiền đặt (VNĐ)</th>
+                    <th class="col-num text-right price-col">Tổng tiền đặt (VNĐ)</th>
                     <th class="col-badge text-center">Trạng thái</th>
                     <th class="col-actions text-center w-32">Thao tác</th>
                   </tr>
@@ -3173,7 +3173,7 @@
                     <th class="col-date">Ngày nhập thực tế</th>
                     <th>Nhà cung cấp / Nguồn</th>
                     <th class="col-code">Số đơn PO / HĐ</th>
-                    <th class="col-num text-right">Tổng tiền nhập (VNĐ)</th>
+                    <th class="col-num text-right price-col">Tổng tiền nhập (VNĐ)</th>
                     <th>Người nhập</th>
                     <th class="col-actions text-center w-32">Thao tác</th>
                   </tr>
@@ -3354,8 +3354,8 @@
                     <th class="p-3 text-center w-20">ĐVT</th>
                     <th class="p-3 text-right w-32 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300">Tồn khả dụng</th>
                     <th class="p-3 text-right w-36 bg-brand-50/50 dark:bg-brand-950/20 text-brand-700 dark:text-brand-300">Định lượng xuất</th>
-                    <th class="p-3 text-right w-28">Đơn giá</th>
-                    <th class="p-3 text-right w-32">Thành tiền</th>
+                    <th class="p-3 text-right w-28 price-col">Đơn giá</th>
+                    <th class="p-3 text-right w-32 price-col">Thành tiền</th>
                   </tr>
                 </thead>
                 <tbody id="kitchenIssueItemsBody" class="divide-y divide-gray-100 dark:divide-gray-800 bg-white dark:bg-gray-900">
@@ -3392,8 +3392,8 @@
                       <th class="py-1.5 px-2.5 text-right w-24">SL xuất</th>
                       <th class="py-1.5 px-2.5 w-32">Số lô / HSD</th>
                       <th class="py-1.5 px-2.5 w-36">Ghi chú</th>
-                      <th class="py-1.5 px-2.5 text-right w-24">Đơn giá</th>
-                      <th class="py-1.5 px-2.5 text-right w-28">Thành tiền</th>
+                      <th class="py-1.5 px-2.5 text-right w-24 price-col">Đơn giá</th>
+                      <th class="py-1.5 px-2.5 text-right w-28 price-col">Thành tiền</th>
                       <th class="py-1.5 px-2 text-center w-10">Bỏ</th>
                     </tr>
                   </thead>
@@ -3466,7 +3466,7 @@
                     <th class="p-3">Mục đích xuất</th>
                     <th class="p-3">Người lập &amp; nhận</th>
                     <th class="p-3 text-center w-36">Tổng mặt hàng &amp; SL</th>
-                    <th class="p-3 text-right w-36">Tổng giá trị</th>
+                    <th class="p-3 text-right w-36 price-col">Tổng giá trị</th>
                     <th class="p-3 text-center w-36">Thao tác</th>
                   </tr>
                 </thead>
@@ -3647,9 +3647,9 @@
                     <th class="col-code">Mã hàng</th>
                     <th class="min-w-[180px]">Tên mặt hàng</th>
                     <th class="text-center w-16">ĐVT</th>
-                    <th class="col-num text-right w-24">Đơn giá</th>
+                    <th class="col-num text-right w-24 price-col">Đơn giá</th>
                     <th class="col-num text-right w-36 text-emerald-600 dark:text-emerald-400">Số lượng tồn kho (&gt;0)</th>
-                    <th class="col-num text-right w-28">Giá trị tồn</th>
+                    <th class="col-num text-right w-28 price-col">Giá trị tồn</th>
                     <th class="text-center w-32 text-rose-600 dark:text-rose-400">SL cần hủy *</th>
                     <th class="w-44">Lý do hủy</th>
                     <th class="col-num text-right w-28 text-rose-600 dark:text-rose-400">Tiền hủy</th>
@@ -3695,8 +3695,8 @@
                       <th class="py-1.5 px-2.5">Tên mặt hàng</th>
                       <th class="py-1.5 px-2 text-center w-16">ĐVT</th>
                       <th class="py-1.5 px-2.5 text-right w-24">SL hủy</th>
-                      <th class="py-1.5 px-2.5 text-right w-24">Đơn giá</th>
-                      <th class="py-1.5 px-2.5 text-right w-28">Thành tiền</th>
+                      <th class="py-1.5 px-2.5 text-right w-24 price-col">Đơn giá</th>
+                      <th class="py-1.5 px-2.5 text-right w-28 price-col">Thành tiền</th>
                       <th class="py-1.5 px-2.5 hidden sm:table-cell">Lý do hủy</th>
                       <th class="py-1.5 px-2 text-center w-10">Bỏ</th>
                     </tr>
@@ -3753,7 +3753,7 @@
                     <th class="col-date">Ngày hủy</th>
                     <th>Lý do hủy</th>
                     <th>Người xác nhận</th>
-                    <th class="col-num text-right">Giá trị hủy (VNĐ)</th>
+                    <th class="col-num text-right price-col">Giá trị hủy (VNĐ)</th>
                     <th>Ghi chú</th>
                     <th class="col-actions text-center w-32">Thao tác</th>
                   </tr>
@@ -4384,8 +4384,8 @@
                   <th class="text-center w-16">ĐVT</th>
                   <th class="col-num text-right">Đã nhập</th>
                   <th class="col-num text-right">Số lượng tồn kho</th>
-                  <th class="col-num text-right">Đơn giá</th>
-                  <th class="col-num text-right">Giá trị tồn</th>
+                  <th class="col-num text-right price-col">Đơn giá</th>
+                  <th class="col-num text-right price-col">Giá trị tồn</th>
                   <th class="text-center w-24">Lô hàng</th>
                   <th class="col-actions text-center w-36">Thao tác</th>
                 </tr>
@@ -4485,7 +4485,7 @@
                     <th>Nhà cung cấp / Nguồn hàng</th>
                     <th class="col-num text-right">Số món</th>
                     <th class="col-num text-right">Tổng SL</th>
-                    <th class="col-num text-right">Tổng tiền</th>
+                    <th class="col-num text-right price-col">Tổng tiền</th>
                     <th class="text-center w-28">Trạng thái</th>
                     <th class="col-actions text-center w-44">Thao tác</th>
                   </tr>
@@ -4627,8 +4627,8 @@
                     <th class="min-w-[180px]">Tên hàng hóa</th>
                     <th class="text-center w-16">ĐVT</th>
                     <th class="col-num text-right w-28">SL tồn SAP</th>
-                    <th class="col-num text-right w-28">Đơn giá BQ</th>
-                    <th class="col-num text-right w-32">Giá trị tồn SAP</th>
+                    <th class="col-num text-right w-28 price-col">Đơn giá BQ</th>
+                    <th class="col-num text-right w-32 price-col">Giá trị tồn SAP</th>
                   </tr>
                 </thead>
                 <tbody id="whSapTableBody">
@@ -5023,10 +5023,10 @@
                   <th>Tên sản phẩm</th>
                   <th>Loại</th>
                   <th>ĐVT</th>
-                  <th class="col-num text-right">Đơn giá</th>
+                  <th class="col-num text-right price-col">Đơn giá</th>
                   <th class="col-num text-right">Đã đặt lũy kế</th>
                   <th class="col-num text-right w-28">SL đặt</th>
-                  <th class="col-num text-right">Thành tiền</th>
+                  <th class="col-num text-right price-col">Thành tiền</th>
                 </tr>
               </thead>
               <tbody id="dinhMucBody" class="divide-y divide-gray-100 dark:divide-gray-800">
@@ -5058,8 +5058,8 @@
                     <th class="py-1.5 px-2.5">Tên mặt hàng</th>
                     <th class="py-1.5 px-2 text-center w-16">ĐVT</th>
                     <th class="py-1.5 px-2.5 text-right w-24">SL đặt</th>
-                    <th class="py-1.5 px-2.5 text-right w-24">Đơn giá</th>
-                    <th class="py-1.5 px-2.5 text-right w-28">Thành tiền</th>
+                    <th class="py-1.5 px-2.5 text-right w-24 price-col">Đơn giá</th>
+                    <th class="py-1.5 px-2.5 text-right w-28 price-col">Thành tiền</th>
                     <th class="py-1.5 px-2 text-center w-10">Bỏ</th>
                   </tr>
                 </thead>
@@ -5152,7 +5152,7 @@
                   <th class="min-w-[130px] text-left">Người đặt</th>
                   <th class="col-num text-right min-w-[70px]">Số dòng</th>
                   <th class="col-num text-right min-w-[90px]">Tổng SL</th>
-                  <th class="col-num text-right min-w-[120px]">Tổng tiền</th>
+                  <th class="col-num text-right min-w-[120px] price-col">Tổng tiền</th>
                   <th class="col-badge text-center min-w-[140px]">Trạng thái</th>
                   <th class="text-center min-w-[170px]">Hành trình</th>
                   <th class="col-actions text-right min-w-[220px]">Thao tác</th>
@@ -5625,12 +5625,12 @@
                     <th>Tên hàng hóa</th>
                     <th>Ngành / Nhóm hàng</th>
                     <th class="text-center">ĐVT</th>
-                    <th class="col-num text-right">Đơn giá</th>
+                    <th class="col-num text-right price-col">Đơn giá</th>
                     <th class="col-num text-right whitespace-nowrap">Tồn đầu kỳ<span id="kkOpeningDateColHint" class="text-[10px] font-normal text-gray-400"></span></th>
                     <th class="col-num text-right whitespace-nowrap text-emerald-700 dark:text-emerald-400">Nhập kho kỳ</th>
                     <th class="text-right w-28">Sử dụng kỳ</th>
                     <th class="col-num text-right">Tồn cuối kỳ</th>
-                    <th class="col-num text-right">Thành tiền tồn</th>
+                    <th class="col-num text-right price-col">Thành tiền tồn</th>
                   </tr>
                 </thead>
                 <tbody id="kkBody">
@@ -5665,7 +5665,7 @@
                       <th class="py-1.5 px-2.5 text-right w-24">Nhập kỳ</th>
                       <th class="py-1.5 px-2.5 text-right w-28">Sử dụng kỳ</th>
                       <th class="py-1.5 px-2.5 text-right w-24">Tồn cuối</th>
-                      <th class="py-1.5 px-2.5 text-right w-28">Thành tiền</th>
+                      <th class="py-1.5 px-2.5 text-right w-28 price-col">Thành tiền</th>
                       <th class="py-1.5 px-2.5 w-36">Ghi chú</th>
                       <th class="py-1.5 px-2 text-center w-10">Bỏ</th>
                     </tr>
@@ -5752,7 +5752,7 @@
                     <th>Loại phiếu</th>
                     <th class="col-num text-right">Tổng món</th>
                     <th class="col-num text-right">Số lệch</th>
-                    <th class="col-num text-right">Giá trị lệch</th>
+                    <th class="col-num text-right price-col">Giá trị lệch</th>
                     <th>Tài khoản lập (Gmail)</th>
                     <th>Ghi chú</th>
                     <th class="col-actions text-center w-36">Thao tác</th>
@@ -6560,14 +6560,14 @@
                   <th class="py-2.5 px-3 text-center w-10">STT</th>
                   <th class="py-2.5 px-3 min-w-[170px]">Tên &amp; Mã Hàng Hóa</th>
                   <th class="py-2.5 px-2 text-center w-14">ĐVT</th>
-                  <th class="py-2.5 px-3 text-right">Đơn Giá</th>
+                  <th class="py-2.5 px-3 text-right price-col">Đơn Giá</th>
                   <th class="py-2.5 px-3 text-right">SL Đặt</th>
                   <th class="py-2.5 px-3 text-right">Đã Nhập</th>
                   <th class="py-2.5 px-3 text-right text-amber-600 dark:text-amber-400">Còn Lại</th>
                   <th class="py-2.5 px-3 text-center w-28">SL Thực Nhập *</th>
                   <th class="py-2.5 px-3 text-center min-w-[125px]">Số Lô (Batch)</th>
                   <th class="py-2.5 px-3 text-center min-w-[185px]">Hạn Dùng (EXP)</th>
-                  <th class="py-2.5 px-3 text-right">Thành Tiền</th>
+                  <th class="py-2.5 px-3 text-right price-col">Thành Tiền</th>
                   <th class="py-2.5 px-3 min-w-[110px]">Ghi Chú</th>
                 </tr>
               </thead>
@@ -6755,8 +6755,8 @@
                     <th class="py-2.5 px-2 text-center w-8">STT</th>
                     <th class="py-2.5 px-3 min-w-[170px]">Mặt Hàng & SKU</th>
                     <th class="py-2.5 px-2 text-center w-24">Số Lượng</th>
-                    <th class="py-2.5 px-2.5 text-right min-w-[100px]">Đơn Giá</th>
-                    <th class="py-2.5 px-2.5 text-right min-w-[110px]">Thành Tiền</th>
+                    <th class="py-2.5 px-2.5 text-right min-w-[100px] price-col">Đơn Giá</th>
+                    <th class="py-2.5 px-2.5 text-right min-w-[110px] price-col">Thành Tiền</th>
                     <th class="py-2.5 px-2 text-center min-w-[110px]">Số Lô (Batch)</th>
                     <th class="py-2.5 px-2 text-center min-w-[150px]">Hạn Dùng (EXP)</th>
                     <th class="py-2.5 px-2 text-center min-w-[100px]">Vị Trí Kho</th>
@@ -7075,8 +7075,8 @@
                   <th class="p-2.5">Tên hàng hóa</th>
                   <th class="p-2.5 text-center w-16">ĐVT</th>
                   <th class="p-2.5 text-right w-24">Số lượng</th>
-                  <th class="p-2.5 text-right w-28">Đơn giá</th>
-                  <th class="p-2.5 text-right w-32">Thành tiền</th>
+                  <th class="p-2.5 text-right w-28 price-col">Đơn giá</th>
+                  <th class="p-2.5 text-right w-32 price-col">Thành tiền</th>
                   <th class="p-2.5 w-12 text-center">Xóa</th>
                 </tr>
               </thead>
@@ -7988,8 +7988,8 @@
                 <th class="p-3">Mã Lô / HSD</th>
                 <th class="p-3 text-right bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-300">Nhập (+)</th>
                 <th class="p-3 text-right bg-rose-50/50 dark:bg-rose-950/20 text-rose-700 dark:text-rose-300">Xuất (-)</th>
-                <th class="p-3 text-right">Đơn Giá</th>
-                <th class="p-3 text-right">Thành Tiền</th>
+                <th class="p-3 text-right price-col">Đơn Giá</th>
+                <th class="p-3 text-right price-col">Thành Tiền</th>
                 <th class="p-3">Đối Tác / NCC</th>
                 <th class="p-3">Ghi Chú</th>
               </tr>
@@ -8316,8 +8316,8 @@
                   <th class="p-3 text-right w-28 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-300">Thực nhập</th>
                   <th class="p-3 w-32">Số lô</th>
                   <th class="p-3 w-32">Hạn dùng (EXP)</th>
-                  <th class="p-3 text-right w-32">Đơn giá</th>
-                  <th class="p-3 text-right w-36">Thành tiền</th>
+                  <th class="p-3 text-right w-32 price-col">Đơn giá</th>
+                  <th class="p-3 text-right w-36 price-col">Thành tiền</th>
                 </tr>
               </thead>
               <tbody id="whRecModalLinesBody" class="divide-y divide-gray-100 dark:divide-gray-800 bg-white dark:bg-gray-900">
@@ -8634,8 +8634,8 @@
                 <th class="p-3">Tên nguyên vật liệu / thực phẩm</th>
                 <th class="p-3 text-center w-20">ĐVT</th>
                 <th class="p-3 text-right w-32 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300">Định lượng xuất</th>
-                <th class="p-3 text-right w-28">Đơn giá</th>
-                <th class="p-3 text-right w-36">Thành tiền</th>
+                <th class="p-3 text-right w-28 price-col">Đơn giá</th>
+                <th class="p-3 text-right w-36 price-col">Thành tiền</th>
               </tr>
             </thead>
             <tbody id="kidModalLinesBody" class="divide-y divide-gray-100 dark:divide-gray-800 bg-white dark:bg-gray-900">
@@ -8727,8 +8727,8 @@
                   <th class="p-2.5 text-left">Mặt hàng</th>
                   <th class="p-2.5 text-center w-24">SL xuất</th>
                   <th class="p-2.5 text-left w-32">Số lô / HSD</th>
-                  <th class="p-2.5 text-right w-24">Đơn giá</th>
-                  <th class="p-2.5 text-right w-28">Thành tiền</th>
+                  <th class="p-2.5 text-right w-24 price-col">Đơn giá</th>
+                  <th class="p-2.5 text-right w-28 price-col">Thành tiền</th>
                   <th class="p-2.5 text-left w-36">Ghi chú</th>
                   <th class="p-2.5 text-center w-12">Xóa</th>
                 </tr>
@@ -8818,10 +8818,10 @@
                 <tr>
                   <th class="p-2.5 text-left">Mặt hàng</th>
                   <th class="p-2.5 text-center w-24">SL nhập</th>
-                  <th class="p-2.5 text-right w-28">Đơn giá</th>
+                  <th class="p-2.5 text-right w-28 price-col">Đơn giá</th>
                   <th class="p-2.5 text-left w-28">Mã lô</th>
                   <th class="p-2.5 text-left w-36">Hạn dùng (EXP)</th>
-                  <th class="p-2.5 text-right w-28">Thành tiền</th>
+                  <th class="p-2.5 text-right w-28 price-col">Thành tiền</th>
                   <th class="p-2.5 text-center w-12">Xóa</th>
                 </tr>
               </thead>
@@ -8909,8 +8909,8 @@
                 <tr>
                   <th class="p-2.5 text-left">Mặt hàng</th>
                   <th class="p-2.5 text-center w-28">SL hủy</th>
-                  <th class="p-2.5 text-right w-24">Đơn giá</th>
-                  <th class="p-2.5 text-right w-28">Thành tiền</th>
+                  <th class="p-2.5 text-right w-24 price-col">Đơn giá</th>
+                  <th class="p-2.5 text-right w-28 price-col">Thành tiền</th>
                   <th class="p-2.5 text-left w-44">Lý do chi tiết</th>
                   <th class="p-2.5 text-center w-12">Xóa</th>
                 </tr>

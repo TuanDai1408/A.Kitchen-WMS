@@ -91,8 +91,8 @@ export function renderKitchenIssueDetailModalContent(issue: KitchenIssueSlip): v
           <td class="p-3 text-right font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400">
             ${formatNumber(l.qty)}
           </td>
-          <td class="p-3 text-right font-mono text-xs text-gray-500">${formatVND(l.unit_price)}</td>
-          <td class="p-3 text-right font-mono font-bold text-xs text-gray-900 dark:text-white">${formatVND(l.amount)}</td>
+          <td class="p-3 text-right font-mono text-xs text-gray-500 price-col">${formatVND(l.unit_price)}</td>
+          <td class="p-3 text-right font-mono font-bold text-xs text-gray-900 dark:text-white price-col">${formatVND(l.amount)}</td>
         </tr>
       `).join('');
     }

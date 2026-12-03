@@ -319,8 +319,8 @@ function renderWhSapStockPage(): void {
           </td>
           <td class="text-center text-gray-600 dark:text-gray-300 text-xs font-medium">${escapeHtml(r.base_uom || '')}</td>
           <td class="col-num text-right num font-mono text-xs ${qtyCls}">${formatNumber(qty, 2)}</td>
-          <td class="col-num text-right num font-mono text-xs text-gray-600 dark:text-gray-300">${avgPrice > 0 ? formatVND(avgPrice) : '—'}</td>
-          <td class="col-num text-right num font-mono text-xs font-semibold text-gray-900 dark:text-white">${formatVND(val)}</td>
+          <td class="col-num text-right num font-mono text-xs text-gray-600 dark:text-gray-300 price-col">${avgPrice > 0 ? formatVND(avgPrice) : '—'}</td>
+          <td class="col-num text-right num font-mono text-xs font-semibold text-gray-900 dark:text-white price-col">${formatVND(val)}</td>
         </tr>
       `;
     }).join('');

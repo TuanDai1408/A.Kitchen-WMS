@@ -52,7 +52,7 @@ export function renderCountsHistoryInto(
           <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded font-bold text-xs ${c.count_type === 'DAILY' ? 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300' : 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300'}">${c.count_type === 'DAILY' ? 'Hằng Ngày' : 'Định Kỳ'}</span></td>
           <td class="py-2.5 px-3 text-right tabular-nums font-mono">${c.total_items || 0}</td>
           <td class="py-2.5 px-3 text-right tabular-nums font-mono ${Number(c.diff_items) > 0 ? 'text-rose-600 font-bold' : 'text-emerald-600'}">${c.diff_items || 0}</td>
-          <td class="py-2.5 px-3 text-right tabular-nums font-bold font-mono ${diffVal !== 0 ? 'text-rose-600' : 'text-emerald-600'}">${Math.round(diffVal).toLocaleString('vi-VN')} đ</td>
+          <td class="py-2.5 px-3 text-right tabular-nums font-bold font-mono price-col ${diffVal !== 0 ? 'text-rose-600' : 'text-emerald-600'}">${Math.round(diffVal).toLocaleString('vi-VN')} đ</td>
           <td class="py-2.5 px-3 text-xs max-w-[220px]" title="${escapeHtml(createdBy)}">
             <span class="inline-flex items-center gap-1 text-gray-800 dark:text-gray-200 font-medium text-xs truncate max-w-[210px]">
               <i data-lucide="user-check" class="w-3.5 h-3.5 text-brand-500 shrink-0"></i>
@@ -231,7 +231,7 @@ export async function viewCountDetail(countId: number | string): Promise<void> {
                 <td class="py-2 px-3 text-right font-mono">${l.book_qty}</td>
                 <td class="py-2 px-3 text-right font-bold text-blue-600 font-mono">${l.count_qty}</td>
                 <td class="py-2 px-3 text-right font-semibold font-mono ${l.diff_qty < 0 ? 'text-rose-600' : (l.diff_qty > 0 ? 'text-emerald-600' : 'text-gray-400')}">${l.diff_qty > 0 ? '+' : ''}${l.diff_qty}</td>
-                <td class="py-2 px-3 text-right font-semibold font-mono ${l.diff_val < 0 ? 'text-rose-600' : (l.diff_val > 0 ? 'text-emerald-600' : 'text-gray-400')}">${l.diff_val > 0 ? '+' : ''}${Math.round(l.diff_val).toLocaleString('vi-VN')} đ</td>
+                <td class="py-2 px-3 text-right font-semibold font-mono price-col ${l.diff_val < 0 ? 'text-rose-600' : (l.diff_val > 0 ? 'text-emerald-600' : 'text-gray-400')}">${l.diff_val > 0 ? '+' : ''}${Math.round(l.diff_val).toLocaleString('vi-VN')} đ</td>
                 <td class="py-2 px-3 font-sans text-gray-500 text-xs">${escapeHtml(l.note || '--')}</td>
               </tr>
             `).join('')}
