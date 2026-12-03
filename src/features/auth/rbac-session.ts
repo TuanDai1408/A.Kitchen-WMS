@@ -188,7 +188,7 @@ export function initRbacAuth(): void {
   syncCurrentUserPermissions();
 }
 
-export async function syncCurrentUserPermissions(): Promise<void> {
+export async function syncCurrentUserPermissions(isBackground: boolean = false): Promise<void> {
   const w = typeof window !== 'undefined' ? (window as any) : {};
   const curUser = w.gCurrentUser || gCurrentUser;
   if (!curUser || !curUser.email) return;
@@ -250,7 +250,7 @@ export async function syncCurrentUserPermissions(): Promise<void> {
 
       // Kiểm tra thông báo & popup giao việc mới khi mở app / đồng bộ phiên
       if (typeof w.checkTaskNotificationsAndPopup === 'function') {
-        w.checkTaskNotificationsAndPopup();
+        w.checkTaskNotificationsAndPopup({ trigger: isBackground ? 'background' : 'app_open' });
       }
     }
   } catch (e) {
@@ -262,7 +262,7 @@ export async function syncCurrentUserPermissions(): Promise<void> {
 if (typeof window !== 'undefined') {
   setInterval(() => {
     if (!document.hidden && (window as any).gCurrentUser && (window as any).gCurrentUser.email) {
-      syncCurrentUserPermissions();
+      syncCurrentUserPermissions(true);
     }
   }, 300000);
 
@@ -270,7 +270,7 @@ if (typeof window !== 'undefined') {
     const now = Date.now();
     if (now - lastFocusSyncTime > 60000 && (window as any).gCurrentUser && (window as any).gCurrentUser.email) {
       lastFocusSyncTime = now;
-      syncCurrentUserPermissions();
+      syncCurrentUserPermissions(true);
     }
   });
 }

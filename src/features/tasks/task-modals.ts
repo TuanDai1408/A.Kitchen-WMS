@@ -36,11 +36,13 @@ let gActiveDetailTaskId: number | null = null;
 let gActiveDetailChecklist: TaskChecklistItem[] = [];
 let gActiveDetailEvidenceFiles: TaskEvidenceFile[] = [];
 let gCreateChecklistDraft: string[] = [];
-let gLastPopupShownAt = 0;
 let gLastNotifSyncAt = 0;
 let gCachedNotifications: TaskNotification[] = [];
 let gCachedPopupTasks: TaskRecord[] = [];
 let gHandledDeepLinkTask = false;
+let gHasShownInitialArrivalPopup = false;
+let gKnownNotifMaxId = 0;
+const gDismissedPopupTaskIdsInSession = new Set<number>();
 
 function defaultDueAtInput(): string {
   const dt = new Date();
@@ -645,7 +647,7 @@ export function openTaskTargetTab(targetTab: string, taskId?: number): void {
   }
 }
 
-export async function checkTaskNotificationsAndPopup(opts: { silentPopup?: boolean; force?: boolean } = {}): Promise<void> {
+export async function checkTaskNotificationsAndPopup(opts: { silentPopup?: boolean; force?: boolean; trigger?: 'app_open' | 'background' } = {}): Promise<void> {
   const user = getCurrentAppUser();
   if (!user || !user.email || user.status === 'LOCKED') return;
 
@@ -655,8 +657,11 @@ export async function checkTaskNotificationsAndPopup(opts: { silentPopup?: boole
 
   try {
     const data = await fetchTaskNotifications();
+    const prevMaxNotifId = gKnownNotifMaxId;
     gCachedNotifications = data.notifications || [];
     gCachedPopupTasks = data.popupTasks || [];
+
+    const maxNotifId = gCachedNotifications.reduce((mx, n) => Math.max(mx, Number(n.id) || 0), prevMaxNotifId);
 
     updateHeaderTaskBell(data.unreadCount || 0, gCachedNotifications);
 
@@ -666,6 +671,8 @@ export async function checkTaskNotificationsAndPopup(opts: { silentPopup?: boole
       const taskParam = Number(urlParams.get('task'));
       if (taskParam > 0) {
         gHandledDeepLinkTask = true;
+        gHasShownInitialArrivalPopup = true;
+        gKnownNotifMaxId = maxNotifId;
         const w = window as any;
         if (typeof w.switchTab === 'function') w.switchTab('ops-tasks');
         setTimeout(() => openTaskDetailModal(taskParam), 350);
@@ -674,11 +681,37 @@ export async function checkTaskNotificationsAndPopup(opts: { silentPopup?: boole
       gHandledDeepLinkTask = true;
     }
 
-    // Show arrival popup when user opens/re-opens app and has pending/revision/urgent tasks
-    if (!opts.silentPopup && gCachedPopupTasks.length > 0 && now - gLastPopupShownAt > 120000) {
-      gLastPopupShownAt = now;
-      openTaskArrivalPopup(gCachedPopupTasks);
+    if (!opts.silentPopup && gCachedPopupTasks.length > 0) {
+      if (!gHasShownInitialArrivalPopup && opts.trigger !== 'background') {
+        // Chỉ hiển thị 1 lần duy nhất khi user vừa mở / mở lại webapp
+        gHasShownInitialArrivalPopup = true;
+        const tasksToShow = gCachedPopupTasks.filter(t => !gDismissedPopupTaskIdsInSession.has(Number(t.id)));
+        if (tasksToShow.length > 0) {
+          tasksToShow.forEach(t => gDismissedPopupTaskIdsInSession.add(Number(t.id)));
+          openTaskArrivalPopup(tasksToShow);
+        }
+      } else if (prevMaxNotifId > 0) {
+        // Khi đang làm việc ở tab khác: CHỈ bật popup nếu vừa phát sinh giao việc / nhắc việc / yêu cầu làm lại MỚI
+        const newlyAssignedTaskIds = new Set(
+          gCachedNotifications
+            .filter(n =>
+              (Number(n.id) || 0) > prevMaxNotifId &&
+              Number(n.popup_dismissed) === 0 &&
+              ['ASSIGNED', 'REMINDER', 'REVISION'].includes(n.notif_type)
+            )
+            .map(n => Number(n.task_id))
+        );
+        if (newlyAssignedTaskIds.size > 0) {
+          const freshTasks = gCachedPopupTasks.filter(t => newlyAssignedTaskIds.has(Number(t.id)));
+          if (freshTasks.length > 0) {
+            freshTasks.forEach(t => gDismissedPopupTaskIdsInSession.add(Number(t.id)));
+            openTaskArrivalPopup(freshTasks);
+          }
+        }
+      }
     }
+
+    gKnownNotifMaxId = maxNotifId;
   } catch {}
 }
 
@@ -801,6 +834,7 @@ export function openTaskArrivalPopup(tasks: TaskRecord[]): void {
 
 export async function closeTaskArrivalPopup(dismissNotifs: boolean = true): Promise<void> {
   document.getElementById('taskArrivalPopupModal')?.classList.add('hidden');
+  gCachedPopupTasks.forEach(t => gDismissedPopupTaskIdsInSession.add(Number(t.id)));
   if (dismissNotifs && gCachedPopupTasks.length > 0) {
     const ids = gCachedPopupTasks.map(t => t.id);
     markTaskNotifications({ action: 'dismiss_popup', task_ids: ids }).catch(() => {});
