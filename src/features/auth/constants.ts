@@ -70,8 +70,7 @@ export const ALL_TAB_GROUPS: TabCategoryGroup[] = [
       { id: 'portal-order', name: 'Đặt Hàng Vật Tư', desc: 'Tạo đơn đặt nguyên vật liệu giao về điểm bán', icon: 'shopping-bag' },
       { id: 'portal-history', name: 'Lịch Sử Đặt Hàng', desc: 'Nhật ký thẻ kho và giao dịch kho tổng', icon: 'history' },
       { id: 'portal-baocao', name: 'Báo Cáo Suất Ăn Ca', desc: 'Báo cáo suất ăn và chi phí phát sinh', icon: 'bar-chart-2' },
-      { id: 'portal-kiemke', name: 'Kiểm Kê Tồn Kho Kỳ', desc: 'Đối soát và cân chỉnh tồn kho tổng', icon: 'check-square' },
-      { id: 'ops-tasks', name: 'Giao Việc & Điều Phối Site', desc: 'Giao task xuống site, nhắc việc qua email & popup, duyệt minh chứng', icon: 'send' }
+      { id: 'portal-kiemke', name: 'Kiểm Kê Tồn Kho Kỳ', desc: 'Đối soát và cân chỉnh tồn kho tổng', icon: 'check-square' }
     ]
   },
   {
@@ -82,6 +81,7 @@ export const ALL_TAB_GROUPS: TabCategoryGroup[] = [
     tabs: [
       { id: 'fnb-sites', name: 'Danh Mục 14 Điểm Bán', desc: 'Quản lý thông tin điểm bán, mã trạm và cấu hình hệ thống', icon: 'map-pin' },
       { id: 'hr-employees', name: 'Quản Lý Nhân Sự', desc: 'Quản lý hồ sơ nhân sự, chức danh, nơi làm việc và trạng thái', icon: 'users' },
+      { id: 'ops-tasks', name: 'Giao Việc & Điều Phối Site', desc: 'Giao task xuống site, nhắc việc qua email & popup, duyệt minh chứng', icon: 'send' },
       { id: 'user-matrix', name: 'Phân Quyền User Matrix', desc: 'Ma trận phân quyền người dùng và kiểm soát truy cập', icon: 'shield' }
     ]
   }

@@ -5371,11 +5371,11 @@ export default {
           { code: 'portal-history', name: 'Lịch Sử Đặt Hàng', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'history', color: 'blue' },
           { code: 'portal-baocao', name: 'Báo Cáo Suất Ăn Ca', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'utensils', color: 'blue' },
           { code: 'portal-kiemke', name: 'Kiểm Kê Tồn Kho Kỳ', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'check-square', color: 'blue' },
-          { code: 'ops-tasks', name: 'Giao Việc & Điều Phối Site', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'send', color: 'blue' },
           
           // Nhóm 5: Hệ Thống
           { code: 'fnb-sites', name: 'Danh Mục 14 Điểm Bán', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'building-2', color: 'purple' },
           { code: 'hr-employees', name: 'Quản Lý Nhân Sự', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'users', color: 'purple' },
+          { code: 'ops-tasks', name: 'Giao Việc & Điều Phối Site', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'send', color: 'purple' },
           { code: 'user-matrix', name: 'Quản Lý User & Phân Quyền', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'users-cog', color: 'purple' },
           { code: 'view-prices', name: 'Xem Giá & Thành Tiền', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'dollar-sign', color: 'purple' }
         ];
