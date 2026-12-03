@@ -10334,7 +10334,7 @@ export default {
           const envFromEmailMatch = envFromRaw.match(/<([^>]+)>/);
           return (envFromEmailMatch ? envFromEmailMatch[1] : (EMAIL_RE.test(envFromRaw) ? envFromRaw : ''))
             || String(env.SMTP_USER || '').trim()
-            || 'noreply@akitchen.site';
+            || 'noreply@mail.akitchen.site';
         }
 
         function getMailTransportStatus() {
@@ -10435,7 +10435,7 @@ export default {
           const senderName = String(cfg.sender_name || 'A.Kitchen Ops').replace(/[\r\n<>"]/g, '').trim() || 'A.Kitchen Ops';
           const senderEmail = EMAIL_RE.test(cfg.sender_email)
             ? cfg.sender_email
-            : (transport.defaultFromEmail || 'noreply@ops.akitchen.site');
+            : (transport.defaultFromEmail || 'noreply@mail.akitchen.site');
           const fromAddr = `${senderName} <${senderEmail}>`;
           const replyTo = EMAIL_RE.test(cfg.reply_to_email) ? cfg.reply_to_email : '';
           const ccList = opts.forceTest ? [] : parseEmailList(cfg.default_cc_emails).filter(em => em !== cleanRecipient);

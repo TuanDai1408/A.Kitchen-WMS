@@ -12,7 +12,7 @@ routes = [
 [vars]
 DB_BACKEND = "supabase"
 APP_PUBLIC_URL = "https://ops.akitchen.site"
-TASK_MAIL_FROM = "A.Kitchen Ops <noreply@akitchen.site>"
+TASK_MAIL_FROM = "A.Kitchen Ops <noreply@mail.akitchen.site>"
 # Note: Set RESEND_API_KEY via `npx wrangler secret put RESEND_API_KEY` or Cloudflare Dashboard Secrets (never commit API keys here).
 
 # Keep-alive Cron Trigger: runs every 12 hours to prevent Supabase Free Tier auto-pause
