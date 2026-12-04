@@ -123,3 +123,60 @@ export interface AuditMeta {
   nhom_hang?: string[];
   total?: number;
 }
+
+export interface MealAcceptanceSignedFile {
+  id: string;
+  name: string;
+  type: 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf' | string;
+  size: number;
+  dataUrl: string;
+  uploaded_at?: string;
+}
+
+export interface MealAcceptanceRowDetail {
+  trays?: string;
+  red_boxes?: string;
+  inox_pots?: string;
+  milk_boxes?: string;
+  note?: string;
+}
+
+export interface MealAcceptanceRecord {
+  id?: string;
+  doc_code: string;
+  site_code: string;
+  site_name: string;
+  doc_date: string;
+  meal_shift: 'Sáng' | 'Trưa' | 'Chiều' | 'Tối';
+  student_meals: number;
+  teacher_meals: number;
+  sample_meals: number;
+  total_meals: number;
+  trays_count: string;
+  red_boxes_count: string;
+  inox_pots_count: string;
+  milk_boxes_text: string;
+  qty_status: 'SUFFICIENT' | 'SHORTAGE' | 'UNSET';
+  start_time: string;
+  end_time: string;
+  cnsb_rep_name: string;
+  cnsb_sign_date: string;
+  customer_rep_name: string;
+  customer_sign_date: string;
+  driver_name: string;
+  driver_plate: string;
+  driver_receive_time: string;
+  driver_sign_date: string;
+  rows_detail?: {
+    student?: MealAcceptanceRowDetail;
+    teacher?: MealAcceptanceRowDetail;
+    sample?: MealAcceptanceRowDetail;
+  };
+  signed_files?: MealAcceptanceSignedFile[];
+  signed_files_count?: number;
+  status?: 'DRAFT' | 'SIGNED_UPLOADED';
+  created_by?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+

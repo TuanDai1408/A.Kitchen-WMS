@@ -57,6 +57,37 @@ import {
 } from './audit';
 
 import {
+  switchBcSubView,
+  initMealAcceptanceDefaults,
+  recalcMealAcceptanceTotals,
+  resetMealAcceptanceForm,
+  downloadOriginalAcceptancePdf,
+  printMealAcceptanceForm,
+  downloadMealAcceptanceDoc,
+  saveMealAcceptanceRecord,
+  loadMealAcceptanceList,
+  filterMealAcceptanceList,
+  triggerQuickUploadSignedAcceptance,
+  onMaQuickUploadFileSelected,
+  viewMealAcceptanceDetail,
+  closeMealAcceptanceDetailModal,
+  deleteSignedFileFromAcceptance,
+  editMealAcceptanceRecord,
+  deleteMealAcceptanceRecord
+} from './meal-acceptance';
+
+import {
+  loadSiteTeamsChannels,
+  renderSiteTeamsChannelsPanel,
+  syncVoucherTeamsSelector,
+  onVoucherTeamsTargetChange,
+  copyLastVoucherTeamsMessage,
+  openTeamsWebhookConfigModal,
+  closeTeamsWebhookConfigModal,
+  saveTeamsWebhookConfig
+} from './teams-channels';
+
+import {
   fmtDate,
   cellCode,
   cellDate,
@@ -73,6 +104,8 @@ export * from './helpers';
 export * from './vouchers';
 export * from './catering-report';
 export * from './audit';
+export * from './meal-acceptance';
+export * from './teams-channels';
 
 // Bind to window for HTML inline event handlers & backwards compatibility
 if (typeof window !== 'undefined') {
@@ -105,6 +138,35 @@ if (typeof window !== 'undefined') {
   w.bcFilterStaffList = bcFilterStaffList;
   w.bcSetAllWorkDays = bcSetAllWorkDays;
   w.bcUpdateStaffField = bcUpdateStaffField;
+
+  // Meal Acceptance (Biên bản nghiệm thu suất ăn)
+  w.switchBcSubView = switchBcSubView;
+  w.initMealAcceptanceDefaults = initMealAcceptanceDefaults;
+  w.recalcMealAcceptanceTotals = recalcMealAcceptanceTotals;
+  w.resetMealAcceptanceForm = resetMealAcceptanceForm;
+  w.downloadOriginalAcceptancePdf = downloadOriginalAcceptancePdf;
+  w.printMealAcceptanceForm = printMealAcceptanceForm;
+  w.downloadMealAcceptanceDoc = downloadMealAcceptanceDoc;
+  w.saveMealAcceptanceRecord = saveMealAcceptanceRecord;
+  w.loadMealAcceptanceList = loadMealAcceptanceList;
+  w.filterMealAcceptanceList = filterMealAcceptanceList;
+  w.triggerQuickUploadSignedAcceptance = triggerQuickUploadSignedAcceptance;
+  w.onMaQuickUploadFileSelected = onMaQuickUploadFileSelected;
+  w.viewMealAcceptanceDetail = viewMealAcceptanceDetail;
+  w.closeMealAcceptanceDetailModal = closeMealAcceptanceDetailModal;
+  w.deleteSignedFileFromAcceptance = deleteSignedFileFromAcceptance;
+  w.editMealAcceptanceRecord = editMealAcceptanceRecord;
+  w.deleteMealAcceptanceRecord = deleteMealAcceptanceRecord;
+
+  // Microsoft Teams Channels & Voucher Forwarding
+  w.loadSiteTeamsChannels = loadSiteTeamsChannels;
+  w.renderSiteTeamsChannelsPanel = renderSiteTeamsChannelsPanel;
+  w.syncVoucherTeamsSelector = syncVoucherTeamsSelector;
+  w.onVoucherTeamsTargetChange = onVoucherTeamsTargetChange;
+  w.copyLastVoucherTeamsMessage = copyLastVoucherTeamsMessage;
+  w.openTeamsWebhookConfigModal = openTeamsWebhookConfigModal;
+  w.closeTeamsWebhookConfigModal = closeTeamsWebhookConfigModal;
+  w.saveTeamsWebhookConfig = saveTeamsWebhookConfig;
 
   // Audit
   w.auditRawItems = auditRawItems;

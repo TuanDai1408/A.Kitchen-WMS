@@ -178,9 +178,14 @@ export function switchTab(tabId: string, btn?: HTMLElement, forceReload: boolean
           else if (typeof w.loadPoSap === 'function') w.loadPoSap();
         }
         if (tabId === 'portal-order' && typeof w.loadQuota === 'function') w.loadQuota();
+        if (tabId === 'portal-voucher' && typeof w.loadSiteTeamsChannels === 'function') w.loadSiteTeamsChannels();
         if (tabId === 'portal-search' && typeof w.searchVouchers === 'function') w.searchVouchers();
         if (tabId === 'portal-history' && typeof w.loadHistory === 'function') w.loadHistory();
-        if (tabId === 'portal-baocao' && typeof w.loadBcStaffList === 'function') w.loadBcStaffList(true);
+        if (tabId === 'portal-baocao') {
+          if (typeof w.loadBcStaffList === 'function') w.loadBcStaffList(true);
+          if (typeof w.initMealAcceptanceDefaults === 'function') w.initMealAcceptanceDefaults(false);
+          if (typeof w.loadMealAcceptanceList === 'function') w.loadMealAcceptanceList();
+        }
         if (tabId === 'portal-kiemke' && typeof w.loadAudit === 'function') w.loadAudit();
         if (tabId === 'ops-tasks' && typeof w.loadOpsTasks === 'function') w.loadOpsTasks();
       }, 0);
@@ -616,9 +621,14 @@ export function onGlobalBranchChange(code?: string): void {
       if (typeof w.loadWhReceivedOrders === 'function') w.loadWhReceivedOrders();
     }
     if (activeTab === 'portal-order' && typeof w.loadQuota === 'function') w.loadQuota();
+    if (activeTab === 'portal-voucher' && typeof w.loadSiteTeamsChannels === 'function') w.loadSiteTeamsChannels();
     if (activeTab === 'portal-search' && typeof w.searchVouchers === 'function') w.searchVouchers();
     if (activeTab === 'portal-history' && typeof w.loadHistory === 'function') w.loadHistory();
-    if (activeTab === 'portal-baocao' && typeof w.loadBcStaffList === 'function') w.loadBcStaffList(true);
+    if (activeTab === 'portal-baocao') {
+      if (typeof w.loadBcStaffList === 'function') w.loadBcStaffList(true);
+      if (typeof w.initMealAcceptanceDefaults === 'function') w.initMealAcceptanceDefaults(true);
+      if (typeof w.loadMealAcceptanceList === 'function') w.loadMealAcceptanceList();
+    }
     if (activeTab === 'portal-kiemke' && typeof w.loadAudit === 'function') w.loadAudit();
     if (activeTab === 'ops-tasks' && typeof w.loadOpsTasks === 'function') w.loadOpsTasks();
     if (activeTab === 'hr-employees') {

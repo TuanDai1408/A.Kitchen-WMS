@@ -4687,15 +4687,27 @@
               <option value="DIEU_CHUYEN">Điều chuyển nội bộ</option>
             </select>
           </div>
-          <div class="flex items-center gap-2">
-            <button onclick="resetChungTuForm()" class="btn btn-secondary w-full sm:w-auto">
-              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-              <span>Làm mới form</span>
-            </button>
-          </div>
         </div>
 
         <div class="space-y-5">
+          <!-- GROUP MICROSOFT TEAMS TỪNG SITE -->
+          <div class="table-card p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-gray-100 dark:border-gray-800 mb-4">
+              <div>
+                <h3 class="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                  <i data-lucide="users" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+                  Group Microsoft Teams theo Site
+                </h3>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Mở nhanh kênh Microsoft Teams của từng site hoặc cấu hình tự động chuyển tiếp chứng từ khi lưu.</p>
+              </div>
+              <button type="button" id="btnCtTeamsConfig" onclick="openTeamsWebhookConfigModal()" class="btn btn-secondary text-xs hidden">
+                <i data-lucide="settings-2" class="w-4 h-4"></i>
+                <span>Cấu hình gửi tự động</span>
+              </button>
+            </div>
+            <div id="ctTeamsChannelsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3"></div>
+          </div>
+
           <!-- CARD 1: IMPORT HÀNG LOẠT BẰNG EXCEL -->
           <div class="table-card p-5">
             <div class="flex items-center justify-between pb-3.5 border-b border-gray-100 dark:border-gray-800 mb-4">
@@ -4731,7 +4743,7 @@
                 <i data-lucide="receipt" class="w-5 h-5 text-brand-600 dark:text-brand-400"></i>
                 Nhập thủ công 1 chứng từ giao nhận hàng
               </h3>
-              <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Lưu trữ hóa đơn GTGT, biên bản giao nhận, phiếu xuất kho và đính kèm tệp chứng thực vào hệ thống.</p>
+              <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Lưu trữ hóa đơn GTGT, biên bản giao nhận, phiếu xuất kho và chuyển tiếp lên Group Teams trong một bước.</p>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -4773,15 +4785,67 @@
                 </label>
                 <div id="ctFileList" class="space-y-1.5 mt-2.5"></div>
               </div>
+
+              <!-- CHUYỂN TIẾP LÊN GROUP MICROSOFT TEAMS -->
+              <div class="md:col-span-2 lg:col-span-3 rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                    <input type="checkbox" id="ctForwardTeamsToggle" checked onchange="onVoucherTeamsTargetChange()" class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                    <span class="text-sm font-semibold text-gray-900 dark:text-white">Chuyển tiếp chứng từ lên Group Microsoft Teams</span>
+                  </label>
+                  <div class="flex items-center gap-2">
+                    <select id="ctForwardTeamsSite" onchange="onVoucherTeamsTargetChange()" class="select text-xs py-1.5 min-w-[230px]" aria-label="Chọn Group Microsoft Teams của site"></select>
+                    <a id="ctForwardTeamsOpenLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary text-xs shrink-0 hidden" title="Mở Group Microsoft Teams">
+                      <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                      <span>Mở kênh</span>
+                    </a>
+                  </div>
+                </div>
+                <p id="ctForwardTeamsHint" class="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                  Khi bấm Lưu chứng từ, hệ thống tự động chuyển tiếp thông tin &amp; tệp chứng từ tới kênh Microsoft Teams đã chọn.
+                </p>
+              </div>
             </div>
 
             <div class="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-100 dark:border-gray-800">
               <button type="button" onclick="resetChungTuForm()" class="btn btn-secondary">
-                Hủy / Làm mới
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                <span>Làm mới</span>
               </button>
               <button type="button" id="btnLuuCT" onclick="luuChungTuForm()" class="btn btn-primary">
-                <i data-lucide="save" class="w-4 h-4"></i>
-                <span>Lưu chứng từ</span>
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>Lưu &amp; chuyển tiếp</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODAL CẤU HÌNH WEBHOOK MICROSOFT TEAMS -->
+        <div id="ctTeamsConfigModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
+              <div>
+                <h3 class="text-base font-bold text-gray-900 dark:text-white">Cấu hình Group Microsoft Teams từng Site</h3>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Dán Teams Workflow Webhook URL để hệ thống tự động đăng chứng từ + ảnh thẳng vào kênh Teams.</p>
+              </div>
+              <button type="button" onclick="closeTeamsWebhookConfigModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-3">
+              <div class="rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 p-3 text-xs text-blue-900 dark:text-blue-200 leading-relaxed">
+                <b>Cách lấy Webhook URL trên Microsoft Teams (3 bước):</b>
+                1. Vào kênh Teams của site → bấm biểu tượng <b>•••</b> → chọn <b>Workflows</b>.
+                2. Chọn mẫu <b>"Post to a channel when a webhook request is received"</b> → bấm <b>Add workflow</b>.
+                3. Copy đường dẫn URL tạo ra và dán vào ô tương ứng bên dưới rồi bấm <b>Lưu cấu hình</b>.
+              </div>
+              <div id="ctTeamsConfigRows" class="space-y-3"></div>
+            </div>
+            <div class="flex items-center justify-end gap-2.5 px-5 py-3.5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-white/2">
+              <button type="button" onclick="closeTeamsWebhookConfigModal()" class="btn btn-secondary text-xs">Hủy</button>
+              <button type="button" onclick="saveTeamsWebhookConfig()" class="btn btn-primary text-xs">
+                <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                <span>Lưu cấu hình</span>
               </button>
             </div>
           </div>
@@ -5172,10 +5236,25 @@
         <div class="page-header">
           <div>
             <h1 class="page-title">Báo cáo suất ăn ca</h1>
-            <p class="page-subtitle">Ghi nhận sản lượng suất ăn, tình hình giao nhận, nhân sự và ý kiến khách hàng</p>
+            <p class="page-subtitle">Ghi nhận sản lượng suất ăn, lập biên bản nghiệm thu bản cứng, nhân sự và ý kiến khách hàng</p>
           </div>
         </div>
 
+        <!-- Sub-view Navigation Switcher (Tầng 2: Underline Tabs) -->
+        <div class="flex items-center gap-5 border-b border-gray-200 dark:border-gray-800 overflow-x-auto">
+          <button type="button" id="btnSubTabBcReport" onclick="switchBcSubView('report')" class="pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all">
+            <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+            <span>Báo cáo suất ăn ca</span>
+          </button>
+          <button type="button" id="btnSubTabBcAcceptance" onclick="switchBcSubView('acceptance')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
+            <i data-lucide="file-signature" class="w-4 h-4"></i>
+            <span>Biên bản nghiệm thu suất ăn</span>
+            <span id="bcAcceptanceTabBadge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-brand-50 text-brand-600 dark:bg-brand-950/50 dark:text-brand-300">0</span>
+          </button>
+        </div>
+
+        <!-- ==================== VIEW 1: BÁO CÁO SUẤT ĂN CA ==================== -->
+        <div id="bcReportView" class="space-y-4">
         <!-- Top filter bar -->
         <div class="filter-bar">
           <select id="bcVung" class="hidden"></select>
@@ -5415,6 +5494,308 @@
             </button>
           </div>
         </form>
+        </div>
+
+        <!-- ==================== VIEW 2: BIÊN BẢN NGHIỆM THU SUẤT ĂN ==================== -->
+        <div id="bcAcceptanceView" class="hidden space-y-5 pb-8">
+          <!-- Input ẩn phục vụ upload bản đã ký ở danh sách bên dưới -->
+          <input type="file" id="maQuickUploadFileInput" accept="image/jpeg,image/png,image/webp,application/pdf" multiple class="hidden" onchange="onMaQuickUploadFileSelected(this)">
+
+          <!-- Hướng dẫn ngắn gọn + Tải mẫu PDF gốc -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-1 text-xs text-gray-500 dark:text-gray-400">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span class="font-semibold text-gray-800 dark:text-gray-200">Quy trình:</span>
+              <span>1. Nhập số liệu</span>
+              <span class="text-gray-300 dark:text-gray-600">→</span>
+              <span>2. In bản cứng / Tải Word để ký đóng dấu</span>
+              <span class="text-gray-300 dark:text-gray-600">→</span>
+              <span>3. Upload bản đã ký ở danh sách bên dưới</span>
+            </div>
+            <button type="button" onclick="downloadOriginalAcceptancePdf()" class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-brand-600 dark:text-gray-300 dark:hover:text-brand-400 shrink-0 self-start sm:self-auto transition-colors">
+              <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+              <span class="underline underline-offset-2">Tải mẫu PDF gốc</span>
+            </button>
+          </div>
+
+          <!-- FORM LẬP BIÊN BẢN NGHIỆM THU SUẤT ĂN -->
+          <div id="maFormCard" class="table-card p-5 sm:p-6 space-y-6">
+            <!-- Tiêu đề tối giản (không lặp lại nút chức năng) -->
+            <div class="pb-3.5 border-b border-gray-100 dark:border-gray-800">
+              <h2 class="text-base font-bold text-gray-900 dark:text-white">Biên bản nghiệm thu suất ăn</h2>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Biểu mẫu chuẩn Công ty Cổ phần Cơm Ngon SIBA · Mỗi ca/bữa ăn lập 01 biên bản</p>
+            </div>
+
+            <!-- Banner khi đang sửa biên bản đã lưu -->
+            <div id="maEditingBanner" class="hidden px-3.5 py-2.5 rounded-xl border border-amber-200 dark:border-amber-800/50 bg-amber-50/70 dark:bg-amber-950/30 flex items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-200">
+              <span>Đang chỉnh sửa biên bản: <b id="maEditingCodeLabel"></b></span>
+              <button type="button" onclick="resetMealAcceptanceForm(true)" class="font-semibold underline underline-offset-2 hover:text-amber-950 dark:hover:text-amber-100">
+                Hủy sửa
+              </button>
+            </div>
+
+            <!-- 1. THÔNG TIN CHUNG -->
+            <div class="space-y-3">
+              <div class="text-xs font-semibold text-gray-800 dark:text-gray-200">1. Thông tin chung</div>
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div class="field">
+                  <label class="field-label">Tên Site / Địa điểm <span class="text-rose-500">*</span></label>
+                  <input type="text" id="maSiteName" placeholder="VD: HUB Đa Phúc" class="input text-xs">
+                </div>
+                <div class="field">
+                  <label class="field-label">Điểm nhận / Mã biên bản <span class="text-rose-500">*</span></label>
+                  <input type="text" id="maDocCode" placeholder="VD: Lê Quý Đôn" class="input text-xs">
+                </div>
+                <div class="field">
+                  <label class="field-label">Ngày lập <span class="text-rose-500">*</span></label>
+                  <input type="date" id="maDocDate" class="input text-xs">
+                </div>
+                <div class="field">
+                  <label class="field-label">Bữa ăn <span class="text-rose-500">*</span></label>
+                  <div class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80">
+                    <label class="cursor-pointer">
+                      <input type="radio" name="maMealShift" value="Sáng" class="peer sr-only">
+                      <span class="block text-center py-1.5 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 peer-checked:bg-white dark:peer-checked:bg-gray-900 peer-checked:text-brand-600 dark:peer-checked:text-brand-400 peer-checked:font-semibold peer-checked:shadow-2xs transition-all">Sáng</span>
+                    </label>
+                    <label class="cursor-pointer">
+                      <input type="radio" name="maMealShift" value="Trưa" checked class="peer sr-only">
+                      <span class="block text-center py-1.5 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 peer-checked:bg-white dark:peer-checked:bg-gray-900 peer-checked:text-brand-600 dark:peer-checked:text-brand-400 peer-checked:font-semibold peer-checked:shadow-2xs transition-all">Trưa</span>
+                    </label>
+                    <label class="cursor-pointer">
+                      <input type="radio" name="maMealShift" value="Chiều" class="peer sr-only">
+                      <span class="block text-center py-1.5 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 peer-checked:bg-white dark:peer-checked:bg-gray-900 peer-checked:text-brand-600 dark:peer-checked:text-brand-400 peer-checked:font-semibold peer-checked:shadow-2xs transition-all">Chiều</span>
+                    </label>
+                    <label class="cursor-pointer">
+                      <input type="radio" name="maMealShift" value="Tối" class="peer sr-only">
+                      <span class="block text-center py-1.5 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 peer-checked:bg-white dark:peer-checked:bg-gray-900 peer-checked:text-brand-600 dark:peer-checked:text-brand-400 peer-checked:font-semibold peer-checked:shadow-2xs transition-all">Tối</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. SỐ LƯỢNG SUẤT ĂN & DỤNG CỤ -->
+            <div class="space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+                <div class="text-xs font-semibold text-gray-800 dark:text-gray-200">2. Số lượng suất ăn &amp; dụng cụ</div>
+                <span class="text-[11px] text-gray-400 dark:text-gray-500">Có thể nhập dụng cụ theo từng dòng hoặc nhập trực tiếp tại dòng Tổng cộng</span>
+              </div>
+
+              <div class="overflow-x-auto border border-gray-200 dark:border-gray-800 rounded-xl">
+                <table class="w-full text-xs border-collapse min-w-[740px]">
+                  <thead>
+                    <tr class="bg-gray-50/80 dark:bg-gray-800/50 text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-800">
+                      <th class="text-left px-3 py-2.5 font-semibold w-40">Danh mục</th>
+                      <th class="text-center px-2 py-2.5 font-semibold w-28">Đặt hàng (suất)</th>
+                      <th class="text-center px-2 py-2.5 font-semibold w-24">Số sóng</th>
+                      <th class="text-center px-2 py-2.5 font-semibold w-28">Thùng đỏ (cơm)</th>
+                      <th class="text-center px-2 py-2.5 font-semibold w-28">Thùng inox (canh)</th>
+                      <th class="text-center px-2 py-2.5 font-semibold w-36">Thùng sữa</th>
+                      <th class="text-left px-2 py-2.5 font-semibold">Ghi chú</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                    <tr>
+                      <td class="px-3 py-2 font-medium text-gray-700 dark:text-gray-200">Suất học sinh</td>
+                      <td class="px-2 py-1.5"><input type="number" min="0" id="maStudentMeals" oninput="recalcMealAcceptanceTotals()" placeholder="0" class="input py-1.5 text-center font-semibold num text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maStudentTrays" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maStudentRed" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maStudentInox" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maStudentMilk" class="input py-1.5 text-center text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maStudentNote" placeholder="—" class="input py-1.5 text-xs"></td>
+                    </tr>
+                    <tr>
+                      <td class="px-3 py-2 font-medium text-gray-700 dark:text-gray-200">Suất giáo viên</td>
+                      <td class="px-2 py-1.5"><input type="number" min="0" id="maTeacherMeals" oninput="recalcMealAcceptanceTotals()" placeholder="0" class="input py-1.5 text-center font-semibold num text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maTeacherTrays" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maTeacherRed" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maTeacherInox" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maTeacherMilk" class="input py-1.5 text-center text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maTeacherNote" placeholder="—" class="input py-1.5 text-xs"></td>
+                    </tr>
+                    <tr>
+                      <td class="px-3 py-2 font-medium text-gray-700 dark:text-gray-200">Suất lưu mẫu</td>
+                      <td class="px-2 py-1.5"><input type="number" min="0" id="maSampleMeals" oninput="recalcMealAcceptanceTotals()" placeholder="0" class="input py-1.5 text-center font-semibold num text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maSampleTrays" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maSampleRed" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maSampleInox" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maSampleMilk" class="input py-1.5 text-center text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maSampleNote" placeholder="—" class="input py-1.5 text-xs"></td>
+                    </tr>
+                    <tr class="bg-gray-50/90 dark:bg-white/3 font-semibold">
+                      <td class="px-3 py-2.5 text-gray-900 dark:text-white">TỔNG CỘNG</td>
+                      <td class="px-2 py-2 text-center">
+                        <span id="maTotalMealsDisplay" class="inline-block min-w-[44px] px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 font-bold text-sm">0</span>
+                      </td>
+                      <td class="px-2 py-1.5"><input type="text" id="maTotalTrays" placeholder="33" class="input py-1.5 text-center font-semibold text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maTotalRed" placeholder="11" class="input py-1.5 text-center font-semibold text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maTotalInox" placeholder="11" class="input py-1.5 text-center font-semibold text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="text" id="maTotalMilk" placeholder="9 thùng + 35 lẻ" class="input py-1.5 text-center font-normal text-xs"></td>
+                      <td class="px-2 py-1.5">
+                        <select id="maQtyStatus" class="select py-1.5 text-xs">
+                          <option value="UNSET">Để trống (tích tay)</option>
+                          <option value="SUFFICIENT">Đủ số lượng</option>
+                          <option value="SHORTAGE">Thiếu số lượng</option>
+                        </select>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Giờ phát & Đại diện CNSB -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
+                <div class="field">
+                  <label class="field-label">Giờ bắt đầu phát</label>
+                  <input type="time" id="maStartTime" class="input text-xs">
+                </div>
+                <div class="field">
+                  <label class="field-label">Giờ kết thúc</label>
+                  <input type="time" id="maEndTime" class="input text-xs">
+                </div>
+                <div class="field">
+                  <label class="field-label">Đại diện CNSB (ký giao)</label>
+                  <input type="text" id="maCnsbRepName" placeholder="VD: LÊ THỊ NHUNG" class="input text-xs">
+                </div>
+                <div class="field">
+                  <label class="field-label">Ngày ký CNSB</label>
+                  <input type="date" id="maCnsbSignDate" class="input text-xs">
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. THÔNG TIN KHÁCH HÀNG & LÁI XE (Mở rộng khi cần điền sẵn, mặc định thu gọn cho tối giản) -->
+            <details id="maOptionalExtraDetails" class="group rounded-xl border border-gray-200/80 dark:border-gray-800 bg-gray-50/40 dark:bg-white/2">
+              <summary class="cursor-pointer list-none px-4 py-3 flex items-center justify-between text-xs font-medium text-gray-600 dark:text-gray-300 select-none">
+                <span>Thông tin Đại diện Khách hàng &amp; Lái xe <span class="text-gray-400 font-normal">(không bắt buộc — có thể để trống để ký tay trên bản in)</span></span>
+                <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400 transition-transform group-open:rotate-180 shrink-0"></i>
+              </summary>
+              <div class="px-4 pb-4 pt-2 border-t border-gray-200/60 dark:border-gray-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                <div class="field">
+                  <label class="field-label">Họ tên Đại diện Khách hàng</label>
+                  <input type="text" id="maCustomerRepName" placeholder="Để trống nếu khách tự ghi" class="input text-xs">
+                </div>
+                <div class="field">
+                  <label class="field-label">Ngày ký Khách hàng</label>
+                  <input type="date" id="maCustomerSignDate" class="input text-xs">
+                </div>
+                <div class="field">
+                  <label class="field-label">Họ tên Lái xe</label>
+                  <input type="text" id="maDriverName" placeholder="Để trống nếu lái xe tự ghi" class="input text-xs">
+                </div>
+                <div class="field">
+                  <label class="field-label">Biển số xe</label>
+                  <input type="text" id="maDriverPlate" placeholder="VD: 29H-123.45" class="input text-xs">
+                </div>
+                <div class="field">
+                  <label class="field-label">Giờ lái xe nhận</label>
+                  <input type="time" id="maDriverReceiveTime" class="input text-xs">
+                </div>
+                <div class="field">
+                  <label class="field-label">Ngày ký Lái xe</label>
+                  <input type="date" id="maDriverSignDate" class="input text-xs">
+                </div>
+              </div>
+            </details>
+
+            <!-- Thanh nút hành động duy nhất (không trùng lặp) -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-gray-100 dark:border-gray-800">
+              <button type="button" onclick="resetMealAcceptanceForm(true)" class="text-xs font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 inline-flex items-center gap-1.5 transition-colors">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Làm mới
+              </button>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="downloadMealAcceptanceDoc()" class="btn btn-secondary text-xs">
+                  <i data-lucide="file-down" class="w-4 h-4"></i> Tải Word (.doc)
+                </button>
+                <button type="button" onclick="printMealAcceptanceForm()" class="btn btn-secondary text-xs">
+                  <i data-lucide="printer" class="w-4 h-4"></i> In bản cứng (A4)
+                </button>
+                <button type="button" onclick="saveMealAcceptanceRecord()" class="btn btn-primary text-xs">
+                  <i data-lucide="save" class="w-4 h-4"></i> <span id="maSaveBtnText">Lưu biên bản</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- DANH SÁCH BIÊN BẢN ĐÃ LẬP & UPLOAD BẢN CỨNG ĐÃ KÝ -->
+          <div class="table-card p-5 sm:p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-gray-100 dark:border-gray-800">
+              <div>
+                <h3 class="text-sm font-bold text-gray-900 dark:text-white">Danh sách biên bản đã lập</h3>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Sau khi ký tên đóng dấu bản cứng tại điểm nhận, bấm <b>Upload bản ký</b> ở dòng tương ứng để lưu trữ</p>
+              </div>
+              <div class="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400 shrink-0">
+                <span>Tổng <b id="maKpiTotal" class="text-gray-900 dark:text-white">0</b></span>
+                <span class="text-gray-300 dark:text-gray-700">|</span>
+                <span>Chờ upload <b id="maKpiPending" class="text-amber-600 dark:text-amber-400">0</b></span>
+                <span class="text-gray-300 dark:text-gray-700">|</span>
+                <span>Đã ký <b id="maKpiSigned" class="text-emerald-600 dark:text-emerald-400">0</b></span>
+              </div>
+            </div>
+
+            <!-- Bộ lọc tối giản -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <div class="sm:col-span-6 relative">
+                <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" id="maListSearch" oninput="filterMealAcceptanceList()" placeholder="Tìm điểm nhận, mã biên bản, ngày lập..." class="input pl-9 text-xs w-full">
+              </div>
+              <div class="sm:col-span-3">
+                <select id="maListStatusFilter" onchange="filterMealAcceptanceList()" class="select text-xs w-full">
+                  <option value="">Tất cả trạng thái</option>
+                  <option value="DRAFT">Chờ upload bản ký</option>
+                  <option value="SIGNED_UPLOADED">Đã ký &amp; lưu trữ</option>
+                </select>
+              </div>
+              <div class="sm:col-span-3">
+                <select id="maListShiftFilter" onchange="filterMealAcceptanceList()" class="select text-xs w-full">
+                  <option value="">Tất cả bữa ăn</option>
+                  <option value="Sáng">Bữa Sáng</option>
+                  <option value="Trưa">Bữa Trưa</option>
+                  <option value="Chiều">Bữa Chiều</option>
+                  <option value="Tối">Bữa Tối</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Bảng Desktop -->
+            <div class="hidden lg:block table-scroll border border-gray-200 dark:border-gray-800 rounded-xl">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Điểm nhận / Site</th>
+                    <th>Ngày &amp; Bữa</th>
+                    <th class="text-right">Số lượng suất</th>
+                    <th>Dụng cụ giao nhận</th>
+                    <th>Bản cứng đã ký</th>
+                    <th class="text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="maListTableBody">
+                  <tr><td colspan="6" class="p-6 text-center text-gray-400 text-xs">Đang tải danh sách biên bản...</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Thẻ Mobile -->
+            <div id="maListMobileCards" class="block lg:hidden space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- MODAL XEM CHI TIẾT & BẢN ĐÃ KÝ ĐÓNG DẤU -->
+        <div id="maDetailModal" class="hidden fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+          <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <h3 id="maDetailModalTitle" class="text-sm font-bold text-gray-900 dark:text-white truncate">Chi tiết biên bản nghiệm thu</h3>
+                <p id="maDetailModalSub" class="text-xs text-gray-500 dark:text-gray-400 truncate"></p>
+              </div>
+              <button type="button" onclick="closeMealAcceptanceDetailModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div id="maDetailModalBody" class="p-5 overflow-y-auto flex-1"></div>
+            <div id="maDetailModalFooter" class="px-5 py-3.5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/60 flex flex-wrap items-center justify-end gap-2"></div>
+          </div>
+        </div>
       </section>
 <section id="portal-kiemke" class="tab-panel space-y-4">
         <!-- Page Header -->

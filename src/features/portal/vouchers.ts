@@ -1,6 +1,7 @@
 import { VoucherFileItem, VoucherPayload } from './types';
 import { escapeHtml } from '@/ts/utils/formatters';
 import { uploadVoucherFileToSupabase, isImageFile } from './supabase-storage';
+import { forwardVoucherToTeams } from './teams-channels';
 
 export let uploadedFiles: VoucherFileItem[] = [];
 
@@ -171,16 +172,72 @@ export async function luuChungTuForm(): Promise<void> {
     const json = await res.json();
     if (json.success) {
       const maCT = json.data ? json.data.maCT : 'CT-SUCCESS';
+
+      // Optional: Chuyển tiếp chứng từ lên Group Microsoft Teams của Site
+      const forwardToggle = document.getElementById('ctForwardTeamsToggle') as HTMLInputElement | null;
+      const forwardSiteSel = document.getElementById('ctForwardTeamsSite') as HTMLSelectElement | null;
+      let teamsStatusHtml = '';
+
+      if (forwardToggle && forwardToggle.checked && forwardSiteSel && forwardSiteSel.value) {
+        if (typeof showLoading === 'function') showLoading('Đang chuyển tiếp chứng từ lên Group Microsoft Teams...');
+        const fwd = await forwardVoucherToTeams({
+          targetSiteCode: forwardSiteSel.value,
+          maCT,
+          siteName: site,
+          loaiHoaDon: loai,
+          ngayXuat,
+          ngayNhan,
+          nhaCungCap: payload.nhaCungCap,
+          nguoiGiao: payload.nguoiGiao,
+          nguoiNhan: payload.nguoiNhan,
+          ghiChu: payload.ghiChu,
+          nguoiNhap: userEmail,
+          files: uploadedResults
+        });
+
+        const rawChannelUrl = fwd.channel?.channel_url || '';
+        const safeChannelUrl = /^https:\/\/(teams\.microsoft\.com|teams\.live\.com)\//i.test(rawChannelUrl) ? rawChannelUrl : '';
+        const channelLabel = escapeHtml(fwd.channel?.site_label || forwardSiteSel.value);
+        const channelName = escapeHtml(fwd.channel?.channel_name || '');
+
+        if (fwd.status === 'sent') {
+          teamsStatusHtml = `
+            <div class="p-3 rounded-xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/70 dark:bg-emerald-950/30 text-left text-xs text-emerald-800 dark:text-emerald-200 space-y-1.5">
+              <div class="font-semibold">✓ Đã tự động chuyển tiếp lên Microsoft Teams (${channelLabel})</div>
+              <div class="text-[11px] opacity-90">Thông tin chứng từ kèm ${uploadedResults.length} tệp/ảnh đã được đăng lên kênh <b>${channelName}</b>.</div>
+              ${safeChannelUrl ? `<a href="${escapeHtml(safeChannelUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold underline underline-offset-2 pt-0.5">Mở kênh Teams để xem</a>` : ''}
+            </div>
+          `;
+        } else if (fwd.status === 'copied_manual' || fwd.status === 'webhook_error') {
+          teamsStatusHtml = `
+            <div class="p-3 rounded-xl border border-indigo-200 dark:border-indigo-800/50 bg-indigo-50/60 dark:bg-indigo-950/30 text-left text-xs text-indigo-900 dark:text-indigo-200 space-y-2">
+              <div class="font-semibold">${fwd.status === 'webhook_error' ? 'Không thể đẩy tự động qua Webhook' : 'Đã sao chép sẵn nội dung & link chứng từ'}</div>
+              <div class="text-[11px] opacity-90">
+                ${fwd.status === 'webhook_error' && fwd.error ? escapeHtml(fwd.error) + ' — ' : ''}
+                Bấm mở kênh <b>${channelName || channelLabel}</b> rồi dán (<b>Ctrl+V</b>) để gửi ngay mà không cần tải lại ảnh.
+              </div>
+              <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                ${safeChannelUrl ? `<a href="${escapeHtml(safeChannelUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs inline-flex items-center gap-1">Mở Group Teams ${channelLabel}</a>` : ''}
+                <button type="button" onclick="copyLastVoucherTeamsMessage()" class="px-3 py-1.5 rounded-lg bg-white dark:bg-gray-900 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 font-semibold text-xs">Copy lại nội dung</button>
+              </div>
+            </div>
+          `;
+        }
+      }
+
       if (typeof openGeneralModal === 'function') {
         openGeneralModal('Lưu Chứng Từ Thành Công', `
-          <div class="text-center py-4 space-y-3">
-            <div class="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-title-sm font-bold">✓</div>
+          <div class="text-center py-3 space-y-3">
+            <div class="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-lg font-bold">✓</div>
             <div class="text-base font-semibold text-gray-800 dark:text-gray-100">Chứng từ đã được lưu vào hệ thống!</div>
-            <div class="text-xs text-gray-500 dark:text-gray-400 font-mono tabular-nums">Mã chứng từ: <b class="text-brand-600 text-sm">${escapeHtml(maCT)}</b></div>
-            <div class="text-xs text-gray-600 dark:text-gray-300">Ảnh đã được lưu lên Supabase Storage (${uploadedResults.length} tệp). Bạn có thể tra cứu và xem ảnh tại tab "Tra Cứu Chứng Từ".</div>
-            <button onclick="closeGeneralModal(); switchTab('portal-search');" class="mt-2 px-5 py-2 bg-brand-600 text-white rounded-xl text-xs font-bold shadow-sm">
-              Đến Trang Tra Cứu
-            </button>
+            <div class="text-xs text-gray-500 dark:text-gray-400 font-mono tabular-nums">Mã chứng từ: <b class="text-brand-600 text-sm">${escapeHtml(maCT)}</b> · ${uploadedResults.length} tệp đính kèm</div>
+            ${teamsStatusHtml}
+            <div class="flex items-center justify-center gap-2 pt-1">
+              <button onclick="closeGeneralModal()" class="btn btn-secondary text-xs">Đóng</button>
+              <button onclick="closeGeneralModal(); switchTab('portal-search');" class="btn btn-primary text-xs">
+                Đến Trang Tra Cứu
+              </button>
+            </div>
           </div>
         `);
       }

@@ -3813,6 +3813,363 @@ export default {
         return new Response(JSON.stringify({ success: true, count, message: `Đã import thành công ${count} chứng từ` }), { headers: corsHeaders });
       }
 
+      // 2.7.5 MICROSOFT TEAMS CHANNELS & CHUYỂN TIẾP CHỨNG TỪ (/api/teams-channels)
+      const DEFAULT_SITE_TEAMS_CHANNELS = [
+        {
+          site_code: 'K505',
+          site_label: 'Đa Phúc',
+          channel_name: '1.SACN - ĐA PHÚC',
+          channel_url: 'https://teams.microsoft.com/l/channel/19%3A99fc57ae2f6a4903882192d1ed7fa80f%40thread.tacv2/1.SACN%20-%20%C4%90A%20PH%C3%9AC?groupId=d5460b36-499e-4c3e-b40c-b344c3631365&tenantId=6f4b7320-5025-4c68-a7c5-ed7b218ad5a7',
+          sort_order: 1
+        },
+        {
+          site_code: 'K501',
+          site_label: 'Sandlau',
+          channel_name: '2.SACN - SANLDAU',
+          channel_url: 'https://teams.microsoft.com/l/channel/19%3A346a0f7037414aa48129020be46729c2%40thread.tacv2/2.SACN%20-%20SANLDAU?groupId=d5460b36-499e-4c3e-b40c-b344c3631365&tenantId=6f4b7320-5025-4c68-a7c5-ed7b218ad5a7',
+          sort_order: 2
+        },
+        {
+          site_code: 'K001',
+          site_label: 'Hùng Vương',
+          channel_name: '4.SACN - ĐH HÙNG VƯƠNG',
+          channel_url: 'https://teams.microsoft.com/l/channel/19%3Afcd4ecf2d0de4327922494814e0a8d3a%40thread.tacv2/4.SACN%20-%20%C4%90H%20H%C3%99NG%20V%C6%AF%C6%A0NG?groupId=d5460b36-499e-4c3e-b40c-b344c3631365&tenantId=6f4b7320-5025-4c68-a7c5-ed7b218ad5a7',
+          sort_order: 3
+        },
+        {
+          site_code: 'K005',
+          site_label: 'Hub Thuận An',
+          channel_name: '5.SACN - HUB THUẬN AN',
+          channel_url: 'https://teams.microsoft.com/l/channel/19%3A314ce21499294ca380aebbaa76a2468b%40thread.tacv2/5.SACN%20-%20HUB%20THU%E1%BA%ACN%20AN?groupId=d5460b36-499e-4c3e-b40c-b344c3631365&tenantId=6f4b7320-5025-4c68-a7c5-ed7b218ad5a7',
+          sort_order: 4
+        },
+        {
+          site_code: 'K004',
+          site_label: 'Trường Thuận An',
+          channel_name: '6.SACN - TRƯỜNG LIÊN CẤP THUẬN AN',
+          channel_url: 'https://teams.microsoft.com/l/channel/19%3Af02b2214a24d4d33a1ed484510206064%40thread.tacv2/6.SACN%20-%20TR%C6%AF%E1%BB%9CNG%20LI%C3%8AN%20C%E1%BA%A4P%20THU%E1%BA%ACN%20AN?groupId=d5460b36-499e-4c3e-b40c-b344c3631365&tenantId=6f4b7320-5025-4c68-a7c5-ed7b218ad5a7',
+          sort_order: 5
+        }
+      ];
+
+      function isValidTeamsChannelUrl(rawUrl) {
+        try {
+          const u = new URL(String(rawUrl || '').trim());
+          if (u.protocol !== 'https:') return false;
+          const host = u.hostname.toLowerCase();
+          return host === 'teams.microsoft.com' || host === 'teams.live.com';
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function isValidTeamsWebhookUrl(rawUrl) {
+        const s = String(rawUrl || '').trim();
+        if (!s) return true; // empty clears webhook
+        try {
+          const u = new URL(s);
+          if (u.protocol !== 'https:') return false;
+          const host = u.hostname.toLowerCase();
+          return (
+            host.endsWith('.webhook.office.com') ||
+            host.endsWith('.logic.azure.com') ||
+            host.endsWith('.api.powerplatform.com') ||
+            host.endsWith('.powerautomate.com')
+          );
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function isSafePublicHttpsUrl(rawUrl) {
+        try {
+          const u = new URL(String(rawUrl || '').trim());
+          return u.protocol === 'https:' && Boolean(u.hostname);
+        } catch (_) {
+          return false;
+        }
+      }
+
+      async function ensureSiteTeamsChannelsTable(envRef) {
+        await db.exec(envRef, `
+          CREATE TABLE IF NOT EXISTS site_teams_channels (
+            site_code TEXT PRIMARY KEY,
+            site_label TEXT NOT NULL,
+            channel_name TEXT NOT NULL,
+            channel_url TEXT NOT NULL,
+            webhook_url TEXT DEFAULT '',
+            sort_order INTEGER DEFAULT 99,
+            updated_by TEXT DEFAULT '',
+            updated_at TEXT
+          )
+        `).catch(() => {});
+
+        const nowStr = formatDate(new Date());
+        for (const ch of DEFAULT_SITE_TEAMS_CHANNELS) {
+          const exists = await db.queryOne(envRef, `SELECT site_code FROM site_teams_channels WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [ch.site_code]).catch(() => null);
+          if (!exists) {
+            await db.exec(envRef, `
+              INSERT INTO site_teams_channels (site_code, site_label, channel_name, channel_url, webhook_url, sort_order, updated_by, updated_at)
+              VALUES (?, ?, ?, ?, '', ?, 'SYSTEM', ?)
+            `, [ch.site_code, ch.site_label, ch.channel_name, ch.channel_url, ch.sort_order, nowStr]).catch(() => {});
+          }
+        }
+      }
+
+      if (pathname === '/api/teams-channels' && request.method === 'GET') {
+        const auth = await requireCallerPermission(env, request, ['portal-voucher', 'portal-search'], 'view', 'Bạn không có quyền xem danh sách kênh Microsoft Teams');
+        if (!auth.ok) return auth.response;
+
+        try {
+          await ensureSiteTeamsChannelsTable(env);
+          const { rows } = await db.query(env, `
+            SELECT site_code, site_label, channel_name, channel_url, webhook_url, sort_order, updated_at
+            FROM site_teams_channels
+            ORDER BY sort_order ASC, site_label ASC
+          `);
+          const canManage = Boolean(auth.caller?.isMaster || auth.caller?.user?.role_code === 'ADMIN' || auth.caller?.user?.role_code === 'MANAGER');
+          const data = (rows || []).map(r => ({
+            site_code: r.site_code,
+            site_label: r.site_label,
+            channel_name: r.channel_name,
+            channel_url: r.channel_url,
+            has_webhook: Boolean(String(r.webhook_url || '').trim()),
+            webhook_url: canManage ? String(r.webhook_url || '') : '',
+            sort_order: Number(r.sort_order) || 99,
+            updated_at: r.updated_at || ''
+          }));
+          return new Response(JSON.stringify({ success: true, canManage, data }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      if (pathname === '/api/teams-channels' && request.method === 'PUT') {
+        const auth = await requireCallerPermission(env, request, ['portal-voucher', 'sys-config'], 'edit', 'Bạn không có quyền cấu hình kênh Microsoft Teams');
+        if (!auth.ok) return auth.response;
+
+        try {
+          await ensureSiteTeamsChannelsTable(env);
+          const body = await request.json();
+          const items = Array.isArray(body.channels) ? body.channels : [body];
+          const nowStr = formatDate(new Date());
+          const updatedBy = String(auth.caller?.user?.full_name || auth.caller?.user?.email || 'Admin').slice(0, 120);
+
+          for (const item of items) {
+            const siteCode = extractSiteCode(item.site_code || '').toUpperCase();
+            if (!siteCode || siteCode === 'ALL') {
+              return new Response(JSON.stringify({ success: false, error: 'Thiếu mã Site hợp lệ.' }), { status: 400, headers: corsHeaders });
+            }
+            const channelUrl = String(item.channel_url || '').trim();
+            if (channelUrl && !isValidTeamsChannelUrl(channelUrl)) {
+              return new Response(JSON.stringify({ success: false, error: `Link kênh Teams của ${siteCode} phải là địa chỉ https://teams.microsoft.com/... hợp lệ.` }), { status: 400, headers: corsHeaders });
+            }
+            const webhookUrl = String(item.webhook_url || '').trim();
+            if (!isValidTeamsWebhookUrl(webhookUrl)) {
+              return new Response(JSON.stringify({ success: false, error: `Webhook URL của ${siteCode} phải là địa chỉ HTTPS chính thức của Microsoft Teams / Power Automate (*.webhook.office.com, *.logic.azure.com, *.api.powerplatform.com).` }), { status: 400, headers: corsHeaders });
+            }
+
+            const existing = await db.queryOne(env, `SELECT * FROM site_teams_channels WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [siteCode]);
+            if (existing) {
+              await db.exec(env, `
+                UPDATE site_teams_channels
+                SET site_label = ?, channel_name = ?, channel_url = ?, webhook_url = ?, updated_by = ?, updated_at = ?
+                WHERE UPPER(site_code) = UPPER(?)
+              `, [
+                String(item.site_label || existing.site_label).trim().slice(0, 100),
+                String(item.channel_name || existing.channel_name).trim().slice(0, 160),
+                channelUrl || existing.channel_url,
+                webhookUrl,
+                updatedBy,
+                nowStr,
+                siteCode
+              ]);
+            } else {
+              if (!channelUrl) {
+                return new Response(JSON.stringify({ success: false, error: `Vui lòng nhập link kênh Teams cho site ${siteCode}.` }), { status: 400, headers: corsHeaders });
+              }
+              await db.exec(env, `
+                INSERT INTO site_teams_channels (site_code, site_label, channel_name, channel_url, webhook_url, sort_order, updated_by, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+              `, [
+                siteCode,
+                String(item.site_label || siteCode).trim().slice(0, 100),
+                String(item.channel_name || siteCode).trim().slice(0, 160),
+                channelUrl,
+                webhookUrl,
+                Number(item.sort_order) || 50,
+                updatedBy,
+                nowStr
+              ]);
+            }
+          }
+
+          return new Response(JSON.stringify({ success: true, message: 'Đã lưu cấu hình kênh Microsoft Teams.' }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      if (pathname === '/api/teams-channels/forward' && request.method === 'POST') {
+        const auth = await requireCallerPermission(env, request, ['portal-voucher', 'portal-search'], 'create', 'Bạn không có quyền chuyển tiếp chứng từ lên Microsoft Teams');
+        if (!auth.ok) return auth.response;
+
+        try {
+          await ensureSiteTeamsChannelsTable(env);
+          const body = await request.json();
+          const siteCode = extractSiteCode(body.siteCode || body.site_code || body.site || '').toUpperCase();
+          if (!siteCode || siteCode === 'ALL') {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu mã Site để chuyển tiếp lên Teams.' }), { status: 400, headers: corsHeaders });
+          }
+
+          const channel = await db.queryOne(env, `SELECT * FROM site_teams_channels WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [siteCode]);
+          if (!channel) {
+            return new Response(JSON.stringify({ success: false, mode: 'no_channel', error: `Site ${siteCode} chưa được cấu hình link Group Microsoft Teams.` }), { status: 404, headers: corsHeaders });
+          }
+
+          const webhookUrl = String(channel.webhook_url || '').trim();
+          if (!webhookUrl) {
+            return new Response(JSON.stringify({
+              success: false,
+              mode: 'manual_required',
+              channelLabel: channel.site_label,
+              channelName: channel.channel_name,
+              channelUrl: channel.channel_url,
+              error: 'Kênh Teams này chưa gắn Webhook tự động.'
+            }), { status: 200, headers: corsHeaders });
+          }
+
+          if (!isValidTeamsWebhookUrl(webhookUrl)) {
+            return new Response(JSON.stringify({ success: false, error: 'Webhook URL không thuộc tên miền Microsoft Teams hợp lệ.' }), { status: 400, headers: corsHeaders });
+          }
+
+          const maCT = String(body.maCT || '').trim().slice(0, 80);
+          const loaiHoaDon = String(body.loaiHoaDon || 'Chứng từ giao nhận').trim().slice(0, 120);
+          const siteName = String(body.siteName || channel.site_label || siteCode).trim().slice(0, 160);
+          const nhaCungCap = String(body.nhaCungCap || '').trim().slice(0, 160);
+          const ngayXuat = String(body.ngayXuat || '').trim().slice(0, 30);
+          const ngayNhan = String(body.ngayNhan || '').trim().slice(0, 30);
+          const nguoiGiao = String(body.nguoiGiao || '').trim().slice(0, 120);
+          const nguoiNhan = String(body.nguoiNhan || '').trim().slice(0, 120);
+          const nguoiNhap = String(body.nguoiNhap || auth.caller?.user?.full_name || auth.caller?.user?.email || '').trim().slice(0, 120);
+          const ghiChu = String(body.ghiChu || '').trim().slice(0, 500);
+          const rawFiles = Array.isArray(body.files) ? body.files : [];
+
+          const validFiles = rawFiles
+            .filter(f => f && isSafePublicHttpsUrl(f.url))
+            .slice(0, 10)
+            .map(f => ({
+              name: String(f.name || 'Tệp đính kèm').slice(0, 120),
+              url: String(f.url).trim(),
+              type: String(f.type || '').toLowerCase()
+            }));
+
+          const imageFiles = validFiles.filter(f =>
+            f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif)(\?.*)?$/i.test(f.url)
+          ).slice(0, 4);
+
+          const facts = [
+            { title: 'Mã chứng từ:', value: maCT || '—' },
+            { title: 'Site / Điểm bán:', value: siteName },
+            { title: 'Loại chứng từ:', value: loaiHoaDon },
+            { title: 'Nhà cung cấp:', value: nhaCungCap || '—' },
+            { title: 'Ngày xuất / nhận:', value: `${ngayXuat || '—'} / ${ngayNhan || '—'}` },
+            { title: 'Giao / Nhận:', value: `${nguoiGiao || '—'} → ${nguoiNhan || '—'}` },
+            { title: 'Người lập:', value: nguoiNhap || '—' }
+          ];
+          if (ghiChu) facts.push({ title: 'Ghi chú:', value: ghiChu });
+          if (validFiles.length > 0) {
+            facts.push({ title: 'Số tệp đính kèm:', value: `${validFiles.length} tệp` });
+          }
+
+          const cardBody = [
+            {
+              type: 'TextBlock',
+              size: 'Medium',
+              weight: 'Bolder',
+              text: `Chứng từ mới: ${maCT || loaiHoaDon} — ${channel.site_label}`,
+              wrap: true
+            },
+            {
+              type: 'FactSet',
+              facts
+            }
+          ];
+
+          for (const img of imageFiles) {
+            cardBody.push({
+              type: 'Image',
+              url: img.url,
+              altText: img.name,
+              size: 'Large'
+            });
+          }
+
+          const cardActions = validFiles.slice(0, 5).map((f, idx) => ({
+            type: 'Action.OpenUrl',
+            title: validFiles.length === 1 ? `Xem chứng từ (${f.name.slice(0, 28)})` : `Tệp ${idx + 1}: ${f.name.slice(0, 24)}`,
+            url: f.url
+          }));
+
+          const adaptivePayload = {
+            type: 'message',
+            attachments: [
+              {
+                contentType: 'application/vnd.microsoft.card.adaptive',
+                contentUrl: null,
+                content: {
+                  $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+                  type: 'AdaptiveCard',
+                  version: '1.4',
+                  body: cardBody,
+                  actions: cardActions
+                }
+              }
+            ]
+          };
+
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 10000);
+          let teamsResp;
+          try {
+            teamsResp = await fetch(webhookUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              redirect: 'error',
+              signal: controller.signal,
+              body: JSON.stringify(adaptivePayload)
+            });
+          } finally {
+            clearTimeout(timer);
+          }
+
+          if (!teamsResp.ok) {
+            const respText = await teamsResp.text().catch(() => '');
+            return new Response(JSON.stringify({
+              success: false,
+              mode: 'webhook_error',
+              channelLabel: channel.site_label,
+              channelUrl: channel.channel_url,
+              error: `Microsoft Teams từ chối gửi (${teamsResp.status})${respText ? ': ' + respText.slice(0, 140) : ''}`
+            }), { status: 200, headers: corsHeaders });
+          }
+
+          return new Response(JSON.stringify({
+            success: true,
+            mode: 'webhook',
+            channelLabel: channel.site_label,
+            channelName: channel.channel_name,
+            channelUrl: channel.channel_url
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({
+            success: false,
+            mode: 'webhook_error',
+            error: err?.name === 'AbortError' ? 'Hết thời gian kết nối tới Microsoft Teams.' : (err?.message || String(err))
+          }), { status: 200, headers: corsHeaders });
+        }
+      }
+
       // 2.8 GET /api/voucher-detail
       if (pathname === '/api/voucher-detail' && request.method === 'GET') {
         const maCT = searchParams.get('maCT');
@@ -4857,6 +5214,424 @@ export default {
             staffAttendanceSaved: attList.length
           }
         }), { headers: corsHeaders });
+      }
+
+      // 2.10c BIÊN BẢN NGHIỆM THU SUẤT ĂN (/api/meal-acceptance)
+      async function ensureMealAcceptanceTable(envRef) {
+        const isPgBackend = db.isPg(envRef);
+        const intCol = isPgBackend ? 'INTEGER' : 'INTEGER';
+        await db.exec(envRef, `
+          CREATE TABLE IF NOT EXISTS meal_acceptance_records (
+            id TEXT PRIMARY KEY,
+            doc_code TEXT NOT NULL,
+            site_code TEXT NOT NULL,
+            site_name TEXT NOT NULL,
+            doc_date TEXT NOT NULL,
+            meal_shift TEXT NOT NULL DEFAULT 'Trưa',
+            student_meals ${intCol} DEFAULT 0,
+            teacher_meals ${intCol} DEFAULT 0,
+            sample_meals ${intCol} DEFAULT 0,
+            total_meals ${intCol} DEFAULT 0,
+            trays_count TEXT DEFAULT '',
+            red_boxes_count TEXT DEFAULT '',
+            inox_pots_count TEXT DEFAULT '',
+            milk_boxes_text TEXT DEFAULT '',
+            qty_status TEXT DEFAULT 'UNSET',
+            start_time TEXT DEFAULT '',
+            end_time TEXT DEFAULT '',
+            cnsb_rep_name TEXT DEFAULT '',
+            cnsb_sign_date TEXT DEFAULT '',
+            customer_rep_name TEXT DEFAULT '',
+            customer_sign_date TEXT DEFAULT '',
+            driver_name TEXT DEFAULT '',
+            driver_plate TEXT DEFAULT '',
+            driver_receive_time TEXT DEFAULT '',
+            driver_sign_date TEXT DEFAULT '',
+            rows_detail_json TEXT DEFAULT '{}',
+            signed_files_json TEXT DEFAULT '[]',
+            signed_files_count ${intCol} DEFAULT 0,
+            status TEXT DEFAULT 'DRAFT',
+            created_by TEXT DEFAULT '',
+            created_at TEXT,
+            updated_at TEXT
+          )
+        `).catch(() => {});
+        await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_meal_acc_site_date ON meal_acceptance_records(site_code, doc_date)`).catch(() => {});
+        await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_meal_acc_status ON meal_acceptance_records(status)`).catch(() => {});
+      }
+
+      function sanitizeMealAcceptanceFiles(rawFiles) {
+        if (!Array.isArray(rawFiles)) return { ok: true, files: [] };
+        const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+        const MAX_FILES = 5;
+        const MAX_DATAURL_LEN = 7 * 1024 * 1024; // ~5MB binary file in base64
+        if (rawFiles.length > MAX_FILES) {
+          return { ok: false, error: `Chỉ được đính kèm tối đa ${MAX_FILES} tệp cho mỗi biên bản.` };
+        }
+        const cleaned = [];
+        for (const item of rawFiles) {
+          if (!item || typeof item !== 'object') continue;
+          const mime = String(item.type || '').trim().toLowerCase();
+          if (!ALLOWED_MIMES.has(mime)) {
+            return { ok: false, error: `Định dạng tệp không hợp lệ (${mime || 'unknown'}). Chỉ chấp nhận ảnh JPG, PNG, WEBP hoặc PDF.` };
+          }
+          const dataUrl = String(item.dataUrl || '').trim();
+          const expectedPrefix = `data:${mime};base64,`;
+          if (!dataUrl.startsWith(expectedPrefix)) {
+            return { ok: false, error: 'Dữ liệu tệp đính kèm không khớp với định dạng cho phép.' };
+          }
+          if (dataUrl.length > MAX_DATAURL_LEN) {
+            return { ok: false, error: 'Mỗi tệp đính kèm không được vượt quá 5MB.' };
+          }
+          const safeName = String(item.name || 'bien-ban-ky').replace(/[\r\n<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 160);
+          cleaned.push({
+            id: String(item.id || ('FILE-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6))).slice(0, 64),
+            name: safeName,
+            type: mime,
+            size: Math.max(0, Math.min(Number(item.size) || 0, 10 * 1024 * 1024)),
+            dataUrl,
+            uploaded_at: String(item.uploaded_at || formatDate(new Date())).slice(0, 32)
+          });
+        }
+        return { ok: true, files: cleaned };
+      }
+
+      function normalizeMealShiftValue(val) {
+        const s = String(val || '').trim();
+        if (['Sáng', 'Trưa', 'Chiều', 'Tối'].includes(s)) return s;
+        return 'Trưa';
+      }
+
+      function normalizeQtyStatusValue(val) {
+        const s = String(val || '').trim().toUpperCase();
+        if (['SUFFICIENT', 'SHORTAGE', 'UNSET'].includes(s)) return s;
+        return 'UNSET';
+      }
+
+      function safeParseJsonObj(str, fallback) {
+        try {
+          if (!str) return fallback;
+          const parsed = typeof str === 'string' ? JSON.parse(str) : str;
+          return parsed && typeof parsed === 'object' ? parsed : fallback;
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      if (pathname === '/api/meal-acceptance' && request.method === 'GET') {
+        const auth = await requireCallerPermission(env, request, ['portal-baocao'], 'view', 'Bạn không có quyền xem biên bản nghiệm thu suất ăn');
+        if (!auth.ok) return auth.response;
+
+        try {
+          await ensureMealAcceptanceTable(env);
+          const caller = auth.caller;
+          const isAdminCaller = Boolean(caller?.isMaster || caller?.user?.role_code === 'ADMIN');
+          const userAssigned = caller?.user?.assigned_site ? extractSiteCode(caller.user.assigned_site).toUpperCase() : '';
+          const restrictToSite = (!isAdminCaller && userAssigned && userAssigned !== 'ALL') ? userAssigned : '';
+
+          const targetId = String(searchParams.get('id') || '').trim();
+          if (targetId) {
+            const row = await db.queryOne(env, `SELECT * FROM meal_acceptance_records WHERE id = ? LIMIT 1`, [targetId]);
+            if (!row) {
+              return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy biên bản nghiệm thu' }), { status: 404, headers: corsHeaders });
+            }
+            if (restrictToSite && String(row.site_code || '').toUpperCase() !== restrictToSite) {
+              return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền xem biên bản của điểm bán khác' }), { status: 403, headers: corsHeaders });
+            }
+            return new Response(JSON.stringify({
+              success: true,
+              data: {
+                ...row,
+                rows_detail: safeParseJsonObj(row.rows_detail_json, {}),
+                signed_files: Array.isArray(safeParseJsonObj(row.signed_files_json, [])) ? safeParseJsonObj(row.signed_files_json, []) : []
+              }
+            }), { headers: corsHeaders });
+          }
+
+          const requestedSiteRaw = searchParams.get('site') || 'ALL';
+          let filterSite = isAllSites(requestedSiteRaw) ? 'ALL' : extractSiteCode(requestedSiteRaw).toUpperCase();
+          if (restrictToSite) filterSite = restrictToSite;
+
+          const statusFilter = String(searchParams.get('status') || '').trim().toUpperCase();
+          const shiftFilter = String(searchParams.get('meal_shift') || '').trim();
+
+          let sql = `
+            SELECT id, doc_code, site_code, site_name, doc_date, meal_shift,
+                   student_meals, teacher_meals, sample_meals, total_meals,
+                   trays_count, red_boxes_count, inox_pots_count, milk_boxes_text,
+                   qty_status, start_time, end_time,
+                   cnsb_rep_name, cnsb_sign_date, customer_rep_name, customer_sign_date,
+                   driver_name, driver_plate, driver_receive_time, driver_sign_date,
+                   rows_detail_json, signed_files_count, status, created_by, created_at, updated_at
+            FROM meal_acceptance_records
+            WHERE 1=1
+          `;
+          const params = [];
+          if (filterSite && filterSite !== 'ALL') {
+            sql += ` AND UPPER(site_code) = UPPER(?)`;
+            params.push(filterSite);
+          }
+          if (statusFilter === 'DRAFT' || statusFilter === 'SIGNED_UPLOADED') {
+            sql += ` AND status = ?`;
+            params.push(statusFilter);
+          }
+          if (['Sáng', 'Trưa', 'Chiều', 'Tối'].includes(shiftFilter)) {
+            sql += ` AND meal_shift = ?`;
+            params.push(shiftFilter);
+          }
+          sql += ` ORDER BY doc_date DESC, created_at DESC LIMIT 200`;
+
+          const { rows } = await db.query(env, sql, params);
+          const list = (rows || []).map(r => ({
+            ...r,
+            rows_detail: safeParseJsonObj(r.rows_detail_json, {})
+          }));
+          return new Response(JSON.stringify({ success: true, data: list }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      if (pathname === '/api/meal-acceptance' && request.method === 'POST') {
+        const auth = await requireCallerPermission(env, request, ['portal-baocao'], 'create', 'Bạn không có quyền lập biên bản nghiệm thu suất ăn');
+        if (!auth.ok) return auth.response;
+
+        try {
+          await ensureMealAcceptanceTable(env);
+          const body = await request.json();
+          const caller = auth.caller;
+          const isAdminCaller = Boolean(caller?.isMaster || caller?.user?.role_code === 'ADMIN');
+          const userAssigned = caller?.user?.assigned_site ? extractSiteCode(caller.user.assigned_site).toUpperCase() : '';
+          const restrictToSite = (!isAdminCaller && userAssigned && userAssigned !== 'ALL') ? userAssigned : '';
+
+          let siteCode = extractSiteCode(body.site_code || body.site || '').toUpperCase();
+          if (restrictToSite) siteCode = restrictToSite;
+          if (!siteCode || siteCode === 'ALL') {
+            return new Response(JSON.stringify({ success: false, error: 'Vui lòng chọn Điểm bán (Site) cụ thể trước khi lưu biên bản.' }), { status: 400, headers: corsHeaders });
+          }
+
+          const nowStr = formatDate(new Date());
+          const docDate = String(body.doc_date || nowStr.slice(0, 10)).slice(0, 10);
+          const docCode = String(body.doc_code || '').trim().slice(0, 120) || `BBNT-${siteCode}-${docDate.replace(/-/g, '')}`;
+          const siteName = String(body.site_name || siteCode).trim().slice(0, 200);
+          const mealShift = normalizeMealShiftValue(body.meal_shift);
+
+          const studentMeals = Math.max(0, Math.round(Number(body.student_meals) || 0));
+          const teacherMeals = Math.max(0, Math.round(Number(body.teacher_meals) || 0));
+          const sampleMeals = Math.max(0, Math.round(Number(body.sample_meals) || 0));
+          const totalMeals = studentMeals + teacherMeals + sampleMeals;
+
+          const fileCheck = sanitizeMealAcceptanceFiles(body.signed_files);
+          if (!fileCheck.ok) {
+            return new Response(JSON.stringify({ success: false, error: fileCheck.error }), { status: 400, headers: corsHeaders });
+          }
+          const files = fileCheck.files;
+          const status = files.length > 0 ? 'SIGNED_UPLOADED' : 'DRAFT';
+          const id = 'BBNT-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+          const createdBy = String(caller?.user?.full_name || caller?.user?.email || body.created_by || 'Nhân viên Site').slice(0, 120);
+
+          const rowsDetail = safeParseJsonObj(body.rows_detail, {});
+
+          await db.exec(env, `
+            INSERT INTO meal_acceptance_records (
+              id, doc_code, site_code, site_name, doc_date, meal_shift,
+              student_meals, teacher_meals, sample_meals, total_meals,
+              trays_count, red_boxes_count, inox_pots_count, milk_boxes_text,
+              qty_status, start_time, end_time,
+              cnsb_rep_name, cnsb_sign_date, customer_rep_name, customer_sign_date,
+              driver_name, driver_plate, driver_receive_time, driver_sign_date,
+              rows_detail_json, signed_files_json, signed_files_count, status,
+              created_by, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `, [
+            id, docCode, siteCode, siteName, docDate, mealShift,
+            studentMeals, teacherMeals, sampleMeals, totalMeals,
+            String(body.trays_count || '').trim().slice(0, 80),
+            String(body.red_boxes_count || '').trim().slice(0, 80),
+            String(body.inox_pots_count || '').trim().slice(0, 80),
+            String(body.milk_boxes_text || '').trim().slice(0, 120),
+            normalizeQtyStatusValue(body.qty_status),
+            String(body.start_time || '').trim().slice(0, 40),
+            String(body.end_time || '').trim().slice(0, 40),
+            String(body.cnsb_rep_name || '').trim().slice(0, 120),
+            String(body.cnsb_sign_date || '').trim().slice(0, 20),
+            String(body.customer_rep_name || '').trim().slice(0, 120),
+            String(body.customer_sign_date || '').trim().slice(0, 20),
+            String(body.driver_name || '').trim().slice(0, 120),
+            String(body.driver_plate || '').trim().slice(0, 40),
+            String(body.driver_receive_time || '').trim().slice(0, 40),
+            String(body.driver_sign_date || '').trim().slice(0, 20),
+            JSON.stringify(rowsDetail),
+            JSON.stringify(files),
+            files.length,
+            status,
+            createdBy,
+            nowStr,
+            nowStr
+          ]);
+
+          return new Response(JSON.stringify({
+            success: true,
+            data: { id, doc_code: docCode, total_meals: totalMeals, status, signed_files_count: files.length }
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      if (pathname === '/api/meal-acceptance' && request.method === 'PUT') {
+        const auth = await requireCallerPermission(env, request, ['portal-baocao'], 'edit', 'Bạn không có quyền cập nhật biên bản nghiệm thu suất ăn');
+        if (!auth.ok) return auth.response;
+
+        try {
+          await ensureMealAcceptanceTable(env);
+          const body = await request.json();
+          const targetId = String(body.id || '').trim();
+          if (!targetId) {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu mã biên bản cần cập nhật.' }), { status: 400, headers: corsHeaders });
+          }
+
+          const existing = await db.queryOne(env, `SELECT * FROM meal_acceptance_records WHERE id = ? LIMIT 1`, [targetId]);
+          if (!existing) {
+            return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy biên bản nghiệm thu.' }), { status: 404, headers: corsHeaders });
+          }
+
+          const caller = auth.caller;
+          const isAdminCaller = Boolean(caller?.isMaster || caller?.user?.role_code === 'ADMIN');
+          const userAssigned = caller?.user?.assigned_site ? extractSiteCode(caller.user.assigned_site).toUpperCase() : '';
+          const restrictToSite = (!isAdminCaller && userAssigned && userAssigned !== 'ALL') ? userAssigned : '';
+          if (restrictToSite && String(existing.site_code || '').toUpperCase() !== restrictToSite) {
+            return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền cập nhật biên bản của điểm bán khác.' }), { status: 403, headers: corsHeaders });
+          }
+
+          const nowStr = formatDate(new Date());
+          const mode = String(body.mode || 'full').trim();
+
+          if (mode === 'append_files' || mode === 'replace_files') {
+            const existingFiles = Array.isArray(safeParseJsonObj(existing.signed_files_json, []))
+              ? safeParseJsonObj(existing.signed_files_json, [])
+              : [];
+            const incomingCheck = sanitizeMealAcceptanceFiles(body.signed_files);
+            if (!incomingCheck.ok) {
+              return new Response(JSON.stringify({ success: false, error: incomingCheck.error }), { status: 400, headers: corsHeaders });
+            }
+            const nextFiles = mode === 'append_files'
+              ? [...existingFiles, ...incomingCheck.files]
+              : incomingCheck.files;
+            if (nextFiles.length > 5) {
+              return new Response(JSON.stringify({ success: false, error: 'Tổng số tệp đính kèm không được vượt quá 5 tệp cho mỗi biên bản.' }), { status: 400, headers: corsHeaders });
+            }
+            const nextStatus = nextFiles.length > 0 ? 'SIGNED_UPLOADED' : 'DRAFT';
+            await db.exec(env, `
+              UPDATE meal_acceptance_records
+              SET signed_files_json = ?, signed_files_count = ?, status = ?, updated_at = ?
+              WHERE id = ?
+            `, [JSON.stringify(nextFiles), nextFiles.length, nextStatus, nowStr, targetId]);
+
+            return new Response(JSON.stringify({
+              success: true,
+              data: { id: targetId, status: nextStatus, signed_files_count: nextFiles.length }
+            }), { headers: corsHeaders });
+          }
+
+          // Full update
+          const studentMeals = Math.max(0, Math.round(Number(body.student_meals ?? existing.student_meals) || 0));
+          const teacherMeals = Math.max(0, Math.round(Number(body.teacher_meals ?? existing.teacher_meals) || 0));
+          const sampleMeals = Math.max(0, Math.round(Number(body.sample_meals ?? existing.sample_meals) || 0));
+          const totalMeals = studentMeals + teacherMeals + sampleMeals;
+
+          let nextFiles = Array.isArray(safeParseJsonObj(existing.signed_files_json, []))
+            ? safeParseJsonObj(existing.signed_files_json, [])
+            : [];
+          if (Array.isArray(body.signed_files)) {
+            const fileCheck = sanitizeMealAcceptanceFiles(body.signed_files);
+            if (!fileCheck.ok) {
+              return new Response(JSON.stringify({ success: false, error: fileCheck.error }), { status: 400, headers: corsHeaders });
+            }
+            nextFiles = fileCheck.files;
+          }
+          const nextStatus = nextFiles.length > 0 ? 'SIGNED_UPLOADED' : 'DRAFT';
+          const rowsDetail = body.rows_detail !== undefined
+            ? safeParseJsonObj(body.rows_detail, {})
+            : safeParseJsonObj(existing.rows_detail_json, {});
+
+          await db.exec(env, `
+            UPDATE meal_acceptance_records
+            SET doc_code = ?, site_name = ?, doc_date = ?, meal_shift = ?,
+                student_meals = ?, teacher_meals = ?, sample_meals = ?, total_meals = ?,
+                trays_count = ?, red_boxes_count = ?, inox_pots_count = ?, milk_boxes_text = ?,
+                qty_status = ?, start_time = ?, end_time = ?,
+                cnsb_rep_name = ?, cnsb_sign_date = ?, customer_rep_name = ?, customer_sign_date = ?,
+                driver_name = ?, driver_plate = ?, driver_receive_time = ?, driver_sign_date = ?,
+                rows_detail_json = ?, signed_files_json = ?, signed_files_count = ?, status = ?, updated_at = ?
+            WHERE id = ?
+          `, [
+            String(body.doc_code ?? existing.doc_code).trim().slice(0, 120) || existing.doc_code,
+            String(body.site_name ?? existing.site_name).trim().slice(0, 200) || existing.site_name,
+            String(body.doc_date ?? existing.doc_date).slice(0, 10),
+            normalizeMealShiftValue(body.meal_shift ?? existing.meal_shift),
+            studentMeals, teacherMeals, sampleMeals, totalMeals,
+            String(body.trays_count ?? existing.trays_count ?? '').trim().slice(0, 80),
+            String(body.red_boxes_count ?? existing.red_boxes_count ?? '').trim().slice(0, 80),
+            String(body.inox_pots_count ?? existing.inox_pots_count ?? '').trim().slice(0, 80),
+            String(body.milk_boxes_text ?? existing.milk_boxes_text ?? '').trim().slice(0, 120),
+            normalizeQtyStatusValue(body.qty_status ?? existing.qty_status),
+            String(body.start_time ?? existing.start_time ?? '').trim().slice(0, 40),
+            String(body.end_time ?? existing.end_time ?? '').trim().slice(0, 40),
+            String(body.cnsb_rep_name ?? existing.cnsb_rep_name ?? '').trim().slice(0, 120),
+            String(body.cnsb_sign_date ?? existing.cnsb_sign_date ?? '').trim().slice(0, 20),
+            String(body.customer_rep_name ?? existing.customer_rep_name ?? '').trim().slice(0, 120),
+            String(body.customer_sign_date ?? existing.customer_sign_date ?? '').trim().slice(0, 20),
+            String(body.driver_name ?? existing.driver_name ?? '').trim().slice(0, 120),
+            String(body.driver_plate ?? existing.driver_plate ?? '').trim().slice(0, 40),
+            String(body.driver_receive_time ?? existing.driver_receive_time ?? '').trim().slice(0, 40),
+            String(body.driver_sign_date ?? existing.driver_sign_date ?? '').trim().slice(0, 20),
+            JSON.stringify(rowsDetail),
+            JSON.stringify(nextFiles),
+            nextFiles.length,
+            nextStatus,
+            nowStr,
+            targetId
+          ]);
+
+          return new Response(JSON.stringify({
+            success: true,
+            data: { id: targetId, total_meals: totalMeals, status: nextStatus, signed_files_count: nextFiles.length }
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      if (pathname === '/api/meal-acceptance' && request.method === 'DELETE') {
+        const auth = await requireCallerPermission(env, request, ['portal-baocao'], 'delete', 'Bạn không có quyền xóa biên bản nghiệm thu suất ăn');
+        if (!auth.ok) return auth.response;
+
+        try {
+          await ensureMealAcceptanceTable(env);
+          const targetId = String(searchParams.get('id') || '').trim();
+          if (!targetId) {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu mã biên bản cần xóa.' }), { status: 400, headers: corsHeaders });
+          }
+
+          const existing = await db.queryOne(env, `SELECT id, site_code FROM meal_acceptance_records WHERE id = ? LIMIT 1`, [targetId]);
+          if (!existing) {
+            return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy biên bản cần xóa.' }), { status: 404, headers: corsHeaders });
+          }
+
+          const caller = auth.caller;
+          const isAdminCaller = Boolean(caller?.isMaster || caller?.user?.role_code === 'ADMIN');
+          const userAssigned = caller?.user?.assigned_site ? extractSiteCode(caller.user.assigned_site).toUpperCase() : '';
+          const restrictToSite = (!isAdminCaller && userAssigned && userAssigned !== 'ALL') ? userAssigned : '';
+          if (restrictToSite && String(existing.site_code || '').toUpperCase() !== restrictToSite) {
+            return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền xóa biên bản của điểm bán khác.' }), { status: 403, headers: corsHeaders });
+          }
+
+          await db.exec(env, `DELETE FROM meal_acceptance_records WHERE id = ?`, [targetId]);
+          return new Response(JSON.stringify({ success: true, id: targetId }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
       }
 
       
