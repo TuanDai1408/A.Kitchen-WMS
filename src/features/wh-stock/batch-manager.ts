@@ -225,7 +225,7 @@ export function renderBatchManagerTable(): void {
             <td class="p-3 text-center font-mono text-xs font-semibold text-gray-800 dark:text-gray-200">${escapeHtml(expStr)}</td>
             <td class="p-3 text-center">${statusBadge}</td>
             <td class="p-3 text-center whitespace-nowrap" onclick="event.stopPropagation()">
-              <button type="button" onclick="openBatchItemsDetailModal('${safeCode}')" class="px-3 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 dark:bg-brand-950/50 text-brand-600 dark:text-brand-400 font-bold text-xs inline-flex items-center gap-1.5 transition-colors">
+              <button type="button" onclick="openBatchItemsDetailModal('${safeCode}')" class="btn-action-view px-3 py-1.5 text-xs">
                 <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                 <span>Xem mặt hàng</span>
               </button>
@@ -321,14 +321,14 @@ function renderBatchItemsDetailContent(batchCode: string): void {
             <td class="p-2.5 text-right font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400">${Number(b.qty || 0).toLocaleString('vi-VN')}</td>
             <td class="p-2.5 text-xs text-gray-500">${escapeHtml(b.storage_loc || 'Kệ Bếp')}</td>
             <td class="p-2.5 text-center whitespace-nowrap">
-              <div class="inline-flex items-center gap-1 justify-center">
+              <div class="inline-flex items-center gap-1.5 justify-center">
                 ${canEdit ? `
-                  <button type="button" onclick="openEditBatchModal('${escapeHtml(b.id)}')" class="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 transition-colors" title="Sửa mặt hàng trong lô">
+                  <button type="button" onclick="openEditBatchModal('${escapeHtml(b.id)}')" class="btn-action-edit p-1.5" title="Sửa mặt hàng trong lô">
                     <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                   </button>
                 ` : ''}
                 ${canDelete ? `
-                  <button type="button" onclick="confirmDeleteBatch('${escapeHtml(b.id)}', '${escapeHtml(b.batch_code)}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 transition-colors" title="Xóa mặt hàng khỏi lô">
+                  <button type="button" onclick="confirmDeleteBatch('${escapeHtml(b.id)}', '${escapeHtml(b.batch_code)}')" class="btn-action-delete p-1.5" title="Xóa mặt hàng khỏi lô">
                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                   </button>
                 ` : ''}
@@ -357,8 +357,8 @@ function renderBatchItemsDetailContent(batchCode: string): void {
               <span>HSD: ${escapeHtml(expStr)}</span>
             </div>
             <div class="flex items-center justify-end gap-1.5 pt-1.5 border-t border-gray-200/70 dark:border-gray-700/70">
-              ${canEdit ? `<button type="button" onclick="openEditBatchModal('${escapeHtml(b.id)}')" class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-700 font-bold text-xs">Sửa</button>` : ''}
-              ${canDelete ? `<button type="button" onclick="confirmDeleteBatch('${escapeHtml(b.id)}', '${escapeHtml(b.batch_code)}')" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 font-bold text-xs">Xóa</button>` : ''}
+              ${canEdit ? `<button type="button" onclick="openEditBatchModal('${escapeHtml(b.id)}')" class="btn-action-edit px-2.5 py-1 text-xs"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Sửa</button>` : ''}
+              ${canDelete ? `<button type="button" onclick="confirmDeleteBatch('${escapeHtml(b.id)}', '${escapeHtml(b.batch_code)}')" class="btn-action-delete px-2.5 py-1 text-xs"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Xóa</button>` : ''}
             </div>
           </div>
         `;

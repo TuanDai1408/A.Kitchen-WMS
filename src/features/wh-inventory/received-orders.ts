@@ -144,7 +144,7 @@ export function renderWhReceivedOrdersTable(): void {
           </td>
           <td class="col-actions text-center whitespace-nowrap">
             <div class="inline-flex items-center gap-1.5 justify-center">
-              <button onclick="openWhReceivedOrderDetail('${o.id || ''}', '${escapeHtml(o.po_number || '')}')" class="btn btn-secondary btn-sm" title="Xem chi tiết dòng hàng">
+              <button type="button" onclick="openWhReceivedOrderDetail('${o.id || ''}', '${escapeHtml(o.po_number || '')}')" class="btn-action-view px-2.5 py-1.5 text-xs" title="Xem chi tiết dòng hàng">
                 <i data-lucide="eye" class="w-3.5 h-3.5"></i> Chi tiết
               </button>
               ${canCancel ? `
@@ -204,7 +204,7 @@ export function renderWhReceivedOrdersTable(): void {
           </div>
 
           <div class="${canCancel ? 'grid grid-cols-2' : 'flex'} gap-2 pt-2 mt-2 border-t border-gray-100 dark:border-gray-800">
-            <button onclick="openWhReceivedOrderDetail('${o.id || ''}', '${escapeHtml(o.po_number || '')}')" class="btn btn-secondary btn-sm w-full">
+            <button type="button" onclick="openWhReceivedOrderDetail('${o.id || ''}', '${escapeHtml(o.po_number || '')}')" class="btn-action-view px-2.5 py-1.5 text-xs w-full">
               <i data-lucide="eye" class="w-3.5 h-3.5"></i> Xem chi tiết
             </button>
             ${canCancel ? `

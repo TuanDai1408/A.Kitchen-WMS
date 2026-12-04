@@ -111,20 +111,20 @@ export function renderFnbReceiptsHistoryTable(): void {
           <td class="py-3 px-4 text-right tabular-nums text-xs font-bold text-gray-900 dark:text-white price-col">${Math.round(r.total_amount || 0).toLocaleString('vi-VN')} đ</td>
           <td class="py-3 px-3 text-gray-500 text-xs">${escapeHtml(r.created_by || 'Thủ kho')}</td>
           <td class="py-3 px-3 text-center whitespace-nowrap">
-            <div class="inline-flex items-center gap-1 justify-center">
-              <button type="button" onclick="viewReceiptDetail(${r.id})" class="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-300 transition-colors" title="Xem chi tiết phiếu">
+            <div class="inline-flex items-center gap-1.5 justify-center">
+              <button type="button" onclick="viewReceiptDetail(${r.id})" class="btn-action-view p-1.5" title="Xem chi tiết phiếu">
                 <i data-lucide="eye" class="w-4 h-4"></i>
               </button>
-              <button type="button" onclick="exportReceiptById(${r.id})" class="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 transition-colors" title="Xuất phiếu Excel nhập hàng (Aptos)">
+              <button type="button" onclick="exportReceiptById(${r.id})" class="btn-action-excel p-1.5" title="Xuất phiếu Excel nhập hàng (Aptos)">
                 <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
               </button>
               ${canEdit ? `
-                <button type="button" onclick="openEditReceiptModal(${r.id})" class="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 transition-colors" title="Sửa phiếu nhập kho">
+                <button type="button" onclick="openEditReceiptModal(${r.id})" class="btn-action-edit p-1.5" title="Sửa phiếu nhập kho">
                   <i data-lucide="edit-3" class="w-4 h-4"></i>
                 </button>
               ` : ''}
               ${canDelete ? `
-                <button type="button" onclick="confirmDeleteReceipt(${r.id}, '${escapeHtml(r.receipt_code)}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 transition-colors" title="Xóa / Hủy phiếu nhập kho">
+                <button type="button" onclick="confirmDeleteReceipt(${r.id}, '${escapeHtml(r.receipt_code)}')" class="btn-action-delete p-1.5" title="Xóa / Hủy phiếu nhập kho">
                   <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>
               ` : ''}
@@ -153,13 +153,13 @@ export function renderFnbReceiptsHistoryTable(): void {
             </div>
           </div>
           <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-gray-100 dark:border-gray-800 flex-wrap">
-            <button type="button" onclick="viewReceiptDetail(${r.id})" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 font-bold text-xs">Xem</button>
-            <button type="button" onclick="exportReceiptById(${r.id})" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-bold text-xs">Excel</button>
+            <button type="button" onclick="viewReceiptDetail(${r.id})" class="btn-action-view px-2.5 py-1 text-xs"><i data-lucide="eye" class="w-3.5 h-3.5"></i> Xem</button>
+            <button type="button" onclick="exportReceiptById(${r.id})" class="btn-action-excel px-2.5 py-1 text-xs"><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel</button>
             ${canEdit ? `
-              <button type="button" onclick="openEditReceiptModal(${r.id})" class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-bold text-xs">Sửa</button>
+              <button type="button" onclick="openEditReceiptModal(${r.id})" class="btn-action-edit px-2.5 py-1 text-xs"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Sửa</button>
             ` : ''}
             ${canDelete ? `
-              <button type="button" onclick="confirmDeleteReceipt(${r.id}, '${escapeHtml(r.receipt_code)}')" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 font-bold text-xs">Xóa</button>
+              <button type="button" onclick="confirmDeleteReceipt(${r.id}, '${escapeHtml(r.receipt_code)}')" class="btn-action-delete px-2.5 py-1 text-xs"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Xóa</button>
             ` : ''}
           </div>
         </div>

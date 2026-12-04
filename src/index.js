@@ -473,9 +473,10 @@ function resolveDateRange(searchParams, defaultMonths = 2) {
     return { startDate: s, endDate: e };
   }
   const end = new Date();
+  const endWithTzBuffer = new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);
   const start = new Date(end.getFullYear(), end.getMonth() - defaultMonths, end.getDate());
   const fmt = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-  return { startDate: fmt(start), endDate: fmt(end) };
+  return { startDate: fmt(start), endDate: fmt(endWithTzBuffer) };
 }
 
 async function ensureSystemSettingsTable(env) {
@@ -4316,6 +4317,43 @@ export default {
             } catch (e) {}
           }
 
+          // 4. Đồng bộ số Tồn thực tế đã lưu gần nhất trong kỳ (PERIODIC) từ fnb_stock_counts -> Lập phiếu kiểm kê
+          if (!allSitesMode && results.length && activeMonth) {
+            try {
+              const { rows: periodLines } = await db.query(env, `
+                SELECT l.item_code, l.count_qty, l.note
+                FROM fnb_stock_counts c
+                INNER JOIN fnb_stock_count_lines l ON l.count_id = c.id
+                WHERE UPPER(c.site_code) = UPPER(?)
+                  AND c.count_type = 'PERIODIC'
+                  AND (c.notes LIKE ? OR SUBSTR(CAST(c.count_date AS TEXT), 1, 7) = ?)
+                ORDER BY c.id DESC, l.id DESC
+              `, [siteCode, `%${activeMonth}%`, activeMonth]);
+              if (periodLines && periodLines.length) {
+                const actualMap = new Map();
+                for (const pl of periodLines) {
+                  const code = String(pl.item_code || '').trim();
+                  if (code && !actualMap.has(code)) {
+                    actualMap.set(code, {
+                      actual_closing: Number(pl.count_qty),
+                      note: String(pl.note || '').trim()
+                    });
+                  }
+                }
+                for (const row of results) {
+                  const code = String(row.item_code || '').trim();
+                  const found = actualMap.get(code);
+                  if (found && Number.isFinite(found.actual_closing)) {
+                    row.actual_closing = found.actual_closing;
+                    if (found.note) row.saved_note = found.note;
+                  }
+                }
+              }
+            } catch (e) {
+              console.warn('period_actual enrichment skipped:', e?.message || e);
+            }
+          }
+
           // Metadata for frontend filters
           const nganhSet = new Set();
           const nhomSet = new Set();
@@ -4352,8 +4390,10 @@ export default {
               ? countDateRaw
               : new Date().toISOString().split('T')[0];
             const monthPeriod = String(body?.month_period || '').trim();
-            const slipNotes = String(body?.notes || '').trim()
-              || (monthPeriod ? `Kiểm kê tồn kho kỳ ${monthPeriod}` : 'Kiểm kê tồn kho kỳ');
+            const rawNotes = String(body?.notes || '').trim();
+            const slipNotes = rawNotes
+              ? (monthPeriod && !rawNotes.includes(monthPeriod) ? `${rawNotes} [Kỳ ${monthPeriod}]` : rawNotes)
+              : (monthPeriod ? `Kiểm kê tồn kho kỳ ${monthPeriod}` : 'Kiểm kê tồn kho kỳ');
             const rawCreatedBy = String(body?.created_by || '').trim();
             const isGenericCreator = !rawCreatedBy || ['nhân sự kho', 'bếp trưởng', 'thủ kho'].includes(rawCreatedBy.toLowerCase());
             let createdBy = rawCreatedBy;
@@ -4386,12 +4426,17 @@ export default {
               const opening = Number(it?.opening);
               const receiptQty = Number(it?.receipt_qty);
               const usage = Number(it?.usage);
-              const closing = Number(it?.closing);
+              const bookClosingRaw = it?.book_closing !== undefined && it?.book_closing !== null ? Number(it.book_closing) : NaN;
+              const actualClosingRaw = it?.actual_closing !== undefined && it?.actual_closing !== null ? Number(it.actual_closing) : NaN;
+              const closing = it?.closing !== undefined && it?.closing !== null ? Number(it.closing) : NaN;
               const price = Number(it?.price);
               const safeOpening = Number.isFinite(opening) ? opening : 0;
               const safeReceipt = Number.isFinite(receiptQty) ? receiptQty : 0;
               const safeUsage = Number.isFinite(usage) ? usage : 0;
-              const safeClosing = Number.isFinite(closing) ? closing : (safeOpening + safeReceipt - safeUsage);
+              const safeBookClosing = Number.isFinite(bookClosingRaw) ? bookClosingRaw : (safeOpening + safeReceipt - safeUsage);
+              const safeClosing = Number.isFinite(actualClosingRaw)
+                ? actualClosingRaw
+                : (Number.isFinite(closing) ? closing : safeBookClosing);
               const safePrice = Number.isFinite(price) ? price : 0;
 
               dedupMap.set(`${siteCode}::${itemCode}`, {
@@ -4402,6 +4447,7 @@ export default {
                 opening: safeOpening,
                 receipt_qty: safeReceipt,
                 usage: safeUsage,
+                book_closing: safeBookClosing,
                 closing: safeClosing,
                 price: safePrice,
                 note: String(it?.note || '').trim()
@@ -4501,7 +4547,9 @@ export default {
                 let diffItems = 0;
                 let totalDiffVal = 0;
                 const lineRows = siteItems.map((row) => {
-                  const bookQty = row.opening + (row.receipt_qty || 0);
+                  const bookQty = Number.isFinite(row.book_closing)
+                    ? row.book_closing
+                    : (row.opening + (row.receipt_qty || 0) - (row.usage || 0));
                   const countQty = row.closing;
                   const diffQty = countQty - bookQty;
                   const unitPrice = row.price;
@@ -8304,12 +8352,11 @@ export default {
 
                     if (latestPeriodic) {
                       const latestClosing = Number(latestPeriodic.count_qty) || 0;
-                      const latestUsage = (Number(latestPeriodic.book_qty) || 0) - latestClosing;
                       await tx.exec(`
                         UPDATE kiemke_tonkho
-                        SET usage_t11 = ?, closing_t11 = ?
+                        SET closing_t11 = ?
                         WHERE UPPER(site_code) = UPPER(?) AND item_code = ?
-                      `, [latestUsage, latestClosing, existing.site_code, itemCode]);
+                      `, [latestClosing, existing.site_code, itemCode]);
                     } else {
                       await tx.exec(`
                         UPDATE kiemke_tonkho

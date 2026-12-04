@@ -584,6 +584,125 @@ body.hide-price-columns [data-price-col] {
   border-radius: 0.5rem;
 }
 
+/* Semantic Table / Card CRUD Action Buttons (Xem / Sửa / Xóa / Excel) */
+.btn-action-view,
+.btn-action-edit,
+.btn-action-delete,
+.btn-action-excel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  border-radius: 0.5rem;
+  border-width: 1px;
+  border-style: solid;
+  font-weight: 600;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
+  cursor: pointer;
+}
+.btn-action-view:active,
+.btn-action-edit:active,
+.btn-action-delete:active,
+.btn-action-excel:active {
+  transform: scale(0.96);
+}
+
+/* Xem / Chi tiết — Sky Blue */
+.btn-action-view {
+  background-color: #f0f9ff;
+  border-color: #bae6fd;
+  color: #0284c7;
+}
+.btn-action-view:hover {
+  background-color: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+:is(.dark *) .btn-action-view,
+.dark .btn-action-view {
+  background-color: rgba(14, 165, 233, 0.14);
+  border-color: rgba(56, 189, 248, 0.30);
+  color: #38bdf8;
+}
+:is(.dark *) .btn-action-view:hover,
+.dark .btn-action-view:hover {
+  background-color: rgba(14, 165, 233, 0.24);
+  border-color: rgba(56, 189, 248, 0.50);
+  color: #7dd3fc;
+}
+
+/* Sửa / Chỉnh sửa — Amber / Orange */
+.btn-action-edit {
+  background-color: #fffbeb;
+  border-color: #fde68a;
+  color: #d97706;
+}
+.btn-action-edit:hover {
+  background-color: #fef3c7;
+  border-color: #fcd34d;
+  color: #b45309;
+}
+:is(.dark *) .btn-action-edit,
+.dark .btn-action-edit {
+  background-color: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.30);
+  color: #fbbf24;
+}
+:is(.dark *) .btn-action-edit:hover,
+.dark .btn-action-edit:hover {
+  background-color: rgba(245, 158, 11, 0.24);
+  border-color: rgba(251, 191, 36, 0.50);
+  color: #fcd34d;
+}
+
+/* Xóa / Hủy — Rose / Red */
+.btn-action-delete {
+  background-color: #fff1f2;
+  border-color: #fecdd3;
+  color: #e11d48;
+}
+.btn-action-delete:hover {
+  background-color: #ffe4e6;
+  border-color: #fda4af;
+  color: #be123c;
+}
+:is(.dark *) .btn-action-delete,
+.dark .btn-action-delete {
+  background-color: rgba(244, 63, 94, 0.14);
+  border-color: rgba(251, 113, 133, 0.30);
+  color: #fb7185;
+}
+:is(.dark *) .btn-action-delete:hover,
+.dark .btn-action-delete:hover {
+  background-color: rgba(244, 63, 94, 0.24);
+  border-color: rgba(251, 113, 133, 0.50);
+  color: #fda4af;
+}
+
+/* Xuất Excel — Emerald Green */
+.btn-action-excel {
+  background-color: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #059669;
+}
+.btn-action-excel:hover {
+  background-color: #d1fae5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+:is(.dark *) .btn-action-excel,
+.dark .btn-action-excel {
+  background-color: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.30);
+  color: #34d399;
+}
+:is(.dark *) .btn-action-excel:hover,
+.dark .btn-action-excel:hover {
+  background-color: rgba(16, 185, 129, 0.24);
+  border-color: rgba(52, 211, 153, 0.50);
+  color: #6ee7b7;
+}
+
 /* --- Page Header --- */
 .page-header {
   display: flex;

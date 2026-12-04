@@ -97,21 +97,21 @@ export function renderKitchenIssueHistoryTable(): void {
               ${formatVND(slip.total_amount || 0)}
             </td>
             <td class="p-3 text-center whitespace-nowrap">
-              <div class="inline-flex items-center gap-1">
-                <button onclick="viewKitchenIssueDetail('${slip.id}')" class="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 transition-colors" title="Xem chi tiết phiếu">
-                  <i data-lucide="eye" class="w-4 h-4 text-brand-600"></i>
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" onclick="viewKitchenIssueDetail('${slip.id}')" class="btn-action-view p-1.5" title="Xem chi tiết phiếu">
+                  <i data-lucide="eye" class="w-4 h-4"></i>
                 </button>
-                <button onclick="exportKitchenIssueById('${slip.id}')" class="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 transition-colors" title="Xuất File Excel (Mẫu Phiếu Xuất)">
-                  <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
+                <button type="button" onclick="exportKitchenIssueById('${slip.id}')" class="btn-action-excel p-1.5" title="Xuất File Excel (Mẫu Phiếu Xuất)">
+                  <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
                 </button>
                 ${canEdit ? `
-                  <button onclick="openEditKitchenIssueModal('${slip.id}')" class="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-blue-50 dark:hover:bg-blue-950/30 text-blue-600 dark:text-blue-400 transition-colors" title="Sửa phiếu xuất kho">
+                  <button type="button" onclick="openEditKitchenIssueModal('${slip.id}')" class="btn-action-edit p-1.5" title="Sửa phiếu xuất kho">
                     <i data-lucide="edit-3" class="w-4 h-4"></i>
                   </button>
                 ` : ''}
                 ${canDelete ? `
-                  <button onclick="confirmDeleteKitchenIssue('${slip.id}', '${escapeHtml(slip.issue_code)}')" class="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-600 dark:text-rose-400 transition-colors" title="Hủy phiếu xuất kho">
-                    <i data-lucide="x-circle" class="w-4 h-4"></i>
+                  <button type="button" onclick="confirmDeleteKitchenIssue('${slip.id}', '${escapeHtml(slip.issue_code)}')" class="btn-action-delete p-1.5" title="Hủy phiếu xuất kho">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
                   </button>
                 ` : ''}
               </div>
@@ -141,13 +141,13 @@ export function renderKitchenIssueHistoryTable(): void {
             <div class="text-[11px] text-gray-500 flex items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-800 flex-wrap">
               <span>${slip.total_items} mặt hàng • ${formatNumber(slip.total_qty)}</span>
               <div class="flex items-center gap-1.5 flex-wrap">
-                <button onclick="viewKitchenIssueDetail('${slip.id}')" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 font-bold text-xs">Xem</button>
-                <button onclick="exportKitchenIssueById('${slip.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-bold text-xs">Excel</button>
+                <button type="button" onclick="viewKitchenIssueDetail('${slip.id}')" class="btn-action-view px-2.5 py-1 text-xs"><i data-lucide="eye" class="w-3.5 h-3.5"></i> Xem</button>
+                <button type="button" onclick="exportKitchenIssueById('${slip.id}')" class="btn-action-excel px-2.5 py-1 text-xs"><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel</button>
                 ${canEdit ? `
-                  <button onclick="openEditKitchenIssueModal('${slip.id}')" class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-bold text-xs">Sửa</button>
+                  <button type="button" onclick="openEditKitchenIssueModal('${slip.id}')" class="btn-action-edit px-2.5 py-1 text-xs"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Sửa</button>
                 ` : ''}
                 ${canDelete ? `
-                  <button onclick="confirmDeleteKitchenIssue('${slip.id}', '${escapeHtml(slip.issue_code)}')" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 font-bold text-xs">Hủy phiếu</button>
+                  <button type="button" onclick="confirmDeleteKitchenIssue('${slip.id}', '${escapeHtml(slip.issue_code)}')" class="btn-action-delete px-2.5 py-1 text-xs"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hủy phiếu</button>
                 ` : ''}
               </div>
             </div>

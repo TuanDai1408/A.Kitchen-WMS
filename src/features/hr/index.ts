@@ -246,14 +246,14 @@ export function renderHrEmployeesTable(): void {
         <td class="p-3 text-xs text-gray-500 dark:text-gray-400">${escapeHtml(e.company_email || '—')}</td>
         <td class="p-3 text-center whitespace-nowrap">${getStatusPill(e.status)}</td>
         <td class="p-3 text-center whitespace-nowrap">
-          <div class="inline-flex items-center gap-1 justify-center">
+          <div class="inline-flex items-center gap-1.5 justify-center">
             ${canEdit ? `
-              <button type="button" onclick="openHrEmployeeModal(${e.id})" class="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 transition-colors" title="Chỉnh sửa nhân sự">
+              <button type="button" onclick="openHrEmployeeModal(${e.id})" class="btn-action-edit p-1.5" title="Chỉnh sửa nhân sự">
                 <i data-lucide="edit-3" class="w-4 h-4"></i>
               </button>
             ` : ''}
             ${canDelete ? `
-              <button type="button" onclick="deleteHrEmployee(${e.id}, '${escapeHtml(e.full_name)}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 transition-colors" title="Xóa nhân sự">
+              <button type="button" onclick="deleteHrEmployee(${e.id}, '${escapeHtml(e.full_name)}')" class="btn-action-delete p-1.5" title="Xóa nhân sự">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
             ` : ''}
@@ -285,8 +285,8 @@ export function renderHrEmployeesTable(): void {
         </div>
         ${(canEdit || canDelete) ? `
           <div class="flex items-center justify-end gap-1.5 pt-1">
-            ${canEdit ? `<button type="button" onclick="openHrEmployeeModal(${e.id})" class="px-3 py-1 rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-bold text-xs">Sửa</button>` : ''}
-            ${canDelete ? `<button type="button" onclick="deleteHrEmployee(${e.id}, '${escapeHtml(e.full_name)}')" class="px-3 py-1 rounded-lg bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 font-bold text-xs">Xóa</button>` : ''}
+            ${canEdit ? `<button type="button" onclick="openHrEmployeeModal(${e.id})" class="btn-action-edit px-3 py-1 text-xs"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Sửa</button>` : ''}
+            ${canDelete ? `<button type="button" onclick="deleteHrEmployee(${e.id}, '${escapeHtml(e.full_name)}')" class="btn-action-delete px-3 py-1 text-xs"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Xóa</button>` : ''}
           </div>
         ` : ''}
       </div>

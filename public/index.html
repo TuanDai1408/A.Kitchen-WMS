@@ -5424,13 +5424,20 @@
             <p class="page-subtitle whitespace-normal break-words">Đối soát, phát hiện chênh lệch và cập nhật số lượng tồn kho thực tế</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button onclick="loadAudit()" class="btn btn-secondary text-xs">
+            <button type="button" onclick="loadAudit()" class="btn btn-secondary text-xs">
               <i data-lucide="refresh-cw" class="w-4 h-4"></i> Tải dữ liệu
             </button>
-            <button onclick="exportAuditExcel()" class="btn btn-secondary text-xs">
+            <button type="button" onclick="downloadAuditImportTemplate()" title="Tải file Excel mẫu có sẵn danh mục mặt hàng của site để nhập nhanh" class="btn btn-secondary text-xs">
+              <i data-lucide="download" class="w-4 h-4"></i> File mẫu
+            </button>
+            <label class="btn btn-secondary text-xs cursor-pointer text-brand-700 dark:text-brand-300 border-brand-200 dark:border-brand-800 hover:bg-brand-50 dark:hover:bg-brand-950/40" title="Nhập hàng loạt Sử dụng kỳ & Tồn thực tế từ file Excel (.xlsx, .xls, .csv)">
+              <i data-lucide="file-up" class="w-4 h-4"></i> Import Excel
+              <input type="file" id="kkExcelImportInput" accept=".xlsx,.xls,.csv" onchange="importAuditExcel(this)" class="hidden">
+            </label>
+            <button type="button" onclick="exportAuditExcel()" class="btn btn-secondary text-xs">
               <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel
             </button>
-            <button onclick="saveAudit()" class="btn btn-primary text-xs">
+            <button type="button" onclick="saveAudit()" class="btn btn-primary text-xs">
               <i data-lucide="save" class="w-4 h-4"></i> Lưu kiểm kê
             </button>
           </div>
@@ -5563,12 +5570,12 @@
               </div>
             </div>
 
-            <!-- Card 3: Tổng Giá Trị Tồn Cuối -->
+            <!-- Card 3: Tổng Tiền Lệch -->
             <div class="kpi-card">
               <div class="kpi-header">
                 <div>
-                  <span class="kpi-label">Tổng Giá Trị Tồn Cuối</span>
-                  <p class="kpi-sub mt-0.5">Quy đổi giá vốn</p>
+                  <span class="kpi-label">Tổng Tiền Lệch</span>
+                  <p class="kpi-sub mt-0.5">(Tồn thực tế − Tồn sổ sách) × Giá</p>
                 </div>
                 <div class="kpi-icon"><i data-lucide="circle-dollar-sign" class="size-5"></i></div>
               </div>
@@ -5578,9 +5585,9 @@
                 </div>
                 <div class="kpi-footer">
                   <span class="kpi-delta-neutral">
-                    <span>Thực tế kiểm</span>
+                    <span id="kkMetricClosingTotalSub">Tồn thực tế: —</span>
                   </span>
-                  <span class="kpi-sub">Theo giá vốn kho</span>
+                  <span class="kpi-sub">Theo giá vốn</span>
                 </div>
               </div>
             </div>
@@ -5608,11 +5615,22 @@
             </div>
           </div>
 
+          <!-- Banner tóm tắt kết quả Import Excel -->
+          <div id="kkImportSummaryBanner" class="hidden rounded-2xl border border-brand-200 dark:border-brand-800/70 bg-brand-50/60 dark:bg-brand-950/25 px-4 py-3 text-xs space-y-1.5">
+            <div class="flex items-start justify-between gap-3">
+              <div id="kkImportSummaryText" class="text-gray-800 dark:text-gray-200 leading-relaxed"></div>
+              <button type="button" onclick="document.getElementById('kkImportSummaryBanner')?.classList.add('hidden')" class="p-1 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 shrink-0" title="Đóng thông báo">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <div id="kkImportUnmatchedList" class="hidden text-[11px] text-amber-700 dark:text-amber-300 font-mono break-words"></div>
+          </div>
+
           <div class="table-card p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
               <div class="flex items-center gap-1.5 min-w-0">
                 <i data-lucide="calculator" class="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0"></i>
-                <span id="kkFormulaHint" class="font-medium text-gray-600 dark:text-gray-300 truncate">Tồn cuối kỳ = Tồn đầu kỳ (cuối tháng trước) + Nhập kho kỳ − Sử dụng kỳ</span>
+                <span id="kkFormulaHint" class="font-medium text-gray-600 dark:text-gray-300 truncate">Tồn sổ sách = Tồn đầu kỳ + Nhập kỳ − Sử dụng kỳ  •  Tiền lệch = (Tồn thực tế − Tồn sổ sách) × Đơn giá</span>
               </div>
               <span class="text-[11px] text-gray-400 dark:text-gray-500 shrink-0">Nguồn: SAP MB52 (đầu kỳ) + SAP MB51 / Nhập kho WMS (trong kỳ)</span>
             </div>
@@ -5623,18 +5641,19 @@
                     <th class="p-3 text-center w-10">Chọn</th>
                     <th class="col-code">Mã hàng</th>
                     <th>Tên hàng hóa</th>
-                    <th>Ngành / Nhóm hàng</th>
                     <th class="text-center">ĐVT</th>
                     <th class="col-num text-right price-col">Đơn giá</th>
-                    <th class="col-num text-right whitespace-nowrap">Tồn đầu kỳ<span id="kkOpeningDateColHint" class="text-[10px] font-normal text-gray-400"></span></th>
-                    <th class="col-num text-right whitespace-nowrap text-emerald-700 dark:text-emerald-400">Nhập kho kỳ</th>
-                    <th class="text-right w-28">Sử dụng kỳ</th>
-                    <th class="col-num text-right">Tồn cuối kỳ</th>
-                    <th class="col-num text-right price-col">Thành tiền tồn</th>
+                    <th class="col-num text-right whitespace-nowrap">Tồn đầu<span id="kkOpeningDateColHint" class="text-[10px] font-normal text-gray-400"></span></th>
+                    <th class="col-num text-right whitespace-nowrap text-emerald-700 dark:text-emerald-400">Nhập kỳ</th>
+                    <th class="text-right w-24 whitespace-nowrap">Sử dụng kỳ</th>
+                    <th class="col-num text-right whitespace-nowrap">Tồn sổ sách</th>
+                    <th class="text-right w-24 whitespace-nowrap text-blue-700 dark:text-blue-400">Tồn thực tế</th>
+                    <th class="col-num text-right whitespace-nowrap">Lệch SL</th>
+                    <th class="col-num text-right whitespace-nowrap price-col">Tiền lệch</th>
                   </tr>
                 </thead>
                 <tbody id="kkBody">
-                  <tr><td colspan="11" class="p-8 text-center text-gray-400 dark:text-gray-500">Đang tải danh mục kiểm kê của site...</td></tr>
+                  <tr><td colspan="12" class="p-8 text-center text-gray-400 dark:text-gray-500">Đang tải danh mục kiểm kê của site...</td></tr>
                 </tbody>
               </table>
             </div>
@@ -5657,17 +5676,19 @@
                 <table class="w-full text-xs text-left">
                   <thead class="bg-emerald-50/80 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-bold uppercase text-[10px] sticky top-0 z-10 border-b border-emerald-200/70 dark:border-emerald-800/60">
                     <tr>
-                      <th class="py-1.5 px-2.5 text-center w-9">#</th>
-                      <th class="py-1.5 px-2.5 w-24">Mã hàng</th>
-                      <th class="py-1.5 px-2.5">Tên hàng hóa</th>
-                      <th class="py-1.5 px-2 text-center w-16">ĐVT</th>
-                      <th class="py-1.5 px-2.5 text-right w-24">Tồn đầu kỳ</th>
-                      <th class="py-1.5 px-2.5 text-right w-24">Nhập kỳ</th>
-                      <th class="py-1.5 px-2.5 text-right w-28">Sử dụng kỳ</th>
-                      <th class="py-1.5 px-2.5 text-right w-24">Tồn cuối</th>
-                      <th class="py-1.5 px-2.5 text-right w-28 price-col">Thành tiền</th>
-                      <th class="py-1.5 px-2.5 w-36">Ghi chú</th>
-                      <th class="py-1.5 px-2 text-center w-10">Bỏ</th>
+                      <th class="py-1.5 px-2 text-center w-8">#</th>
+                      <th class="py-1.5 px-2 w-24">Mã hàng</th>
+                      <th class="py-1.5 px-2">Tên hàng hóa</th>
+                      <th class="py-1.5 px-1.5 text-center w-14">ĐVT</th>
+                      <th class="py-1.5 px-2 text-right w-20">Tồn đầu</th>
+                      <th class="py-1.5 px-2 text-right w-20">Nhập kỳ</th>
+                      <th class="py-1.5 px-2 text-right w-24">Sử dụng</th>
+                      <th class="py-1.5 px-2 text-right w-20">Sổ sách</th>
+                      <th class="py-1.5 px-2 text-right w-24 text-blue-700 dark:text-blue-300">Thực tế</th>
+                      <th class="py-1.5 px-2 text-right w-20">Lệch SL</th>
+                      <th class="py-1.5 px-2 text-right w-28 price-col">Tiền lệch</th>
+                      <th class="py-1.5 px-2 w-32">Ghi chú</th>
+                      <th class="py-1.5 px-1.5 text-center w-9">Bỏ</th>
                     </tr>
                   </thead>
                   <tbody id="kkSelectedSlipList" class="divide-y divide-gray-100 dark:divide-gray-800"></tbody>
@@ -5684,21 +5705,21 @@
                   </div>
                 </div>
                 <div>
-                  <div class="text-[11px] text-gray-400 font-semibold uppercase">Tổng nhập kỳ:</div>
-                  <div class="font-mono font-bold text-base sm:text-lg text-teal-600 dark:text-teal-400 tabular-nums">
-                    <span id="kkSelectedTotalReceipt">0</span>
-                  </div>
-                </div>
-                <div>
                   <div class="text-[11px] text-gray-400 font-semibold uppercase">Tổng sử dụng kỳ:</div>
-                  <div class="font-mono font-bold text-base sm:text-lg text-emerald-600 dark:text-emerald-400 tabular-nums">
+                  <div class="font-mono font-bold text-base sm:text-lg text-teal-600 dark:text-teal-400 tabular-nums">
                     <span id="kkSelectedTotalUsage">0</span>
                   </div>
                 </div>
                 <div>
-                  <div class="text-[11px] text-gray-400 font-semibold uppercase">Giá trị tồn cuối (đã chọn):</div>
+                  <div class="text-[11px] text-gray-400 font-semibold uppercase">Giá trị tồn thực tế:</div>
                   <div class="font-mono font-bold text-base sm:text-lg text-brand-600 dark:text-brand-400 tabular-nums">
                     <span id="kkSelectedTotalValue">0 ₫</span>
+                  </div>
+                </div>
+                <div class="price-col">
+                  <div class="text-[11px] text-gray-400 font-semibold uppercase">Tổng tiền lệch:</div>
+                  <div class="font-mono font-bold text-base sm:text-lg text-gray-700 dark:text-gray-200 tabular-nums" id="kkSelectedTotalDiffValWrap">
+                    <span id="kkSelectedTotalDiffVal">0 ₫</span>
                   </div>
                 </div>
               </div>
@@ -5842,11 +5863,6 @@
               </button>
             </div>
 
-            <button type="button" id="opsTaskMailConfigBtn" onclick="openEmailConfigModal()" class="btn btn-secondary btn-sm whitespace-nowrap shrink-0">
-              <i data-lucide="mail-check" class="w-4 h-4 text-brand-600 dark:text-brand-400"></i>
-              <span id="opsTaskMailBtnLabel">Cấu hình Email</span>
-            </button>
-
             <button type="button" id="opsTaskBtnCreate" onclick="openCreateTaskModal()" class="btn btn-primary btn-sm whitespace-nowrap shrink-0">
               <i data-lucide="plus" class="w-4 h-4"></i>
               <span>Giao việc</span>
@@ -5921,8 +5937,12 @@
               <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i>
               <span class="hidden sm:inline">Excel</span>
             </button>
-            <button type="button" onclick="loadOpsTasks()" title="Làm mới dữ liệu" class="btn btn-secondary btn-sm">
+            <button type="button" onclick="loadOpsTasks()" title="Làm mới dữ liệu" aria-label="Làm mới dữ liệu" class="btn btn-secondary btn-sm">
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" id="opsTaskMailConfigBtn" onclick="openEmailConfigModal()" title="Cấu hình Email thông báo" aria-label="Cấu hình Email thông báo" class="hidden relative btn btn-secondary btn-sm">
+              <i data-lucide="mail-check" class="w-3.5 h-3.5 text-gray-600 dark:text-gray-300"></i>
+              <span id="opsTaskMailStatusDot" class="hidden absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
             </button>
           </div>
         </div>
@@ -5966,9 +5986,6 @@
                 <h3 class="text-sm font-bold text-gray-900 dark:text-white">Tiến độ hoàn thành theo từng Site</h3>
                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Theo dõi tỷ lệ đúng hạn và các tác vụ đang chờ xử lý tại mỗi điểm bán</p>
               </div>
-              <button type="button" onclick="exportOpsTasksReport()" class="btn btn-secondary btn-sm">
-                <i data-lucide="download" class="w-3.5 h-3.5"></i> Tải Excel (.xlsx)
-              </button>
             </div>
             <div class="table-scroll max-h-[420px] overflow-y-auto custom-scrollbar">
               <table class="data-table">
@@ -9372,9 +9389,6 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="closeTaskDetailModal()" class="btn btn-secondary btn-sm">Đóng</button>
-          <button type="button" id="taskDetailBtnAck" onclick="submitTaskStatusAction('ACKNOWLEDGED')" class="hidden btn btn-secondary btn-sm">
-            Tiếp nhận việc
-          </button>
           <button type="button" id="taskDetailBtnInProgress" onclick="submitTaskStatusAction('IN_PROGRESS')" class="hidden btn btn-secondary btn-sm">
             Bắt đầu làm
           </button>

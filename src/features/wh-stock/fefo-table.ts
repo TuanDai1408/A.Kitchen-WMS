@@ -98,10 +98,10 @@ export function renderFefoRows(items: StockFefoItem[]): void {
           </td>
           <td class="p-3.5 text-right whitespace-nowrap min-w-[120px]">
             <div class="inline-flex items-center gap-1.5 justify-end">
-              <button onclick="openItemDetailModal('${r.sku}')" class="p-1.5 rounded-lg text-gray-500 hover:text-brand-500 hover:bg-gray-100 dark:hover:bg-white/5 transition-all" title="Xem chi tiết kỹ thuật">
+              <button type="button" onclick="openItemDetailModal('${r.sku}')" class="btn-action-view p-1.5" title="Xem chi tiết kỹ thuật">
                 <i data-lucide="eye" class="w-4 h-4"></i>
               </button>
-              <button onclick="openEditItemModal('${r.sku}')" class="p-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-white/5 transition-all" title="Chỉnh sửa định mức an toàn">
+              <button type="button" onclick="openEditItemModal('${r.sku}')" class="btn-action-edit p-1.5" title="Chỉnh sửa định mức an toàn">
                 <i data-lucide="edit-3" class="w-4 h-4"></i>
               </button>
               <button onclick="openIssueModal('${r.sku}', '${safeItemName}', '${batchDisp}', ${qtyNum})" class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-lg text-xs shadow-xs flex items-center gap-1 transition-all">
@@ -164,7 +164,7 @@ export function renderFefoRows(items: StockFefoItem[]): void {
             </div>
           </div>
           <div class="flex items-center justify-end gap-2 pt-1">
-            <button onclick="openItemDetailModal('${r.sku}')" class="px-2.5 py-1 text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5 rounded-lg border border-gray-200 dark:border-gray-700 transition-colors">Chi tiết</button>
+            <button type="button" onclick="openItemDetailModal('${r.sku}')" class="btn-action-view px-2.5 py-1 text-xs"><i data-lucide="eye" class="w-3.5 h-3.5"></i> Chi tiết</button>
             <button onclick="openIssueModal('${r.sku}', '${safeItemName}', '${batchDisp}', ${qtyNum})" class="px-2.5 py-1 text-xs bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-lg flex items-center gap-1 transition-colors"><i data-lucide="package-minus" class="w-3 h-3"></i> Xuất Bếp</button>
           </div>
         </div>

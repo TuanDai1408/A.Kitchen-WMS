@@ -42,6 +42,16 @@ export function renderCountsHistoryInto(
   if (tbody) {
     tbody.innerHTML = counts.map(c => {
       const diffVal = Number(c.total_diff_val ?? c.diff_value ?? 0);
+      const roundedDiff = Math.round(diffVal);
+      const diffItems = Number(c.diff_items) || 0;
+      const diffValCls = roundedDiff < 0
+        ? 'text-rose-600 dark:text-rose-400'
+        : (roundedDiff > 0
+          ? 'text-emerald-600 dark:text-emerald-400'
+          : (diffItems > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-500 dark:text-gray-400'));
+      const diffValText = roundedDiff === 0 && diffItems > 0
+        ? '0 đ (bù trừ)'
+        : `${roundedDiff > 0 ? '+' : ''}${roundedDiff.toLocaleString('vi-VN')} đ`;
       const countDateStr = c.count_date ? String(c.count_date).slice(0, 10) : '—';
       const createdBy = c.created_by_display || c.created_by || '—';
       return `
@@ -51,8 +61,8 @@ export function renderCountsHistoryInto(
           <td class="py-2.5 px-3 tabular-nums font-mono">${escapeHtml(countDateStr)}</td>
           <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded font-bold text-xs ${c.count_type === 'DAILY' ? 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300' : 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300'}">${c.count_type === 'DAILY' ? 'Hằng Ngày' : 'Định Kỳ'}</span></td>
           <td class="py-2.5 px-3 text-right tabular-nums font-mono">${c.total_items || 0}</td>
-          <td class="py-2.5 px-3 text-right tabular-nums font-mono ${Number(c.diff_items) > 0 ? 'text-rose-600 font-bold' : 'text-emerald-600'}">${c.diff_items || 0}</td>
-          <td class="py-2.5 px-3 text-right tabular-nums font-bold font-mono price-col ${diffVal !== 0 ? 'text-rose-600' : 'text-emerald-600'}">${Math.round(diffVal).toLocaleString('vi-VN')} đ</td>
+          <td class="py-2.5 px-3 text-right tabular-nums font-mono ${diffItems > 0 ? 'text-rose-600 font-bold' : 'text-emerald-600'}">${diffItems}</td>
+          <td class="py-2.5 px-3 text-right tabular-nums font-bold font-mono price-col ${diffValCls}">${diffValText}</td>
           <td class="py-2.5 px-3 text-xs max-w-[220px]" title="${escapeHtml(createdBy)}">
             <span class="inline-flex items-center gap-1 text-gray-800 dark:text-gray-200 font-medium text-xs truncate max-w-[210px]">
               <i data-lucide="user-check" class="w-3.5 h-3.5 text-brand-500 shrink-0"></i>
@@ -61,21 +71,21 @@ export function renderCountsHistoryInto(
           </td>
           <td class="py-2.5 px-3 text-gray-500 text-xs truncate max-w-[150px]" title="${escapeHtml(c.notes || '')}">${escapeHtml(c.notes || '—')}</td>
           <td class="py-2.5 px-3 text-center whitespace-nowrap">
-            <div class="inline-flex items-center gap-1 justify-center">
-              <button type="button" onclick="viewCountDetail(${c.id})" class="btn btn-sm btn-ghost text-gray-600 hover:text-brand-600 dark:text-gray-300 px-2 py-1" title="Xem chi tiết">
-                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+            <div class="inline-flex items-center gap-1.5 justify-center">
+              <button type="button" onclick="viewCountDetail(${c.id})" class="btn-action-view p-1.5" title="Xem chi tiết">
+                <i data-lucide="eye" class="w-4 h-4"></i>
               </button>
-              <button type="button" onclick="exportCountById(${c.id})" class="btn btn-sm btn-ghost text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 px-2 py-1" title="Xuất phiếu kiểm kê Excel (Aptos)">
-                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+              <button type="button" onclick="exportCountById(${c.id})" class="btn-action-excel p-1.5" title="Xuất phiếu kiểm kê Excel (Aptos)">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
               </button>
               ${canEdit ? `
-                <button type="button" onclick="openEditCountModal(${c.id})" class="btn btn-sm btn-ghost text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 px-2 py-1" title="Sửa phiếu kiểm kê">
-                  <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                <button type="button" onclick="openEditCountModal(${c.id})" class="btn-action-edit p-1.5" title="Sửa phiếu kiểm kê">
+                  <i data-lucide="edit-3" class="w-4 h-4"></i>
                 </button>
               ` : ''}
               ${canDelete ? `
-                <button type="button" onclick="confirmDeleteCount(${c.id}, '${escapeHtml(c.count_code)}')" class="btn btn-sm btn-ghost text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/30 px-2 py-1" title="Xóa phiếu kiểm kê">
-                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <button type="button" onclick="confirmDeleteCount(${c.id}, '${escapeHtml(c.count_code)}')" class="btn-action-delete p-1.5" title="Xóa phiếu kiểm kê">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>
               ` : ''}
             </div>
@@ -88,6 +98,16 @@ export function renderCountsHistoryInto(
   if (mob) {
     mob.innerHTML = counts.map(c => {
       const diffVal = Number(c.total_diff_val ?? c.diff_value ?? 0);
+      const roundedDiff = Math.round(diffVal);
+      const diffItems = Number(c.diff_items) || 0;
+      const diffValCls = roundedDiff < 0
+        ? 'text-rose-600 dark:text-rose-400'
+        : (roundedDiff > 0
+          ? 'text-emerald-600 dark:text-emerald-400'
+          : (diffItems > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-900 dark:text-white'));
+      const diffValText = roundedDiff === 0 && diffItems > 0
+        ? '0 ₫ (bù trừ)'
+        : `${roundedDiff > 0 ? '+' : ''}${roundedDiff.toLocaleString('vi-VN')} ₫`;
       const countDateStr = c.count_date ? String(c.count_date).slice(0, 10) : '—';
       const createdBy = c.created_by_display || c.created_by || '—';
       return `
@@ -113,28 +133,28 @@ export function renderCountsHistoryInto(
               </div>
               <div>
                 <span class="text-gray-400 block text-[11px]">Số lệch</span>
-                <span class="num font-semibold font-mono ${Number(c.diff_items) > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600'}">${c.diff_items || 0}</span>
+                <span class="num font-semibold font-mono ${diffItems > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600'}">${diffItems}</span>
               </div>
               <div class="text-right">
                 <span class="text-gray-400 block text-[11px]">Giá trị lệch</span>
-                <span class="num font-semibold font-mono ${diffVal !== 0 ? 'text-rose-600 dark:text-rose-400' : 'text-gray-900 dark:text-white'}">${Math.round(diffVal).toLocaleString('vi-VN')} ₫</span>
+                <span class="num font-semibold font-mono ${diffValCls}">${diffValText}</span>
               </div>
             </div>
           </div>
           <div class="flex items-center gap-1.5 pt-2 border-t border-gray-100 dark:border-gray-800 flex-wrap">
-            <button type="button" onclick="viewCountDetail(${c.id})" class="btn btn-secondary btn-sm flex-1 text-xs">
+            <button type="button" onclick="viewCountDetail(${c.id})" class="btn-action-view flex-1 px-2.5 py-1.5 text-xs">
               <i data-lucide="eye" class="w-3.5 h-3.5"></i> Xem
             </button>
-            <button type="button" onclick="exportCountById(${c.id})" class="btn btn-secondary btn-sm text-emerald-600 text-xs">
+            <button type="button" onclick="exportCountById(${c.id})" class="btn-action-excel px-2.5 py-1.5 text-xs">
               <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel
             </button>
             ${canEdit ? `
-              <button type="button" onclick="openEditCountModal(${c.id})" class="btn btn-secondary btn-sm text-blue-600 text-xs">
+              <button type="button" onclick="openEditCountModal(${c.id})" class="btn-action-edit px-2.5 py-1.5 text-xs">
                 <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Sửa
               </button>
             ` : ''}
             ${canDelete ? `
-              <button type="button" onclick="confirmDeleteCount(${c.id}, '${escapeHtml(c.count_code)}')" class="btn btn-secondary btn-sm text-rose-600 text-xs">
+              <button type="button" onclick="confirmDeleteCount(${c.id}, '${escapeHtml(c.count_code)}')" class="btn-action-delete px-2.5 py-1.5 text-xs">
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Xóa
               </button>
             ` : ''}
@@ -217,9 +237,9 @@ export async function viewCountDetail(countId: number | string): Promise<void> {
           <thead class="bg-gray-50 dark:bg-gray-800 text-gray-500 border-b border-gray-200 dark:border-gray-800">
             <tr>
               <th class="py-2 px-3">Mặt Hàng</th>
-              <th class="py-2 px-3 text-right">Tồn Kỳ Trước</th>
-              <th class="py-2 px-3 text-right">Tồn Cuối Kỳ</th>
-              <th class="py-2 px-3 text-right">Lệch</th>
+              <th class="py-2 px-3 text-right">Tồn Sổ Sách</th>
+              <th class="py-2 px-3 text-right">Tồn Thực Tế</th>
+              <th class="py-2 px-3 text-right">Lệch SL</th>
               <th class="py-2 px-3 text-right">Tiền Lệch</th>
               <th class="py-2 px-3">Ghi Chú</th>
             </tr>

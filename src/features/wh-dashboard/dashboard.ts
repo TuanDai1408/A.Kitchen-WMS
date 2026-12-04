@@ -133,10 +133,10 @@ export function renderStockAlertsTable(alerts: StockAlertItem[]): void {
           </td>
           <td class="px-5 py-3.5 text-right whitespace-nowrap">
             <div class="inline-flex items-center gap-1.5 justify-end">
-              <button onclick="openItemDetailModal('${item.sku}')" class="p-1.5 rounded-lg text-gray-500 hover:text-brand-500 hover:bg-gray-100 dark:hover:bg-white/5 transition-all" title="Xem chi tiết">
+              <button type="button" onclick="openItemDetailModal('${item.sku}')" class="btn-action-view p-1.5" title="Xem chi tiết">
                 <i data-lucide="eye" class="w-4 h-4"></i>
               </button>
-              <button onclick="openReceiptModal('${item.sku}')" class="p-1.5 rounded-lg text-gray-500 hover:text-emerald-600 hover:bg-gray-100 dark:hover:bg-white/5 transition-all" title="Nhập bổ sung">
+              <button type="button" onclick="openReceiptModal('${item.sku}')" class="btn-action-excel p-1.5" title="Nhập bổ sung">
                 <i data-lucide="package-plus" class="w-4 h-4"></i>
               </button>
             </div>
@@ -191,7 +191,7 @@ export function renderStockAlertsTable(alerts: StockAlertItem[]): void {
             ` : ''}
           </div>
           <div class="flex items-center justify-end gap-2 pt-2 mt-2 border-t border-gray-100 dark:border-gray-800">
-            <button onclick="openItemDetailModal('${item.sku}')" class="btn btn-secondary btn-sm">
+            <button type="button" onclick="openItemDetailModal('${item.sku}')" class="btn-action-view px-2.5 py-1.5 text-xs">
               <i data-lucide="eye" class="w-3.5 h-3.5"></i> Chi tiết
             </button>
             <button onclick="openReceiptModal('${item.sku}')" class="btn btn-primary btn-sm">

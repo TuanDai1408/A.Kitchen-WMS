@@ -400,12 +400,14 @@ function renderTaskDetailModalContent(task: TaskRecord, comments: TaskComment[],
   if (evNotesInput) evNotesInput.value = task.evidence_notes || '';
   renderDetailEvidenceFiles();
 
-  // Action buttons visibility based on role & status
+  // Action buttons visibility based on role & current workflow stage
   const curUser = getCurrentAppUser();
   const canManage = canUserEdit('ops-tasks') || canUserCreate('ops-tasks') || curUser?.role === 'ADMIN';
   const isFinished = task.status === 'COMPLETED' || task.status === 'CANCELLED';
+  const isTodo = task.status === 'NEW' || task.status === 'ACKNOWLEDGED' || task.status === 'REVISION_REQUESTED';
+  const isInProgress = task.status === 'IN_PROGRESS';
+  const isPendingReview = task.status === 'PENDING_REVIEW';
 
-  const btnAck = document.getElementById('taskDetailBtnAck');
   const btnInProg = document.getElementById('taskDetailBtnInProgress');
   const btnSubmit = document.getElementById('taskDetailBtnSubmitReview');
   const btnApprove = document.getElementById('taskDetailBtnApprove');
@@ -413,12 +415,11 @@ function renderTaskDetailModalContent(task: TaskRecord, comments: TaskComment[],
   const btnRemind = document.getElementById('taskDetailBtnRemind');
   const btnDelete = document.getElementById('taskDetailBtnDelete');
 
-  btnAck?.classList.toggle('hidden', task.status !== 'NEW');
-  btnInProg?.classList.toggle('hidden', isFinished || task.status === 'IN_PROGRESS' || task.status === 'PENDING_REVIEW');
-  btnSubmit?.classList.toggle('hidden', isFinished);
-  btnApprove?.classList.toggle('hidden', !canManage || isFinished);
-  btnRevision?.classList.toggle('hidden', !canManage || isFinished || task.status === 'NEW');
-  btnRemind?.classList.toggle('hidden', !canManage || isFinished);
+  btnInProg?.classList.toggle('hidden', !isTodo);
+  btnSubmit?.classList.toggle('hidden', !(isTodo || isInProgress));
+  btnApprove?.classList.toggle('hidden', !canManage || !isPendingReview);
+  btnRevision?.classList.toggle('hidden', !canManage || !isPendingReview);
+  btnRemind?.classList.toggle('hidden', !canManage || isFinished || isPendingReview);
   btnDelete?.classList.toggle('hidden', !canUserDelete('ops-tasks'));
 
   // Timeline / Comments

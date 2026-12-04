@@ -149,15 +149,22 @@ function populateOpsTasksFilters(): void {
 export function updateMailConfigButtonIndicator(configured: boolean, enabled: boolean): void {
   gOpsTasksState.mailConfigured = configured;
   gOpsTasksState.mailEnabled = enabled;
-  const label = document.getElementById('opsTaskMailBtnLabel');
-  if (label) {
-    if (configured && enabled) {
-      label.textContent = 'Email · Đã bật';
-    } else if (configured && !enabled) {
-      label.textContent = 'Email · Đang tắt';
-    } else {
-      label.textContent = 'Cấu hình Email';
-    }
+  const btn = document.getElementById('opsTaskMailConfigBtn');
+  const dot = document.getElementById('opsTaskMailStatusDot');
+  let statusText = 'Cấu hình Email thông báo';
+  if (configured && enabled) {
+    statusText = 'Cấu hình Email · Đã bật';
+  } else if (configured && !enabled) {
+    statusText = 'Cấu hình Email · Đang tắt';
+  }
+  if (btn) {
+    btn.setAttribute('title', statusText);
+    btn.setAttribute('aria-label', statusText);
+  }
+  if (dot) {
+    dot.classList.toggle('hidden', !configured);
+    dot.classList.toggle('bg-emerald-500', configured && enabled);
+    dot.classList.toggle('bg-amber-400', configured && !enabled);
   }
 }
 
@@ -369,7 +376,6 @@ export function renderOpsKanbanBoard(tasks: TaskRecord[]): void {
   if (!board) return;
 
   const canManage = gOpsTasksState.canManage || canUserEdit('ops-tasks');
-  const canCreate = canUserCreate('ops-tasks');
   const visibleTasks = (tasks || []).filter(t => t.status !== 'CANCELLED');
 
   board.innerHTML = KANBAN_STAGES.map((col) => {
@@ -393,11 +399,7 @@ export function renderOpsKanbanBoard(tasks: TaskRecord[]): void {
             </div>
             <p class="text-[11px] text-gray-400 dark:text-gray-500 truncate mt-0.5">${escapeHtml(col.subtitle)}</p>
           </div>
-          ${col.key === 'TODO' && canCreate ? `
-            <button type="button" onclick="openCreateTaskModal()" title="Thêm công việc mới" class="w-7 h-7 rounded-lg hover:bg-white dark:hover:bg-gray-800 text-gray-500 hover:text-brand-600 flex items-center justify-center transition-colors shrink-0">
-              <i data-lucide="plus" class="w-4 h-4"></i>
-            </button>
-          ` : (isLockedForStaff ? `<span class="text-[10px] text-gray-400 shrink-0" title="Chỉ quản lý mới được kéo sang Hoàn thành"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>` : '')}
+          ${isLockedForStaff ? `<span class="text-[10px] text-gray-400 shrink-0" title="Chỉ quản lý mới được kéo sang Hoàn thành"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>` : ''}
         </div>
 
         <div class="flex-1 space-y-2.5 overflow-y-auto max-h-[620px] pr-0.5 custom-scrollbar">
@@ -571,8 +573,7 @@ function renderOpsTaskTable(tasks: TaskRecord[]): void {
             <div class="inline-flex items-center justify-end gap-2">
               ${t.target_tab ? `<button type="button" onclick="openTaskTargetTab('${escapeHtml(t.target_tab)}', ${t.id})" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline">Mở tab ↗</button>` : ''}
               ${canManage && t.status === 'PENDING_REVIEW' ? `<button type="button" onclick="quickApproveTask(${t.id})" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">Duyệt</button>` : ''}
-              <button type="button" onclick="openTaskDetailModal(${t.id})" class="text-xs font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white">Chi tiết</button>
-              ${canDel ? `<button type="button" onclick="deleteTaskAction(${t.id}, '${escapeHtml(t.task_code)}')" class="p-1 text-gray-400 hover:text-rose-600" title="Xóa"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+              ${canDel ? `<button type="button" onclick="deleteTaskAction(${t.id}, '${escapeHtml(t.task_code)}')" class="btn-action-delete p-1.5" title="Xóa"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
             </div>
           </td>
         </tr>

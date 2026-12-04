@@ -340,7 +340,7 @@ export function renderUserMatrixTable(data: UserMatrixData): void {
         <td class="py-3 px-3 text-center sticky right-0 z-20 bg-white dark:bg-gray-900 group-hover:bg-gray-50 dark:group-hover:bg-gray-800/80 border-l border-gray-200 dark:border-gray-800 shadow-[-4px_0_10px_-4px_rgba(0,0,0,0.08)]">
           ${canManage ? `
             <div class="flex items-center justify-center gap-1.5">
-              <button onclick="openEditUserModal('${escapeHtml(u.email)}')" class="p-1.5 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-brand-50 hover:text-brand-600 hover:border-brand-300 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300 transition-colors" title="Phân quyền Xem/Sửa/Xóa &amp; vai trò">
+              <button type="button" onclick="openEditUserModal('${escapeHtml(u.email)}')" class="btn-action-edit p-1.5 rounded-xl" title="Phân quyền Xem/Sửa/Xóa &amp; vai trò">
                 <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
               </button>
               <button onclick="toggleUserStatusPrompt('${escapeHtml(u.email)}', '${isLocked ? 'ACTIVE' : 'LOCKED'}')" class="p-1.5 rounded-xl border ${isLocked ? 'border-emerald-200 text-emerald-600 hover:bg-emerald-50' : 'border-rose-200 text-rose-600 hover:bg-rose-50'} transition-colors" title="${isLocked ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}">
@@ -452,7 +452,7 @@ export function renderUserMatrixMobile(data: UserMatrixData): void {
             </div>
           </div>
           ${canManage ? `
-            <button onclick="openEditUserModal('${escapeHtml(u.email)}')" class="p-2 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 shrink-0" title="Phân quyền chi tiết">
+            <button type="button" onclick="openEditUserModal('${escapeHtml(u.email)}')" class="btn-action-edit p-2 rounded-xl shrink-0" title="Phân quyền chi tiết">
               <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
             </button>
           ` : ''}

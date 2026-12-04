@@ -49,6 +49,9 @@ import {
   renderAuditSelectedSlip,
   renderAuditList,
   onAuditChange,
+  onAuditActualChange,
+  downloadAuditImportTemplate,
+  importAuditExcel,
   saveAudit,
   exportAuditExcel
 } from './audit';
@@ -124,6 +127,9 @@ if (typeof window !== 'undefined') {
   w.renderAuditSelectedSlip = renderAuditSelectedSlip;
   w.renderAuditList = renderAuditList;
   w.onAuditChange = onAuditChange;
+  w.onAuditActualChange = onAuditActualChange;
+  w.downloadAuditImportTemplate = downloadAuditImportTemplate;
+  w.importAuditExcel = importAuditExcel;
   w.saveAudit = saveAudit;
   w.exportAuditExcel = exportAuditExcel;
 

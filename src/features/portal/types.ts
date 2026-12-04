@@ -97,6 +97,9 @@ export interface AuditItem {
   receipt_qty?: number;
   usage_t11?: number | null;
   closing_t11?: number | null;
+  actual_closing?: number | null;
+  _actualTouched?: boolean;
+  saved_note?: string;
   stock_date?: string;
   period_month?: string;
 }

@@ -232,10 +232,12 @@ export function changeTrendPeriod(period: TrendPeriod | string, btn?: HTMLElemen
 
 
 export function updateAuditKpisAndChart(items: any[]): void {
+  const closingSubEl = document.getElementById('kkMetricClosingTotalSub');
   if (!items || !items.length) {
     renderKpi('kkMetricTotalSkus', { value: 0, unit: 'Mã', isCurrency: false });
     renderKpi('kkMetricMatchRate', { text: '100%', sub: 'Độ tin cậy cao' });
-    renderKpi('kkMetricDiffValue', { value: 0, sub: 'Theo giá vốn kho' });
+    renderKpi('kkMetricDiffValue', { text: '0 ₫', rawFull: '0 ₫', sub: 'Theo giá vốn' });
+    if (closingSubEl) closingSubEl.textContent = 'Tồn thực tế: 0 ₫';
     renderKpi('kkMetricDiffCount', { value: 0, unit: 'Mã', isCurrency: false, sub: 'Biên bản giải trình' });
     if (chartAuditComparison) {
       chartAuditComparison.updateOptions({ xaxis: { categories: [] } });
@@ -248,15 +250,29 @@ export function updateAuditKpisAndChart(items: any[]): void {
   let matchCount = 0;
   let diffCount = 0;
   let totalClosingValue = 0;
+  let totalDiffValue = 0;
+  let totalPositiveDiff = 0;
+  let totalNegativeDiff = 0;
 
   items.forEach(it => {
-    const tonDau = parseFloat(it.closing_t10 || it.closing_t9 || 0) || 0;
-    const nhapKy = parseFloat(it.receipt_qty || 0) || 0;
-    const suDung = (it.usage_t11 !== null && it.usage_t11 !== undefined) ? (parseFloat(it.usage_t11) || 0) : 0;
-    const tonCuoi = tonDau + nhapKy - suDung;
-    const price = parseFloat(it.price) || 0;
-    totalClosingValue += Math.max(0, tonCuoi) * price;
-    if (it.usage_t11 === null || it.usage_t11 === undefined || suDung === 0) {
+    const c10 = Number(it.closing_t10);
+    const c9 = Number(it.closing_t9);
+    const tonDau = (Number.isFinite(c10) && c10 !== 0) ? c10 : ((Number.isFinite(c9) && c9 !== 0) ? c9 : (Number.isFinite(c10) ? c10 : 0));
+    const nhapKy = Number(it.receipt_qty) || 0;
+    const suDung = (it.usage_t11 !== null && it.usage_t11 !== undefined && String(it.usage_t11) !== '') ? (Number(it.usage_t11) || 0) : 0;
+    const tonSoSach = tonDau + nhapKy - suDung;
+    const hasActual = it.actual_closing !== null && it.actual_closing !== undefined && String(it.actual_closing) !== '';
+    const tonThucTe = hasActual ? (Number(it.actual_closing) || 0) : tonSoSach;
+    const diffQty = tonThucTe - tonSoSach;
+    const price = parseFloat(String(it.price || 0)) || 0;
+    const diffVal = diffQty * price;
+
+    totalClosingValue += tonThucTe * price;
+    totalDiffValue += diffVal;
+    if (diffVal > 0) totalPositiveDiff += diffVal;
+    else if (diffVal < 0) totalNegativeDiff += diffVal;
+
+    if (Math.abs(diffQty) < 0.001) {
       matchCount++;
     } else {
       diffCount++;
@@ -269,16 +285,24 @@ export function updateAuditKpisAndChart(items: any[]): void {
   const actualData: number[] = [];
 
   topItems.forEach(it => {
-    const tonDau = parseFloat(it.closing_t10 || it.closing_t9 || 0) || 0;
-    const nhapKy = parseFloat(it.receipt_qty || 0) || 0;
-    const tonKhaDung = tonDau + nhapKy;
-    const suDung = (it.usage_t11 !== null && it.usage_t11 !== undefined) ? (parseFloat(it.usage_t11) || 0) : 0;
-    const tonCuoi = tonKhaDung - suDung;
-    bookData.push(parseFloat(tonKhaDung.toFixed(1)));
-    actualData.push(parseFloat(tonCuoi.toFixed(1)));
+    const c10 = Number(it.closing_t10);
+    const c9 = Number(it.closing_t9);
+    const tonDau = (Number.isFinite(c10) && c10 !== 0) ? c10 : ((Number.isFinite(c9) && c9 !== 0) ? c9 : (Number.isFinite(c10) ? c10 : 0));
+    const nhapKy = Number(it.receipt_qty) || 0;
+    const suDung = (it.usage_t11 !== null && it.usage_t11 !== undefined && String(it.usage_t11) !== '') ? (Number(it.usage_t11) || 0) : 0;
+    const tonSoSach = tonDau + nhapKy - suDung;
+    const hasActual = it.actual_closing !== null && it.actual_closing !== undefined && String(it.actual_closing) !== '';
+    const tonThucTe = hasActual ? (Number(it.actual_closing) || 0) : tonSoSach;
+    bookData.push(parseFloat(tonSoSach.toFixed(2)));
+    actualData.push(parseFloat(tonThucTe.toFixed(2)));
   });
 
   const matchRate = total > 0 ? ((matchCount / total) * 100).toFixed(1) : '100.0';
+  const roundedDiff = Math.round(totalDiffValue);
+  const diffFormatted = (roundedDiff > 0 ? '+' : '') + roundedDiff.toLocaleString('vi-VN') + ' ₫';
+  const diffTooltip = diffCount > 0
+    ? `Lệch ròng: ${diffFormatted} | Thừa: +${Math.round(totalPositiveDiff).toLocaleString('vi-VN')} ₫ | Thiếu: ${Math.round(totalNegativeDiff).toLocaleString('vi-VN')} ₫`
+    : 'Khớp sổ sách (0 ₫)';
 
   renderKpi('kkMetricTotalSkus', { value: total, unit: 'Mã', isCurrency: false, sub: 'Theo site' });
   renderKpi('kkMetricMatchRate', {
@@ -287,9 +311,20 @@ export function updateAuditKpisAndChart(items: any[]): void {
     sub: 'Độ tin cậy cao'
   });
   renderKpi('kkMetricDiffValue', {
-    value: totalClosingValue,
-    sub: 'Theo giá vốn kho'
+    text: diffFormatted,
+    rawFull: diffTooltip,
+    sub: 'Theo giá vốn'
   });
+  const diffValEl = document.getElementById('kkMetricDiffValue');
+  if (diffValEl) {
+    diffValEl.classList.toggle('text-rose-600', roundedDiff < 0);
+    diffValEl.classList.toggle('dark:text-rose-400', roundedDiff < 0);
+    diffValEl.classList.toggle('text-emerald-600', roundedDiff > 0);
+    diffValEl.classList.toggle('dark:text-emerald-400', roundedDiff > 0);
+  }
+  if (closingSubEl) {
+    closingSubEl.textContent = `Tồn thực tế: ${Math.round(totalClosingValue).toLocaleString('vi-VN')} ₫`;
+  }
   renderKpi('kkMetricDiffCount', {
     value: diffCount,
     unit: 'Mã',
