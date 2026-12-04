@@ -4146,12 +4146,22 @@ export default {
             teamsResp = await fetch(webhookUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              redirect: 'error',
+              redirect: 'manual',
               signal: controller.signal,
               body: JSON.stringify(adaptivePayload)
             });
           } finally {
             clearTimeout(timer);
+          }
+
+          if (teamsResp.status >= 300 && teamsResp.status < 400) {
+            return new Response(JSON.stringify({
+              success: false,
+              mode: 'webhook_error',
+              channelLabel: channel.site_label,
+              channelUrl: channel.channel_url,
+              error: `Webhook trả về chuyển hướng không hợp lệ (${teamsResp.status}), vui lòng kiểm tra lại URL Webhook.`
+            }), { status: 200, headers: corsHeaders });
           }
 
           if (!teamsResp.ok) {
