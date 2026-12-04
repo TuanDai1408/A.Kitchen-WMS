@@ -1,6 +1,6 @@
 import { VoucherFileItem, VoucherPayload } from './types';
 import { escapeHtml } from '@/ts/utils/formatters';
-import { uploadVoucherFileToSupabase, isImageFile } from './supabase-storage';
+import { uploadVoucherFileToSupabase, isImageFile, validatePdfFileIfNeeded } from './supabase-storage';
 import { forwardVoucherToTeams } from './teams-channels';
 
 export let uploadedFiles: VoucherFileItem[] = [];
@@ -16,27 +16,34 @@ declare const XLSX: any;
 declare const lucide: any;
 declare const App: any;
 
-export function onChonFile(input: HTMLInputElement): void {
+export async function onChonFile(input: HTMLInputElement): Promise<void> {
   const files = Array.from(input.files || []);
   const maxBytes = 20 * 1024 * 1024; // 20MB
   const list = (typeof window !== 'undefined' && (window as any).uploadedFiles) ? (window as any).uploadedFiles : uploadedFiles;
-  files.forEach((f) => {
+  for (const f of files) {
     if (f.size > maxBytes) {
       if (typeof showToast === 'function') {
         showToast(`File "${f.name}" vượt quá 20MB, vui lòng chọn file nhỏ hơn.`);
       }
-      return;
+      continue;
     }
-    const isImg = isImageFile(f.name, f.type);
-    const previewUrl = isImg ? URL.createObjectURL(f) : undefined;
-    list.push({ name: f.name, size: f.size, type: f.type || 'application/octet-stream', previewUrl, file: f });
-  });
+    const validPdf = await validatePdfFileIfNeeded(f);
+    if (!validPdf) {
+      if (typeof showToast === 'function') {
+        showToast(`File "${f.name}" bị lỗi định dạng PDF (không thể mở xem). Vui lòng tải lại file PDF hợp lệ trước khi tải lên!`, 'error');
+      }
+      continue;
+    }
+    const previewUrl = URL.createObjectURL(f);
+    const inferredType = f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : 'application/octet-stream');
+    list.push({ name: f.name, size: f.size, type: inferredType, previewUrl, file: f });
+  }
   renderUploadedFiles();
   input.value = '';
 }
 
 export function onSelectFiles(input: HTMLInputElement): void {
-  onChonFile(input);
+  void onChonFile(input);
 }
 
 export function renderUploadedFiles(): void {
@@ -48,21 +55,37 @@ export function renderUploadedFiles(): void {
     return;
   }
   el.innerHTML = list.map((f: any, i: number) => {
-    const thumb = f.previewUrl || f.url;
+    const viewHref = f.previewUrl || f.url || '';
+    const isImg = isImageFile(f.name, f.type, viewHref);
+    const isPdf = (f.type || '').toLowerCase() === 'application/pdf' || /\.pdf(\?.*)?$/i.test(f.name || '');
+    const safeHref = escapeHtml(viewHref);
+    const safeName = escapeHtml(f.name || 'Tệp đính kèm');
+    const safeType = escapeHtml(f.type || (isPdf ? 'application/pdf' : 'application/octet-stream'));
+    const canInlinePreview = Boolean(viewHref && (isImg || isPdf));
+
     return `
       <div class="flex items-center justify-between p-2.5 bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-800 rounded-xl text-xs gap-2.5">
         <div class="flex items-center gap-2.5 overflow-hidden min-w-0">
-          ${thumb ? `
-            <img src="${escapeHtml(thumb)}" alt="${escapeHtml(f.name)}" class="w-10 h-10 rounded-lg object-cover border border-gray-200 dark:border-gray-700 shrink-0 cursor-pointer" onclick="openImageLightbox('${escapeHtml(thumb)}', '${escapeHtml(f.name)}', '${escapeHtml(f.type || 'image/jpeg')}')">
+          ${isImg && viewHref ? `
+            <img src="${safeHref}" alt="${safeName}" class="w-10 h-10 rounded-lg object-cover border border-gray-200 dark:border-gray-700 shrink-0 cursor-pointer" onclick="openImageLightbox('${safeHref}', '${safeName}', '${safeType}')">
           ` : `
-            <i data-lucide="file-text" class="w-4 h-4 text-brand-600 shrink-0"></i>
+            <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${isPdf ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900' : 'bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 border border-brand-200 dark:border-brand-900'}">
+              <i data-lucide="file-text" class="w-4 h-4"></i>
+            </div>
           `}
           <div class="min-w-0">
-            <div class="font-bold text-gray-800 dark:text-gray-100 truncate">${escapeHtml(f.name)}</div>
-            <div class="text-gray-400 dark:text-gray-500 font-mono tabular-nums text-[11px]">${Math.round(f.size / 1024)} KB • Supabase Storage</div>
+            <div class="font-bold text-gray-800 dark:text-gray-100 truncate">${safeName}</div>
+            <div class="text-gray-400 dark:text-gray-500 font-mono tabular-nums text-[11px]">${Math.max(1, Math.round((f.size || 0) / 1024))} KB</div>
           </div>
         </div>
-        <button type="button" onclick="removeFile(${i})" class="text-rose-600 hover:text-rose-800 font-bold px-2 py-1 text-xs shrink-0">Xóa</button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${canInlinePreview ? `
+            <button type="button" onclick="openImageLightbox('${safeHref}', '${safeName}', '${safeType}')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-semibold text-xs">Xem</button>
+          ` : (viewHref ? `
+            <a href="${safeHref}" download="${safeName}" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-semibold text-xs">Tải xem</a>
+          ` : '')}
+          <button type="button" onclick="removeFile(${i})" class="text-rose-600 hover:text-rose-800 font-bold px-2 py-1 text-xs">Xóa</button>
+        </div>
       </div>
     `;
   }).join('');

@@ -104,25 +104,65 @@ async function compressImageIfNeeded(file: File): Promise<File> {
   }
 }
 
+function inferMimeType(fileName: string, rawType?: string): string {
+  const t = String(rawType || '').trim().toLowerCase();
+  if (t && t !== 'application/octet-stream') return t;
+  const ext = (fileName.split('.').pop() || '').toLowerCase();
+  const map: Record<string, string> = {
+    pdf: 'application/pdf',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+    gif: 'image/gif',
+    bmp: 'image/bmp',
+    svg: 'image/svg+xml',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    xls: 'application/vnd.ms-excel',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    doc: 'application/msword'
+  };
+  return map[ext] || 'application/octet-stream';
+}
+
+export async function validatePdfFileIfNeeded(file: File): Promise<boolean> {
+  const isPdf = /\.pdf$/i.test(file.name) || (file.type || '').toLowerCase() === 'application/pdf';
+  if (!isPdf) return true;
+  try {
+    const headerBuf = await file.slice(0, 5).arrayBuffer();
+    const magic = String.fromCharCode(...new Uint8Array(headerBuf));
+    return magic === '%PDF-';
+  } catch {
+    return true;
+  }
+}
+
 export async function uploadVoucherFileToSupabase(
   rawFile: File,
   folderPrefix?: string
 ): Promise<UploadedSupabaseFile> {
+  const validPdf = await validatePdfFileIfNeeded(rawFile);
+  if (!validPdf) {
+    throw new Error(`Tệp "${rawFile.name}" không phải file PDF hợp lệ (nội dung bị hỏng). Vui lòng tải lại file PDF gốc rồi thử lại.`);
+  }
+
   const file = await compressImageIfNeeded(rawFile);
+  const contentType = inferMimeType(file.name, file.type);
   const now = new Date();
   const dateFolder = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const cleanFolder = sanitizeFileName(folderPrefix || 'chung-tu').replace(/\.+/g, '') || 'chung-tu';
   const rand = Math.random().toString(36).slice(2, 8);
   const safeName = sanitizeFileName(file.name);
   const storagePath = `${cleanFolder}/${dateFolder}/${Date.now()}_${rand}_${safeName}`;
+  const encodedPath = storagePath.split('/').map(encodeURIComponent).join('/');
 
-  const uploadUrl = `${SUPABASE_STORAGE_URL}/storage/v1/object/${VOUCHERS_BUCKET}/${storagePath}`;
+  const uploadUrl = `${SUPABASE_STORAGE_URL}/storage/v1/object/${VOUCHERS_BUCKET}/${encodedPath}`;
   const resp = await fetch(uploadUrl, {
     method: 'POST',
     headers: {
       apikey: SUPABASE_ANON_KEY,
       Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-      'Content-Type': file.type || 'application/octet-stream',
+      'Content-Type': contentType,
       'x-upsert': 'true'
     },
     body: file
@@ -133,11 +173,11 @@ export async function uploadVoucherFileToSupabase(
     throw new Error(`Upload Supabase Storage thất bại (${resp.status}): ${errText || resp.statusText}`);
   }
 
-  const publicUrl = `${SUPABASE_STORAGE_URL}/storage/v1/object/public/${VOUCHERS_BUCKET}/${storagePath}`;
+  const publicUrl = `${SUPABASE_STORAGE_URL}/storage/v1/object/public/${VOUCHERS_BUCKET}/${encodedPath}`;
   return {
     name: file.name,
     url: publicUrl,
-    type: file.type || 'application/octet-stream',
+    type: contentType,
     size: file.size,
     storagePath
   };

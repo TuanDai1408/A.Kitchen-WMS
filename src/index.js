@@ -4112,15 +4112,38 @@ export default {
               type: 'Image',
               url: img.url,
               altText: img.name,
-              size: 'Large'
+              size: 'Large',
+              msTeams: { allowExpand: true }
+            });
+          }
+
+          if (validFiles.length > 0) {
+            const safeMdLabel = (name) => String(name || 'Tệp đính kèm').replace(/[\[\]()]/g, ' ').trim();
+            const linkLines = validFiles.map((f, idx) => `${idx + 1}. [${safeMdLabel(f.name)}](${f.url})`).join('\n\n');
+            cardBody.push({
+              type: 'TextBlock',
+              text: `**Tệp chứng từ đính kèm (bấm để mở xem):**\n\n${linkLines}`,
+              wrap: true,
+              spacing: 'Medium'
             });
           }
 
           const cardActions = validFiles.slice(0, 5).map((f, idx) => ({
             type: 'Action.OpenUrl',
-            title: validFiles.length === 1 ? `Xem chứng từ (${f.name.slice(0, 28)})` : `Tệp ${idx + 1}: ${f.name.slice(0, 24)}`,
+            title: validFiles.length === 1 ? `Mở tệp (${f.name.slice(0, 26)})` : `Mở tệp ${idx + 1}: ${f.name.slice(0, 22)}`,
             url: f.url
           }));
+
+          const cardContent = {
+            $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+            type: 'AdaptiveCard',
+            version: '1.4',
+            msteams: { width: 'Full' },
+            body: cardBody
+          };
+          if (cardActions.length > 0) {
+            cardContent.actions = cardActions;
+          }
 
           const adaptivePayload = {
             type: 'message',
@@ -4128,13 +4151,7 @@ export default {
               {
                 contentType: 'application/vnd.microsoft.card.adaptive',
                 contentUrl: null,
-                content: {
-                  $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
-                  type: 'AdaptiveCard',
-                  version: '1.4',
-                  body: cardBody,
-                  actions: cardActions
-                }
+                content: cardContent
               }
             ]
           };

@@ -189,57 +189,75 @@ export function updateMobileNavState(tabId: string): void {
 // Image / File Lightbox Engine
 export function openImageLightbox(fileLink: string, fileName?: string, fileType?: string): void {
   const lb = document.getElementById('imageLightbox');
-  if (!lb) {
-    window.open(fileLink, '_blank');
-    return;
-  }
+  if (!lb || !fileLink) return;
+
   const img = document.getElementById('lightboxImg') as HTMLImageElement | null;
   const iframe = document.getElementById('lightboxIframe') as HTMLIFrameElement | null;
   const titleEl = document.getElementById('lightboxFileName');
+  const openLinkEl = document.getElementById('lightboxOpenLink') as HTMLAnchorElement | null;
   if (titleEl) titleEl.textContent = fileName || 'Xem tệp đính kèm';
 
-  const driveMatch = fileLink && fileLink.match(/\/d\/([^/\?]+)/);
-  const driveId = driveMatch ? driveMatch[1] : null;
+  const safeLink = /^(https?:\/\/|blob:|\/)/i.test(String(fileLink || '').trim()) ? String(fileLink).trim() : '';
+  if (!safeLink) return;
 
-  const isImg = (fileType && fileType.startsWith('image/')) ||
+  if (openLinkEl) {
+    openLinkEl.href = safeLink;
+    if (fileName) openLinkEl.setAttribute('download', fileName);
+  }
+
+  const driveMatch = safeLink.match(/\/d\/([^/\?]+)/);
+  const driveId = driveMatch ? driveMatch[1] : null;
+  const lowerType = String(fileType || '').toLowerCase();
+
+  const isImg = lowerType.startsWith('image/') ||
     /\.(jpe?g|png|gif|webp|bmp|svg)(\?.*)?$/i.test(fileName || '') ||
-    /\.(jpe?g|png|gif|webp|bmp|svg)(\?.*)?$/i.test(fileLink || '');
+    /\.(jpe?g|png|gif|webp|bmp|svg)(\?.*)?$/i.test(safeLink);
+
+  const isPdf = lowerType === 'application/pdf' ||
+    /\.pdf(\?.*)?$/i.test(fileName || '') ||
+    /\.pdf(\?.*)?$/i.test(safeLink);
+
+  const isOffice = /\.(xlsx?|docx?|pptx?)(\?.*)?$/i.test(fileName || '') ||
+    /\.(xlsx?|docx?|pptx?)(\?.*)?$/i.test(safeLink);
+
+  const showImg = (src: string) => {
+    if (img) {
+      img.src = src;
+      img.classList.remove('hidden');
+    }
+    if (iframe) {
+      iframe.classList.add('hidden');
+      iframe.src = '';
+    }
+  };
+
+  const showIframe = (src: string) => {
+    if (iframe) {
+      iframe.src = src;
+      iframe.classList.remove('hidden');
+    }
+    if (img) {
+      img.classList.add('hidden');
+      img.src = '';
+    }
+  };
 
   if (driveId) {
     if (isImg) {
-      if (img) {
-        img.src = `https://drive.google.com/thumbnail?id=${driveId}&sz=w1600`;
-        img.classList.remove('hidden');
-      }
-      if (iframe) {
-        iframe.classList.add('hidden');
-        iframe.src = '';
-      }
+      showImg(`https://drive.google.com/thumbnail?id=${driveId}&sz=w1600`);
     } else {
-      if (iframe) {
-        iframe.src = `https://drive.google.com/file/d/${driveId}/preview`;
-        iframe.classList.remove('hidden');
-      }
-      if (img) {
-        img.classList.add('hidden');
-        img.src = '';
-      }
+      showIframe(`https://drive.google.com/file/d/${driveId}/preview`);
     }
+  } else if (isImg) {
+    showImg(safeLink);
+  } else if (isPdf) {
+    showIframe(safeLink);
+  } else if (isOffice && /^https:\/\//i.test(safeLink)) {
+    showIframe(`https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(safeLink)}`);
   } else {
-    if (isImg) {
-      if (img) {
-        img.src = fileLink;
-        img.classList.remove('hidden');
-      }
-      if (iframe) {
-        iframe.classList.add('hidden');
-        iframe.src = '';
-      }
-    } else {
-      window.open(fileLink, '_blank');
-      return;
-    }
+    showIframe(safeLink);
   }
+
   lb.classList.remove('hidden');
   document.body.style.overflow = 'hidden';
   if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
@@ -250,8 +268,10 @@ export function closeImageLightbox(): void {
   if (lb) lb.classList.add('hidden');
   const img = document.getElementById('lightboxImg') as HTMLImageElement | null;
   const iframe = document.getElementById('lightboxIframe') as HTMLIFrameElement | null;
+  const openLinkEl = document.getElementById('lightboxOpenLink') as HTMLAnchorElement | null;
   if (img) img.src = '';
   if (iframe) iframe.src = '';
+  if (openLinkEl) openLinkEl.href = '#';
   document.body.style.overflow = '';
 }
 

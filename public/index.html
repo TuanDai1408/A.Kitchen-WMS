@@ -6876,10 +6876,10 @@
               class="w-full rounded-2xl shadow-2xl hidden border border-white/10 bg-white"
               style="height:78dvh; min-height:320px;"></iframe>
       <div class="flex items-center gap-2 pt-1">
-        <button onclick="const src=document.getElementById('lightboxImg').src||document.getElementById('lightboxIframe').src; if(src)window.open(src,'_blank')"
-                class="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold backdrop-blur-sm transition-all flex items-center gap-1.5">
-          <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Mở Drive Tab Mới
-        </button>
+        <a id="lightboxOpenLink" href="#" target="_blank" rel="noopener noreferrer"
+           class="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold backdrop-blur-sm transition-all flex items-center gap-1.5">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Mở tab mới / Tải tệp
+        </a>
         <button onclick="closeImageLightbox()"
                 class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold transition-all flex items-center gap-1.5">
           <i data-lucide="x" class="w-3.5 h-3.5"></i> Đóng Lại
