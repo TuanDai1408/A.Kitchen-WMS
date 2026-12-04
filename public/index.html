@@ -2175,6 +2175,10 @@
             <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
             <span>Tham số &amp; quy tắc vận hành</span>
           </button>
+          <button id="btnSubTabSysCfgTeams" type="button" onclick="switchSysConfigSubView('teams')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
+            <i data-lucide="users" class="w-4 h-4"></i>
+            <span>Group Microsoft Teams</span>
+          </button>
           <button id="btnSubTabSysCfgRestore" type="button" onclick="switchSysConfigSubView('restore')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
             <i data-lucide="history" class="w-4 h-4"></i>
             <span>Khôi phục dữ liệu đã xóa</span>
@@ -2467,7 +2471,37 @@
           </div>
         </div>
 
-        <!-- Sub-view 2: Khôi phục dữ liệu đã xóa (Audit Logs Trash) -->
+        <!-- Sub-view 2: Cấu hình Group Microsoft Teams & Gửi chứng từ tự động -->
+        <div id="sysConfigTeamsContainer" class="hidden space-y-4">
+          <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-white/3 p-5 shadow-theme-xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-gray-100 dark:border-gray-800">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                  <i data-lucide="users" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="text-sm font-bold text-gray-900 dark:text-white">Cấu hình Group Microsoft Teams &amp; Gửi chứng từ tự động</h3>
+                  <p class="text-xs text-gray-500 dark:text-gray-400">Quản lý liên kết kênh Teams từng site và dán Workflow Webhook URL để tự động đăng chứng từ kèm ảnh khi nhân viên lưu.</p>
+                </div>
+              </div>
+              <button type="button" onclick="saveTeamsWebhookConfig()" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 shrink-0 transition-colors">
+                <i data-lucide="save" class="w-4 h-4"></i>
+                <span>Lưu cấu hình Teams</span>
+              </button>
+            </div>
+
+            <div class="rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 p-3.5 text-xs text-blue-900 dark:text-blue-200 leading-relaxed">
+              <b>Hướng dẫn lấy Webhook URL trên Microsoft Teams (3 bước):</b>
+              1. Vào kênh Teams của site → bấm biểu tượng <b>•••</b> → chọn <b>Workflows</b>.
+              2. Chọn mẫu <b>"Post to a channel when a webhook request is received"</b> → bấm <b>Add workflow</b>.
+              3. Sao chép đường dẫn URL tạo ra, dán vào ô <b>Webhook URL</b> của site tương ứng rồi bấm <b>Lưu cấu hình Teams</b>.
+            </div>
+
+            <div id="sysConfigTeamsRows" class="space-y-3"></div>
+          </div>
+        </div>
+
+        <!-- Sub-view 3: Khôi phục dữ liệu đã xóa (Audit Logs Trash) -->
         <div id="sysConfigRestoreContainer" class="hidden space-y-4">
           <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-white/3 p-3 shadow-theme-xs flex flex-wrap lg:flex-nowrap items-center gap-3">
             <div class="relative flex-1 min-w-[220px]">
@@ -4692,20 +4726,14 @@
         <div class="space-y-5">
           <!-- GROUP MICROSOFT TEAMS TỪNG SITE -->
           <div class="table-card p-5">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-gray-100 dark:border-gray-800 mb-4">
-              <div>
-                <h3 class="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                  <i data-lucide="users" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
-                  Group Microsoft Teams theo Site
-                </h3>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Mở nhanh kênh Microsoft Teams của từng site hoặc cấu hình tự động chuyển tiếp chứng từ khi lưu.</p>
-              </div>
-              <button type="button" id="btnCtTeamsConfig" onclick="openTeamsWebhookConfigModal()" class="btn btn-secondary text-xs hidden">
-                <i data-lucide="settings-2" class="w-4 h-4"></i>
-                <span>Cấu hình gửi tự động</span>
-              </button>
+            <div class="pb-3.5 border-b border-gray-100 dark:border-gray-800 mb-4">
+              <h3 class="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="users" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+                Group Microsoft Teams theo Site
+              </h3>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Chọn nhanh kênh Microsoft Teams của từng site để xem và trao đổi chứng từ.</p>
             </div>
-            <div id="ctTeamsChannelsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3"></div>
+            <div id="ctTeamsChannelsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
           </div>
 
           <!-- CARD 1: IMPORT HÀNG LOẠT BẰNG EXCEL -->
@@ -4815,37 +4843,6 @@
               <button type="button" id="btnLuuCT" onclick="luuChungTuForm()" class="btn btn-primary">
                 <i data-lucide="send" class="w-4 h-4"></i>
                 <span>Lưu &amp; chuyển tiếp</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- MODAL CẤU HÌNH WEBHOOK MICROSOFT TEAMS -->
-        <div id="ctTeamsConfigModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
-            <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
-              <div>
-                <h3 class="text-base font-bold text-gray-900 dark:text-white">Cấu hình Group Microsoft Teams từng Site</h3>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Dán Teams Workflow Webhook URL để hệ thống tự động đăng chứng từ + ảnh thẳng vào kênh Teams.</p>
-              </div>
-              <button type="button" onclick="closeTeamsWebhookConfigModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800">
-                <i data-lucide="x" class="w-4 h-4"></i>
-              </button>
-            </div>
-            <div class="p-5 overflow-y-auto space-y-3">
-              <div class="rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 p-3 text-xs text-blue-900 dark:text-blue-200 leading-relaxed">
-                <b>Cách lấy Webhook URL trên Microsoft Teams (3 bước):</b>
-                1. Vào kênh Teams của site → bấm biểu tượng <b>•••</b> → chọn <b>Workflows</b>.
-                2. Chọn mẫu <b>"Post to a channel when a webhook request is received"</b> → bấm <b>Add workflow</b>.
-                3. Copy đường dẫn URL tạo ra và dán vào ô tương ứng bên dưới rồi bấm <b>Lưu cấu hình</b>.
-              </div>
-              <div id="ctTeamsConfigRows" class="space-y-3"></div>
-            </div>
-            <div class="flex items-center justify-end gap-2.5 px-5 py-3.5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-white/2">
-              <button type="button" onclick="closeTeamsWebhookConfigModal()" class="btn btn-secondary text-xs">Hủy</button>
-              <button type="button" onclick="saveTeamsWebhookConfig()" class="btn btn-primary text-xs">
-                <i data-lucide="save" class="w-3.5 h-3.5"></i>
-                <span>Lưu cấu hình</span>
               </button>
             </div>
           </div>

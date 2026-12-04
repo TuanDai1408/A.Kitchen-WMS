@@ -3830,25 +3830,32 @@ export default {
           sort_order: 2
         },
         {
+          site_code: 'BENK',
+          site_label: 'Benk',
+          channel_name: '3.SACN - BENK',
+          channel_url: 'https://teams.microsoft.com/l/channel/19%3Ac7ffdf03d6034abf8afae260231e89e3%40thread.tacv2/3.SACN%20-%20BENK?groupId=d5460b36-499e-4c3e-b40c-b344c3631365&tenantId=6f4b7320-5025-4c68-a7c5-ed7b218ad5a7',
+          sort_order: 3
+        },
+        {
           site_code: 'K001',
           site_label: 'Hùng Vương',
           channel_name: '4.SACN - ĐH HÙNG VƯƠNG',
           channel_url: 'https://teams.microsoft.com/l/channel/19%3Afcd4ecf2d0de4327922494814e0a8d3a%40thread.tacv2/4.SACN%20-%20%C4%90H%20H%C3%99NG%20V%C6%AF%C6%A0NG?groupId=d5460b36-499e-4c3e-b40c-b344c3631365&tenantId=6f4b7320-5025-4c68-a7c5-ed7b218ad5a7',
-          sort_order: 3
+          sort_order: 4
         },
         {
           site_code: 'K005',
           site_label: 'Hub Thuận An',
           channel_name: '5.SACN - HUB THUẬN AN',
           channel_url: 'https://teams.microsoft.com/l/channel/19%3A314ce21499294ca380aebbaa76a2468b%40thread.tacv2/5.SACN%20-%20HUB%20THU%E1%BA%ACN%20AN?groupId=d5460b36-499e-4c3e-b40c-b344c3631365&tenantId=6f4b7320-5025-4c68-a7c5-ed7b218ad5a7',
-          sort_order: 4
+          sort_order: 5
         },
         {
           site_code: 'K004',
           site_label: 'Trường Thuận An',
           channel_name: '6.SACN - TRƯỜNG LIÊN CẤP THUẬN AN',
           channel_url: 'https://teams.microsoft.com/l/channel/19%3Af02b2214a24d4d33a1ed484510206064%40thread.tacv2/6.SACN%20-%20TR%C6%AF%E1%BB%9CNG%20LI%C3%8AN%20C%E1%BA%A4P%20THU%E1%BA%ACN%20AN?groupId=d5460b36-499e-4c3e-b40c-b344c3631365&tenantId=6f4b7320-5025-4c68-a7c5-ed7b218ad5a7',
-          sort_order: 5
+          sort_order: 6
         }
       ];
 
@@ -3906,18 +3913,22 @@ export default {
 
         const nowStr = formatDate(new Date());
         for (const ch of DEFAULT_SITE_TEAMS_CHANNELS) {
-          const exists = await db.queryOne(envRef, `SELECT site_code FROM site_teams_channels WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [ch.site_code]).catch(() => null);
+          const exists = await db.queryOne(envRef, `SELECT site_code, sort_order FROM site_teams_channels WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [ch.site_code]).catch(() => null);
           if (!exists) {
             await db.exec(envRef, `
               INSERT INTO site_teams_channels (site_code, site_label, channel_name, channel_url, webhook_url, sort_order, updated_by, updated_at)
               VALUES (?, ?, ?, ?, '', ?, 'SYSTEM', ?)
             `, [ch.site_code, ch.site_label, ch.channel_name, ch.channel_url, ch.sort_order, nowStr]).catch(() => {});
+          } else if (Number(exists.sort_order) !== ch.sort_order) {
+            await db.exec(envRef, `
+              UPDATE site_teams_channels SET sort_order = ? WHERE UPPER(site_code) = UPPER(?)
+            `, [ch.sort_order, ch.site_code]).catch(() => {});
           }
         }
       }
 
       if (pathname === '/api/teams-channels' && request.method === 'GET') {
-        const auth = await requireCallerPermission(env, request, ['portal-voucher', 'portal-search'], 'view', 'Bạn không có quyền xem danh sách kênh Microsoft Teams');
+        const auth = await requireCallerPermission(env, request, ['portal-voucher', 'portal-search', 'sys-config'], 'view', 'Bạn không có quyền xem danh sách kênh Microsoft Teams');
         if (!auth.ok) return auth.response;
 
         try {

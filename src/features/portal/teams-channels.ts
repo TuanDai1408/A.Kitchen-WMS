@@ -53,12 +53,20 @@ const FALLBACK_TEAMS_CHANNELS: SiteTeamsChannel[] = [
     sort_order: 2
   },
   {
+    site_code: 'BENK',
+    site_label: 'Benk',
+    channel_name: '3.SACN - BENK',
+    channel_url: 'https://teams.microsoft.com/l/channel/19%3Ac7ffdf03d6034abf8afae260231e89e3%40thread.tacv2/3.SACN%20-%20BENK?groupId=d5460b36-499e-4c3e-b40c-b344c3631365&tenantId=6f4b7320-5025-4c68-a7c5-ed7b218ad5a7',
+    has_webhook: false,
+    sort_order: 3
+  },
+  {
     site_code: 'K001',
     site_label: 'Hùng Vương',
     channel_name: '4.SACN - ĐH HÙNG VƯƠNG',
     channel_url: 'https://teams.microsoft.com/l/channel/19%3Afcd4ecf2d0de4327922494814e0a8d3a%40thread.tacv2/4.SACN%20-%20%C4%90H%20H%C3%99NG%20V%C6%AF%C6%A0NG?groupId=d5460b36-499e-4c3e-b40c-b344c3631365&tenantId=6f4b7320-5025-4c68-a7c5-ed7b218ad5a7',
     has_webhook: false,
-    sort_order: 3
+    sort_order: 4
   },
   {
     site_code: 'K005',
@@ -66,7 +74,7 @@ const FALLBACK_TEAMS_CHANNELS: SiteTeamsChannel[] = [
     channel_name: '5.SACN - HUB THUẬN AN',
     channel_url: 'https://teams.microsoft.com/l/channel/19%3A314ce21499294ca380aebbaa76a2468b%40thread.tacv2/5.SACN%20-%20HUB%20THU%E1%BA%ACN%20AN?groupId=d5460b36-499e-4c3e-b40c-b344c3631365&tenantId=6f4b7320-5025-4c68-a7c5-ed7b218ad5a7',
     has_webhook: false,
-    sort_order: 4
+    sort_order: 5
   },
   {
     site_code: 'K004',
@@ -74,12 +82,11 @@ const FALLBACK_TEAMS_CHANNELS: SiteTeamsChannel[] = [
     channel_name: '6.SACN - TRƯỜNG LIÊN CẤP THUẬN AN',
     channel_url: 'https://teams.microsoft.com/l/channel/19%3Af02b2214a24d4d33a1ed484510206064%40thread.tacv2/6.SACN%20-%20TR%C6%AF%E1%BB%9CNG%20LI%C3%8AN%20C%E1%BA%A4P%20THU%E1%BA%ACN%20AN?groupId=d5460b36-499e-4c3e-b40c-b344c3631365&tenantId=6f4b7320-5025-4c68-a7c5-ed7b218ad5a7',
     has_webhook: false,
-    sort_order: 5
+    sort_order: 6
   }
 ];
 
 let _teamsChannels: SiteTeamsChannel[] = [...FALLBACK_TEAMS_CHANNELS];
-let _canManageTeams = false;
 let _lastCopiedTeamsText = '';
 
 function extractCode(raw: string): string {
@@ -115,6 +122,7 @@ export function getSiteTeamsChannels(): SiteTeamsChannel[] {
 export async function loadSiteTeamsChannels(): Promise<void> {
   renderSiteTeamsChannelsPanel();
   syncVoucherTeamsSelector();
+  renderSysConfigTeamsPanel();
 
   try {
     const res = await fetch('/api/teams-channels');
@@ -122,9 +130,9 @@ export async function loadSiteTeamsChannels(): Promise<void> {
     const json = await res.json();
     if (json.success && Array.isArray(json.data) && json.data.length > 0) {
       _teamsChannels = json.data;
-      _canManageTeams = Boolean(json.canManage);
       renderSiteTeamsChannelsPanel();
       syncVoucherTeamsSelector();
+      renderSysConfigTeamsPanel();
     }
   } catch {
     // Keep fallback channels silently
@@ -136,10 +144,6 @@ export function renderSiteTeamsChannelsPanel(): void {
   if (!grid) return;
 
   const activeCode = getCurrentActiveSiteCode();
-  const configBtn = document.getElementById('btnCtTeamsConfig');
-  if (configBtn) {
-    configBtn.classList.toggle('hidden', !_canManageTeams);
-  }
 
   grid.innerHTML = _teamsChannels.map(ch => {
     const isCurrent = activeCode && activeCode === ch.site_code.toUpperCase();
@@ -320,41 +324,47 @@ export async function forwardVoucherToTeams(info: VoucherTeamsForwardInput): Pro
   return { status: 'copied_manual', channel, messageText };
 }
 
-export function openTeamsWebhookConfigModal(): void {
-  const modal = document.getElementById('ctTeamsConfigModal');
-  const listEl = document.getElementById('ctTeamsConfigRows');
-  if (!modal || !listEl) return;
+export function renderSysConfigTeamsPanel(): void {
+  const listEl = document.getElementById('sysConfigTeamsRows');
+  if (!listEl) return;
 
   listEl.innerHTML = _teamsChannels.map((ch, idx) => `
-    <div class="rounded-xl border border-gray-200 dark:border-gray-800 p-3.5 space-y-2.5 bg-gray-50/40 dark:bg-white/2" data-teams-idx="${idx}">
-      <div class="flex items-center justify-between gap-2">
-        <div class="text-xs font-bold text-gray-900 dark:text-white">${escapeHtml(ch.site_label)} <span class="font-normal text-gray-400">(${escapeHtml(ch.site_code)} · ${escapeHtml(ch.channel_name)})</span></div>
-        <span class="text-[11px] font-medium ${ch.has_webhook ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-400'}">
-          ${ch.has_webhook ? 'Đã gắn Webhook' : 'Chưa gắn Webhook'}
+    <div class="rounded-xl border border-gray-200 dark:border-gray-800 p-4 space-y-3 bg-white dark:bg-white/3" data-teams-idx="${idx}">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">${escapeHtml(ch.site_code)}</span>
+          <span class="text-sm font-bold text-gray-900 dark:text-white">${escapeHtml(ch.site_label)}</span>
+          <span class="text-xs text-gray-400">· ${escapeHtml(ch.channel_name)}</span>
+        </div>
+        <span class="inline-flex items-center gap-1.5 text-xs font-semibold ${ch.has_webhook ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-400'}">
+          <span class="w-1.5 h-1.5 rounded-full ${ch.has_webhook ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-600'}"></span>
+          ${ch.has_webhook ? 'Đã bật gửi tự động' : 'Chưa gắn Webhook'}
         </span>
       </div>
-      <div class="grid grid-cols-1 gap-2">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div>
-          <label class="block text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-1">Link kênh Microsoft Teams</label>
-          <input type="url" id="ctTeamsUrl_${escapeHtml(ch.site_code)}" value="${escapeHtml(ch.channel_url)}" placeholder="https://teams.microsoft.com/l/channel/..." class="input text-xs py-1.5 w-full">
+          <label for="ctTeamsUrl_${escapeHtml(ch.site_code)}" class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Link kênh Microsoft Teams</label>
+          <input type="url" id="ctTeamsUrl_${escapeHtml(ch.site_code)}" value="${escapeHtml(ch.channel_url)}" placeholder="https://teams.microsoft.com/l/channel/..." class="input text-xs py-2 w-full">
         </div>
         <div>
-          <label class="block text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-1">Teams Workflow Webhook URL (để tự động đăng bài + ảnh từ Webapp)</label>
-          <input type="url" id="ctTeamsWebhook_${escapeHtml(ch.site_code)}" value="${escapeHtml(ch.webhook_url || '')}" placeholder="https://prod-xx...logic.azure.com:443/workflows/..." class="input text-xs py-1.5 w-full font-mono">
+          <label for="ctTeamsWebhook_${escapeHtml(ch.site_code)}" class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Teams Workflow Webhook URL (gửi tự động)</label>
+          <input type="url" id="ctTeamsWebhook_${escapeHtml(ch.site_code)}" value="${escapeHtml(ch.webhook_url || '')}" placeholder="https://prod-xx...logic.azure.com:443/workflows/..." class="input text-xs py-2 w-full font-mono">
         </div>
       </div>
     </div>
   `).join('');
 
-  modal.classList.remove('hidden');
   if (typeof lucide !== 'undefined' && lucide.createIcons) {
-    lucide.createIcons({ root: modal });
+    lucide.createIcons({ root: listEl });
   }
 }
 
+export function openTeamsWebhookConfigModal(): void {
+  renderSysConfigTeamsPanel();
+}
+
 export function closeTeamsWebhookConfigModal(): void {
-  const modal = document.getElementById('ctTeamsConfigModal');
-  if (modal) modal.classList.add('hidden');
+  // No-op: configuration moved inline into System Config tab
 }
 
 export async function saveTeamsWebhookConfig(): Promise<void> {
@@ -384,7 +394,6 @@ export async function saveTeamsWebhookConfig(): Promise<void> {
       return;
     }
     showToast('Đã lưu cấu hình kênh Microsoft Teams thành công!');
-    closeTeamsWebhookConfigModal();
     await loadSiteTeamsChannels();
   } catch (err: any) {
     showToast('Lỗi kết nối: ' + (err?.message || String(err)));

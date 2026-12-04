@@ -274,15 +274,21 @@ export async function loadSystemConfig(): Promise<void> {
   const user = getCurrentAppUser();
   const lockBanner = document.getElementById('sysConfigLockBanner');
   const formWrap = document.getElementById('sysConfigFormContainer');
+  const teamsWrap = document.getElementById('sysConfigTeamsContainer');
+  const restoreWrap = document.getElementById('sysConfigRestoreContainer');
 
   if (!user || !isMasterAccount(user)) {
     if (lockBanner) lockBanner.classList.remove('hidden');
     if (formWrap) formWrap.classList.add('hidden');
+    if (teamsWrap) teamsWrap.classList.add('hidden');
+    if (restoreWrap) restoreWrap.classList.add('hidden');
     return;
   }
 
   if (lockBanner) lockBanner.classList.add('hidden');
-  if (formWrap) formWrap.classList.remove('hidden');
+  const teamsVisible = teamsWrap && !teamsWrap.classList.contains('hidden');
+  const restoreVisible = restoreWrap && !restoreWrap.classList.contains('hidden');
+  if (formWrap && !teamsVisible && !restoreVisible) formWrap.classList.remove('hidden');
 
   try {
     const resp = await fetch('/api/system/config');
@@ -523,30 +529,34 @@ const ENTITY_LABELS: Record<string, { label: string; badge: string }> = {
   VOUCHER: { label: 'Chứng từ kế toán', badge: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700' }
 };
 
-export function switchSysConfigSubView(mode: 'params' | 'restore'): void {
+export function switchSysConfigSubView(mode: 'params' | 'teams' | 'restore'): void {
   const paramsBox = document.getElementById('sysConfigFormContainer');
+  const teamsBox = document.getElementById('sysConfigTeamsContainer');
   const restoreBox = document.getElementById('sysConfigRestoreContainer');
   const headerActions = document.getElementById('sysConfigHeaderActions');
   const btnParams = document.getElementById('btnSubTabSysCfgParams');
+  const btnTeams = document.getElementById('btnSubTabSysCfgTeams');
   const btnRestore = document.getElementById('btnSubTabSysCfgRestore');
 
   const activeCls = 'pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all';
   const inactiveCls = 'pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all';
 
+  paramsBox?.classList.toggle('hidden', mode !== 'params');
+  teamsBox?.classList.toggle('hidden', mode !== 'teams');
+  restoreBox?.classList.toggle('hidden', mode !== 'restore');
+  headerActions?.classList.toggle('hidden', mode !== 'params');
+
+  if (btnParams) btnParams.className = mode === 'params' ? activeCls : inactiveCls;
+  if (btnTeams) btnTeams.className = mode === 'teams' ? activeCls : inactiveCls;
+  if (btnRestore) btnRestore.className = mode === 'restore' ? activeCls : inactiveCls;
+
   if (mode === 'restore') {
-    paramsBox?.classList.add('hidden');
-    restoreBox?.classList.remove('hidden');
-    headerActions?.classList.add('hidden');
-    if (btnParams) btnParams.className = inactiveCls;
-    if (btnRestore) btnRestore.className = activeCls;
     loadDeletedRecords();
-  } else {
-    paramsBox?.classList.remove('hidden');
-    restoreBox?.classList.add('hidden');
-    headerActions?.classList.remove('hidden');
-    if (btnParams) btnParams.className = activeCls;
-    if (btnRestore) btnRestore.className = inactiveCls;
+  } else if (mode === 'teams') {
+    const w = typeof window !== 'undefined' ? (window as any) : {};
+    if (typeof w.loadSiteTeamsChannels === 'function') w.loadSiteTeamsChannels();
   }
+
   if (typeof lucide !== 'undefined' && lucide.createIcons) {
     const root = document.getElementById('sys-config');
     if (root) lucide.createIcons({ root });
