@@ -128,6 +128,8 @@ const FEATURE_NAME_TO_CODE = {
   'Đơn Hàng SAP PO': 'wh-posap',
   'portal-voucher': 'portal-voucher',
   'Chứng Từ Thu Chi & Hóa Đơn': 'portal-voucher',
+  'Tạo & Duyệt Chứng Từ': 'portal-voucher',
+  'Tải Lên Chứng Từ': 'portal-voucher',
   'portal-search': 'portal-search',
   'Tra Cứu Báo Cáo Chuyên Sâu': 'portal-search',
   'portal-order': 'portal-order',
@@ -3831,8 +3833,8 @@ export default {
           sort_order: 2
         },
         {
-          site_code: 'BENK',
-          site_label: 'Benk',
+          site_code: 'K500',
+          site_label: 'Benk (Hòa Bình)',
           channel_name: '3.SACN - BENK',
           channel_url: 'https://teams.microsoft.com/l/channel/19%3Ac7ffdf03d6034abf8afae260231e89e3%40thread.tacv2/3.SACN%20-%20BENK?groupId=d5460b36-499e-4c3e-b40c-b344c3631365&tenantId=6f4b7320-5025-4c68-a7c5-ed7b218ad5a7',
           sort_order: 3
@@ -3913,6 +3915,27 @@ export default {
         `).catch(() => {});
 
         const nowStr = formatDate(new Date());
+
+        // Migrate legacy BENK row -> K500 (K500 Hòa Bình chính là site Benk)
+        const legacyBenk = await db.queryOne(envRef, `SELECT * FROM site_teams_channels WHERE UPPER(site_code) = 'BENK' LIMIT 1`).catch(() => null);
+        if (legacyBenk) {
+          const existingK500 = await db.queryOne(envRef, `SELECT * FROM site_teams_channels WHERE UPPER(site_code) = 'K500' LIMIT 1`).catch(() => null);
+          if (!existingK500) {
+            await db.exec(envRef, `
+              UPDATE site_teams_channels
+              SET site_code = 'K500', site_label = 'Benk (Hòa Bình)', sort_order = 3, updated_at = ?
+              WHERE UPPER(site_code) = 'BENK'
+            `, [nowStr]).catch(() => {});
+          } else {
+            if (!String(existingK500.webhook_url || '').trim() && String(legacyBenk.webhook_url || '').trim()) {
+              await db.exec(envRef, `
+                UPDATE site_teams_channels SET webhook_url = ?, updated_at = ? WHERE UPPER(site_code) = 'K500'
+              `, [legacyBenk.webhook_url, nowStr]).catch(() => {});
+            }
+            await db.exec(envRef, `DELETE FROM site_teams_channels WHERE UPPER(site_code) = 'BENK'`).catch(() => {});
+          }
+        }
+
         for (const ch of DEFAULT_SITE_TEAMS_CHANNELS) {
           const exists = await db.queryOne(envRef, `SELECT site_code, sort_order FROM site_teams_channels WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [ch.site_code]).catch(() => null);
           if (!exists) {
@@ -6255,9 +6278,9 @@ export default {
           { code: 'wh-posap', name: 'Đơn Hàng SAP PO', group: 'wh-wms', groupName: 'Kho Tổng WMS', icon: 'shopping-cart', color: 'amber' },
           
           // Nhóm 4: Portal Nghiệp Vụ
-          { code: 'portal-voucher', name: 'Nhập Chứng Từ Thu Chi', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'file-text', color: 'blue' },
-          { code: 'portal-search', name: 'Tra Cứu Báo Cáo', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'search', color: 'blue' },
-          { code: 'portal-order', name: 'Đặt Hàng CCDC / Vật Tư', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'shopping-bag', color: 'blue' },
+          { code: 'portal-voucher', name: 'Tải Lên Chứng Từ', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'file-text', color: 'blue' },
+          { code: 'portal-search', name: 'Tra Cứu Chứng Từ', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'search', color: 'blue' },
+          { code: 'portal-order', name: 'Đặt Hàng Vật Tư', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'shopping-bag', color: 'blue' },
           { code: 'portal-history', name: 'Lịch Sử Đặt Hàng', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'history', color: 'blue' },
           { code: 'portal-baocao', name: 'Báo Cáo Suất Ăn Ca', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'utensils', color: 'blue' },
           { code: 'portal-kiemke', name: 'Kiểm Kê Tồn Kho Kỳ', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'check-square', color: 'blue' },

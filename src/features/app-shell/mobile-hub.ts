@@ -24,7 +24,7 @@ export const TAB_META: Record<string, TabMetadata> = {
   'wh-posap': { title: 'Tồn Kho & Quản Lý Lô', mobTab: 'wh-dashboard' },
 
   // Nhóm 4: Cổng Thông Tin & Đặt Hàng -> mobTab: 'portal-voucher' hoặc 'portal-baocao'
-  'portal-voucher': { title: 'Tạo & Duyệt Chứng Từ', mobTab: 'portal-voucher' },
+  'portal-voucher': { title: 'Tải Lên Chứng Từ', mobTab: 'portal-voucher' },
   'portal-search': { title: 'Tra Cứu Chứng Từ', mobTab: 'portal-voucher' },
   'portal-order': { title: 'Đặt Hàng Vật Tư', mobTab: 'portal-voucher' },
   'portal-history': { title: 'Lịch Sử Đặt Hàng', mobTab: 'portal-voucher' },

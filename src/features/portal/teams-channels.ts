@@ -53,8 +53,8 @@ const FALLBACK_TEAMS_CHANNELS: SiteTeamsChannel[] = [
     sort_order: 2
   },
   {
-    site_code: 'BENK',
-    site_label: 'Benk',
+    site_code: 'K500',
+    site_label: 'Benk (Hòa Bình)',
     channel_name: '3.SACN - BENK',
     channel_url: 'https://teams.microsoft.com/l/channel/19%3Ac7ffdf03d6034abf8afae260231e89e3%40thread.tacv2/3.SACN%20-%20BENK?groupId=d5460b36-499e-4c3e-b40c-b344c3631365&tenantId=6f4b7320-5025-4c68-a7c5-ed7b218ad5a7',
     has_webhook: false,

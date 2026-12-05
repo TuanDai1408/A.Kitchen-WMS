@@ -308,16 +308,7 @@
               <button onclick="switchTab('portal-voucher', this)" data-tab="portal-voucher" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
                 <div class="flex items-center gap-3.5 min-w-0">
                   <i data-lucide="file-text" class="menu-icon w-5 h-5 shrink-0 text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-200"></i>
-                  <span class="truncate">Tạo & Duyệt Chứng Từ</span>
-                </div>
-                <span class="lock-icon hidden text-gray-400 shrink-0"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>
-              </button>
-            </li>
-            <li>
-              <button onclick="switchTab('portal-search', this)" data-tab="portal-search" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
-                <div class="flex items-center gap-3.5 min-w-0">
-                  <i data-lucide="search" class="menu-icon w-5 h-5 shrink-0 text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-200"></i>
-                  <span class="truncate">Tra Cứu Chứng Từ</span>
+                  <span class="truncate">Tải Lên Chứng Từ</span>
                 </div>
                 <span class="lock-icon hidden text-gray-400 shrink-0"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>
               </button>
@@ -327,15 +318,6 @@
                 <div class="flex items-center gap-3.5 min-w-0">
                   <i data-lucide="shopping-cart" class="menu-icon w-5 h-5 shrink-0 text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-200"></i>
                   <span class="truncate">Đặt Hàng Vật Tư</span>
-                </div>
-                <span class="lock-icon hidden text-gray-400 shrink-0"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>
-              </button>
-            </li>
-            <li>
-              <button onclick="switchTab('portal-history', this)" data-tab="portal-history" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
-                <div class="flex items-center gap-3.5 min-w-0">
-                  <i data-lucide="clock" class="menu-icon w-5 h-5 shrink-0 text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-200"></i>
-                  <span class="truncate">Lịch Sử Đặt Hàng</span>
                 </div>
                 <span class="lock-icon hidden text-gray-400 shrink-0"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>
               </button>
@@ -558,6 +540,12 @@
             <i data-lucide="shield-alert" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
             <span class="hidden 2xl:inline">Duyệt Quyền</span>
             <span id="adminPendingReqCount" class="px-1.5 py-0.2 rounded-full text-xs font-semibold bg-rose-600 text-white">0</span>
+          </button>
+
+          <!-- Contextual Help & Onboarding Guide Button (PC & Mobile) -->
+          <button id="headerHelpGuideBtn" type="button" onclick="openHelpGuideModal()" title="Hướng dẫn sử dụng nhanh theo màn hình & vai trò" aria-label="Hướng dẫn sử dụng" class="header-control px-2.5 sm:px-3 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 hover:text-brand-600 dark:hover:bg-gray-700/80 dark:hover:text-brand-400 flex items-center justify-center gap-1.5 text-xs font-medium text-gray-600 dark:text-gray-300 shadow-theme-xs active:translate-y-px transition-all shrink-0 whitespace-nowrap">
+            <i data-lucide="help-circle" class="w-4 h-4"></i>
+            <span class="hidden 2xl:inline">Hướng dẫn</span>
           </button>
 
           <!-- Theme Toggler Button -->
@@ -4711,11 +4699,25 @@
 <section id="portal-voucher" class="tab-panel space-y-5">
         <div class="page-header">
           <div>
-            <h1 class="page-title">Tạo & duyệt chứng từ</h1>
-            <p class="page-subtitle">Nhập chứng từ giao nhận hàng thủ công hoặc tải lên hàng loạt bằng tệp Excel</p>
+            <h1 class="page-title">Tải lên chứng từ</h1>
+            <p class="page-subtitle">Tải lên chứng từ giao nhận hàng thủ công, import Excel và tra cứu chứng từ</p>
           </div>
         </div>
 
+        <!-- Sub-view Navigation Switcher (Tầng 2: Underline Tabs) -->
+        <div class="flex items-center gap-5 border-b border-gray-200 dark:border-gray-800 overflow-x-auto">
+          <button type="button" id="btnSubTabVoucherUpload" onclick="switchVoucherSubView('upload')" class="pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all">
+            <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+            <span>Tải lên chứng từ</span>
+          </button>
+          <button type="button" id="btnSubTabVoucherSearch" onclick="switchVoucherSubView('search')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
+            <i data-lucide="search" class="w-4 h-4"></i>
+            <span>Tra cứu chứng từ</span>
+          </button>
+        </div>
+
+        <!-- ==================== VIEW 1: TẢI LÊN CHỨNG TỪ ==================== -->
+        <div id="ctUploadSubView" class="space-y-5">
         <div class="filter-bar">
           <select id="ctVung" class="hidden"></select>
           <select id="ctSite" class="hidden"></select>
@@ -4855,72 +4857,82 @@
             </div>
           </div>
         </div>
-      </section>
-<section id="portal-search" class="tab-panel space-y-5">
-        <div class="page-header">
-          <div>
-            <h1 class="page-title">Tra cứu chứng từ</h1>
-            <p class="page-subtitle">Tìm kiếm số liệu hóa đơn, biên bản giao nhận và chứng từ kho đa chiều</p>
-          </div>
-        </div>
-        <div class="filter-bar">
-          <select id="scVung" class="hidden"></select>
-          <select id="scSite" class="hidden"></select>
-          <div class="field">
-            <label for="scAuditFilter" class="field-label">Trạng thái đối soát</label>
-            <select id="scAuditFilter" onchange="searchVouchers()" class="select">
-              <option value="">Tất cả trạng thái</option>
-              <option value="HAS_IMG">Đã đính kèm ảnh Drive</option>
-              <option value="NO_IMG">Chưa có ảnh hóa đơn</option>
-              <option value="VERIFIED">Đã kiểm tra khớp số</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="scLoai" class="field-label">Loại hóa đơn</label>
-            <select id="scLoai" onchange="searchVouchers()" class="select"></select>
-          </div>
-          <div class="flex items-center gap-2">
-            <button onclick="exportVouchersExcel()" class="btn btn-secondary w-full sm:w-auto" title="Xuất danh sách chứng từ ra file Excel">
-              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-              <span>Xuất Excel</span>
-            </button>
-          </div>
         </div>
 
-        <div class="table-card p-5">
-          <div class="hidden lg:block table-scroll">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th class="col-code">Mã chứng từ</th>
-                  <th>Site</th>
-                  <th class="col-badge">Loại chứng từ</th>
-                  <th class="col-date">Ngày xuất</th>
-                  <th class="col-date">Ngày nhận</th>
-                  <th>Nhà cung cấp</th>
-                  <th>Người nhập</th>
-                  <th class="col-badge text-center">Tệp</th>
-                  <th class="col-actions text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody id="scBody">
-                <tr><td colspan="9" class="p-8 text-center text-gray-400 dark:text-gray-500">Đang tải chứng từ...</td></tr>
-              </tbody>
-            </table>
+        <!-- ==================== VIEW 2: TRA CỨU CHỨNG TỪ ==================== -->
+        <div id="ctSearchSubView" class="hidden space-y-5">
+          <div class="filter-bar">
+            <select id="scVung" class="hidden"></select>
+            <select id="scSite" class="hidden"></select>
+            <div class="field">
+              <label for="scAuditFilter" class="field-label">Trạng thái đối soát</label>
+              <select id="scAuditFilter" onchange="searchVouchers()" class="select">
+                <option value="">Tất cả trạng thái</option>
+                <option value="HAS_IMG">Đã đính kèm ảnh Drive</option>
+                <option value="NO_IMG">Chưa có ảnh hóa đơn</option>
+                <option value="VERIFIED">Đã kiểm tra khớp số</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="scLoai" class="field-label">Loại hóa đơn</label>
+              <select id="scLoai" onchange="searchVouchers()" class="select"></select>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="exportVouchersExcel()" class="btn btn-secondary w-full sm:w-auto" title="Xuất danh sách chứng từ ra file Excel">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                <span>Xuất Excel</span>
+              </button>
+            </div>
           </div>
-        <!-- Native Mobile Card View (No horizontal scrolling on mobile/tablet) -->
-        <div id="scMobileCards" class="block lg:hidden space-y-3 mt-4"></div>
 
+          <div class="table-card p-5">
+            <div class="hidden lg:block table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th class="col-code">Mã chứng từ</th>
+                    <th>Site</th>
+                    <th class="col-badge">Loại chứng từ</th>
+                    <th class="col-date">Ngày xuất</th>
+                    <th class="col-date">Ngày nhận</th>
+                    <th>Nhà cung cấp</th>
+                    <th>Người nhập</th>
+                    <th class="col-badge text-center">Tệp</th>
+                    <th class="col-actions text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="scBody">
+                  <tr><td colspan="9" class="p-8 text-center text-gray-400 dark:text-gray-500">Đang tải chứng từ...</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <!-- Native Mobile Card View (No horizontal scrolling on mobile/tablet) -->
+            <div id="scMobileCards" class="block lg:hidden space-y-3 mt-4"></div>
+          </div>
         </div>
       </section>
 <section id="portal-order" class="tab-panel space-y-4">
         <div class="page-header">
           <div>
             <h1 class="page-title">Đặt Hàng Vật Tư</h1>
-            <p class="page-subtitle">Tạo đơn đặt nguyên vật liệu, kiểm soát hạn mức ngân sách và gửi duyệt theo kỳ</p>
+            <p class="page-subtitle">Tạo đơn đặt nguyên vật liệu, kiểm soát hạn mức ngân sách và theo dõi lịch sử đặt hàng</p>
           </div>
         </div>
 
+        <!-- Sub-view Navigation Switcher (Tầng 2: Underline Tabs) -->
+        <div class="flex items-center gap-5 border-b border-gray-200 dark:border-gray-800 overflow-x-auto">
+          <button type="button" id="btnSubTabOrderCreate" onclick="switchOrderSubView('create')" class="pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all">
+            <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+            <span>Đặt hàng vật tư</span>
+          </button>
+          <button type="button" id="btnSubTabOrderHistory" onclick="switchOrderSubView('history')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
+            <i data-lucide="clock" class="w-4 h-4"></i>
+            <span>Lịch sử đặt hàng</span>
+          </button>
+        </div>
+
+        <!-- ==================== VIEW 1: ĐẶT HÀNG VẬT TƯ ==================== -->
+        <div id="orderCreateSubView" class="space-y-4">
         <div class="filter-bar">
           <select id="orderVung" class="hidden"></select>
           <select id="orderSite" class="hidden"></select>
@@ -5170,70 +5182,71 @@
             </div>
           </div>
         </div>
-      </section>
-<section id="portal-history" class="tab-panel space-y-5">
-        <div class="page-header">
-          <div>
-            <div class="flex items-center gap-2.5">
-              <h1 class="page-title">Lịch sử đặt hàng</h1>
+        </div>
+
+        <!-- ==================== VIEW 2: LỊCH SỬ ĐẶT HÀNG ==================== -->
+        <div id="orderHistorySubView" class="hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold text-gray-500 dark:text-gray-400">Phạm vi hiển thị:</span>
               <span id="hsCurrentSiteBadge" class="badge badge-brand text-xs font-semibold px-2.5 py-0.5">Tất cả điểm bán</span>
             </div>
-            <p class="page-subtitle">Theo dõi tiến độ duyệt, giao nhận và tổng giá trị các đơn đặt hàng</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400">Theo dõi tiến độ duyệt, giao nhận và tổng giá trị các đơn đặt hàng</p>
           </div>
-        </div>
 
-        <div class="filter-bar">
-          <select id="hsVung" class="hidden"></select>
-          <select id="hsSite" class="hidden"></select>
-          <div class="field">
-            <label for="hsOrderStatusFilter" class="field-label">Trạng thái đơn</label>
-            <select id="hsOrderStatusFilter" onchange="filterHsOrders(this.value)" class="select">
-              <option value="ALL">Tất cả trạng thái</option>
-              <option value="APPROVED">Đã phê duyệt đơn</option>
-              <option value="PENDING">Chờ duyệt định mức</option>
-              <option value="DELIVERED">Đã nhận hàng tại kho</option>
-              <option value="REJECTED">Đã hủy đơn</option>
-            </select>
-          </div>
-          <div class="field">
-            <div class="flex justify-between items-center">
-              <label for="hsMonth" class="field-label">Tháng đặt</label>
-              <button type="button" onclick="document.getElementById('hsMonth').value=''; loadHistory();" class="text-xs text-brand-600 dark:text-brand-400 hover:underline">Tất cả tháng</button>
+          <div class="filter-bar">
+            <select id="hsVung" class="hidden"></select>
+            <select id="hsSite" class="hidden"></select>
+            <div class="field">
+              <label for="hsOrderStatusFilter" class="field-label">Trạng thái đơn</label>
+              <select id="hsOrderStatusFilter" onchange="filterHsOrders(this.value)" class="select">
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="APPROVED">Đã phê duyệt đơn</option>
+                <option value="PENDING">Chờ duyệt định mức</option>
+                <option value="DELIVERED">Đã nhận hàng tại kho</option>
+                <option value="REJECTED">Đã hủy đơn</option>
+              </select>
             </div>
-            <input type="month" id="hsMonth" onchange="loadHistory()" class="input">
+            <div class="field">
+              <div class="flex justify-between items-center">
+                <label for="hsMonth" class="field-label">Tháng đặt</label>
+                <button type="button" onclick="document.getElementById('hsMonth').value=''; loadHistory();" class="text-xs text-brand-600 dark:text-brand-400 hover:underline">Tất cả tháng</button>
+              </div>
+              <input type="month" id="hsMonth" onchange="loadHistory()" class="input">
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="loadHistory()" class="btn btn-secondary w-full sm:w-auto">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                <span>Làm mới</span>
+              </button>
+            </div>
           </div>
-          <div class="flex items-center gap-2">
-            <button onclick="loadHistory()" class="btn btn-secondary w-full sm:w-auto">
-              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-              <span>Làm mới</span>
-            </button>
-          </div>
-        </div>
 
-        <div class="table-card p-5">
-          <div class="hidden lg:block table-scroll">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th class="col-code min-w-[130px]">Mã đơn hàng</th>
-                  <th class="col-date min-w-[110px]">Ngày đặt</th>
-                  <th class="min-w-[260px] text-left">Điểm bán (Site)</th>
-                  <th class="min-w-[130px] text-left">Người đặt</th>
-                  <th class="col-num text-right min-w-[70px]">Số dòng</th>
-                  <th class="col-num text-right min-w-[90px]">Tổng SL</th>
-                  <th class="col-num text-right min-w-[120px] price-col">Tổng tiền</th>
-                  <th class="col-badge text-center min-w-[140px]">Trạng thái</th>
-                  <th class="text-center min-w-[170px]">Hành trình</th>
-                  <th class="col-actions text-right min-w-[220px]">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody id="hsBody" class="divide-y divide-gray-100 dark:divide-gray-800">
-                <tr><td colspan="10" class="p-8 text-center text-gray-400 dark:text-gray-500">Đang tải lịch sử...</td></tr>
-              </tbody>
-            </table>
+          <div class="table-card p-5">
+            <div class="hidden lg:block table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th class="col-code min-w-[130px]">Mã đơn hàng</th>
+                    <th class="col-date min-w-[110px]">Ngày đặt</th>
+                    <th class="min-w-[260px] text-left">Điểm bán (Site)</th>
+                    <th class="min-w-[130px] text-left">Người đặt</th>
+                    <th class="col-num text-right min-w-[70px]">Số dòng</th>
+                    <th class="col-num text-right min-w-[90px]">Tổng SL</th>
+                    <th class="col-num text-right min-w-[120px] price-col">Tổng tiền</th>
+                    <th class="col-badge text-center min-w-[140px]">Trạng thái</th>
+                    <th class="text-center min-w-[170px]">Hành trình</th>
+                    <th class="col-actions text-right min-w-[220px]">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="hsBody" class="divide-y divide-gray-100 dark:divide-gray-800">
+                  <tr><td colspan="10" class="p-8 text-center text-gray-400 dark:text-gray-500">Đang tải lịch sử...</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <!-- Native Mobile Card View (No horizontal scrolling on mobile/tablet) -->
+            <div id="hsMobileCards" class="block lg:hidden space-y-3 mt-4"></div>
           </div>
-          <!-- Native Mobile Card View (No horizontal scrolling on mobile/tablet) -->
-          <div id="hsMobileCards" class="block lg:hidden space-y-3 mt-4"></div>
         </div>
       </section>
 <section id="portal-baocao" class="tab-panel space-y-4">
@@ -6504,12 +6517,12 @@
         <span class="text-xs mt-0.5 leading-tight font-medium">Kho Vận</span>
       </button>
 
-      <!-- Tab 3: Nhóm 4 - Center Elevated FAB - Tạo & Duyệt Chứng Từ -->
+      <!-- Tab 3: Nhóm 4 - Center Elevated FAB - Tải Lên Chứng Từ -->
       <button onclick="switchMobileGroupTab('chung-tu')" id="mobTab-portal-voucher" class="mob-nav-btn -mt-6 flex flex-col items-center justify-center py-1 active:translate-y-px transition-transform px-2 group cursor-pointer">
         <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand-600 via-brand-500 to-brand-700 text-white shadow-lg shadow-brand-500/30 flex items-center justify-center border-4 border-white dark:border-gray-900 transition-all group-hover:scale-105">
           <i data-lucide="file-text" class="w-6 h-6 stroke-[2.2]"></i>
         </div>
-        <span class="text-xs font-semibold text-brand-500 dark:text-brand-400 mt-0.5 leading-tight">Chứng Từ</span>
+        <span class="text-xs font-semibold text-brand-500 dark:text-brand-400 mt-0.5 leading-tight">Tải Chứng Từ</span>
       </button>
 
       <!-- Tab 4: Nhóm 4 - Báo Cáo Suất Ăn Ca -->
@@ -6738,17 +6751,8 @@
                 <i data-lucide="file-text" class="w-4.5 h-4.5 sm:w-5 sm:h-5"></i>
               </div>
               <div class="min-w-0 flex-1">
-                <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Tạo &amp; Duyệt Chứng Từ</div>
-                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Hóa đơn &amp; thanh toán</div>
-              </div>
-            </button>
-            <button onclick="switchFromHub('portal-search')" data-tab="portal-search" class="hub-item flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/70 dark:border-gray-700/60 text-left active:translate-y-px transition-all hover:border-brand-500 min-h-[64px]">
-              <div class="hub-icon-wrap w-8.5 h-8.5 sm:w-9 sm:h-9 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 flex items-center justify-center shrink-0 transition-colors">
-                <i data-lucide="search" class="w-4.5 h-4.5 sm:w-5 sm:h-5"></i>
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Tra Cứu Chứng Từ</div>
-                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Tìm kiếm nâng cao</div>
+                <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Tải Lên Chứng Từ</div>
+                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Tải lên &amp; tra cứu chứng từ</div>
               </div>
             </button>
             <button onclick="switchFromHub('portal-order')" data-tab="portal-order" class="hub-item flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/70 dark:border-gray-700/60 text-left active:translate-y-px transition-all hover:border-brand-500 min-h-[64px]">
@@ -6757,16 +6761,7 @@
               </div>
               <div class="min-w-0 flex-1">
                 <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Đặt Hàng Vật Tư</div>
-                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Đặt hàng kho tổng</div>
-              </div>
-            </button>
-            <button onclick="switchFromHub('portal-history')" data-tab="portal-history" class="hub-item flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/70 dark:border-gray-700/60 text-left active:translate-y-px transition-all hover:border-brand-500 min-h-[64px]">
-              <div class="hub-icon-wrap w-8.5 h-8.5 sm:w-9 sm:h-9 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 flex items-center justify-center shrink-0 transition-colors">
-                <i data-lucide="clock" class="w-4.5 h-4.5 sm:w-5 sm:h-5"></i>
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Lịch Sử Đặt Hàng</div>
-                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Tiến độ giao nhận</div>
+                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Đặt hàng &amp; lịch sử đơn</div>
               </div>
             </button>
             <button onclick="switchFromHub('portal-baocao')" data-tab="portal-baocao" class="hub-item flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/70 dark:border-gray-700/60 text-left active:translate-y-px transition-all hover:border-brand-500 min-h-[64px]">
@@ -9952,6 +9947,70 @@
           <i data-lucide="save" class="w-4 h-4"></i>
           <span>Lưu cấu hình Email</span>
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Onboarding & Contextual Help Center Modal -->
+  <div id="helpGuideModal" style="z-index: 100042;" class="hidden fixed inset-0 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4" onclick="if (event.target === this) closeHelpGuideModal()">
+    <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-4 sm:px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <h2 class="text-base sm:text-lg font-semibold text-gray-900 dark:text-white leading-tight">Hướng dẫn sử dụng A.Kitchen Ops</h2>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Chọn đúng lộ trình theo vai trò hoặc tra cứu nhanh theo màn hình bạn đang thao tác</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="relative flex-1 sm:w-64">
+            <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input
+              type="text"
+              id="helpGuideSearchInput"
+              oninput="filterHelpGuide(this.value)"
+              placeholder="Tìm thao tác (nhập kho, Teams, đổi site...)"
+              class="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs text-gray-900 dark:text-white outline-none focus:border-brand-500"
+            />
+          </div>
+          <button type="button" onclick="closeHelpGuideModal()" aria-label="Đóng hướng dẫn" class="size-9 rounded-xl border border-gray-200 dark:border-gray-700 flex items-center justify-center text-gray-500 hover:text-gray-800 hover:bg-gray-50 dark:text-gray-400 dark:hover:text-white dark:hover:bg-gray-800 transition-colors shrink-0">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Body: Role Tracks Navigation + Scrollable Reading Pane -->
+      <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+        <!-- Left Rail (Desktop) / Horizontal Switcher (Mobile) -->
+        <nav aria-label="Lộ trình hướng dẫn theo vai trò" class="lg:w-60 shrink-0 border-b lg:border-b-0 lg:border-r border-gray-100 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/30 p-2.5 sm:p-3 overflow-x-auto lg:overflow-y-auto custom-scrollbar">
+          <div id="helpGuideTrackNav" class="flex lg:flex-col gap-1.5"></div>
+        </nav>
+
+        <!-- Main Reading Pane -->
+        <div id="helpGuideScrollPane" class="flex-1 min-w-0 overflow-y-auto custom-scrollbar p-4 sm:p-6">
+          <div id="helpGuideContent" class="space-y-4 max-w-3xl"></div>
+        </div>
+      </div>
+
+      <!-- Modal Footer: Shareable Export Actions -->
+      <div class="px-4 sm:px-6 py-3.5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/40 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+        <div class="text-xs text-gray-500 dark:text-gray-400">
+          <span>A.Kitchen Ops</span>
+          <span aria-hidden="true"> &middot; </span>
+          <span class="font-mono">ops.akitchen.site</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="copyHelpGuideMarkdown()" class="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1.5 transition-colors whitespace-nowrap">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Copy cho Notion / Teams</span>
+          </button>
+          <button type="button" onclick="downloadHelpGuideMarkdown()" class="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1.5 transition-colors whitespace-nowrap">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Tải file Markdown (.md)</span>
+          </button>
+          <button type="button" onclick="printHelpGuidePdf()" class="px-3.5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+            <span>In / Lưu PDF</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>

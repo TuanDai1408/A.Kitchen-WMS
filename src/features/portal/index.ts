@@ -10,6 +10,7 @@ import {
   saveVoucher,
   taiTemplateChungTu,
   importExcelChungTu,
+  switchVoucherSubView,
 } from './vouchers';
 
 import {
@@ -125,6 +126,7 @@ if (typeof window !== 'undefined') {
   w.saveVoucher = saveVoucher;
   w.taiTemplateChungTu = taiTemplateChungTu;
   w.importExcelChungTu = importExcelChungTu;
+  w.switchVoucherSubView = switchVoucherSubView;
 
   // Catering Report
   w.bcAnhFiles = bcAnhFiles;

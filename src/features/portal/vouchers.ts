@@ -16,6 +16,43 @@ declare const XLSX: any;
 declare const lucide: any;
 declare const App: any;
 
+export function switchVoucherSubView(view: 'upload' | 'search'): void {
+  const w = typeof window !== 'undefined' ? (window as any) : {};
+  const uploadEl = document.getElementById('ctUploadSubView');
+  const searchEl = document.getElementById('ctSearchSubView');
+  const btnUpload = document.getElementById('btnSubTabVoucherUpload');
+  const btnSearch = document.getElementById('btnSubTabVoucherSearch');
+
+  const activeCls = 'pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all';
+  const inactiveCls = 'pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all';
+
+  if (btnUpload && typeof w.canAccessRawTab === 'function' && !w.canAccessRawTab('portal-voucher')) {
+    btnUpload.classList.add('hidden');
+    if (view === 'upload') view = 'search';
+  } else if (btnUpload) {
+    btnUpload.classList.remove('hidden');
+  }
+
+  if (view === 'search') {
+    if (uploadEl) uploadEl.classList.add('hidden');
+    if (searchEl) searchEl.classList.remove('hidden');
+    if (btnUpload) btnUpload.className = inactiveCls;
+    if (btnSearch) btnSearch.className = activeCls;
+    if (typeof w.searchVouchers === 'function') w.searchVouchers();
+  } else {
+    if (uploadEl) uploadEl.classList.remove('hidden');
+    if (searchEl) searchEl.classList.add('hidden');
+    if (btnUpload) btnUpload.className = activeCls;
+    if (btnSearch) btnSearch.className = inactiveCls;
+    if (typeof w.loadSiteTeamsChannels === 'function') w.loadSiteTeamsChannels();
+  }
+
+  if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+    const root = document.getElementById('portal-voucher');
+    if (root) lucide.createIcons({ root });
+  }
+}
+
 export async function onChonFile(input: HTMLInputElement): Promise<void> {
   const files = Array.from(input.files || []);
   const maxBytes = 20 * 1024 * 1024; // 20MB
@@ -258,8 +295,8 @@ export async function luuChungTuForm(): Promise<void> {
             ${teamsStatusHtml}
             <div class="flex items-center justify-center gap-2 pt-1">
               <button onclick="closeGeneralModal()" class="btn btn-secondary text-xs">Đóng</button>
-              <button onclick="closeGeneralModal(); switchTab('portal-search');" class="btn btn-primary text-xs">
-                Đến Trang Tra Cứu
+              <button onclick="closeGeneralModal(); switchVoucherSubView('search');" class="btn btn-primary text-xs">
+                Đến Tra Cứu Chứng Từ
               </button>
             </div>
           </div>
@@ -368,7 +405,7 @@ export function importExcelChungTu(input: HTMLInputElement): void {
           resEl.innerHTML = `
             <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center justify-between">
               <span>✓ <b>Thành công:</b> Đã import ${json.count} chứng từ vào hệ thống Cloudflare D1.</span>
-              <button onclick="switchTab('portal-search')" class="underline font-bold">Xem danh sách</button>
+              <button onclick="switchVoucherSubView('search')" class="underline font-bold">Xem danh sách</button>
             </div>
           `;
         }

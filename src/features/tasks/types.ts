@@ -442,6 +442,6 @@ export const TARGET_TAB_OPTIONS: { value: string; label: string }[] = [
   { value: 'wh-reorder', label: 'Cảnh Báo Tồn ROP' },
   { value: 'portal-order', label: 'Đặt Hàng Vật Tư' },
   { value: 'portal-baocao', label: 'Báo Cáo Suất Ăn Ca' },
-  { value: 'portal-voucher', label: 'Tạo & Duyệt Chứng Từ' },
+  { value: 'portal-voucher', label: 'Tải Lên Chứng Từ' },
   { value: 'hr-employees', label: 'Quản Lý Nhân Sự' }
 ];

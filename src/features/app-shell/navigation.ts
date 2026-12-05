@@ -47,6 +47,16 @@ let _activeNavBtn: HTMLElement | null = null;
 export function switchTab(tabId: string, btn?: HTMLElement, forceReload: boolean = false): void {
   if (tabId === 'fnb-stock') tabId = 'wh-dashboard';
 
+  let requestedVoucherSubView: 'upload' | 'search' | null = null;
+  let requestedOrderSubView: 'create' | 'history' | null = null;
+  if (tabId === 'portal-search') {
+    tabId = 'portal-voucher';
+    requestedVoucherSubView = 'search';
+  } else if (tabId === 'portal-history') {
+    tabId = 'portal-order';
+    requestedOrderSubView = 'history';
+  }
+
   const w = typeof window !== 'undefined' ? (window as any) : {};
   let curUser = w.gCurrentUser;
   if (!curUser && typeof w.loadPersistedUser === 'function') {
@@ -177,10 +187,22 @@ export function switchTab(tabId: string, btn?: HTMLElement, forceReload: boolean
           if (typeof w.loadWhInventory === 'function') w.loadWhInventory();
           else if (typeof w.loadPoSap === 'function') w.loadPoSap();
         }
-        if (tabId === 'portal-order' && typeof w.loadQuota === 'function') w.loadQuota();
-        if (tabId === 'portal-voucher' && typeof w.loadSiteTeamsChannels === 'function') w.loadSiteTeamsChannels();
-        if (tabId === 'portal-search' && typeof w.searchVouchers === 'function') w.searchVouchers();
-        if (tabId === 'portal-history' && typeof w.loadHistory === 'function') w.loadHistory();
+        if (tabId === 'portal-order') {
+          const histView = document.getElementById('orderHistorySubView');
+          const isHistActive = requestedOrderSubView === 'history' || (histView && !histView.classList.contains('hidden'));
+          if (isHistActive) {
+            if (typeof w.loadHistory === 'function') w.loadHistory();
+          } else if (typeof w.loadQuota === 'function') {
+            w.loadQuota();
+          }
+        }
+        if (tabId === 'portal-voucher') {
+          if (typeof w.loadSiteTeamsChannels === 'function') w.loadSiteTeamsChannels();
+          const searchView = document.getElementById('ctSearchSubView');
+          if ((requestedVoucherSubView === 'search' || (searchView && !searchView.classList.contains('hidden'))) && typeof w.searchVouchers === 'function') {
+            w.searchVouchers();
+          }
+        }
         if (tabId === 'portal-baocao') {
           if (typeof w.loadBcStaffList === 'function') w.loadBcStaffList(true);
           if (typeof w.initMealAcceptanceDefaults === 'function') w.initMealAcceptanceDefaults(false);
@@ -190,6 +212,28 @@ export function switchTab(tabId: string, btn?: HTMLElement, forceReload: boolean
         if (tabId === 'ops-tasks' && typeof w.loadOpsTasks === 'function') w.loadOpsTasks();
       }, 0);
     });
+  }
+
+  // Sync consolidated sub-view state immediately when switching tabs
+  if (tabId === 'portal-voucher' && typeof w.switchVoucherSubView === 'function') {
+    if (requestedVoucherSubView) {
+      w.switchVoucherSubView(requestedVoucherSubView);
+    } else if (typeof w.canAccessRawTab === 'function' && !w.canAccessRawTab('portal-voucher')) {
+      w.switchVoucherSubView('search');
+    } else {
+      const btnUp = document.getElementById('btnSubTabVoucherUpload');
+      if (btnUp) btnUp.classList.remove('hidden');
+    }
+  }
+  if (tabId === 'portal-order' && typeof w.switchOrderSubView === 'function') {
+    if (requestedOrderSubView) {
+      w.switchOrderSubView(requestedOrderSubView);
+    } else if (typeof w.canAccessRawTab === 'function' && !w.canAccessRawTab('portal-order')) {
+      w.switchOrderSubView('history');
+    } else {
+      const btnCr = document.getElementById('btnSubTabOrderCreate');
+      if (btnCr) btnCr.classList.remove('hidden');
+    }
   }
 
   // Scoped Lucide icon rendering on active tab only
@@ -622,10 +666,20 @@ export function onGlobalBranchChange(code?: string): void {
     }
     if (typeof w.renderSiteTeamsChannelsPanel === 'function') w.renderSiteTeamsChannelsPanel();
     if (typeof w.syncVoucherTeamsSelector === 'function') w.syncVoucherTeamsSelector();
-    if (activeTab === 'portal-order' && typeof w.loadQuota === 'function') w.loadQuota();
-    if (activeTab === 'portal-voucher' && typeof w.loadSiteTeamsChannels === 'function') w.loadSiteTeamsChannels();
-    if (activeTab === 'portal-search' && typeof w.searchVouchers === 'function') w.searchVouchers();
-    if (activeTab === 'portal-history' && typeof w.loadHistory === 'function') w.loadHistory();
+    if (activeTab === 'portal-order') {
+      if (typeof w.loadQuota === 'function') w.loadQuota();
+      const histView = document.getElementById('orderHistorySubView');
+      if (histView && !histView.classList.contains('hidden') && typeof w.loadHistory === 'function') {
+        w.loadHistory();
+      }
+    }
+    if (activeTab === 'portal-voucher') {
+      if (typeof w.loadSiteTeamsChannels === 'function') w.loadSiteTeamsChannels();
+      const searchView = document.getElementById('ctSearchSubView');
+      if (searchView && !searchView.classList.contains('hidden') && typeof w.searchVouchers === 'function') {
+        w.searchVouchers();
+      }
+    }
     if (activeTab === 'portal-baocao') {
       if (typeof w.loadBcStaffList === 'function') w.loadBcStaffList(true);
       if (typeof w.initMealAcceptanceDefaults === 'function') w.initMealAcceptanceDefaults(true);

@@ -90,6 +90,17 @@ import {
   initSystem
 } from './navigation';
 
+import {
+  openHelpGuideModal,
+  closeHelpGuideModal,
+  selectHelpGuideTrack,
+  filterHelpGuide,
+  openHelpTargetTab,
+  downloadHelpGuideMarkdown,
+  copyHelpGuideMarkdown,
+  printHelpGuidePdf
+} from './help-guide';
+
 export * from './types';
 export * from './cache-utils';
 export * from './ui-feedback';
@@ -99,6 +110,7 @@ export * from './mobile-hub';
 export * from './charts';
 export * from './modals';
 export * from './navigation';
+export * from './help-guide';
 
 // Bind to window for HTML inline event handlers & backwards compatibility
 if (typeof window !== 'undefined') {
@@ -179,6 +191,16 @@ if (typeof window !== 'undefined') {
   w.onSelectVung = onSelectVung;
   w.initFnbSiteSelectors = initFnbSiteSelectors;
   w.initSystem = initSystem;
+
+  // Onboarding & Contextual Help Center
+  w.openHelpGuideModal = openHelpGuideModal;
+  w.closeHelpGuideModal = closeHelpGuideModal;
+  w.selectHelpGuideTrack = selectHelpGuideTrack;
+  w.filterHelpGuide = filterHelpGuide;
+  w.openHelpTargetTab = openHelpTargetTab;
+  w.downloadHelpGuideMarkdown = downloadHelpGuideMarkdown;
+  w.copyHelpGuideMarkdown = copyHelpGuideMarkdown;
+  w.printHelpGuidePdf = printHelpGuidePdf;
 
   // Global Ctrl+K / Cmd+K / F2 search shortcut listener
   window.addEventListener('keydown', (e: KeyboardEvent) => {

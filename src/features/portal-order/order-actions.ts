@@ -8,6 +8,44 @@ declare function showToast(msg: string): void;
 declare function openGeneralModal(title: string, html: string): void;
 declare function closeGeneralModal(): void;
 declare function getAppSitesList(): any[];
+declare const lucide: any;
+
+export function switchOrderSubView(view: 'create' | 'history'): void {
+  const win = typeof window !== 'undefined' ? (window as any) : {};
+  const createEl = document.getElementById('orderCreateSubView');
+  const historyEl = document.getElementById('orderHistorySubView');
+  const btnCreate = document.getElementById('btnSubTabOrderCreate');
+  const btnHistory = document.getElementById('btnSubTabOrderHistory');
+
+  const activeCls = 'pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all';
+  const inactiveCls = 'pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all';
+
+  if (btnCreate && typeof win.canAccessRawTab === 'function' && !win.canAccessRawTab('portal-order')) {
+    btnCreate.classList.add('hidden');
+    if (view === 'create') view = 'history';
+  } else if (btnCreate) {
+    btnCreate.classList.remove('hidden');
+  }
+
+  if (view === 'history') {
+    if (createEl) createEl.classList.add('hidden');
+    if (historyEl) historyEl.classList.remove('hidden');
+    if (btnCreate) btnCreate.className = inactiveCls;
+    if (btnHistory) btnHistory.className = activeCls;
+    if (typeof win.loadHistory === 'function') win.loadHistory();
+  } else {
+    if (createEl) createEl.classList.remove('hidden');
+    if (historyEl) historyEl.classList.add('hidden');
+    if (btnCreate) btnCreate.className = activeCls;
+    if (btnHistory) btnHistory.className = inactiveCls;
+    if (typeof win.loadQuota === 'function') win.loadQuota();
+  }
+
+  if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+    const root = document.getElementById('portal-order');
+    if (root) lucide.createIcons({ root });
+  }
+}
 
 export async function loadQuota(): Promise<void> {
   const win = window as any;

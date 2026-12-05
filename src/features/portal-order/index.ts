@@ -12,7 +12,8 @@ import {
 import {
   loadQuota,
   reviewOrder,
-  submitOrder
+  submitOrder,
+  switchOrderSubView
 } from './order-actions';
 
 export * from './types';
@@ -32,5 +33,6 @@ win.removeOrderCartItem = removeOrderCartItem;
 win.clearOrderCart = clearOrderCart;
 win.reviewOrder = reviewOrder;
 win.submitOrder = submitOrder;
+win.switchOrderSubView = switchOrderSubView;
 win.getAppOrderItems = getAppItems;
 win.setAppOrderItems = setAppItems;

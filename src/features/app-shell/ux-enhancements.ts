@@ -6,7 +6,7 @@
  * 4. Unsaved changes guard (beforeunload) when editing counts / kitchen-issue / audit / vouchers.
  */
 
-const DIRTY_TAB_SELECTORS = ['#fnb-counts', '#fnb-kitchen-issue', '#portal-kiemke', '#portal-voucher'];
+const DIRTY_TAB_SELECTORS = ['#fnb-counts', '#fnb-kitchen-issue', '#portal-kiemke', '#ctUploadSubView'];
 let _hasUnsavedFormChanges = false;
 
 export function markUnsavedChanges(dirty: boolean = true): void {

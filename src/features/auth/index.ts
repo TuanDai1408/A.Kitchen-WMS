@@ -62,6 +62,7 @@ import {
   updateUIForUnauthenticated,
   applyUserSessionToUI,
   canAccessTab,
+  canAccessRawTab,
   gSystemTabVisibility,
   setSystemTabVisibility,
   loadPersistedTabVisibility,
@@ -193,6 +194,7 @@ if (typeof window !== 'undefined') {
   w.updateUIForUnauthenticated = updateUIForUnauthenticated;
   w.applyUserSessionToUI = applyUserSessionToUI;
   w.canAccessTab = canAccessTab;
+  w.canAccessRawTab = canAccessRawTab;
   w.renderRoleSwitcherModal = renderRoleSwitcherModal;
   w.openRoleSwitcherModal = openRoleSwitcherModal;
   w.closeRoleSwitcherModal = closeRoleSwitcherModal;

@@ -533,7 +533,7 @@ export function applyUserSessionToUI(): void {
     'wh-reorder': { title: 'Đặt Hàng Kho', icon: 'shopping-bag' },
     'wh-leadtime': { title: 'Leadtime', icon: 'timer' },
     'wh-posap': { title: 'PO SAP', icon: 'file-spreadsheet' },
-    'portal-voucher': { title: 'Chứng Từ', icon: 'file-check-2' },
+    'portal-voucher': { title: 'Tải Chứng Từ', icon: 'file-check-2' },
     'portal-search': { title: 'Tra Cứu', icon: 'search' },
     'portal-baocao': { title: 'Suất Ăn', icon: 'bar-chart-3' },
     'portal-order': { title: 'Đặt Hàng', icon: 'shopping-cart' },
@@ -564,7 +564,7 @@ export function applyUserSessionToUI(): void {
     {
       el: document.getElementById('mobTab-portal-voucher'),
       group: 'chung-tu',
-      defaultTitle: 'Chứng Từ',
+      defaultTitle: 'Tải Chứng Từ',
       defaultIcon: 'file-check-2',
       candidates: ['portal-voucher', 'portal-search'],
     },
@@ -688,9 +688,12 @@ export function applyUserSessionToUI(): void {
   if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
 }
 
-export function canAccessTab(tabId: string): boolean {
+export function canAccessRawTab(tabId: string): boolean {
   const w = typeof window !== 'undefined' ? (window as any) : {};
-  const curUser = w.gCurrentUser || gCurrentUser;
+  let curUser = w.gCurrentUser || gCurrentUser;
+  if (!curUser) {
+    curUser = loadPersistedUser();
+  }
   if (!curUser) return false;
 
   // Nếu tài khoản bị KHÓA hoàn toàn
@@ -757,6 +760,18 @@ export function canAccessTab(tabId: string): boolean {
   }
 
   return false;
+}
+
+export function canAccessTab(tabId: string): boolean {
+  if (tabId === 'portal-voucher') {
+    if (gSystemTabVisibility['portal-voucher'] === true) return false;
+    return canAccessRawTab('portal-voucher') || canAccessRawTab('portal-search');
+  }
+  if (tabId === 'portal-order') {
+    if (gSystemTabVisibility['portal-order'] === true) return false;
+    return canAccessRawTab('portal-order') || canAccessRawTab('portal-history');
+  }
+  return canAccessRawTab(tabId);
 }
 
 export function renderRoleSwitcherModal(): void {
