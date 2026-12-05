@@ -214,16 +214,20 @@ export function switchTab(tabId: string, btn?: HTMLElement, forceReload: boolean
     });
   }
 
-  // Sync consolidated sub-view state immediately when switching tabs
-  if (tabId === 'portal-voucher' && typeof w.switchVoucherSubView === 'function') {
-    if (requestedVoucherSubView) {
-      w.switchVoucherSubView(requestedVoucherSubView);
-    } else if (typeof w.canAccessRawTab === 'function' && !w.canAccessRawTab('portal-voucher')) {
-      w.switchVoucherSubView('search');
-    } else {
-      const btnUp = document.getElementById('btnSubTabVoucherUpload');
-      if (btnUp) btnUp.classList.remove('hidden');
+  // Sync consolidated sub-view state & active site Teams mapping immediately when switching tabs
+  if (tabId === 'portal-voucher') {
+    if (typeof w.switchVoucherSubView === 'function') {
+      if (requestedVoucherSubView) {
+        w.switchVoucherSubView(requestedVoucherSubView);
+      } else if (typeof w.canAccessRawTab === 'function' && !w.canAccessRawTab('portal-voucher')) {
+        w.switchVoucherSubView('search');
+      } else {
+        const btnUp = document.getElementById('btnSubTabVoucherUpload');
+        if (btnUp) btnUp.classList.remove('hidden');
+      }
     }
+    if (typeof w.renderSiteTeamsChannelsPanel === 'function') w.renderSiteTeamsChannelsPanel();
+    if (typeof w.syncVoucherTeamsSelector === 'function') w.syncVoucherTeamsSelector();
   }
   if (tabId === 'portal-order' && typeof w.switchOrderSubView === 'function') {
     if (requestedOrderSubView) {
@@ -781,6 +785,25 @@ export function populateSitesFor(prefix: string, selectedRegion: string = ''): v
   }
   html += filtered.map((s: any) => `<option value="${s.ten}">${s.ten}</option>`).join('');
   siteSelect.innerHTML = html;
+
+  // Giữ đồng bộ với điểm bán toàn cục thay vì reset về phần tử đầu tiên (K001)
+  const globalBranchEl = document.getElementById('globalBranchSelect') as HTMLSelectElement | null;
+  const activeCode = String(globalBranchEl?.value || App.currentBranch || '').trim().toUpperCase();
+  if (activeCode) {
+    if (activeCode === 'ALL') {
+      if (['sc', 'hs', 'kk'].includes(prefix)) {
+        siteSelect.value = '';
+      } else {
+        siteSelect.innerHTML = '<option value="ALL">Tất cả điểm bán (Toàn chuỗi)</option>' + html;
+        siteSelect.value = 'ALL';
+      }
+    } else {
+      const matched = filtered.find((s: any) => String(s.code || '').toUpperCase() === activeCode);
+      if (matched?.ten) {
+        siteSelect.value = matched.ten;
+      }
+    }
+  }
 }
 
 export function onSelectVung(prefix: string): void {
@@ -870,20 +893,33 @@ export async function initSystem(): Promise<void> {
       populateSitesFor('sc');
       populateSitesFor('hs');
 
-      // Preload order quota for default site
+      // Preload order quota for active site (do not overwrite active site back to K001)
       const orderMonthEl = document.getElementById('orderMonth') as HTMLInputElement | null;
       if (orderMonthEl && !orderMonthEl.value) {
         orderMonthEl.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       }
       if (App.siteObjs.length) {
         const orderSiteEl = document.getElementById('orderSite') as HTMLSelectElement | null;
-        const defaultSiteTen = App.siteObjs[0].ten;
+        const activeCode = String(
+          (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value ||
+          App.currentBranch ||
+          localStorage.getItem('orbit_user_site') ||
+          ''
+        ).trim().toUpperCase();
+        const activeSiteObj = activeCode && activeCode !== 'ALL'
+          ? App.siteObjs.find((s: any) => String(s.code || '').toUpperCase() === activeCode)
+          : null;
+        const targetOrderSiteTen = activeCode === 'ALL'
+          ? 'ALL'
+          : (activeSiteObj?.ten || App.siteObjs[0].ten);
         if (orderSiteEl) {
-          orderSiteEl.innerHTML = `<option value="${defaultSiteTen}">${defaultSiteTen}</option>`;
-          orderSiteEl.value = defaultSiteTen;
+          orderSiteEl.innerHTML = `<option value="${targetOrderSiteTen}">${targetOrderSiteTen === 'ALL' ? 'Tất cả điểm bán (Toàn chuỗi)' : targetOrderSiteTen}</option>`;
+          orderSiteEl.value = targetOrderSiteTen;
         }
         const w = typeof window !== 'undefined' ? (window as any) : {};
         if (typeof w.loadQuota === 'function') w.loadQuota();
+        if (typeof w.renderSiteTeamsChannelsPanel === 'function') w.renderSiteTeamsChannelsPanel();
+        if (typeof w.syncVoucherTeamsSelector === 'function') w.syncVoucherTeamsSelector();
       }
 
       // Populate branchSelector

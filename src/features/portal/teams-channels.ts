@@ -94,19 +94,24 @@ function extractCode(raw: string): string {
   const s = String(raw || '').trim();
   if (!s) return '';
   if (s.toUpperCase() === 'ALL') return 'ALL';
-  const m = s.match(/^([A-Za-z]\d{2,4})\b/);
-  if (m) return m[1].toUpperCase();
+  const codeMatch = s.match(/\b([KD]\d{3}|R\d{3})\b/i) || s.match(/^([A-Za-z]\d{2,4})\b/);
+  if (codeMatch) return codeMatch[1].toUpperCase();
   return s.split(' - ')[0].trim().toUpperCase();
 }
 
 function getCurrentActiveSiteRaw(): string {
   const w = window as any;
   const globalBranch = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value || '';
+  const appBranch = String(w.App?.currentBranch || '').trim();
+  const assignedSite = String(w.gCurrentUser?.assignedSite || '').trim();
+  const storedSite = typeof localStorage !== 'undefined' ? String(localStorage.getItem('orbit_user_site') || '').trim() : '';
   const ctSite = (document.getElementById('ctSite') as HTMLSelectElement | null)?.value || '';
-  if (globalBranch.trim().toUpperCase() === 'ALL' || String(w.App?.currentBranch || '').toLowerCase() === 'all') {
+  const taskbarText = document.getElementById('taskbarSiteName')?.textContent?.trim() || '';
+
+  if (globalBranch.trim().toUpperCase() === 'ALL' || appBranch.toLowerCase() === 'all') {
     return 'ALL';
   }
-  return ctSite || globalBranch || w.App?.currentBranch || w.gCurrentUser?.assignedSite || localStorage.getItem('orbit_user_site') || '';
+  return globalBranch || appBranch || assignedSite || storedSite || ctSite || taskbarText || '';
 }
 
 function getCurrentActiveSiteCode(): string {
@@ -123,12 +128,30 @@ function isAdminAllSitesTeamsMode(): boolean {
   return Boolean(canSwitch && activeCode === 'ALL');
 }
 
+const SITE_KEYWORD_FALLBACKS: Array<{ pattern: RegExp; code: string }> = [
+  { pattern: /h[oò]a\s*b[iì]nh|hoa\s*binh|\bbenk\b/i, code: 'K500' },
+  { pattern: /[đd]a\s*ph[uú]c|da\s*phuc/i, code: 'K505' },
+  { pattern: /sandlau|sanldau/i, code: 'K501' },
+  { pattern: /h[uù]ng\s*v[uươ]+ng|hung\s*vuong/i, code: 'K001' },
+  { pattern: /hub\s*thu[aậ]n\s*an/i, code: 'K005' },
+  { pattern: /thu[aậ]n\s*an/i, code: 'K004' }
+];
+
 function findTeamsChannelForSite(rawSite: string): SiteTeamsChannel | undefined {
   const code = extractCode(rawSite);
   const byCode = _teamsChannels.find(c => c.site_code.toUpperCase() === code);
   if (byCode) return byCode;
+
   const lower = String(rawSite || '').trim().toLowerCase();
   if (!lower) return undefined;
+
+  for (const rule of SITE_KEYWORD_FALLBACKS) {
+    if (rule.pattern.test(lower)) {
+      const kwMatch = _teamsChannels.find(c => c.site_code.toUpperCase() === rule.code);
+      if (kwMatch) return kwMatch;
+    }
+  }
+
   return _teamsChannels.find(c => {
     const lbl = c.site_label.toLowerCase();
     const chName = c.channel_name.toLowerCase();

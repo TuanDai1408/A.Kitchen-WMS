@@ -168,7 +168,23 @@ export function resetVoucherForm(): void {
 }
 
 export async function luuChungTuForm(): Promise<void> {
-  const site = (document.getElementById('ctSite') as HTMLSelectElement | null)?.value || '';
+  const w = typeof window !== 'undefined' ? (window as any) : {};
+  const globalBranch = ((document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value || String(w.App?.currentBranch || '')).trim();
+  const ctSiteEl = document.getElementById('ctSite') as HTMLSelectElement | null;
+  let site = ctSiteEl?.value || '';
+  if (globalBranch) {
+    if (globalBranch.toUpperCase() === 'ALL') {
+      site = 'ALL';
+    } else if (!site || !site.toUpperCase().includes(globalBranch.toUpperCase())) {
+      const sitesList = typeof w.getAppSitesList === 'function' ? w.getAppSitesList() : [];
+      const matched = sitesList.find((s: any) => String(s.code || '').toUpperCase() === globalBranch.toUpperCase());
+      site = matched ? (matched.ten || matched.name || globalBranch) : globalBranch;
+      if (ctSiteEl && site) {
+        ctSiteEl.innerHTML = `<option value="${escapeHtml(site)}" selected>${escapeHtml(site)}</option>`;
+        ctSiteEl.value = site;
+      }
+    }
+  }
   const loai = (document.getElementById('ctLoai') as HTMLSelectElement | null)?.value || '';
   const ngayXuat = (document.getElementById('ctNgayXuat') as HTMLInputElement | null)?.value || '';
   const ngayNhan = (document.getElementById('ctNgayNhan') as HTMLInputElement | null)?.value || '';

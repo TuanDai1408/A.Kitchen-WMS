@@ -4832,27 +4832,27 @@
               </div>
 
               <!-- CHUYỂN TIẾP LÊN GROUP MICROSOFT TEAMS -->
-              <div class="md:col-span-2 lg:col-span-3 rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
-                    <input type="checkbox" id="ctForwardTeamsToggle" checked onchange="onVoucherForwardToggleChange()" class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
-                    <span class="text-sm font-semibold text-gray-900 dark:text-white">Chuyển tiếp chứng từ lên Group Microsoft Teams</span>
+              <div class="md:col-span-2 lg:col-span-3 rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-3.5 sm:p-4 overflow-hidden">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
+                  <label class="inline-flex items-center gap-2.5 cursor-pointer select-none min-w-0">
+                    <input type="checkbox" id="ctForwardTeamsToggle" checked onchange="onVoucherForwardToggleChange()" class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 shrink-0">
+                    <span class="text-sm font-semibold text-gray-900 dark:text-white leading-snug">Chuyển tiếp chứng từ lên Group Microsoft Teams</span>
                   </label>
-                  <div class="flex items-center gap-2">
-                    <select id="ctForwardTeamsSite" onchange="onVoucherTeamsTargetChange()" class="select text-xs py-1.5 min-w-[230px]" aria-label="Chọn Group Microsoft Teams của site"></select>
-                    <a id="ctForwardTeamsOpenLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary text-xs shrink-0 hidden" title="Mở Group Microsoft Teams">
+                  <div class="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto min-w-0">
+                    <select id="ctForwardTeamsSite" onchange="onVoucherTeamsTargetChange()" class="select text-xs py-2 sm:py-1.5 w-full min-w-0 sm:min-w-[230px] sm:flex-1 max-w-full" aria-label="Chọn Group Microsoft Teams của site"></select>
+                    <a id="ctForwardTeamsOpenLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary text-xs w-full sm:w-auto justify-center shrink-0 hidden" title="Mở Group Microsoft Teams">
                       <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
                       <span>Mở kênh</span>
                     </a>
                   </div>
                 </div>
-                <p id="ctForwardTeamsHint" class="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                <p id="ctForwardTeamsHint" class="text-xs text-gray-500 dark:text-gray-400 mt-2 leading-relaxed">
                   Khi bấm Lưu chứng từ, hệ thống tự động chuyển tiếp thông tin &amp; tệp chứng từ tới kênh Microsoft Teams đã chọn.
                 </p>
               </div>
             </div>
 
-            <div class="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-100 dark:border-gray-800">
+            <div class="flex flex-wrap justify-end gap-2.5 sm:gap-3 mt-6 pt-4 border-t border-gray-100 dark:border-gray-800">
               <button type="button" onclick="resetChungTuForm()" class="btn btn-secondary">
                 <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                 <span>Làm mới</span>
@@ -10049,17 +10049,17 @@
           <span aria-hidden="true"> &middot; </span>
           <span class="font-mono">ops.akitchen.site</span>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="copyHelpGuideMarkdown()" class="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1.5 transition-colors whitespace-nowrap">
-            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <button type="button" onclick="copyHelpGuideMarkdown()" class="flex-1 sm:flex-none justify-center px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1.5 transition-colors whitespace-nowrap">
+            <i data-lucide="copy" class="w-3.5 h-3.5 shrink-0"></i>
             <span>Copy cho Notion / Teams</span>
           </button>
-          <button type="button" onclick="downloadHelpGuideMarkdown()" class="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1.5 transition-colors whitespace-nowrap">
-            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <button type="button" onclick="downloadHelpGuideMarkdown()" class="flex-1 sm:flex-none justify-center px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1.5 transition-colors whitespace-nowrap">
+            <i data-lucide="download" class="w-3.5 h-3.5 shrink-0"></i>
             <span>Tải file Markdown (.md)</span>
           </button>
-          <button type="button" onclick="printHelpGuidePdf()" class="px-3.5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap">
-            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+          <button type="button" onclick="printHelpGuidePdf()" class="flex-1 sm:flex-none justify-center px-3.5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap">
+            <i data-lucide="printer" class="w-3.5 h-3.5 shrink-0"></i>
             <span>In / Lưu PDF</span>
           </button>
         </div>
