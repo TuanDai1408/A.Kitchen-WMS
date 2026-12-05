@@ -45,6 +45,7 @@ import {
 } from './mobile-hub';
 
 export * from './ux-enhancements';
+export * from './table-sort';
 
 import {
   chartInboundOutbound,

@@ -879,6 +879,77 @@ body.hide-price-columns [data-price-col] {
   color: #94a3b8;
 }
 
+/* Universal Click-to-Sort Column Header Affordance & Dual Chevron Indicator */
+th[data-sortable-col="1"] {
+  cursor: pointer;
+  user-select: none;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+th[data-sortable-col="1"]:hover {
+  color: #111827 !important;
+  background-color: rgba(15, 23, 42, 0.04);
+}
+:is(.dark *) th[data-sortable-col="1"]:hover,
+.dark th[data-sortable-col="1"]:hover {
+  color: #f8fafc !important;
+  background-color: rgba(255, 255, 255, 0.05);
+}
+th[data-sortable-col="1"][data-sort-dir="asc"],
+th[data-sortable-col="1"][data-sort-dir="desc"] {
+  color: #19723C !important;
+  background-color: rgba(25, 114, 60, 0.06);
+}
+:is(.dark *) th[data-sortable-col="1"][data-sort-dir="asc"],
+.dark th[data-sortable-col="1"][data-sort-dir="asc"],
+:is(.dark *) th[data-sortable-col="1"][data-sort-dir="desc"],
+.dark th[data-sortable-col="1"][data-sort-dir="desc"] {
+  color: #4ade80 !important;
+  background-color: rgba(74, 222, 128, 0.08);
+}
+
+.ak-sort-ind {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  gap: 2px;
+  margin-left: 5px;
+  width: 8px;
+  height: 12px;
+  opacity: 0.32;
+  transition: opacity 150ms ease;
+}
+th[data-sortable-col="1"]:hover .ak-sort-ind {
+  opacity: 0.72;
+}
+th[data-sortable-col="1"][data-sort-dir="asc"] .ak-sort-ind,
+th[data-sortable-col="1"][data-sort-dir="desc"] .ak-sort-ind {
+  opacity: 1;
+}
+.ak-sort-ind::before,
+.ak-sort-ind::after {
+  content: "";
+  display: block;
+  width: 0;
+  height: 0;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  transition: opacity 150ms ease, border-color 150ms ease;
+}
+.ak-sort-ind::before {
+  border-bottom: 4px solid currentColor;
+}
+.ak-sort-ind::after {
+  border-top: 4px solid currentColor;
+}
+th[data-sortable-col="1"][data-sort-dir="asc"] .ak-sort-ind::after {
+  opacity: 0.22;
+}
+th[data-sortable-col="1"][data-sort-dir="desc"] .ak-sort-ind::before {
+  opacity: 0.22;
+}
+
 .data-table tbody tr {
   border-bottom: 1px solid #f1f5f9;
   transition: background-color 150ms ease;
