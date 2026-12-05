@@ -189,16 +189,16 @@
    Monospace: JetBrains Mono (with tnum 1 tabular figures)
    ========================================================================== */
 
-/* Thân trang: Be Vietnam Pro chuẩn 14px, mượt mà */
-body {
-  font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.5;
-  color: #0f172a;
-  background-color: #f8fafc;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
+/* Thân trang: Be Vietnam Pro chuẩn 14px, mượt mà (đặt trong @layer base để không ghi đè dark:bg-* / dark:text-*) */
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
 }
 
 /* Monospace font classes for POS thermal bill, currency numbers & order codes */
@@ -1572,6 +1572,10 @@ th[data-sortable-col="1"][data-sort-dir="desc"] .ak-sort-ind::before {
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+  html.dark {
+    color-scheme: dark;
+    background-color: #030712;
   }
   body {
     @apply relative z-1 bg-gray-50 font-sans font-normal text-gray-800 dark:bg-black dark:text-white/90;

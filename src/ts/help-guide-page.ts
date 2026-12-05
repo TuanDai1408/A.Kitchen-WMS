@@ -48,15 +48,30 @@ function showStandaloneToast(msg: string): void {
   }, 2800);
 }
 
+function syncThemeToggleIcons(theme: 'dark' | 'light'): void {
+  const iconName = theme === 'dark' ? 'sun' : 'moon';
+  ['standaloneThemeIconMobile', 'standaloneThemeIconDesktop'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4"></i>`;
+    if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+      lucide.createIcons({ root: el });
+    }
+  });
+}
+
 function applyTheme(theme: 'dark' | 'light'): void {
   const root = document.documentElement;
   if (theme === 'dark') {
     root.classList.add('dark');
     root.classList.remove('light');
+    root.setAttribute('data-color-scheme', 'dark');
   } else {
     root.classList.remove('dark');
     root.classList.add('light');
+    root.setAttribute('data-color-scheme', 'light');
   }
+  syncThemeToggleIcons(theme);
 }
 
 function toggleStandaloneTheme(): void {
@@ -64,6 +79,7 @@ function toggleStandaloneTheme(): void {
   applyTheme(next);
   try {
     localStorage.setItem('orbit_theme', next);
+    localStorage.setItem('darkMode', next === 'dark' ? 'true' : 'false');
   } catch {
     // Ignore storage errors
   }
@@ -177,11 +193,12 @@ function initStandaloneGuidePage(): void {
   const themeParam = params.get('theme');
   let storedTheme = '';
   try {
-    storedTheme = localStorage.getItem('orbit_theme') || '';
+    storedTheme = localStorage.getItem('darkMode') || localStorage.getItem('orbit_theme') || '';
   } catch {
     storedTheme = '';
   }
-  applyTheme(themeParam === 'dark' || (!themeParam && storedTheme === 'dark') ? 'dark' : 'light');
+  const isDarkInit = themeParam === 'dark' || (!themeParam && (storedTheme === 'dark' || storedTheme === 'true'));
+  applyTheme(isDarkInit ? 'dark' : 'light');
 
   const input = document.getElementById('standaloneGuideSearchInput') as HTMLInputElement | null;
   if (input && searchQuery) {

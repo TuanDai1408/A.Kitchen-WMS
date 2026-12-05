@@ -16,9 +16,28 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="/assets/app.css?v=20261205_01">
+  <link rel="stylesheet" href="/assets/app.css?v=20261205_02">
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
-  <script type="module" src="/assets/help-guide-page.js?v=20261205_01"></script>
+  <script>
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        var t = params.get('theme');
+        var stored = localStorage.getItem('darkMode') || localStorage.getItem('orbit_theme');
+        var isDark = t === 'dark' || (!t && (stored === 'dark' || stored === 'true'));
+        if (isDark) {
+          document.documentElement.classList.add('dark');
+          document.documentElement.classList.remove('light');
+          document.documentElement.setAttribute('data-color-scheme', 'dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+          document.documentElement.classList.add('light');
+          document.documentElement.setAttribute('data-color-scheme', 'light');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <script type="module" src="/assets/help-guide-page.js?v=20261205_02"></script>
 </head>
 <body class="min-h-screen bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100 antialiased">
   <!-- Sticky Top Reader Bar -->
@@ -30,7 +49,7 @@
           <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 truncate">Cửa sổ hướng dẫn riêng — mở song song với tab làm việc để vừa xem vừa thao tác</p>
         </div>
         <button type="button" onclick="toggleStandaloneTheme()" aria-label="Đổi giao diện Sáng / Tối" class="lg:hidden size-10 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex items-center justify-center text-gray-600 dark:text-gray-300 shrink-0">
-          <i data-lucide="sun-moon" class="w-4 h-4"></i>
+          <span id="standaloneThemeIconMobile" class="inline-flex items-center justify-center"><i data-lucide="moon" class="w-4 h-4"></i></span>
         </button>
       </div>
 
@@ -46,8 +65,8 @@
           />
         </div>
 
-        <button type="button" onclick="toggleStandaloneTheme()" title="Đổi giao diện Sáng / Tối" class="hidden lg:inline-flex size-10 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 items-center justify-center text-gray-600 dark:text-gray-300 transition-colors shrink-0">
-          <i data-lucide="sun-moon" class="w-4 h-4"></i>
+        <button type="button" onclick="toggleStandaloneTheme()" title="Đổi giao diện Sáng / Tối" aria-label="Đổi giao diện Sáng / Tối" class="hidden lg:inline-flex size-10 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 items-center justify-center text-gray-600 dark:text-gray-300 transition-colors shrink-0">
+          <span id="standaloneThemeIconDesktop" class="inline-flex items-center justify-center"><i data-lucide="moon" class="w-4 h-4"></i></span>
         </button>
 
         <button type="button" onclick="copyHelpGuideMarkdown()" class="min-h-[40px] px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-medium text-gray-700 dark:text-gray-200 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0">
