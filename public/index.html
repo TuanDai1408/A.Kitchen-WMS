@@ -2490,6 +2490,14 @@
               </button>
             </div>
 
+            <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-900/50 cursor-pointer">
+              <div>
+                <div class="text-xs font-bold text-gray-900 dark:text-white">Mặc định tích chọn gửi chứng từ lên Microsoft Teams</div>
+                <div class="text-[11px] text-gray-500 dark:text-gray-400">Khi bật: ô chuyển tiếp lên Teams được tích sẵn. Khi tắt: người dùng phải tự tích chọn mới gửi lên Teams.</div>
+              </div>
+              <input type="checkbox" id="cfg_voucher_forward_teams_default" checked class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 shrink-0">
+            </label>
+
             <div class="rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 p-3.5 text-xs text-blue-900 dark:text-blue-200 leading-relaxed">
               <b>Hướng dẫn lấy Webhook URL trên Microsoft Teams (3 bước):</b>
               1. Vào kênh Teams của site → bấm biểu tượng <b>•••</b> → chọn <b>Workflows</b>.
@@ -4724,8 +4732,8 @@
         </div>
 
         <div class="space-y-5">
-          <!-- GROUP MICROSOFT TEAMS TỪNG SITE -->
-          <div class="table-card p-5">
+          <!-- GROUP MICROSOFT TEAMS TỪNG SITE (CHỈ HIỂN THỊ CHO ADMIN KHI CHỌN TẤT CẢ SITE) -->
+          <div id="ctTeamsDirectoryCard" class="table-card p-5 hidden">
             <div class="pb-3.5 border-b border-gray-100 dark:border-gray-800 mb-4">
               <h3 class="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
                 <i data-lucide="users" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
@@ -4818,7 +4826,7 @@
               <div class="md:col-span-2 lg:col-span-3 rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
-                    <input type="checkbox" id="ctForwardTeamsToggle" checked onchange="onVoucherTeamsTargetChange()" class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                    <input type="checkbox" id="ctForwardTeamsToggle" checked onchange="onVoucherForwardToggleChange()" class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
                     <span class="text-sm font-semibold text-gray-900 dark:text-white">Chuyển tiếp chứng từ lên Group Microsoft Teams</span>
                   </label>
                   <div class="flex items-center gap-2">

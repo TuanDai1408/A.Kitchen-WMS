@@ -435,6 +435,7 @@ const DEFAULT_SYSTEM_CONFIG = {
   history_src_wastes: true,
   history_src_kitchen_issues: true,
   history_src_sap_mb51: true,
+  voucher_forward_teams_default: true,
   // 6. Quy tắc riêng theo Nhóm hàng
   category_rules_json: JSON.stringify(DEFAULT_CATEGORY_RULES)
 };
@@ -4033,6 +4034,21 @@ export default {
             return new Response(JSON.stringify({ success: false, error: 'Thiếu mã Site để chuyển tiếp lên Teams.' }), { status: 400, headers: corsHeaders });
           }
 
+          const canAllSites = Boolean(
+            auth.caller?.isMaster ||
+            auth.caller?.user?.role_code === 'ADMIN' ||
+            auth.caller?.permissions?.['all_sites']?.canView ||
+            auth.caller?.permissions?.['switch_site']?.canView ||
+            auth.caller?.permissions?.['chuyen_site']?.canView
+          );
+          const callerAssignedSite = extractSiteCode(auth.caller?.user?.assigned_site || '').toUpperCase();
+          if (!canAllSites && callerAssignedSite && callerAssignedSite !== 'ALL' && callerAssignedSite !== siteCode) {
+            return new Response(JSON.stringify({
+              success: false,
+              error: `Bạn chỉ có quyền chuyển tiếp chứng từ lên kênh Microsoft Teams của site phụ trách (${callerAssignedSite}).`
+            }), { status: 403, headers: corsHeaders });
+          }
+
           const channel = await db.queryOne(env, `SELECT * FROM site_teams_channels WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [siteCode]);
           if (!channel) {
             return new Response(JSON.stringify({ success: false, mode: 'no_channel', error: `Site ${siteCode} chưa được cấu hình link Group Microsoft Teams.` }), { status: 404, headers: corsHeaders });
@@ -4055,7 +4071,7 @@ export default {
           }
 
           const maCT = String(body.maCT || '').trim().slice(0, 80);
-          const loaiHoaDon = String(body.loaiHoaDon || 'Chứng từ giao nhận').trim().slice(0, 120);
+          const loaiHoaDon = String(body.loaiHoaDon || '').trim().slice(0, 120);
           const siteName = String(body.siteName || channel.site_label || siteCode).trim().slice(0, 160);
           const nhaCungCap = String(body.nhaCungCap || '').trim().slice(0, 160);
           const ngayXuat = String(body.ngayXuat || '').trim().slice(0, 30);
@@ -4079,15 +4095,26 @@ export default {
             f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif)(\?.*)?$/i.test(f.url)
           ).slice(0, 4);
 
-          const facts = [
-            { title: 'Mã chứng từ:', value: maCT || '—' },
-            { title: 'Site / Điểm bán:', value: siteName },
-            { title: 'Loại chứng từ:', value: loaiHoaDon },
-            { title: 'Nhà cung cấp:', value: nhaCungCap || '—' },
-            { title: 'Ngày xuất / nhận:', value: `${ngayXuat || '—'} / ${ngayNhan || '—'}` },
-            { title: 'Giao / Nhận:', value: `${nguoiGiao || '—'} → ${nguoiNhan || '—'}` },
-            { title: 'Người lập:', value: nguoiNhap || '—' }
-          ];
+          const facts = [];
+          if (maCT) facts.push({ title: 'Mã chứng từ:', value: maCT });
+          if (siteName) facts.push({ title: 'Site / Điểm bán:', value: siteName });
+          if (loaiHoaDon) facts.push({ title: 'Loại chứng từ:', value: loaiHoaDon });
+          if (nhaCungCap) facts.push({ title: 'Nhà cung cấp:', value: nhaCungCap });
+          if (ngayXuat && ngayNhan) {
+            facts.push({ title: 'Ngày xuất / nhận:', value: `${ngayXuat} / ${ngayNhan}` });
+          } else if (ngayXuat) {
+            facts.push({ title: 'Ngày xuất:', value: ngayXuat });
+          } else if (ngayNhan) {
+            facts.push({ title: 'Ngày nhận:', value: ngayNhan });
+          }
+          if (nguoiGiao && nguoiNhan) {
+            facts.push({ title: 'Giao / Nhận:', value: `${nguoiGiao} → ${nguoiNhan}` });
+          } else if (nguoiGiao) {
+            facts.push({ title: 'Người giao:', value: nguoiGiao });
+          } else if (nguoiNhan) {
+            facts.push({ title: 'Người nhận:', value: nguoiNhan });
+          }
+          if (nguoiNhap) facts.push({ title: 'Người lập:', value: nguoiNhap });
           if (ghiChu) facts.push({ title: 'Ghi chú:', value: ghiChu });
           if (validFiles.length > 0) {
             facts.push({ title: 'Số tệp đính kèm:', value: `${validFiles.length} tệp` });
@@ -4098,14 +4125,16 @@ export default {
               type: 'TextBlock',
               size: 'Medium',
               weight: 'Bolder',
-              text: `Chứng từ mới: ${maCT || loaiHoaDon} — ${channel.site_label}`,
+              text: `Chứng từ mới: ${maCT || loaiHoaDon || 'Chứng từ'} — ${channel.site_label}`,
               wrap: true
-            },
-            {
-              type: 'FactSet',
-              facts
             }
           ];
+          if (facts.length > 0) {
+            cardBody.push({
+              type: 'FactSet',
+              facts
+            });
+          }
 
           for (const img of imageFiles) {
             cardBody.push({

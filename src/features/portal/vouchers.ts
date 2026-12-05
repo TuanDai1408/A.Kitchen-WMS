@@ -1,7 +1,7 @@
 import { VoucherFileItem, VoucherPayload } from './types';
 import { escapeHtml } from '@/ts/utils/formatters';
 import { uploadVoucherFileToSupabase, isImageFile, validatePdfFileIfNeeded } from './supabase-storage';
-import { forwardVoucherToTeams } from './teams-channels';
+import { forwardVoucherToTeams, applyTeamsDefaultToggle } from './teams-channels';
 
 export let uploadedFiles: VoucherFileItem[] = [];
 
@@ -120,6 +120,7 @@ export function resetChungTuForm(): void {
   uploadedFiles.length = 0;
   if (typeof window !== 'undefined') (window as any).uploadedFiles = uploadedFiles;
   renderUploadedFiles();
+  applyTeamsDefaultToggle(true);
   if (typeof showToast === 'function') {
     showToast('Đã làm mới form chứng từ');
   }

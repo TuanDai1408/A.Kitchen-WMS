@@ -43,6 +43,7 @@ export interface SystemConfigData {
   history_src_wastes: boolean;
   history_src_kitchen_issues: boolean;
   history_src_sap_mb51: boolean;
+  voucher_forward_teams_default: boolean;
   category_rules_json: string;
 }
 
@@ -80,6 +81,7 @@ export const DEFAULT_SYSTEM_CONFIG_UI: SystemConfigData = {
   history_src_wastes: true,
   history_src_kitchen_issues: true,
   history_src_sap_mb51: true,
+  voucher_forward_teams_default: true,
   category_rules_json: JSON.stringify(DEFAULT_CATEGORY_RULES_UI)
 };
 
@@ -127,6 +129,9 @@ export async function preloadSystemConfig(force = false): Promise<SystemConfigDa
         gSystemConfigLoaded = true;
         if (typeof window !== 'undefined') {
           (window as any).gSystemConfig = gSystemConfigCache;
+          if (typeof (window as any).applyTeamsDefaultToggle === 'function') {
+            (window as any).applyTeamsDefaultToggle(false);
+          }
         }
       }
     }
@@ -331,6 +336,7 @@ export async function loadSystemConfig(): Promise<void> {
       setInputVal('cfg_history_src_wastes', cfg.history_src_wastes !== false);
       setInputVal('cfg_history_src_kitchen_issues', cfg.history_src_kitchen_issues !== false);
       setInputVal('cfg_history_src_sap_mb51', cfg.history_src_sap_mb51 !== false);
+      setInputVal('cfg_voucher_forward_teams_default', cfg.voucher_forward_teams_default !== false);
 
       if (Array.isArray(json.available_categories)) {
         gAvailableDbCategories = json.available_categories;
@@ -431,6 +437,7 @@ export async function saveSystemConfig(): Promise<void> {
     history_src_wastes: getCheckboxVal('cfg_history_src_wastes', true),
     history_src_kitchen_issues: getCheckboxVal('cfg_history_src_kitchen_issues', true),
     history_src_sap_mb51: getCheckboxVal('cfg_history_src_sap_mb51', true),
+    voucher_forward_teams_default: getCheckboxVal('cfg_voucher_forward_teams_default', true),
     category_rules_json: JSON.stringify(cleanRules)
   };
 
@@ -459,6 +466,9 @@ export async function saveSystemConfig(): Promise<void> {
     gSystemConfigLoaded = true;
     if (typeof window !== 'undefined') {
       (window as any).gSystemConfig = gSystemConfigCache;
+      if (typeof (window as any).applyTeamsDefaultToggle === 'function') {
+        (window as any).applyTeamsDefaultToggle(true);
+      }
     }
 
     if (typeof showToast === 'function') {

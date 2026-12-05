@@ -81,6 +81,8 @@ import {
   renderSiteTeamsChannelsPanel,
   syncVoucherTeamsSelector,
   onVoucherTeamsTargetChange,
+  onVoucherForwardToggleChange,
+  applyTeamsDefaultToggle,
   copyLastVoucherTeamsMessage,
   openTeamsWebhookConfigModal,
   closeTeamsWebhookConfigModal,
@@ -163,6 +165,8 @@ if (typeof window !== 'undefined') {
   w.renderSiteTeamsChannelsPanel = renderSiteTeamsChannelsPanel;
   w.syncVoucherTeamsSelector = syncVoucherTeamsSelector;
   w.onVoucherTeamsTargetChange = onVoucherTeamsTargetChange;
+  w.onVoucherForwardToggleChange = onVoucherForwardToggleChange;
+  w.applyTeamsDefaultToggle = applyTeamsDefaultToggle;
   w.copyLastVoucherTeamsMessage = copyLastVoucherTeamsMessage;
   w.openTeamsWebhookConfigModal = openTeamsWebhookConfigModal;
   w.closeTeamsWebhookConfigModal = closeTeamsWebhookConfigModal;

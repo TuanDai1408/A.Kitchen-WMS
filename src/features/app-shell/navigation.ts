@@ -620,6 +620,8 @@ export function onGlobalBranchChange(code?: string): void {
       if (typeof w.loadWhInventory === 'function') w.loadWhInventory();
       if (typeof w.loadWhReceivedOrders === 'function') w.loadWhReceivedOrders();
     }
+    if (typeof w.renderSiteTeamsChannelsPanel === 'function') w.renderSiteTeamsChannelsPanel();
+    if (typeof w.syncVoucherTeamsSelector === 'function') w.syncVoucherTeamsSelector();
     if (activeTab === 'portal-order' && typeof w.loadQuota === 'function') w.loadQuota();
     if (activeTab === 'portal-voucher' && typeof w.loadSiteTeamsChannels === 'function') w.loadSiteTeamsChannels();
     if (activeTab === 'portal-search' && typeof w.searchVouchers === 'function') w.searchVouchers();

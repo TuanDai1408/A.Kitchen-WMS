@@ -88,6 +88,7 @@ const FALLBACK_TEAMS_CHANNELS: SiteTeamsChannel[] = [
 
 let _teamsChannels: SiteTeamsChannel[] = [...FALLBACK_TEAMS_CHANNELS];
 let _lastCopiedTeamsText = '';
+let _userTouchedForwardToggle = false;
 
 function extractCode(raw: string): string {
   const s = String(raw || '').trim();
@@ -98,12 +99,41 @@ function extractCode(raw: string): string {
   return s.split(' - ')[0].trim().toUpperCase();
 }
 
-function getCurrentActiveSiteCode(): string {
+function getCurrentActiveSiteRaw(): string {
   const w = window as any;
-  const ctSite = (document.getElementById('ctSite') as HTMLSelectElement | null)?.value || '';
   const globalBranch = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value || '';
-  const raw = ctSite || globalBranch || w.App?.currentBranch || localStorage.getItem('orbit_user_site') || '';
-  return extractCode(raw);
+  const ctSite = (document.getElementById('ctSite') as HTMLSelectElement | null)?.value || '';
+  if (globalBranch.trim().toUpperCase() === 'ALL' || String(w.App?.currentBranch || '').toLowerCase() === 'all') {
+    return 'ALL';
+  }
+  return ctSite || globalBranch || w.App?.currentBranch || w.gCurrentUser?.assignedSite || localStorage.getItem('orbit_user_site') || '';
+}
+
+function getCurrentActiveSiteCode(): string {
+  return extractCode(getCurrentActiveSiteRaw());
+}
+
+function isAdminAllSitesTeamsMode(): boolean {
+  const w = window as any;
+  const curUser = w.gCurrentUser;
+  const canSwitch = typeof w.canUserSwitchSite === 'function'
+    ? w.canUserSwitchSite(curUser)
+    : (curUser?.role === 'ADMIN');
+  const activeCode = getCurrentActiveSiteCode();
+  return Boolean(canSwitch && activeCode === 'ALL');
+}
+
+function findTeamsChannelForSite(rawSite: string): SiteTeamsChannel | undefined {
+  const code = extractCode(rawSite);
+  const byCode = _teamsChannels.find(c => c.site_code.toUpperCase() === code);
+  if (byCode) return byCode;
+  const lower = String(rawSite || '').trim().toLowerCase();
+  if (!lower) return undefined;
+  return _teamsChannels.find(c => {
+    const lbl = c.site_label.toLowerCase();
+    const chName = c.channel_name.toLowerCase();
+    return lower.includes(lbl) || chName.includes(lower);
+  });
 }
 
 function isSafeTeamsUrl(rawUrl: string): boolean {
@@ -119,7 +149,35 @@ export function getSiteTeamsChannels(): SiteTeamsChannel[] {
   return _teamsChannels;
 }
 
+export function getTeamsForwardDefaultEnabled(): boolean {
+  const w = window as any;
+  if (w.gSystemConfig && typeof w.gSystemConfig.voucher_forward_teams_default === 'boolean') {
+    return w.gSystemConfig.voucher_forward_teams_default;
+  }
+  return true;
+}
+
+export function applyTeamsDefaultToggle(force: boolean = false): void {
+  const toggle = document.getElementById('ctForwardTeamsToggle') as HTMLInputElement | null;
+  if (!toggle) return;
+  if (force || !_userTouchedForwardToggle) {
+    toggle.checked = getTeamsForwardDefaultEnabled();
+    if (force) _userTouchedForwardToggle = false;
+  }
+  onVoucherTeamsTargetChange();
+}
+
+export function onVoucherForwardToggleChange(): void {
+  _userTouchedForwardToggle = true;
+  onVoucherTeamsTargetChange();
+}
+
 export async function loadSiteTeamsChannels(): Promise<void> {
+  const w = window as any;
+  if (typeof w.preloadSystemConfig === 'function') {
+    w.preloadSystemConfig().then(() => applyTeamsDefaultToggle(false)).catch(() => {});
+  }
+  applyTeamsDefaultToggle(false);
   renderSiteTeamsChannelsPanel();
   syncVoucherTeamsSelector();
   renderSysConfigTeamsPanel();
@@ -140,8 +198,13 @@ export async function loadSiteTeamsChannels(): Promise<void> {
 }
 
 export function renderSiteTeamsChannelsPanel(): void {
+  const card = document.getElementById('ctTeamsDirectoryCard');
   const grid = document.getElementById('ctTeamsChannelsGrid');
-  if (!grid) return;
+  const canShowDirectory = isAdminAllSitesTeamsMode();
+  if (card) {
+    card.classList.toggle('hidden', !canShowDirectory);
+  }
+  if (!grid || !canShowDirectory) return;
 
   const activeCode = getCurrentActiveSiteCode();
 
@@ -182,19 +245,31 @@ export function syncVoucherTeamsSelector(): void {
   const select = document.getElementById('ctForwardTeamsSite') as HTMLSelectElement | null;
   if (!select) return;
 
+  const allowSelectAll = isAdminAllSitesTeamsMode();
+  const rawSite = getCurrentActiveSiteRaw();
   const activeCode = getCurrentActiveSiteCode();
   const prevVal = select.value;
 
-  select.innerHTML = _teamsChannels.map(ch => {
-    const modeTag = ch.has_webhook ? ' (Tự động)' : '';
-    return `<option value="${escapeHtml(ch.site_code)}">${escapeHtml(ch.site_label)} — ${escapeHtml(ch.channel_name)}${modeTag}</option>`;
-  }).join('');
+  if (allowSelectAll) {
+    select.innerHTML = _teamsChannels.map(ch => {
+      const modeTag = ch.has_webhook ? ' (Tự động)' : '';
+      return `<option value="${escapeHtml(ch.site_code)}">${escapeHtml(ch.site_label)} — ${escapeHtml(ch.channel_name)}${modeTag}</option>`;
+    }).join('');
 
-  const matchActive = _teamsChannels.find(c => c.site_code.toUpperCase() === activeCode);
-  if (matchActive) {
-    select.value = matchActive.site_code;
-  } else if (prevVal && _teamsChannels.some(c => c.site_code === prevVal)) {
-    select.value = prevVal;
+    if (prevVal && _teamsChannels.some(c => c.site_code === prevVal)) {
+      select.value = prevVal;
+    }
+  } else {
+    const matched = findTeamsChannelForSite(rawSite);
+    if (matched) {
+      const modeTag = matched.has_webhook ? ' (Tự động)' : '';
+      select.innerHTML = `<option value="${escapeHtml(matched.site_code)}" selected>${escapeHtml(matched.site_label)} — ${escapeHtml(matched.channel_name)}${modeTag}</option>`;
+      select.value = matched.site_code;
+    } else {
+      const fallbackLabel = activeCode && activeCode !== 'ALL' ? activeCode : 'Site hiện tại';
+      select.innerHTML = `<option value="" selected>${escapeHtml(fallbackLabel)} — Chưa gắn kênh Teams</option>`;
+      select.value = '';
+    }
   }
 
   onVoucherTeamsTargetChange();
@@ -207,8 +282,11 @@ export function onVoucherTeamsTargetChange(): void {
   const openLink = document.getElementById('ctForwardTeamsOpenLink') as HTMLAnchorElement | null;
   if (!select) return;
 
+  const allowSelectAll = isAdminAllSitesTeamsMode();
   const enabled = toggle ? toggle.checked : true;
-  select.disabled = !enabled;
+  select.disabled = !enabled || !allowSelectAll;
+  select.classList.toggle('opacity-80', !allowSelectAll);
+  select.classList.toggle('cursor-not-allowed', !allowSelectAll);
 
   const ch = _teamsChannels.find(c => c.site_code === select.value);
   if (openLink) {
@@ -223,32 +301,51 @@ export function onVoucherTeamsTargetChange(): void {
   if (hint) {
     if (!enabled) {
       hint.textContent = 'Chỉ lưu chứng từ trên hệ thống, không chuyển tiếp lên Microsoft Teams.';
-    } else if (ch?.has_webhook) {
+    } else if (!ch) {
+      hint.textContent = 'Site hiện tại chưa được cấu hình kênh Microsoft Teams riêng.';
+    } else if (ch.has_webhook) {
       hint.textContent = `Khi bấm Lưu chứng từ, hệ thống tự động đăng thông tin + ảnh lên kênh "${ch.channel_name}".`;
-    } else if (ch) {
-      hint.textContent = `Khi bấm Lưu chứng từ, hệ thống tự động copy nội dung & link ảnh kèm nút mở nhanh kênh "${ch.channel_name}".`;
     } else {
-      hint.textContent = 'Chọn kênh Microsoft Teams của site muốn chuyển tiếp.';
+      hint.textContent = `Khi bấm Lưu chứng từ, hệ thống tự động copy nội dung & link ảnh kèm nút mở nhanh kênh "${ch.channel_name}".`;
     }
   }
 }
 
 export function buildVoucherTeamsMessage(info: VoucherTeamsForwardInput): string {
+  const maCT = String(info.maCT || '').trim();
+  const loai = String(info.loaiHoaDon || '').trim();
+  const headerParts = [maCT, loai].filter(Boolean).join(' — ');
   const lines: string[] = [
-    `[CHỨNG TỪ MỚI] ${info.maCT} — ${info.loaiHoaDon}`,
-    `• Site: ${info.siteName}`,
-    `• Nhà cung cấp: ${info.nhaCungCap || '—'}`,
-    `• Ngày xuất / nhận: ${info.ngayXuat || '—'} / ${info.ngayNhan || '—'}`
+    headerParts ? `[CHỨNG TỪ MỚI] ${headerParts}` : `[CHỨNG TỪ MỚI]`
   ];
-  if (info.nguoiGiao || info.nguoiNhan) {
-    lines.push(`• Giao / Nhận: ${info.nguoiGiao || '—'} → ${info.nguoiNhan || '—'}`);
+
+  const siteName = String(info.siteName || '').trim();
+  const ncc = String(info.nhaCungCap || '').trim();
+  const ngayXuat = String(info.ngayXuat || '').trim();
+  const ngayNhan = String(info.ngayNhan || '').trim();
+  const nguoiGiao = String(info.nguoiGiao || '').trim();
+  const nguoiNhan = String(info.nguoiNhan || '').trim();
+  const ghiChu = String(info.ghiChu || '').trim();
+  const nguoiNhap = String(info.nguoiNhap || '').trim();
+
+  if (siteName) lines.push(`• Site: ${siteName}`);
+  if (ncc) lines.push(`• Nhà cung cấp: ${ncc}`);
+  if (ngayXuat && ngayNhan) {
+    lines.push(`• Ngày xuất / nhận: ${ngayXuat} / ${ngayNhan}`);
+  } else if (ngayXuat) {
+    lines.push(`• Ngày xuất: ${ngayXuat}`);
+  } else if (ngayNhan) {
+    lines.push(`• Ngày nhận: ${ngayNhan}`);
   }
-  if (info.ghiChu) {
-    lines.push(`• Ghi chú: ${info.ghiChu}`);
+  if (nguoiGiao && nguoiNhan) {
+    lines.push(`• Giao / Nhận: ${nguoiGiao} → ${nguoiNhan}`);
+  } else if (nguoiGiao) {
+    lines.push(`• Người giao: ${nguoiGiao}`);
+  } else if (nguoiNhan) {
+    lines.push(`• Người nhận: ${nguoiNhan}`);
   }
-  if (info.nguoiNhap) {
-    lines.push(`• Người lập: ${info.nguoiNhap}`);
-  }
+  if (ghiChu) lines.push(`• Ghi chú: ${ghiChu}`);
+  if (nguoiNhap) lines.push(`• Người lập: ${nguoiNhap}`);
   if (info.files && info.files.length > 0) {
     lines.push(`• Tệp chứng từ (${info.files.length}):`);
     info.files.forEach((f, idx) => {
@@ -325,6 +422,11 @@ export async function forwardVoucherToTeams(info: VoucherTeamsForwardInput): Pro
 }
 
 export function renderSysConfigTeamsPanel(): void {
+  const defaultToggleEl = document.getElementById('cfg_voucher_forward_teams_default') as HTMLInputElement | null;
+  if (defaultToggleEl) {
+    defaultToggleEl.checked = getTeamsForwardDefaultEnabled();
+  }
+
   const listEl = document.getElementById('sysConfigTeamsRows');
   if (!listEl) return;
 
@@ -381,6 +483,9 @@ export async function saveTeamsWebhookConfig(): Promise<void> {
     };
   });
 
+  const defaultToggleEl = document.getElementById('cfg_voucher_forward_teams_default') as HTMLInputElement | null;
+  const w = window as any;
+
   showLoading('Đang lưu cấu hình kênh Microsoft Teams...');
   try {
     const res = await fetch('/api/teams-channels', {
@@ -393,6 +498,32 @@ export async function saveTeamsWebhookConfig(): Promise<void> {
       showToast('Lỗi: ' + (json.error || 'Không thể lưu cấu hình'));
       return;
     }
+
+    if (defaultToggleEl) {
+      const userEmail = String(w.gCurrentUser?.email || '');
+      const cfgResp = await fetch('/api/system/config', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-User-Email': userEmail
+        },
+        body: JSON.stringify({
+          requestorEmail: userEmail,
+          settings: { voucher_forward_teams_default: defaultToggleEl.checked }
+        })
+      });
+      const cfgJson = await cfgResp.json().catch(() => ({}));
+      if (!cfgResp.ok || !cfgJson.success) {
+        showToast(cfgJson.error || 'Đã lưu kênh Teams, nhưng không thể lưu tùy chọn mặc định.');
+      } else {
+        w.gSystemConfig = { ...(w.gSystemConfig || {}), ...(cfgJson.data || { voucher_forward_teams_default: defaultToggleEl.checked }) };
+        if (typeof w.preloadSystemConfig === 'function') {
+          await w.preloadSystemConfig(true);
+        }
+        applyTeamsDefaultToggle(true);
+      }
+    }
+
     showToast('Đã lưu cấu hình kênh Microsoft Teams thành công!');
     await loadSiteTeamsChannels();
   } catch (err: any) {
