@@ -686,6 +686,9 @@ export function applyUserSessionToUI(): void {
     (window as any).syncHrSalarySubTabVisibility();
   }
   if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+  if (typeof (window as any).maybeStartFirstLoginTour === 'function') {
+    (window as any).maybeStartFirstLoginTour();
+  }
 }
 
 export function canAccessRawTab(tabId: string): boolean {

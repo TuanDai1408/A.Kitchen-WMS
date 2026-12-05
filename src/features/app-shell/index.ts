@@ -83,6 +83,8 @@ import {
   updateHeaderQuickAlerts,
   getGlobalDateRange,
   initGlobalDateRangePicker,
+  openMobileDateSheet,
+  closeMobileDateSheet,
   onGlobalBranchChange,
   populateSitesFor,
   onSelectVung,
@@ -101,6 +103,16 @@ import {
   printHelpGuidePdf
 } from './help-guide';
 
+import {
+  startFieldGuidedTour,
+  startCurrentScreenTour,
+  startFirstLoginTour,
+  nextFieldGuidedTourStep,
+  prevFieldGuidedTourStep,
+  closeFieldGuidedTour,
+  maybeStartFirstLoginTour
+} from './guided-tour';
+
 export * from './types';
 export * from './cache-utils';
 export * from './ui-feedback';
@@ -111,6 +123,7 @@ export * from './charts';
 export * from './modals';
 export * from './navigation';
 export * from './help-guide';
+export * from './guided-tour';
 
 // Bind to window for HTML inline event handlers & backwards compatibility
 if (typeof window !== 'undefined') {
@@ -186,6 +199,8 @@ if (typeof window !== 'undefined') {
   w.updateHeaderQuickAlerts = updateHeaderQuickAlerts;
   w.getGlobalDateRange = getGlobalDateRange;
   w.initGlobalDateRangePicker = initGlobalDateRangePicker;
+  w.openMobileDateSheet = openMobileDateSheet;
+  w.closeMobileDateSheet = closeMobileDateSheet;
   w.onGlobalBranchChange = onGlobalBranchChange;
   w.populateSitesFor = populateSitesFor;
   w.onSelectVung = onSelectVung;
@@ -201,6 +216,15 @@ if (typeof window !== 'undefined') {
   w.downloadHelpGuideMarkdown = downloadHelpGuideMarkdown;
   w.copyHelpGuideMarkdown = copyHelpGuideMarkdown;
   w.printHelpGuidePdf = printHelpGuidePdf;
+
+  // Interactive Field-Level Guided Tour
+  w.startFieldGuidedTour = startFieldGuidedTour;
+  w.startCurrentScreenTour = startCurrentScreenTour;
+  w.startFirstLoginTour = startFirstLoginTour;
+  w.nextFieldGuidedTourStep = nextFieldGuidedTourStep;
+  w.prevFieldGuidedTourStep = prevFieldGuidedTourStep;
+  w.closeFieldGuidedTour = closeFieldGuidedTour;
+  w.maybeStartFirstLoginTour = maybeStartFirstLoginTour;
 
   // Global Ctrl+K / Cmd+K / F2 search shortcut listener
   window.addEventListener('keydown', (e: KeyboardEvent) => {

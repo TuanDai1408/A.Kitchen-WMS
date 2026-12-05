@@ -887,16 +887,43 @@ function buildPrintableGuideHtml(): string {
 function renderContextualQuickCard(): string {
   const activeTab = getActiveTabId();
   const guide = TAB_QUICK_GUIDES[activeTab];
-  if (!guide) return '';
+  if (!guide) {
+    return `
+      <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-800/40 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <div class="text-xs font-medium text-brand-600 dark:text-brand-400">Hướng dẫn tương tác trực tiếp</div>
+          <div class="text-sm font-semibold text-gray-900 dark:text-white">Hiển thị popup hướng dẫn ngay dưới từng trường thông tin</div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="startCurrentScreenTour()" class="px-3.5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap">
+            <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5"></i>
+            <span>Chỉ từng bước trên màn hình này</span>
+          </button>
+          <button type="button" onclick="startFirstLoginTour()" class="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-medium text-gray-700 dark:text-gray-200 whitespace-nowrap transition-colors">
+            Làm quen lần đầu
+          </button>
+        </div>
+      </div>
+    `;
+  }
 
   return `
-    <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-800/40 p-4 space-y-2.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="space-y-0.5">
+    <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-800/40 p-4 space-y-3">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="space-y-0.5 min-w-0 flex-1">
           <div class="text-xs font-medium text-brand-600 dark:text-brand-400">Hướng dẫn nhanh cho màn hình bạn đang mở</div>
           <h3 class="text-sm font-semibold text-gray-900 dark:text-white">${escapeHtml(guide.title)}</h3>
+          <p class="text-xs text-gray-500 dark:text-gray-400">${escapeHtml(guide.goal)}</p>
         </div>
-        <span class="text-xs text-gray-500 dark:text-gray-400">${escapeHtml(guide.goal)}</span>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button type="button" onclick="startCurrentScreenTour()" class="px-3.5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap">
+            <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5"></i>
+            <span>Chỉ từng bước trên màn hình này</span>
+          </button>
+          <button type="button" onclick="startFirstLoginTour()" class="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-medium text-gray-700 dark:text-gray-200 whitespace-nowrap transition-colors">
+            Làm quen lần đầu
+          </button>
+        </div>
       </div>
       <ol class="space-y-1.5 text-xs text-gray-700 dark:text-gray-300 leading-relaxed">
         ${guide.steps.map((s, idx) => `

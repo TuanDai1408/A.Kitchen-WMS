@@ -264,6 +264,57 @@ let gGlobalDateRange = getDefaultTwoMonthRange();
 let gDateFetchInterceptorInstalled = false;
 let gGlobalFlatpickrInstance: any = null;
 let gMobileFlatpickrInstance: any = null;
+let gMobileSheetFlatpickrInstance: any = null;
+let gActiveDatePreset: '7d' | '30d' | '2m' | 'this_month' | null = '2m';
+
+function formatVnShort(iso: string): string {
+  const parts = String(iso || '').split('-');
+  if (parts.length !== 3) return iso;
+  return `${parts[2]}/${parts[1]}`;
+}
+
+function formatVnFull(iso: string): string {
+  const parts = String(iso || '').split('-');
+  if (parts.length !== 3) return iso;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function syncMobileDateIndicators(): void {
+  const labelEl = document.getElementById('mobileHeaderDateLabel');
+  const sheetRangeEl = document.getElementById('mobileDateSheetCurrentRange');
+  const presetLabels: Record<'7d' | '30d' | '2m' | 'this_month', string> = {
+    '7d': '7 ngày',
+    '30d': '30 ngày',
+    '2m': '2 tháng',
+    'this_month': 'Tháng này'
+  };
+  if (labelEl) {
+    labelEl.textContent = gActiveDatePreset
+      ? presetLabels[gActiveDatePreset]
+      : `${formatVnShort(gGlobalDateRange.startDate)}–${formatVnShort(gGlobalDateRange.endDate)}`;
+  }
+  if (sheetRangeEl) {
+    sheetRangeEl.textContent = `${formatVnFull(gGlobalDateRange.startDate)} → ${formatVnFull(gGlobalDateRange.endDate)}`;
+  }
+}
+
+export function openMobileDateSheet(): void {
+  const sheet = document.getElementById('mobileDateSheet');
+  if (!sheet) return;
+  syncMobileDateIndicators();
+  sheet.classList.remove('hidden');
+  document.body.classList.add('overflow-hidden');
+  if (typeof lucide !== 'undefined' && lucide.createIcons) {
+    requestAnimationFrame(() => lucide.createIcons({ root: sheet }));
+  }
+}
+
+export function closeMobileDateSheet(): void {
+  const sheet = document.getElementById('mobileDateSheet');
+  if (!sheet) return;
+  sheet.classList.add('hidden');
+  document.body.classList.remove('overflow-hidden');
+}
 
 export function getGlobalDateRange(): { startDate: string; endDate: string; month: string } {
   return {
@@ -338,26 +389,37 @@ export function initGlobalDateRangePicker(): void {
   const hiddenMonth = document.getElementById('globalMonthPicker') as HTMLInputElement | null;
   if (hiddenMonth) hiddenMonth.value = gGlobalDateRange.endDate.slice(0, 7);
 
+  const syncCustomRangeFromDates = (selectedDates: Date[], source: 'desktop' | 'hub' | 'sheet') => {
+    if (!selectedDates || selectedDates.length !== 2) return;
+    gActiveDatePreset = null;
+    document.querySelectorAll('.global-date-preset').forEach(b => {
+      b.classList.remove('active', 'bg-brand-500', 'text-white', 'font-bold', 'shadow-2xs', 'border-brand-500');
+      b.classList.add('text-gray-600', 'dark:text-gray-300', 'font-medium');
+    });
+    const sIso = formatIsoDate(selectedDates[0]);
+    const eIso = formatIsoDate(selectedDates[1]);
+    if (source !== 'desktop' && gGlobalFlatpickrInstance && typeof gGlobalFlatpickrInstance.setDate === 'function') {
+      gGlobalFlatpickrInstance.setDate(selectedDates, false);
+    }
+    if (source !== 'hub' && gMobileFlatpickrInstance && typeof gMobileFlatpickrInstance.setDate === 'function') {
+      gMobileFlatpickrInstance.setDate(selectedDates, false);
+    }
+    if (source !== 'sheet' && gMobileSheetFlatpickrInstance && typeof gMobileSheetFlatpickrInstance.setDate === 'function') {
+      gMobileSheetFlatpickrInstance.setDate(selectedDates, false);
+    }
+    if (source === 'sheet') {
+      closeMobileDateSheet();
+    }
+    onGlobalDateRangeChange(sIso, eIso);
+  };
+
   const localeObj = (flatpickr.l10ns && flatpickr.l10ns.vn) ? flatpickr.l10ns.vn : ((flatpickr.l1ons && flatpickr.l1ons.vn) ? flatpickr.l1ons.vn : 'default');
   gGlobalFlatpickrInstance = flatpickr(el, {
     mode: 'range',
     dateFormat: 'd/m/Y',
     defaultDate: [startDt, endDt],
     locale: localeObj,
-    onChange: (selectedDates: Date[]) => {
-      if (selectedDates && selectedDates.length === 2) {
-        document.querySelectorAll('.global-date-preset').forEach(b => {
-          b.classList.remove('active', 'bg-brand-500', 'text-white', 'font-bold', 'shadow-2xs');
-          b.classList.add('text-gray-600', 'dark:text-gray-300', 'font-medium');
-        });
-        const sIso = formatIsoDate(selectedDates[0]);
-        const eIso = formatIsoDate(selectedDates[1]);
-        if (gMobileFlatpickrInstance && typeof gMobileFlatpickrInstance.setDate === 'function') {
-          gMobileFlatpickrInstance.setDate(selectedDates, false);
-        }
-        onGlobalDateRangeChange(sIso, eIso);
-      }
-    }
+    onChange: (selectedDates: Date[]) => syncCustomRangeFromDates(selectedDates, 'desktop')
   });
 
   const mobEl = document.getElementById('mobileDateRangePicker') as HTMLInputElement | null;
@@ -367,22 +429,22 @@ export function initGlobalDateRangePicker(): void {
       dateFormat: 'd/m/Y',
       defaultDate: [startDt, endDt],
       locale: localeObj,
-      onChange: (selectedDates: Date[]) => {
-        if (selectedDates && selectedDates.length === 2) {
-          document.querySelectorAll('.global-date-preset').forEach(b => {
-            b.classList.remove('active', 'bg-brand-500', 'text-white', 'font-bold', 'shadow-2xs');
-            b.classList.add('text-gray-600', 'dark:text-gray-300', 'font-medium');
-          });
-          const sIso = formatIsoDate(selectedDates[0]);
-          const eIso = formatIsoDate(selectedDates[1]);
-          if (gGlobalFlatpickrInstance && typeof gGlobalFlatpickrInstance.setDate === 'function') {
-            gGlobalFlatpickrInstance.setDate(selectedDates, false);
-          }
-          onGlobalDateRangeChange(sIso, eIso);
-        }
-      }
+      onChange: (selectedDates: Date[]) => syncCustomRangeFromDates(selectedDates, 'hub')
     });
   }
+
+  const mobSheetEl = document.getElementById('mobileSheetDateRangePicker') as HTMLInputElement | null;
+  if (mobSheetEl) {
+    gMobileSheetFlatpickrInstance = flatpickr(mobSheetEl, {
+      mode: 'range',
+      dateFormat: 'd/m/Y',
+      defaultDate: [startDt, endDt],
+      locale: localeObj,
+      onChange: (selectedDates: Date[]) => syncCustomRangeFromDates(selectedDates, 'sheet')
+    });
+  }
+
+  syncMobileDateIndicators();
 }
 
 export function applyGlobalDatePreset(preset: '7d' | '30d' | '2m' | 'this_month', _btn?: HTMLElement): void {
@@ -398,12 +460,14 @@ export function applyGlobalDatePreset(preset: '7d' | '30d' | '2m' | 'this_month'
     start = new Date(end.getFullYear(), end.getMonth() - 2, end.getDate());
   }
 
+  gActiveDatePreset = preset;
+
   document.querySelectorAll('.global-date-preset').forEach(b => {
-    b.classList.remove('active', 'bg-brand-500', 'text-white', 'font-bold', 'shadow-2xs');
+    b.classList.remove('active', 'bg-brand-500', 'text-white', 'font-bold', 'shadow-2xs', 'border-brand-500');
     b.classList.add('text-gray-600', 'dark:text-gray-300', 'font-medium');
   });
   document.querySelectorAll(`.global-date-preset[data-preset="${preset}"]`).forEach(targetBtn => {
-    targetBtn.classList.add('active', 'bg-brand-500', 'text-white', 'font-bold', 'shadow-2xs');
+    targetBtn.classList.add('active', 'bg-brand-500', 'text-white', 'font-bold', 'shadow-2xs', 'border-brand-500');
     targetBtn.classList.remove('text-gray-600', 'dark:text-gray-300', 'font-medium');
   });
 
@@ -413,15 +477,20 @@ export function applyGlobalDatePreset(preset: '7d' | '30d' | '2m' | 'this_month'
   if (gMobileFlatpickrInstance && typeof gMobileFlatpickrInstance.setDate === 'function') {
     gMobileFlatpickrInstance.setDate([start, end], false);
   }
+  if (gMobileSheetFlatpickrInstance && typeof gMobileSheetFlatpickrInstance.setDate === 'function') {
+    gMobileSheetFlatpickrInstance.setDate([start, end], false);
+  }
   onGlobalDateRangeChange(formatIsoDate(start), formatIsoDate(end));
 }
 
 export function refreshCurrentTab(): void {
-  const icon = document.getElementById('headerSyncIcon');
-  if (icon) {
-    icon.classList.add('animate-spin');
-    setTimeout(() => icon.classList.remove('animate-spin'), 700);
-  }
+  ['headerSyncIcon', 'mobileHeaderSyncIcon'].forEach(id => {
+    const icon = document.getElementById(id);
+    if (icon) {
+      icon.classList.add('animate-spin');
+      setTimeout(() => icon.classList.remove('animate-spin'), 700);
+    }
+  });
   invalidateTabCache();
   const activeTab = localStorage.getItem('orbit_active_tab') || 'wh-dashboard';
   const w = typeof window !== 'undefined' ? (window as any) : {};
@@ -447,6 +516,7 @@ export function updateHeaderQuickAlerts(ropCount: number, criticalCount: number)
 export function onGlobalDateRangeChange(startIso: string, endIso: string): void {
   if (!startIso || !endIso) return;
   gGlobalDateRange = { startDate: startIso, endDate: endIso };
+  syncMobileDateIndicators();
   const monthVal = endIso.slice(0, 7);
   const hiddenMonth = document.getElementById('globalMonthPicker') as HTMLInputElement | null;
   if (hiddenMonth) hiddenMonth.value = monthVal;
@@ -506,7 +576,7 @@ export function onGlobalBranchChange(code?: string): void {
   const taskbarName = document.getElementById('taskbarSiteName');
   if (taskbarRegion) {
     taskbarRegion.textContent = region;
-    taskbarRegion.className = `hidden xs:inline-block text-xs px-1.5 py-0.5 rounded font-semibold uppercase shrink-0 ${
+    taskbarRegion.className = `hidden 2xl:inline-block text-xs px-1.5 py-0.5 rounded font-semibold uppercase shrink-0 ${
       region === 'Miền Nam' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' :
       region === 'Miền Bắc' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' :
       'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300'

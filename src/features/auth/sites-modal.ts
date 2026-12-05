@@ -323,6 +323,9 @@ export async function saveSiteSelection(): Promise<void> {
         closeSiteSelectorModal();
         if (typeof onGlobalBranchChange === 'function') onGlobalBranchChange(site);
         if (typeof showToast === 'function') showToast(`Đã lưu điểm bán mặc định [${site}] cho các lần đăng nhập sau!`, 'success');
+        if (typeof (window as any).maybeStartFirstLoginTour === 'function') {
+          (window as any).maybeStartFirstLoginTour();
+        }
       } catch (err: any) {
         if (typeof showToast === 'function') showToast('Lỗi kết nối: ' + (err?.message || err), 'error');
       } finally {
