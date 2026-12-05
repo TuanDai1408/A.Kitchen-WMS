@@ -1930,11 +1930,11 @@ table tbody tr {
 }
 
 /* 2. Tiêu đề Modal (Modal Title) - Chuẩn Canteen 16px (text-base), font-extrabold */
-[id$="Modal"] h3,
+[id$="Modal"]:not(#helpGuideModal) h3,
 [id^="modal"] h3,
-[id$="Modal"] h4,
+[id$="Modal"]:not(#helpGuideModal) h4,
 [id^="modal"] h4,
-[id$="Modal"] .modal-title,
+[id$="Modal"]:not(#helpGuideModal) .modal-title,
 [id^="modal"] .modal-title,
 #modalTitle,
 #receiptModalTitle,
@@ -1947,9 +1947,9 @@ table tbody tr {
 }
 
 /* 3. Phụ đề Modal (Modal Subtitle) - Chuẩn Canteen 12px (text-xs) */
-[id$="Modal"] p,
+[id$="Modal"]:not(#helpGuideModal) p,
 [id^="modal"] p,
-[id$="Modal"] .modal-subtitle,
+[id$="Modal"]:not(#helpGuideModal) .modal-subtitle,
 [id^="modal"] .modal-subtitle,
 #receiptModalSubtitle,
 #invDetailModalSub {
@@ -1960,7 +1960,7 @@ table tbody tr {
 /* 4. Thân Modal (Modal Body Container) - Chuẩn Canteen text-xs (12px/13px) */
 #modalBody,
 #invDetailModalBody,
-[id$="Modal"] .overflow-y-auto,
+[id$="Modal"]:not(#helpGuideModal) .overflow-y-auto,
 [id^="modal"] .overflow-y-auto,
 .modal-body {
   font-size: 13px !important;
@@ -1970,9 +1970,9 @@ table tbody tr {
 }
 
 /* 5. Nhãn trường Form trong Modal - Chuẩn Canteen 12px font-bold */
-[id$="Modal"] label,
+[id$="Modal"]:not(#helpGuideModal) label,
 [id^="modal"] label,
-[id$="Modal"] .field-label,
+[id$="Modal"]:not(#helpGuideModal) .field-label,
 [id^="modal"] .field-label {
   font-size: 12px !important;
   font-weight: 700 !important;
@@ -1980,15 +1980,15 @@ table tbody tr {
 }
 
 /* 6. Ô nhập liệu trong Modal - Chuẩn Canteen 13px font-semibold */
-[id$="Modal"] input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+[id$="Modal"]:not(#helpGuideModal) input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
 [id^="modal"] input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
-[id$="Modal"] select,
+[id$="Modal"]:not(#helpGuideModal) select,
 [id^="modal"] select,
-[id$="Modal"] textarea,
+[id$="Modal"]:not(#helpGuideModal) textarea,
 [id^="modal"] textarea,
-[id$="Modal"] .input,
+[id$="Modal"]:not(#helpGuideModal) .input,
 [id^="modal"] .input,
-[id$="Modal"] .select,
+[id$="Modal"]:not(#helpGuideModal) .select,
 [id^="modal"] .select {
   font-size: 13px !important;
   height: 38px;
@@ -1997,7 +1997,7 @@ table tbody tr {
 }
 
 /* 7. Bảng trong Modal (Modal Table Headers & Cells) - Chuẩn Canteen 11px / 12px */
-[id$="Modal"] table th,
+[id$="Modal"]:not(#helpGuideModal) table th,
 [id^="modal"] table th {
   font-size: 11px !important;
   font-weight: 700 !important;
@@ -2006,7 +2006,7 @@ table tbody tr {
   letter-spacing: 0.05em !important;
 }
 
-[id$="Modal"] table td,
+[id$="Modal"]:not(#helpGuideModal) table td,
 [id^="modal"] table td {
   font-size: 12px !important;
   line-height: 1.4 !important;
@@ -2014,9 +2014,9 @@ table tbody tr {
 }
 
 /* 8. Huy hiệu trong Modal - Chuẩn Canteen 10px micro-badge font-mono */
-[id$="Modal"] .badge,
+[id$="Modal"]:not(#helpGuideModal) .badge,
 [id^="modal"] .badge,
-[id$="Modal"] [class*="rounded-full"],
+[id$="Modal"]:not(#helpGuideModal) [class*="rounded-full"],
 [id^="modal"] [class*="rounded-full"] {
   font-size: 10px !important;
   line-height: 14px !important;

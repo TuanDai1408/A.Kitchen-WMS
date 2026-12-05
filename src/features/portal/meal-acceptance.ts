@@ -1,6 +1,13 @@
 import { showLoading, hideLoading, showToast, showAppConfirmModal } from '@/features/app-shell/ui-feedback';
+import { openGeneralModal } from '@/features/app-shell/modals';
 import { escapeHtml } from '@/ts/utils/formatters';
 import { MealAcceptanceRecord, MealAcceptanceSignedFile } from './types';
+import { uploadVoucherFileToSupabase } from './supabase-storage';
+import {
+  forwardVoucherToTeams,
+  loadSiteTeamsChannels,
+  resolveTeamsChannelForSite
+} from './teams-channels';
 
 declare const lucide: any;
 
@@ -71,6 +78,15 @@ function formatTimeParts(timeStr: string): { hour: string; minute: string } {
   const m = s.match(/^(\d{1,2}):(\d{2})/);
   if (m) return { hour: m[1], minute: m[2] };
   return { hour: '', minute: '' };
+}
+
+function isSafePublicHttpsUrl(rawUrl?: string): boolean {
+  try {
+    const u = new URL(String(rawUrl || '').trim());
+    return u.protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 function isSafeAllowedDataUrl(dataUrl: string, mimeType?: string): boolean {
@@ -153,7 +169,7 @@ function setSelectedShift(shift: string): void {
 
 function readFilesAsSignedAttachments(fileList: FileList | File[]): Promise<{ ok: boolean; files: MealAcceptanceSignedFile[]; error?: string }> {
   const arr = Array.from(fileList || []);
-  const results: MealAcceptanceSignedFile[] = [];
+  const slots: Array<MealAcceptanceSignedFile | null> = new Array(arr.length).fill(null);
 
   return new Promise((resolve) => {
     if (arr.length === 0) {
@@ -174,29 +190,29 @@ function readFilesAsSignedAttachments(fileList: FileList | File[]): Promise<{ ok
     }
 
     let processed = 0;
-    arr.forEach(f => {
+    arr.forEach((f, idx) => {
       const reader = new FileReader();
       reader.onload = () => {
         const dataUrl = typeof reader.result === 'string' ? reader.result : '';
         if (isSafeAllowedDataUrl(dataUrl, f.type)) {
-          results.push({
+          slots[idx] = {
             id: 'FILE-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
             name: f.name,
             type: f.type.toLowerCase(),
             size: f.size,
             dataUrl,
             uploaded_at: new Date().toISOString()
-          });
+          };
         }
         processed++;
         if (processed === arr.length) {
-          resolve({ ok: true, files: results });
+          resolve({ ok: true, files: slots.filter((item): item is MealAcceptanceSignedFile => item !== null) });
         }
       };
       reader.onerror = () => {
         processed++;
         if (processed === arr.length) {
-          resolve({ ok: true, files: results });
+          resolve({ ok: true, files: slots.filter((item): item is MealAcceptanceSignedFile => item !== null) });
         }
       };
       reader.readAsDataURL(f);
@@ -219,6 +235,7 @@ export function switchBcSubView(view: 'report' | 'acceptance'): void {
     if (btnReport) btnReport.className = inactiveCls;
     if (btnAcc) btnAcc.className = activeCls;
     initMealAcceptanceDefaults();
+    void loadSiteTeamsChannels();
     loadMealAcceptanceList();
   } else {
     if (reportView) reportView.classList.remove('hidden');
@@ -967,8 +984,11 @@ function renderMealAcceptanceTable(rows: MealAcceptanceRecord[]): void {
       const idEsc = escapeHtml(r.id || '');
       const isSigned = r.status === 'SIGNED_UPLOADED';
       const filesCount = Number(r.signed_files_count) || 0;
+      const teamsBadge = r.teams_forwarded_at
+        ? `<div class="inline-flex items-center gap-1 text-[10px] font-medium text-indigo-600 dark:text-indigo-400 mt-0.5" title="Đã gửi lên ${escapeHtml(r.teams_forwarded_channel || 'Microsoft Teams')}"><i data-lucide="send" class="w-3 h-3"></i><span>Đã gửi Teams</span></div>`
+        : '';
       const statusBadge = isSigned
-        ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Đã ký (${filesCount} tệp)</span>`
+        ? `<div class="flex flex-col items-start"><span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Đã ký (${filesCount} tệp)</span>${teamsBadge}</div>`
         : `<span class="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400"><i data-lucide="clock" class="w-3.5 h-3.5"></i> Chờ upload bản ký</span>`;
 
       const gearParts = [
@@ -1002,6 +1022,10 @@ function renderMealAcceptanceTable(rows: MealAcceptanceRecord[]): void {
               <button type="button" onclick="triggerQuickUploadSignedAcceptance('${idEsc}')" title="Upload ảnh hoặc PDF bản cứng đã ký đóng dấu" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold ${isSigned ? 'bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-800 dark:text-gray-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white'} inline-flex items-center gap-1 transition-colors">
                 <i data-lucide="upload" class="w-3.5 h-3.5"></i><span>${isSigned ? 'Thêm bản ký' : 'Upload bản ký'}</span>
               </button>` : ''}
+              ${isSigned && allowEdit ? `
+              <button type="button" onclick="sendMealAcceptanceToTeams('${idEsc}')" title="Gửi bản đã ký lên Group Microsoft Teams" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 dark:text-indigo-300 inline-flex items-center gap-1 transition-colors">
+                <i data-lucide="send" class="w-3 h-3"></i><span>Gửi Teams</span>
+              </button>` : ''}
               <button type="button" onclick="printMealAcceptanceForm('${idEsc}')" title="In bản cứng (A4)" class="btn-action-excel p-1.5 rounded-lg">
                 <i data-lucide="printer" class="w-3.5 h-3.5"></i>
               </button>
@@ -1028,6 +1052,9 @@ function renderMealAcceptanceTable(rows: MealAcceptanceRecord[]): void {
       const idEsc = escapeHtml(r.id || '');
       const isSigned = r.status === 'SIGNED_UPLOADED';
       const filesCount = Number(r.signed_files_count) || 0;
+      const mobTeamsBadge = r.teams_forwarded_at
+        ? `<span class="text-[10px] font-medium text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1"><i data-lucide="send" class="w-3 h-3"></i>Đã gửi Teams</span>`
+        : '';
       return `
         <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/50 p-3.5 space-y-2.5">
           <div class="flex items-start justify-between gap-2">
@@ -1035,10 +1062,13 @@ function renderMealAcceptanceTable(rows: MealAcceptanceRecord[]): void {
               <div class="text-xs font-bold text-gray-900 dark:text-white truncate">${escapeHtml(r.doc_code || '')}</div>
               <div class="text-[11px] text-gray-500 dark:text-gray-400">${escapeHtml(r.site_name || '')} · ${escapeHtml(formatDateVi(r.doc_date || ''))} · Bữa ${escapeHtml(r.meal_shift || 'Trưa')}</div>
             </div>
-            ${isSigned
-              ? `<span class="shrink-0 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">Đã ký (${filesCount})</span>`
-              : `<span class="shrink-0 text-[11px] font-medium text-amber-600 dark:text-amber-400">Chờ upload</span>`
-            }
+            <div class="shrink-0 flex flex-col items-end gap-0.5">
+              ${isSigned
+                ? `<span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">Đã ký (${filesCount})</span>`
+                : `<span class="text-[11px] font-medium text-amber-600 dark:text-amber-400">Chờ upload</span>`
+              }
+              ${mobTeamsBadge}
+            </div>
           </div>
           <div class="text-[11px] text-gray-600 dark:text-gray-300 flex flex-wrap gap-x-3 gap-y-1">
             <span>Tổng: <b class="text-gray-900 dark:text-white">${Number(r.total_meals || 0).toLocaleString('vi-VN')} suất</b> (HS ${r.student_meals || 0} / GV ${r.teacher_meals || 0} / LM ${r.sample_meals || 0})</span>
@@ -1047,6 +1077,10 @@ function renderMealAcceptanceTable(rows: MealAcceptanceRecord[]): void {
             ${allowEdit ? `
             <button type="button" onclick="triggerQuickUploadSignedAcceptance('${idEsc}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold ${isSigned ? 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200' : 'bg-emerald-600 text-white'} inline-flex items-center gap-1">
               <i data-lucide="upload" class="w-3.5 h-3.5"></i> ${isSigned ? 'Thêm bản ký' : 'Upload bản ký'}
+            </button>` : ''}
+            ${isSigned && allowEdit ? `
+            <button type="button" onclick="sendMealAcceptanceToTeams('${idEsc}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 inline-flex items-center gap-1">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i> Gửi Teams
             </button>` : ''}
             <button type="button" onclick="printMealAcceptanceForm('${idEsc}')" title="In bản cứng" class="btn-action-excel p-1.5 rounded-lg">
               <i data-lucide="printer" class="w-3.5 h-3.5"></i>
@@ -1088,22 +1122,49 @@ export async function onMaQuickUploadFileSelected(input: HTMLInputElement): Prom
   _maQuickUploadTargetId = null;
   if (!targetId || !input.files || input.files.length === 0) return;
 
-  const readRes = await readFilesAsSignedAttachments(input.files);
+  const rawFiles = Array.from(input.files);
+  const readRes = await readFilesAsSignedAttachments(rawFiles);
   input.value = '';
   if (!readRes.ok || readRes.files.length === 0) {
     showToast(readRes.error || 'Không đọc được tệp đã chọn.');
     return;
   }
 
+  const targetRec = maRecordsList.find(r => r.id === targetId);
+  const siteCode = extractSiteCode(targetRec?.site_code || getActiveSiteInfo().siteCode || 'SITE') || 'SITE';
+
   showLoading('Đang tải bản đã ký đóng dấu lên hệ thống...');
+  let didForwardAuto = false;
   try {
+    const filesToSave: MealAcceptanceSignedFile[] = [];
+    let supabaseFailCount = 0;
+    for (let i = 0; i < readRes.files.length; i++) {
+      const fileMeta = readRes.files[i];
+      const rawFile = rawFiles[i];
+      let publicUrl = '';
+      if (rawFile) {
+        try {
+          showLoading(`Đang tải bản ký (${i + 1}/${readRes.files.length}) lên lưu trữ đám mây...`);
+          const uploaded = await uploadVoucherFileToSupabase(rawFile, `bien-ban-nghiem-thu/${siteCode}`);
+          if (isSafePublicHttpsUrl(uploaded?.url)) {
+            publicUrl = uploaded.url;
+          }
+        } catch (upErr) {
+          supabaseFailCount++;
+          console.warn('Supabase upload warning for meal acceptance:', upErr);
+        }
+      }
+      filesToSave.push(publicUrl ? { ...fileMeta, publicUrl } : fileMeta);
+    }
+
+    showLoading('Đang lưu bản đã ký vào cơ sở dữ liệu...');
     const res = await fetch('/api/meal-acceptance', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         id: targetId,
         mode: 'append_files',
-        signed_files: readRes.files
+        signed_files: filesToSave
       })
     });
     const json = await res.json();
@@ -1111,13 +1172,225 @@ export async function onMaQuickUploadFileSelected(input: HTMLInputElement): Prom
       showToast('Lỗi upload: ' + (json.error || 'Không thể lưu tệp'));
       return;
     }
-    showToast('Đã upload bản cứng đã ký đóng dấu thành công!');
+
     await loadMealAcceptanceList();
     if (_maActiveDetailRecord && _maActiveDetailRecord.id === targetId) {
       await viewMealAcceptanceDetail(targetId);
     }
+
+    const forwardToggle = document.getElementById('maForwardTeamsToggle') as HTMLInputElement | null;
+    if (forwardToggle && forwardToggle.checked) {
+      didForwardAuto = true;
+      await sendMealAcceptanceToTeams(targetId, { isAutoAfterUpload: true });
+    } else {
+      showToast(
+        supabaseFailCount > 0
+          ? 'Đã upload bản đã ký lên hệ thống (một số tệp chưa tạo được link đám mây để gửi Teams).'
+          : 'Đã upload bản cứng đã ký đóng dấu thành công!'
+      );
+    }
   } catch (err: any) {
     showToast('Lỗi kết nối: ' + (err?.message || String(err)));
+  } finally {
+    if (!didForwardAuto) hideLoading();
+  }
+}
+
+export async function sendMealAcceptanceToTeams(
+  id: string,
+  opts?: { isAutoAfterUpload?: boolean }
+): Promise<void> {
+  if (!id) return;
+  showLoading(
+    opts?.isAutoAfterUpload
+      ? 'Đang chuyển tiếp bản đã ký lên Group Microsoft Teams...'
+      : 'Đang chuẩn bị bản ký & gửi lên Group Teams...'
+  );
+
+  try {
+    const res = await fetch(`/api/meal-acceptance?id=${encodeURIComponent(id)}`);
+    const json = await res.json();
+    if (!res.ok || !json.success || !json.data) {
+      showToast('Lỗi: ' + (json.error || 'Không tìm thấy biên bản nghiệm thu'));
+      return;
+    }
+
+    const rec: MealAcceptanceRecord = json.data;
+    const files: MealAcceptanceSignedFile[] = Array.isArray(rec.signed_files) ? [...rec.signed_files] : [];
+    if (files.length === 0) {
+      showToast('Biên bản này chưa có bản cứng đã ký. Vui lòng Upload bản ký trước khi gửi Teams.');
+      return;
+    }
+
+    const forwardSiteSel = document.getElementById('maForwardTeamsSite') as HTMLSelectElement | null;
+    const resolvedFromRec = resolveTeamsChannelForSite(rec.site_code);
+    const selectedCode = (forwardSiteSel?.value || '').trim();
+    const targetSiteCode = selectedCode || resolvedFromRec?.site_code || '';
+    if (!targetSiteCode || !resolveTeamsChannelForSite(targetSiteCode)) {
+      showToast('Site này chưa được cấu hình kênh Microsoft Teams.');
+      return;
+    }
+
+    let didBackfill = false;
+    const publicFiles: Array<{ name: string; url: string; type?: string }> = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      if (isSafePublicHttpsUrl(f.publicUrl)) {
+        publicFiles.push({ name: f.name, url: String(f.publicUrl), type: f.type });
+        continue;
+      }
+      if (isSafeAllowedDataUrl(f.dataUrl, f.type)) {
+        const blob = dataUrlToBlob(f.dataUrl, f.type);
+        if (blob) {
+          try {
+            showLoading(`Đang tạo link ảnh/PDF (${i + 1}/${files.length}) để gửi Teams...`);
+            const rawFile = new File([blob], f.name || `bien-ban-${i + 1}`, { type: f.type || blob.type });
+            const uploaded = await uploadVoucherFileToSupabase(rawFile, `bien-ban-nghiem-thu/${rec.site_code || targetSiteCode}`);
+            if (isSafePublicHttpsUrl(uploaded?.url)) {
+              files[i] = { ...f, publicUrl: uploaded.url };
+              didBackfill = true;
+              publicFiles.push({ name: f.name, url: uploaded.url, type: f.type });
+            }
+          } catch (upErr) {
+            console.warn('Backfill Supabase upload failed:', upErr);
+          }
+        }
+      }
+    }
+
+    const gearSummary = [
+      rec.trays_count ? `Sóng ${rec.trays_count}` : '',
+      rec.red_boxes_count ? `Thùng đỏ ${rec.red_boxes_count}` : '',
+      rec.inox_pots_count ? `Thùng inox ${rec.inox_pots_count}` : '',
+      rec.milk_boxes_text ? `Sữa: ${rec.milk_boxes_text}` : ''
+    ].filter(Boolean).join(' · ');
+
+    const timeRange = (rec.start_time || rec.end_time)
+      ? `${rec.start_time || '--:--'} → ${rec.end_time || '--:--'}`
+      : '';
+
+    const customFacts: Array<{ label: string; value: string }> = [
+      { label: 'Điểm nhận / Mã biên bản', value: rec.doc_code || rec.id || '' },
+      { label: 'Site', value: rec.site_name ? `${rec.site_code} — ${rec.site_name}` : (rec.site_code || '') },
+      { label: 'Ngày & Bữa ăn', value: `${formatDateVi(rec.doc_date || '')} · Bữa ${rec.meal_shift || 'Trưa'}${timeRange ? ` (${timeRange})` : ''}` },
+      { label: 'Tổng suất ăn', value: `${Number(rec.total_meals || 0).toLocaleString('vi-VN')} suất (HS ${rec.student_meals || 0} · GV ${rec.teacher_meals || 0} · LM ${rec.sample_meals || 0})` },
+      ...(gearSummary ? [{ label: 'Dụng cụ giao nhận', value: gearSummary }] : []),
+      ...(rec.cnsb_rep_name ? [{ label: 'Đại diện CNSB', value: rec.cnsb_rep_name }] : []),
+      ...(rec.customer_rep_name ? [{ label: 'Đại diện Khách hàng', value: rec.customer_rep_name }] : []),
+      ...(rec.driver_name ? [{ label: 'Lái xe', value: `${rec.driver_name}${rec.driver_plate ? ` (${rec.driver_plate})` : ''}` }] : [])
+    ].filter(item => item.value);
+
+    showLoading('Đang gửi biên bản đã ký lên Group Microsoft Teams...');
+    const fwd = await forwardVoucherToTeams({
+      docType: 'meal_acceptance',
+      targetSiteCode,
+      maCT: rec.doc_code || rec.id || '',
+      siteName: rec.site_name ? `${rec.site_code} — ${rec.site_name}` : (rec.site_code || ''),
+      loaiHoaDon: `Biên bản nghiệm thu (Bữa ${rec.meal_shift || 'Trưa'})`,
+      ngayXuat: formatDateVi(rec.doc_date || ''),
+      ngayNhan: formatDateVi(rec.doc_date || ''),
+      nguoiGiao: rec.cnsb_rep_name || '',
+      nguoiNhan: rec.customer_rep_name || '',
+      nguoiNhap: rec.created_by || rec.cnsb_rep_name || '',
+      customFacts,
+      files: publicFiles
+    });
+
+    if (fwd.status === 'sent') {
+      await fetch('/api/meal-acceptance', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id,
+          mode: 'mark_teams_forwarded',
+          teams_forwarded_channel: fwd.channel?.channel_name || targetSiteCode,
+          ...(didBackfill ? { signed_files: files } : {})
+        })
+      });
+    } else if (didBackfill) {
+      await fetch('/api/meal-acceptance', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id,
+          mode: 'replace_files',
+          signed_files: files
+        })
+      });
+    }
+
+    await loadMealAcceptanceList();
+
+    const detailModal = document.getElementById('maDetailModal');
+    if (detailModal && !detailModal.classList.contains('hidden') && _maActiveDetailRecord?.id === id) {
+      _maActiveDetailRecord = {
+        ...rec,
+        signed_files: files,
+        signed_files_count: files.length,
+        ...(fwd.status === 'sent' ? {
+          teams_forwarded_at: new Date().toISOString(),
+          teams_forwarded_channel: fwd.channel?.channel_name || targetSiteCode
+        } : {})
+      };
+      renderMealAcceptanceDetailModal(_maActiveDetailRecord);
+    }
+
+    const rawChannelUrl = fwd.channel?.channel_url || '';
+    const safeChannelUrl = /^https:\/\/(teams\.microsoft\.com|teams\.live\.com)\//i.test(rawChannelUrl) ? rawChannelUrl : '';
+    const channelLabel = escapeHtml(fwd.channel?.site_label || targetSiteCode);
+    const channelName = escapeHtml(fwd.channel?.channel_name || '');
+
+    let teamsStatusHtml = '';
+    if (fwd.status === 'sent') {
+      teamsStatusHtml = `
+        <div class="p-3 rounded-xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/70 dark:bg-emerald-950/30 text-left text-xs text-emerald-800 dark:text-emerald-200 space-y-1.5">
+          <div class="font-semibold">✓ Đã tự động chuyển tiếp lên Microsoft Teams (${channelLabel})</div>
+          <div class="text-[11px] opacity-90">Thông tin biên bản kèm ${publicFiles.length} bản đã ký đã được đăng lên kênh <b>${channelName}</b>.</div>
+          ${safeChannelUrl ? `<a href="${escapeHtml(safeChannelUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold underline underline-offset-2 pt-0.5">Mở kênh Teams để xem</a>` : ''}
+        </div>
+      `;
+    } else if (fwd.status === 'copied_manual' || fwd.status === 'webhook_error') {
+      teamsStatusHtml = `
+        <div class="p-3 rounded-xl border border-indigo-200 dark:border-indigo-800/50 bg-indigo-50/60 dark:bg-indigo-950/30 text-left text-xs text-indigo-900 dark:text-indigo-200 space-y-2">
+          <div class="font-semibold">${fwd.status === 'webhook_error' ? 'Không thể đẩy tự động qua Webhook' : 'Đã sao chép sẵn nội dung & link bản đã ký'}</div>
+          <div class="text-[11px] opacity-90">
+            ${fwd.status === 'webhook_error' && fwd.error ? escapeHtml(fwd.error) + ' — ' : ''}
+            Bấm mở kênh <b>${channelName || channelLabel}</b> rồi dán (<b>Ctrl+V</b>) để gửi ngay mà không cần tải lại ảnh.
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-0.5">
+            ${safeChannelUrl ? `<a href="${escapeHtml(safeChannelUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs inline-flex items-center gap-1">Mở Group Teams ${channelLabel}</a>` : ''}
+            <button type="button" onclick="copyLastVoucherTeamsMessage()" class="px-3 py-1.5 rounded-lg bg-white dark:bg-gray-900 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 font-semibold text-xs">Copy lại nội dung</button>
+          </div>
+        </div>
+      `;
+    } else {
+      teamsStatusHtml = `
+        <div class="p-3 rounded-xl border border-amber-200 dark:border-amber-800/50 bg-amber-50/70 dark:bg-amber-950/30 text-left text-xs text-amber-800 dark:text-amber-200">
+          ${escapeHtml(fwd.error || 'Chưa tìm thấy kênh Microsoft Teams cho site này.')}
+        </div>
+      `;
+    }
+
+    openGeneralModal(
+      opts?.isAutoAfterUpload ? 'Upload Bản Ký & Gửi Teams' : 'Gửi Biên Bản Lên Microsoft Teams',
+      `
+        <div class="text-center py-3 space-y-3">
+          <div class="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-lg font-bold">✓</div>
+          <div class="text-base font-semibold text-gray-800 dark:text-gray-100">
+            ${opts?.isAutoAfterUpload ? 'Đã lưu bản cứng đã ký đóng dấu!' : 'Đã chuẩn bị thông tin biên bản đã ký!'}
+          </div>
+          <div class="text-xs text-gray-500 dark:text-gray-400">
+            Biên bản: <b class="text-brand-600 text-sm">${escapeHtml(rec.doc_code || rec.id || '')}</b> · ${files.length} tệp bản ký
+          </div>
+          ${teamsStatusHtml}
+          <div class="flex items-center justify-center gap-2 pt-1">
+            <button type="button" onclick="closeGeneralModal()" class="btn btn-primary text-xs">Đóng</button>
+          </div>
+        </div>
+      `
+    );
+  } catch (err: any) {
+    showToast('Lỗi gửi Teams: ' + (err?.message || String(err)));
   } finally {
     hideLoading();
   }
@@ -1177,21 +1450,33 @@ function renderMealAcceptanceDetailModal(rec: MealAcceptanceRecord): void {
     `;
   } else {
     filesHtml = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">` + files.map((f, idx) => {
-      const safe = isSafeAllowedDataUrl(f.dataUrl, f.type);
-      const isPdf = f.type === 'application/pdf';
+      const safeData = isSafeAllowedDataUrl(f.dataUrl, f.type);
+      const safeRemote = !safeData && isSafePublicHttpsUrl(f.publicUrl) ? String(f.publicUrl) : '';
+      const isPdf = f.type === 'application/pdf' || /\.pdf(\?.*)?$/i.test(f.name || '');
       let previewBlock = '';
       let downloadHref = '#';
-      if (safe) {
+      let canDownload = false;
+      if (safeData) {
         const blob = dataUrlToBlob(f.dataUrl, f.type);
         if (blob) {
           const blobUrl = URL.createObjectURL(blob);
           _maActiveBlobUrls.push(blobUrl);
           downloadHref = blobUrl;
+          canDownload = true;
           if (isPdf) {
             previewBlock = `<iframe src="${blobUrl}" title="${escapeHtml(f.name)}" class="w-full h-72 rounded-lg border border-gray-200 dark:border-gray-700 bg-white"></iframe>`;
           } else {
             previewBlock = `<img src="${blobUrl}" alt="${escapeHtml(f.name)}" class="w-full max-h-72 object-contain rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">`;
           }
+        }
+      } else if (safeRemote) {
+        downloadHref = safeRemote;
+        canDownload = true;
+        const safeRemoteEsc = escapeHtml(safeRemote);
+        if (isPdf) {
+          previewBlock = `<iframe src="${safeRemoteEsc}" title="${escapeHtml(f.name)}" class="w-full h-72 rounded-lg border border-gray-200 dark:border-gray-700 bg-white"></iframe>`;
+        } else {
+          previewBlock = `<img src="${safeRemoteEsc}" alt="${escapeHtml(f.name)}" class="w-full max-h-72 object-contain rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">`;
         }
       }
       return `
@@ -1199,7 +1484,7 @@ function renderMealAcceptanceDetailModal(rec: MealAcceptanceRecord): void {
           <div class="flex items-center justify-between gap-2">
             <div class="text-xs font-semibold text-gray-800 dark:text-gray-200 truncate" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</div>
             <div class="flex items-center gap-1 shrink-0">
-              ${safe ? `<a href="${downloadHref}" download="${escapeHtml(f.name)}" title="Tải tệp về máy" class="btn-action-view p-1.5 rounded-lg inline-flex"><i data-lucide="download" class="w-3.5 h-3.5"></i></a>` : ''}
+              ${canDownload ? `<a href="${escapeHtml(downloadHref)}" ${safeData ? `download="${escapeHtml(f.name)}"` : 'target="_blank" rel="noopener noreferrer"'} title="Tải tệp về máy" class="btn-action-view p-1.5 rounded-lg inline-flex"><i data-lucide="download" class="w-3.5 h-3.5"></i></a>` : ''}
               ${allowEdit ? `<button type="button" onclick="deleteSignedFileFromAcceptance('${idEsc}', ${idx})" title="Xóa tệp này" class="btn-action-delete p-1.5 rounded-lg"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
             </div>
           </div>
@@ -1232,7 +1517,10 @@ function renderMealAcceptanceDetailModal(rec: MealAcceptanceRecord): void {
           <div class="text-xs font-semibold mt-1 ${isSigned ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">
             ${isSigned ? `Đã upload (${files.length} tệp)` : 'Chờ upload'}
           </div>
-          <div class="text-[11px] text-gray-500 mt-0.5 truncate">CNSB: ${escapeHtml(rec.cnsb_rep_name || '—')}</div>
+          ${rec.teams_forwarded_at
+            ? `<div class="text-[11px] text-indigo-600 dark:text-indigo-400 mt-0.5 truncate" title="${escapeHtml(rec.teams_forwarded_channel || '')}">Đã gửi Teams: ${escapeHtml(rec.teams_forwarded_channel || 'Group Teams')}</div>`
+            : `<div class="text-[11px] text-gray-500 mt-0.5 truncate">CNSB: ${escapeHtml(rec.cnsb_rep_name || '—')}</div>`
+          }
         </div>
       </div>
 
@@ -1259,6 +1547,10 @@ function renderMealAcceptanceDetailModal(rec: MealAcceptanceRecord): void {
 
   if (footerEl) {
     footerEl.innerHTML = `
+      ${files.length > 0 && allowEdit ? `
+      <button type="button" onclick="sendMealAcceptanceToTeams('${idEsc}')" class="btn btn-secondary text-xs text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40">
+        <i data-lucide="send" class="w-4 h-4"></i> Gửi lên Group Teams
+      </button>` : ''}
       <button type="button" onclick="downloadMealAcceptanceDoc('${idEsc}')" class="btn btn-secondary text-xs">
         <i data-lucide="file-down" class="w-4 h-4"></i> Tải Word (.doc)
       </button>

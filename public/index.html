@@ -528,6 +528,7 @@
               </div>
               <button type="button" onclick="markAllTaskNotifsRead()" class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline shrink-0">Đánh dấu đã đọc</button>
             </div>
+            <div id="headerVtthNotifSlot" class="hidden border-b border-amber-200/80 dark:border-amber-800/60"></div>
             <div id="headerTaskNotifList" class="max-h-80 overflow-y-auto custom-scrollbar divide-y divide-gray-100 dark:divide-gray-800">
               <div class="p-4 text-center text-xs text-gray-400">Chưa có thông báo công việc mới.</div>
             </div>
@@ -3911,13 +3912,13 @@
                   <th class="text-center w-10">
                     <input type="checkbox" id="selectAllStockCheckbox" onchange="toggleSelectAllStock(this.checked)" class="rounded border-gray-300 text-brand-600 focus:ring-brand-500 cursor-pointer">
                   </th>
-                  <th class="text-center w-16 cursor-pointer hover:text-gray-900 dark:hover:text-white" onclick="sortStockBy('fefo_priority')">Ưu tiên</th>
-                  <th class="col-code cursor-pointer hover:text-gray-900 dark:hover:text-white" onclick="sortStockBy('sku')">Mã SKU</th>
-                  <th class="cursor-pointer hover:text-gray-900 dark:hover:text-white min-w-[180px]" onclick="sortStockBy('item_name')">Tên mặt hàng</th>
+                  <th class="text-center w-16">Ưu tiên</th>
+                  <th class="col-code">Mã SKU</th>
+                  <th class="min-w-[180px]">Tên mặt hàng</th>
                   <th class="col-code">Mã lô</th>
-                  <th class="col-date cursor-pointer hover:text-gray-900 dark:hover:text-white" onclick="sortStockBy('exp_date')">Hạn dùng (EXP)</th>
-                  <th class="col-num text-right cursor-pointer hover:text-gray-900 dark:hover:text-white" onclick="sortStockBy('qty')">Số lượng tồn</th>
-                  <th class="col-num text-right cursor-pointer hover:text-gray-900 dark:hover:text-white" onclick="sortStockBy('days_remaining')">Ngày còn</th>
+                  <th class="col-date">Hạn dùng (EXP)</th>
+                  <th class="col-num text-right">Số lượng tồn</th>
+                  <th class="col-num text-right">Ngày còn</th>
                   <th class="col-badge text-center">Trạng thái</th>
                   <th class="col-actions text-right">Thao tác</th>
                 </tr>
@@ -4940,6 +4941,7 @@
 
         <!-- ==================== VIEW 1: ĐẶT HÀNG VẬT TƯ ==================== -->
         <div id="orderCreateSubView" class="space-y-4">
+        <div id="vtthOrderStatusBanner" class="hidden"></div>
         <div class="filter-bar">
           <select id="orderVung" class="hidden"></select>
           <select id="orderSite" class="hidden"></select>
@@ -5755,6 +5757,26 @@
                 <span class="text-gray-300 dark:text-gray-700">|</span>
                 <span>Đã ký <b id="maKpiSigned" class="text-emerald-600 dark:text-emerald-400">0</b></span>
               </div>
+            </div>
+
+            <!-- CHUYỂN TIẾP BẢN KÝ LÊN GROUP MICROSOFT TEAMS -->
+            <div class="rounded-xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-3.5 sm:p-4 overflow-hidden">
+              <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
+                <label class="inline-flex items-center gap-2.5 cursor-pointer select-none min-w-0">
+                  <input type="checkbox" id="maForwardTeamsToggle" checked onchange="onMaTeamsForwardToggleChange()" class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 shrink-0">
+                  <span class="text-xs sm:text-sm font-semibold text-gray-900 dark:text-white leading-snug">Chuyển tiếp bản ký lên Group Microsoft Teams</span>
+                </label>
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto min-w-0">
+                  <select id="maForwardTeamsSite" onchange="onMealAcceptanceTeamsTargetChange()" class="select text-xs py-2 sm:py-1.5 w-full min-w-0 sm:min-w-[230px] sm:flex-1 max-w-full" aria-label="Chọn Group Microsoft Teams của site cho biên bản nghiệm thu"></select>
+                  <a id="maForwardTeamsOpenLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary text-xs w-full sm:w-auto justify-center shrink-0 hidden" title="Mở Group Microsoft Teams">
+                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                    <span>Mở kênh</span>
+                  </a>
+                </div>
+              </div>
+              <p id="maForwardTeamsHint" class="text-xs text-gray-500 dark:text-gray-400 mt-2 leading-relaxed">
+                Khi bấm Upload bản ký hoặc Gửi Teams, hệ thống tự động chuyển tiếp thông tin &amp; bản đã ký tới kênh Microsoft Teams đã chọn.
+              </p>
             </div>
 
             <!-- Bộ lọc tối giản -->
@@ -9874,6 +9896,36 @@
     </div>
   </div>
 
+  <!-- 3.5 Modal Popup Nhắc Nhở Đặt Hàng VTTH Trước Ngày 10 (Cho Tháng M+1) -->
+  <div id="vtthOrderReminderModal" style="z-index: 100034;" class="fixed inset-0 hidden bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto" onclick="if(event.target===this)closeVtthReminderPopup()">
+    <div class="bg-white dark:bg-gray-900 w-full max-w-xl rounded-3xl border border-amber-200 dark:border-amber-800/70 shadow-2xl flex flex-col overflow-hidden max-h-[88vh]">
+      <div class="p-4 sm:p-5 pb-3 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-3 bg-gradient-to-r from-amber-50/90 to-white dark:from-amber-950/35 dark:to-gray-900 shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-md shadow-amber-500/20 shrink-0">
+            <i data-lucide="package-open" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h3 class="font-bold text-base text-gray-900 dark:text-white leading-tight">Nhắc Nhở Đặt Hàng VTTH Định Kỳ</h3>
+            <p id="vtthReminderModalSubtitle" class="text-xs text-gray-600 dark:text-gray-300 mt-0.5">Nhắc đặt Vật tư tiêu hao trước ngày 10 cho tháng sau</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeVtthReminderPopup()" class="p-2 rounded-full text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 bg-white dark:bg-gray-800 transition-colors shrink-0">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="vtthReminderModalBody" class="p-4 sm:p-5 overflow-y-auto custom-scrollbar flex-1"></div>
+
+      <div class="p-4 sm:p-5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <button type="button" onclick="closeVtthReminderPopup()" class="btn btn-secondary btn-sm">Nhắc tôi sau</button>
+        <button type="button" id="vtthReminderPrimaryBtn" onclick="openVtthOrderFromReminder()" class="btn btn-primary btn-sm">
+          <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+          <span>Đặt hàng VTTH ngay ↗</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- 4. Modal Cấu Hình Gửi Email Thông Báo Công Việc -->
   <div id="taskEmailConfigModal" style="z-index: 100036;" class="fixed inset-0 hidden bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto" onclick="if(event.target===this)closeEmailConfigModal()">
     <div class="bg-white dark:bg-gray-900 w-full max-w-2xl rounded-3xl border border-gray-200 dark:border-gray-800 shadow-2xl flex flex-col overflow-hidden max-h-[92vh]">
@@ -10004,26 +10056,38 @@
   </div>
 
   <!-- Interactive Onboarding & Contextual Help Center Modal -->
-  <div id="helpGuideModal" style="z-index: 100042;" class="hidden fixed inset-0 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4" onclick="if (event.target === this) closeHelpGuideModal()">
-    <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+  <div id="helpGuideModal" style="z-index: 100042;" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-1.5 sm:p-3 lg:p-5" onclick="if (event.target === this) closeHelpGuideModal()">
+    <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl w-full max-w-[96vw] xl:max-w-[1340px] h-[94vh] max-h-[94vh] flex flex-col overflow-hidden">
       <!-- Modal Header -->
-      <div class="px-4 sm:px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+      <div class="px-4 sm:px-7 py-4 sm:py-5 border-b border-gray-200/80 dark:border-gray-800 flex flex-col md:flex-row md:items-center justify-between gap-3.5 shrink-0 bg-white dark:bg-gray-900">
         <div class="min-w-0">
-          <h2 class="text-base sm:text-lg font-semibold text-gray-900 dark:text-white leading-tight">Hướng dẫn sử dụng A.Kitchen Ops</h2>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Chọn đúng lộ trình theo vai trò hoặc tra cứu nhanh theo màn hình bạn đang thao tác</p>
+          <h2 class="text-lg sm:text-xl font-bold text-gray-900 dark:text-white leading-tight">Hướng dẫn sử dụng A.Kitchen Ops</h2>
+          <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">Xem từng bước tách biệt theo vai trò, tra cứu nhanh hoặc mở sang tab mới để vừa xem vừa thao tác</p>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <div class="relative flex-1 sm:w-64">
-            <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+          <div class="relative flex-1 min-w-[200px] sm:w-72">
+            <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
             <input
               type="text"
               id="helpGuideSearchInput"
               oninput="filterHelpGuide(this.value)"
               placeholder="Tìm thao tác (nhập kho, Teams, đổi site...)"
-              class="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs text-gray-900 dark:text-white outline-none focus:border-brand-500"
+              class="w-full min-h-[40px] pl-10 pr-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs sm:text-sm text-gray-900 dark:text-white outline-none focus:border-brand-500"
             />
           </div>
-          <button type="button" onclick="closeHelpGuideModal()" aria-label="Đóng hướng dẫn" class="size-9 rounded-xl border border-gray-200 dark:border-gray-700 flex items-center justify-center text-gray-500 hover:text-gray-800 hover:bg-gray-50 dark:text-gray-400 dark:hover:text-white dark:hover:bg-gray-800 transition-colors shrink-0">
+          <a
+            id="helpGuideOpenNewTabLink"
+            href="/huong-dan.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            onclick="syncHelpGuideNewTabHref(this)"
+            title="Mở hướng dẫn sang tab trình duyệt mới để vừa quan sát vừa thực hiện theo"
+            class="min-h-[40px] px-3.5 py-2 rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50/70 dark:bg-brand-950/40 hover:bg-brand-100 dark:hover:bg-brand-900/50 text-xs sm:text-sm font-semibold text-brand-700 dark:text-brand-300 inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0"
+          >
+            <i data-lucide="external-link" class="w-4 h-4 shrink-0"></i>
+            <span>Mở tab mới</span>
+          </a>
+          <button type="button" onclick="closeHelpGuideModal()" aria-label="Đóng hướng dẫn" class="size-10 rounded-xl border border-gray-200 dark:border-gray-700 flex items-center justify-center text-gray-500 hover:text-gray-800 hover:bg-gray-50 dark:text-gray-400 dark:hover:text-white dark:hover:bg-gray-800 transition-colors shrink-0">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
@@ -10032,33 +10096,33 @@
       <!-- Modal Body: Role Tracks Navigation + Scrollable Reading Pane -->
       <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
         <!-- Left Rail (Desktop) / Horizontal Switcher (Mobile) -->
-        <nav aria-label="Lộ trình hướng dẫn theo vai trò" class="lg:w-60 shrink-0 border-b lg:border-b-0 lg:border-r border-gray-100 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/30 p-2.5 sm:p-3 overflow-x-auto lg:overflow-y-auto custom-scrollbar">
-          <div id="helpGuideTrackNav" class="flex lg:flex-col gap-1.5"></div>
+        <nav aria-label="Lộ trình hướng dẫn theo vai trò" class="lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-gray-200/80 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/40 p-3 sm:p-4 overflow-x-auto lg:overflow-y-auto custom-scrollbar">
+          <div id="helpGuideTrackNav" class="flex lg:flex-col gap-2"></div>
         </nav>
 
         <!-- Main Reading Pane -->
-        <div id="helpGuideScrollPane" class="flex-1 min-w-0 overflow-y-auto custom-scrollbar p-4 sm:p-6">
-          <div id="helpGuideContent" class="space-y-4 max-w-3xl"></div>
+        <div id="helpGuideScrollPane" class="flex-1 min-w-0 overflow-y-auto custom-scrollbar p-4 sm:p-7 lg:p-8 bg-gray-50/35 dark:bg-gray-950/15">
+          <div id="helpGuideContent" class="space-y-6 max-w-4xl mx-auto"></div>
         </div>
       </div>
 
       <!-- Modal Footer: Shareable Export Actions -->
-      <div class="px-4 sm:px-6 py-3.5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/40 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+      <div class="px-4 sm:px-7 py-3.5 border-t border-gray-200/80 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-950/40 flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div class="text-xs text-gray-500 dark:text-gray-400">
           <span>A.Kitchen Ops</span>
           <span aria-hidden="true"> &middot; </span>
           <span class="font-mono">ops.akitchen.site</span>
         </div>
         <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <button type="button" onclick="copyHelpGuideMarkdown()" class="flex-1 sm:flex-none justify-center px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1.5 transition-colors whitespace-nowrap">
+          <button type="button" onclick="copyHelpGuideMarkdown()" class="flex-1 sm:flex-none justify-center min-h-[38px] px-3.5 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1.5 transition-colors whitespace-nowrap">
             <i data-lucide="copy" class="w-3.5 h-3.5 shrink-0"></i>
             <span>Copy cho Notion / Teams</span>
           </button>
-          <button type="button" onclick="downloadHelpGuideMarkdown()" class="flex-1 sm:flex-none justify-center px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1.5 transition-colors whitespace-nowrap">
+          <button type="button" onclick="downloadHelpGuideMarkdown()" class="flex-1 sm:flex-none justify-center min-h-[38px] px-3.5 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1.5 transition-colors whitespace-nowrap">
             <i data-lucide="download" class="w-3.5 h-3.5 shrink-0"></i>
             <span>Tải file Markdown (.md)</span>
           </button>
-          <button type="button" onclick="printHelpGuidePdf()" class="flex-1 sm:flex-none justify-center px-3.5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap">
+          <button type="button" onclick="printHelpGuidePdf()" class="flex-1 sm:flex-none justify-center min-h-[38px] px-4 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap">
             <i data-lucide="printer" class="w-3.5 h-3.5 shrink-0"></i>
             <span>In / Lưu PDF</span>
           </button>
@@ -10085,7 +10149,7 @@
       aria-modal="false"
       aria-labelledby="fieldGuidedTourTitle"
       style="transition: top 180ms cubic-bezier(0.16, 1, 0.3, 1), left 180ms cubic-bezier(0.16, 1, 0.3, 1);"
-      class="fixed pointer-events-auto w-[calc(100vw-24px)] max-w-sm rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-2xl p-4 space-y-3"
+      class="fixed pointer-events-auto w-[calc(100vw-24px)] max-w-md rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-2xl p-5 space-y-3.5"
     >
       <!-- Directional Pointer Arrow -->
       <div
@@ -10095,29 +10159,29 @@
 
       <!-- Popover Header -->
       <div class="flex items-center justify-between gap-2">
-        <div id="fieldGuidedTourMeta" class="text-xs text-gray-500 dark:text-gray-400 truncate"></div>
-        <button type="button" onclick="closeFieldGuidedTour(true)" aria-label="Đóng hướng dẫn từng bước" class="size-7 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-gray-800 flex items-center justify-center transition-colors shrink-0">
+        <div id="fieldGuidedTourMeta" class="text-xs font-medium text-gray-500 dark:text-gray-400 truncate"></div>
+        <button type="button" onclick="closeFieldGuidedTour(true)" aria-label="Đóng hướng dẫn từng bước" class="size-8 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-gray-800 flex items-center justify-center transition-colors shrink-0">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
       <!-- Field Instruction Body -->
-      <div class="space-y-1.5">
-        <h3 id="fieldGuidedTourTitle" class="text-sm font-semibold text-gray-900 dark:text-white leading-snug"></h3>
-        <p id="fieldGuidedTourDesc" class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed"></p>
-        <p id="fieldGuidedTourTip" class="hidden text-xs text-gray-500 dark:text-gray-400 leading-relaxed pt-1.5 border-t border-gray-100 dark:border-gray-800"></p>
+      <div class="space-y-2">
+        <h3 id="fieldGuidedTourTitle" class="text-base font-bold text-gray-900 dark:text-white leading-snug"></h3>
+        <p id="fieldGuidedTourDesc" class="text-sm text-gray-700 dark:text-gray-200 leading-relaxed"></p>
+        <p id="fieldGuidedTourTip" class="hidden text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed pt-2.5 border-t border-gray-100 dark:border-gray-800"></p>
       </div>
 
       <!-- Footer Step Controls -->
-      <div class="flex items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
-        <button type="button" onclick="closeFieldGuidedTour(true)" class="text-xs font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 px-1.5 py-1 transition-colors whitespace-nowrap">
+      <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-gray-100 dark:border-gray-800">
+        <button type="button" onclick="closeFieldGuidedTour(true)" class="text-xs sm:text-sm font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 px-2 py-1.5 transition-colors whitespace-nowrap">
           Bỏ qua
         </button>
-        <div class="flex items-center gap-1.5">
-          <button type="button" id="fieldGuidedTourPrevBtn" onclick="prevFieldGuidedTourStep()" class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors whitespace-nowrap">
+        <div class="flex items-center gap-2">
+          <button type="button" id="fieldGuidedTourPrevBtn" onclick="prevFieldGuidedTourStep()" class="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors whitespace-nowrap">
             Quay lại
           </button>
-          <button type="button" id="fieldGuidedTourNextBtn" onclick="nextFieldGuidedTourStep()" class="px-3.5 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold flex items-center gap-1 transition-colors whitespace-nowrap">
+          <button type="button" id="fieldGuidedTourNextBtn" onclick="nextFieldGuidedTourStep()" class="min-h-[38px] px-4 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap">
             <span id="fieldGuidedTourNextLabel">Tiếp theo</span>
             <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
           </button>

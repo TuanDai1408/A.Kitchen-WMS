@@ -1,5 +1,6 @@
 import type { WhSapStockItem, WhSapStockMeta, WhSapStockFilterStatus } from './types';
 import { formatNumber, formatVND, escapeHtml, paginateList } from '@/ts/utils/formatters';
+import { registerPaginatedTableSort, applyPaginatedSort } from '@/features/app-shell/table-sort';
 import { getSiteFullLabel } from '@/features/kitchen-issue/helpers';
 
 declare const App: { currentBranch?: string; [key: string]: any };
@@ -286,7 +287,8 @@ function renderWhSapStockPage(): void {
     return;
   }
 
-  const { pagedItems, page, startIdx } = paginateList(list, whSapCurrentPage, whSapPageSize, WH_SAP_PAGINATION_IDS);
+  const sortedList = applyPaginatedSort('whSapTableBody', list);
+  const { pagedItems, page, startIdx } = paginateList(sortedList, whSapCurrentPage, whSapPageSize, WH_SAP_PAGINATION_IDS);
   whSapCurrentPage = page;
 
   if (tbody) {
@@ -708,3 +710,31 @@ function exportSapWithXlsxFallback(
     showToast(`Đã xuất file Excel tồn kho SAP: ${fileName}`, 'success');
   }
 }
+
+registerPaginatedTableSort<WhSapStockItem>({
+  tbodyId: 'whSapTableBody',
+  isNumericCol: (colIdx) => colIdx >= 7 && colIdx <= 9,
+  isCodeCol: (colIdx) => colIdx === 3 || colIdx === 4,
+  getValue: (r, colIdx) => {
+    switch (colIdx) {
+      case 1: return r.stock_date ? String(r.stock_date).slice(0, 10) : '';
+      case 2: return `${r.site || ''} ${r.site_name || ''}`.trim();
+      case 3: return r.slinh || '';
+      case 4: return r.article || '';
+      case 5: return r.article_desc || r.article || '';
+      case 6: return r.base_uom || '';
+      case 7: return Number(r.qty_unrestricted || 0);
+      case 8: {
+        const qty = Number(r.qty_unrestricted || 0);
+        const val = Number(r.value_unrestricted || 0);
+        return Math.abs(qty) > 0.0001 ? val / qty : 0;
+      }
+      case 9: return Number(r.value_unrestricted || 0);
+      default: return '';
+    }
+  },
+  onSortChange: () => {
+    whSapCurrentPage = 1;
+    renderWhSapStockPage();
+  }
+});

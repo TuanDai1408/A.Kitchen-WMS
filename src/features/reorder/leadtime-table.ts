@@ -1,5 +1,6 @@
 import type { LeadTimeItem, SlaFilter } from './types';
 import { paginateList } from '@/ts/utils/formatters';
+import { registerPaginatedTableSort, applyPaginatedSort } from '@/features/app-shell/table-sort';
 
 declare const App: { leadTimeRawData?: LeadTimeItem[]; currentBranch?: string; [key: string]: any };
 
@@ -32,7 +33,8 @@ export function renderLeadTimeTable(items: LeadTimeItem[]): void {
   const tbody = document.getElementById('leadTimeTableBody');
   const mob = document.getElementById('leadTimeMobileCards');
 
-  const { pagedItems, page } = paginateList(leadTimeActiveItems, leadTimeCurrentPage, leadTimePageSize, LEADTIME_PAGINATION_IDS);
+  const sortedItems = applyPaginatedSort('leadTimeTableBody', leadTimeActiveItems);
+  const { pagedItems, page } = paginateList(sortedItems, leadTimeCurrentPage, leadTimePageSize, LEADTIME_PAGINATION_IDS);
   leadTimeCurrentPage = page;
 
   if (!pagedItems.length) {
@@ -180,3 +182,33 @@ export async function loadLeadTime(manualMonthChange: boolean = false): Promise<
     console.error('Error loading Lead Time:', e);
   }
 }
+
+registerPaginatedTableSort<LeadTimeItem>({
+  tbodyId: 'leadTimeTableBody',
+  isNumericCol: (colIdx) => colIdx === 5,
+  isCodeCol: (colIdx) => colIdx === 0,
+  getValue: (r, colIdx) => {
+    switch (colIdx) {
+      case 0: return r.po_number || '';
+      case 1: return r.branch_code || r.site || '';
+      case 2: return r.supplier_name || r.vendor_name || 'Bếp Trung Tâm Siba Food';
+      case 3: return r.order_date || (r.order_time ? r.order_time.split(' ')[0] : '');
+      case 4: return r.actual_delivery_date || (r.received_time ? r.received_time.split(' ')[0] : '');
+      case 5: {
+        if (r.actual_lead_time_days !== null && r.actual_lead_time_days !== undefined) {
+          return Number(r.actual_lead_time_days) * 24;
+        }
+        if (r.lead_time_hours !== null && r.lead_time_hours !== undefined && String(r.lead_time_hours) !== '') {
+          return Number(r.lead_time_hours);
+        }
+        return null;
+      }
+      case 6: return r.status || (r.sla_status === 'Đạt SLA' ? 'ĐÚNG HẠN' : 'TRỄ HẠN');
+      default: return '';
+    }
+  },
+  onSortChange: () => {
+    leadTimeCurrentPage = 1;
+    renderLeadTimeTable(leadTimeActiveItems);
+  }
+});

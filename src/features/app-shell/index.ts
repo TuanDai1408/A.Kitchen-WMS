@@ -99,6 +99,8 @@ import {
   selectHelpGuideTrack,
   filterHelpGuide,
   openHelpTargetTab,
+  syncHelpGuideNewTabHref,
+  scrollToGuideStep,
   downloadHelpGuideMarkdown,
   copyHelpGuideMarkdown,
   printHelpGuidePdf
@@ -214,6 +216,8 @@ if (typeof window !== 'undefined') {
   w.selectHelpGuideTrack = selectHelpGuideTrack;
   w.filterHelpGuide = filterHelpGuide;
   w.openHelpTargetTab = openHelpTargetTab;
+  w.syncHelpGuideNewTabHref = syncHelpGuideNewTabHref;
+  w.scrollToGuideStep = scrollToGuideStep;
   w.downloadHelpGuideMarkdown = downloadHelpGuideMarkdown;
   w.copyHelpGuideMarkdown = copyHelpGuideMarkdown;
   w.printHelpGuidePdf = printHelpGuidePdf;

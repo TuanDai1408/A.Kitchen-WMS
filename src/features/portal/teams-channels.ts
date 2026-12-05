@@ -25,6 +25,8 @@ export interface VoucherTeamsForwardInput {
   nguoiNhan?: string;
   ghiChu?: string;
   nguoiNhap?: string;
+  docType?: 'voucher' | 'meal_acceptance';
+  customFacts?: Array<{ label: string; value: string }>;
   files: Array<{ name: string; url: string; type?: string }>;
 }
 
@@ -89,6 +91,7 @@ const FALLBACK_TEAMS_CHANNELS: SiteTeamsChannel[] = [
 let _teamsChannels: SiteTeamsChannel[] = [...FALLBACK_TEAMS_CHANNELS];
 let _lastCopiedTeamsText = '';
 let _userTouchedForwardToggle = false;
+let _userTouchedMaForwardToggle = false;
 
 function extractCode(raw: string): string {
   const s = String(raw || '').trim();
@@ -182,17 +185,38 @@ export function getTeamsForwardDefaultEnabled(): boolean {
 
 export function applyTeamsDefaultToggle(force: boolean = false): void {
   const toggle = document.getElementById('ctForwardTeamsToggle') as HTMLInputElement | null;
-  if (!toggle) return;
-  if (force || !_userTouchedForwardToggle) {
-    toggle.checked = getTeamsForwardDefaultEnabled();
-    if (force) _userTouchedForwardToggle = false;
+  if (toggle) {
+    if (force || !_userTouchedForwardToggle) {
+      toggle.checked = getTeamsForwardDefaultEnabled();
+      if (force) _userTouchedForwardToggle = false;
+    }
+    onVoucherTeamsTargetChange();
   }
-  onVoucherTeamsTargetChange();
+  applyMaTeamsDefaultToggle(force);
 }
 
 export function onVoucherForwardToggleChange(): void {
   _userTouchedForwardToggle = true;
   onVoucherTeamsTargetChange();
+}
+
+export function applyMaTeamsDefaultToggle(force: boolean = false): void {
+  const toggle = document.getElementById('maForwardTeamsToggle') as HTMLInputElement | null;
+  if (!toggle) return;
+  if (force || !_userTouchedMaForwardToggle) {
+    toggle.checked = getTeamsForwardDefaultEnabled();
+    if (force) _userTouchedMaForwardToggle = false;
+  }
+  onMealAcceptanceTeamsTargetChange();
+}
+
+export function onMaTeamsForwardToggleChange(): void {
+  _userTouchedMaForwardToggle = true;
+  onMealAcceptanceTeamsTargetChange();
+}
+
+export function resolveTeamsChannelForSite(rawSite?: string): SiteTeamsChannel | undefined {
+  return findTeamsChannelForSite(rawSite || getCurrentActiveSiteRaw());
 }
 
 export async function loadSiteTeamsChannels(): Promise<void> {
@@ -203,6 +227,7 @@ export async function loadSiteTeamsChannels(): Promise<void> {
   applyTeamsDefaultToggle(false);
   renderSiteTeamsChannelsPanel();
   syncVoucherTeamsSelector();
+  syncMealAcceptanceTeamsSelector();
   renderSysConfigTeamsPanel();
 
   try {
@@ -213,6 +238,7 @@ export async function loadSiteTeamsChannels(): Promise<void> {
       _teamsChannels = json.data;
       renderSiteTeamsChannelsPanel();
       syncVoucherTeamsSelector();
+      syncMealAcceptanceTeamsSelector();
       renderSysConfigTeamsPanel();
     }
   } catch {
@@ -264,8 +290,7 @@ export function renderSiteTeamsChannelsPanel(): void {
   }
 }
 
-export function syncVoucherTeamsSelector(): void {
-  const select = document.getElementById('ctForwardTeamsSite') as HTMLSelectElement | null;
+function populateTeamsTargetSelect(select: HTMLSelectElement | null): void {
   if (!select) return;
 
   const allowSelectAll = isAdminAllSitesTeamsMode();
@@ -294,15 +319,21 @@ export function syncVoucherTeamsSelector(): void {
       select.value = '';
     }
   }
-
-  onVoucherTeamsTargetChange();
 }
 
-export function onVoucherTeamsTargetChange(): void {
-  const toggle = document.getElementById('ctForwardTeamsToggle') as HTMLInputElement | null;
-  const select = document.getElementById('ctForwardTeamsSite') as HTMLSelectElement | null;
-  const hint = document.getElementById('ctForwardTeamsHint');
-  const openLink = document.getElementById('ctForwardTeamsOpenLink') as HTMLAnchorElement | null;
+function updateTeamsTargetDomState(ids: {
+  toggleId: string;
+  selectId: string;
+  hintId: string;
+  openLinkId: string;
+  disabledText: string;
+  autoHint: (ch: SiteTeamsChannel) => string;
+  manualHint: (ch: SiteTeamsChannel) => string;
+}): void {
+  const toggle = document.getElementById(ids.toggleId) as HTMLInputElement | null;
+  const select = document.getElementById(ids.selectId) as HTMLSelectElement | null;
+  const hint = document.getElementById(ids.hintId);
+  const openLink = document.getElementById(ids.openLinkId) as HTMLAnchorElement | null;
   if (!select) return;
 
   const allowSelectAll = isAdminAllSitesTeamsMode();
@@ -323,54 +354,103 @@ export function onVoucherTeamsTargetChange(): void {
 
   if (hint) {
     if (!enabled) {
-      hint.textContent = 'Chỉ lưu chứng từ trên hệ thống, không chuyển tiếp lên Microsoft Teams.';
+      hint.textContent = ids.disabledText;
     } else if (!ch) {
       hint.textContent = 'Site hiện tại chưa được cấu hình kênh Microsoft Teams riêng.';
     } else if (ch.has_webhook) {
-      hint.textContent = `Khi bấm Lưu chứng từ, hệ thống tự động đăng thông tin + ảnh lên kênh "${ch.channel_name}".`;
+      hint.textContent = ids.autoHint(ch);
     } else {
-      hint.textContent = `Khi bấm Lưu chứng từ, hệ thống tự động copy nội dung & link ảnh kèm nút mở nhanh kênh "${ch.channel_name}".`;
+      hint.textContent = ids.manualHint(ch);
     }
   }
+}
+
+export function syncVoucherTeamsSelector(): void {
+  const select = document.getElementById('ctForwardTeamsSite') as HTMLSelectElement | null;
+  populateTeamsTargetSelect(select);
+  onVoucherTeamsTargetChange();
+  syncMealAcceptanceTeamsSelector();
+}
+
+export function syncMealAcceptanceTeamsSelector(): void {
+  const select = document.getElementById('maForwardTeamsSite') as HTMLSelectElement | null;
+  populateTeamsTargetSelect(select);
+  onMealAcceptanceTeamsTargetChange();
+}
+
+export function onVoucherTeamsTargetChange(): void {
+  updateTeamsTargetDomState({
+    toggleId: 'ctForwardTeamsToggle',
+    selectId: 'ctForwardTeamsSite',
+    hintId: 'ctForwardTeamsHint',
+    openLinkId: 'ctForwardTeamsOpenLink',
+    disabledText: 'Chỉ lưu chứng từ trên hệ thống, không chuyển tiếp lên Microsoft Teams.',
+    autoHint: (ch) => `Khi bấm Lưu chứng từ, hệ thống tự động đăng thông tin + ảnh lên kênh "${ch.channel_name}".`,
+    manualHint: (ch) => `Khi bấm Lưu chứng từ, hệ thống tự động copy nội dung & link ảnh kèm nút mở nhanh kênh "${ch.channel_name}".`
+  });
+}
+
+export function onMealAcceptanceTeamsTargetChange(): void {
+  updateTeamsTargetDomState({
+    toggleId: 'maForwardTeamsToggle',
+    selectId: 'maForwardTeamsSite',
+    hintId: 'maForwardTeamsHint',
+    openLinkId: 'maForwardTeamsOpenLink',
+    disabledText: 'Chỉ lưu bản ký biên bản trên hệ thống, không chuyển tiếp lên Microsoft Teams.',
+    autoHint: (ch) => `Khi bấm Upload bản ký hoặc Gửi Teams, hệ thống tự động đăng thông tin + bản đã ký lên kênh "${ch.channel_name}".`,
+    manualHint: (ch) => `Khi bấm Upload bản ký hoặc Gửi Teams, hệ thống tự động copy nội dung & link bản ký kèm nút mở nhanh kênh "${ch.channel_name}".`
+  });
 }
 
 export function buildVoucherTeamsMessage(info: VoucherTeamsForwardInput): string {
   const maCT = String(info.maCT || '').trim();
   const loai = String(info.loaiHoaDon || '').trim();
+  const isMealAcceptance = info.docType === 'meal_acceptance';
   const headerParts = [maCT, loai].filter(Boolean).join(' — ');
   const lines: string[] = [
-    headerParts ? `[CHỨNG TỪ MỚI] ${headerParts}` : `[CHỨNG TỪ MỚI]`
+    isMealAcceptance
+      ? (headerParts ? `[BIÊN BẢN NGHIỆM THU ĐÃ KÝ] ${headerParts}` : `[BIÊN BẢN NGHIỆM THU ĐÃ KÝ]`)
+      : (headerParts ? `[CHỨNG TỪ MỚI] ${headerParts}` : `[CHỨNG TỪ MỚI]`)
   ];
 
-  const siteName = String(info.siteName || '').trim();
-  const ncc = String(info.nhaCungCap || '').trim();
-  const ngayXuat = String(info.ngayXuat || '').trim();
-  const ngayNhan = String(info.ngayNhan || '').trim();
-  const nguoiGiao = String(info.nguoiGiao || '').trim();
-  const nguoiNhan = String(info.nguoiNhan || '').trim();
-  const ghiChu = String(info.ghiChu || '').trim();
-  const nguoiNhap = String(info.nguoiNhap || '').trim();
+  if (Array.isArray(info.customFacts) && info.customFacts.length > 0) {
+    info.customFacts.forEach(f => {
+      if (f?.label && f?.value) {
+        lines.push(`• ${f.label}: ${f.value}`);
+      }
+    });
+  } else {
+    const siteName = String(info.siteName || '').trim();
+    const ncc = String(info.nhaCungCap || '').trim();
+    const ngayXuat = String(info.ngayXuat || '').trim();
+    const ngayNhan = String(info.ngayNhan || '').trim();
+    const nguoiGiao = String(info.nguoiGiao || '').trim();
+    const nguoiNhan = String(info.nguoiNhan || '').trim();
+    const ghiChu = String(info.ghiChu || '').trim();
+    const nguoiNhap = String(info.nguoiNhap || '').trim();
 
-  if (siteName) lines.push(`• Site: ${siteName}`);
-  if (ncc) lines.push(`• Nhà cung cấp: ${ncc}`);
-  if (ngayXuat && ngayNhan) {
-    lines.push(`• Ngày xuất / nhận: ${ngayXuat} / ${ngayNhan}`);
-  } else if (ngayXuat) {
-    lines.push(`• Ngày xuất: ${ngayXuat}`);
-  } else if (ngayNhan) {
-    lines.push(`• Ngày nhận: ${ngayNhan}`);
+    if (siteName) lines.push(`• Site: ${siteName}`);
+    if (ncc) lines.push(`• Nhà cung cấp: ${ncc}`);
+    if (ngayXuat && ngayNhan) {
+      lines.push(`• Ngày xuất / nhận: ${ngayXuat} / ${ngayNhan}`);
+    } else if (ngayXuat) {
+      lines.push(`• Ngày xuất: ${ngayXuat}`);
+    } else if (ngayNhan) {
+      lines.push(`• Ngày nhận: ${ngayNhan}`);
+    }
+    if (nguoiGiao && nguoiNhan) {
+      lines.push(`• Giao / Nhận: ${nguoiGiao} → ${nguoiNhan}`);
+    } else if (nguoiGiao) {
+      lines.push(`• Người giao: ${nguoiGiao}`);
+    } else if (nguoiNhan) {
+      lines.push(`• Người nhận: ${nguoiNhan}`);
+    }
+    if (ghiChu) lines.push(`• Ghi chú: ${ghiChu}`);
+    if (nguoiNhap) lines.push(`• Người lập: ${nguoiNhap}`);
   }
-  if (nguoiGiao && nguoiNhan) {
-    lines.push(`• Giao / Nhận: ${nguoiGiao} → ${nguoiNhan}`);
-  } else if (nguoiGiao) {
-    lines.push(`• Người giao: ${nguoiGiao}`);
-  } else if (nguoiNhan) {
-    lines.push(`• Người nhận: ${nguoiNhan}`);
-  }
-  if (ghiChu) lines.push(`• Ghi chú: ${ghiChu}`);
-  if (nguoiNhap) lines.push(`• Người lập: ${nguoiNhap}`);
+
   if (info.files && info.files.length > 0) {
-    lines.push(`• Tệp chứng từ (${info.files.length}):`);
+    lines.push(`• ${isMealAcceptance ? 'Bản đã ký đính kèm' : 'Tệp chứng từ'} (${info.files.length}):`);
     info.files.forEach((f, idx) => {
       lines.push(`  ${idx + 1}. ${f.name}: ${f.url}`);
     });
@@ -407,6 +487,7 @@ export async function forwardVoucherToTeams(info: VoucherTeamsForwardInput): Pro
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          docType: info.docType || 'voucher',
           siteCode: channel.site_code,
           maCT: info.maCT,
           siteName: info.siteName,
@@ -418,6 +499,7 @@ export async function forwardVoucherToTeams(info: VoucherTeamsForwardInput): Pro
           nguoiNhan: info.nguoiNhan,
           ghiChu: info.ghiChu,
           nguoiNhap: info.nguoiNhap,
+          customFacts: info.customFacts,
           files: info.files
         })
       });

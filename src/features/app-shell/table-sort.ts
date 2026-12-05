@@ -1,12 +1,13 @@
 /**
  * Universal Click-to-Sort Column Engine for All Data Tables
  * - Automatically attaches sort behavior to all data table <th> headers across tabs & modals.
- * - Respects custom onclick handlers (e.g. sortStockBy), action columns, checkbox columns, and print tables.
+ * - Supports full-dataset sorting across ALL pages for paginated tables via PaginatedSortAdapter.
+ * - Respects custom onclick handlers, action columns, STT/# counter columns, checkbox columns, and print tables.
  * - Supports Vietnamese text collation, VN & ISO dates, VN/EN currency/numbers/percentages, and <input>/<select> cells.
  * - Uses a zero-text CSS indicator (<span class="ak-sort-ind">) so th.textContent remains untouched.
  */
 
-type SortDirection = 'none' | 'asc' | 'desc';
+export type SortDirection = 'none' | 'asc' | 'desc';
 
 interface ParsedSortValue {
   kind: 'empty' | 'number' | 'date' | 'text';
@@ -14,11 +15,147 @@ interface ParsedSortValue {
   text: string;
 }
 
+export interface PaginatedSortAdapter<T = any> {
+  tbodyId: string;
+  getValue: (item: T, colIdx: number) => string | number | null | undefined;
+  isNumericCol?: (colIdx: number) => boolean;
+  isCodeCol?: (colIdx: number) => boolean;
+  onSortChange: () => void;
+}
+
+interface ActiveSortState {
+  colIdx: number;
+  dir: SortDirection;
+}
+
+interface SortCacheEntry<T = any> {
+  source: T[];
+  sourceLength: number;
+  colIdx: number;
+  dir: SortDirection;
+  sorted: T[];
+}
+
 const _selfSortingBodies = new WeakSet<HTMLTableSectionElement>();
 const _observedBodies = new WeakSet<HTMLTableSectionElement>();
 
-const ACTION_HEADER_RE = /^(thao\s*tác|hành\s*động|tùy\s*chọn|chọn|action|actions)$/i;
+const _paginatedAdapters = new Map<string, PaginatedSortAdapter<any>>();
+const _paginatedSortState = new Map<string, ActiveSortState | null>();
+const _paginatedCache = new Map<string, SortCacheEntry<any>>();
+
+const ACTION_HEADER_RE = /^(thao\s*tác|hành\s*động|tùy\s*chọn|chọn|action|actions|stt|#)$/i;
 const SUMMARY_ROW_RE = /^(tổng(\s+cộng|\s+số|\s+hợp|\s+tiền)?|total)\b/i;
+
+function syncPaginatedHeadersDom(tbodyId: string): void {
+  const tbody = document.getElementById(tbodyId);
+  const table = tbody?.closest('table') as HTMLTableElement | null;
+  const headerRow = table?.tHead?.rows[0];
+  if (!headerRow) return;
+
+  const active = _paginatedSortState.get(tbodyId) || null;
+  Array.from(headerRow.cells).forEach((cell, idx) => {
+    if (cell.dataset.sortableCol !== '1') return;
+    if (active && active.dir !== 'none' && active.colIdx === idx) {
+      cell.dataset.sortDir = active.dir;
+      cell.setAttribute('aria-sort', active.dir === 'asc' ? 'ascending' : 'descending');
+    } else {
+      cell.dataset.sortDir = 'none';
+      cell.setAttribute('aria-sort', 'none');
+    }
+  });
+}
+
+export function registerPaginatedTableSort<T>(adapter: PaginatedSortAdapter<T>): void {
+  _paginatedAdapters.set(adapter.tbodyId, adapter);
+  if (typeof document !== 'undefined') {
+    const tbody = document.getElementById(adapter.tbodyId) as HTMLTableSectionElement | null;
+    const table = tbody?.closest('table') as HTMLTableElement | null;
+    if (table) enhanceTableHeaders(table);
+  }
+}
+
+export function resetPaginatedTableSort(tbodyId: string): void {
+  _paginatedSortState.delete(tbodyId);
+  _paginatedCache.delete(tbodyId);
+  if (typeof document !== 'undefined') {
+    const tbody = document.getElementById(tbodyId);
+    const table = tbody?.closest('table') as HTMLTableElement | null;
+    if (table) resetTableSortHeaders(table);
+  }
+}
+
+export function getPaginatedTableSortState(tbodyId: string): ActiveSortState | null {
+  return _paginatedSortState.get(tbodyId) || null;
+}
+
+export function setPaginatedTableSort(tbodyId: string, colIdx: number, dir: SortDirection): void {
+  if (dir === 'none' || colIdx < 0) {
+    _paginatedSortState.delete(tbodyId);
+  } else {
+    _paginatedSortState.set(tbodyId, { colIdx, dir });
+  }
+  _paginatedCache.delete(tbodyId);
+  if (typeof document !== 'undefined') {
+    syncPaginatedHeadersDom(tbodyId);
+  }
+}
+
+export function applyPaginatedSort<T>(tbodyId: string, items: T[]): T[] {
+  if (!items || items.length <= 1) return items;
+  const adapter = _paginatedAdapters.get(tbodyId);
+  const state = _paginatedSortState.get(tbodyId);
+  if (!adapter || !state || state.dir === 'none' || state.colIdx < 0) {
+    return items;
+  }
+
+  const cached = _paginatedCache.get(tbodyId);
+  if (
+    cached &&
+    cached.source === items &&
+    cached.sourceLength === items.length &&
+    cached.colIdx === state.colIdx &&
+    cached.dir === state.dir
+  ) {
+    return cached.sorted;
+  }
+
+  const colIdx = state.colIdx;
+  const dir = state.dir === 'desc' ? 'desc' : 'asc';
+  const headerCell = (typeof document !== 'undefined')
+    ? (document.getElementById(tbodyId)?.closest('table') as HTMLTableElement | null)?.tHead?.rows[0]?.cells[colIdx]
+    : undefined;
+
+  const isNumericCol = adapter.isNumericCol
+    ? adapter.isNumericCol(colIdx)
+    : Boolean(headerCell?.classList.contains('col-num'));
+  const isCodeCol = adapter.isCodeCol
+    ? adapter.isCodeCol(colIdx)
+    : Boolean(headerCell?.classList.contains('col-code'));
+
+  const keyed = items.map((item, idx) => {
+    const rawVal = adapter.getValue(item, colIdx);
+    return {
+      item,
+      origIdx: idx,
+      parsed: parseUnknownSortValue(rawVal, isNumericCol, isCodeCol)
+    };
+  });
+
+  keyed.sort((a, b) => {
+    const cmp = compareParsedValues(a.parsed, b.parsed, dir);
+    return cmp !== 0 ? cmp : a.origIdx - b.origIdx;
+  });
+
+  const sorted = keyed.map(k => k.item);
+  _paginatedCache.set(tbodyId, {
+    source: items,
+    sourceLength: items.length,
+    colIdx,
+    dir,
+    sorted
+  });
+  return sorted;
+}
 
 function isTableEligible(table: HTMLTableElement): boolean {
   if (
@@ -73,7 +210,12 @@ function observeBodyMutations(tbody: HTMLTableSectionElement, table: HTMLTableEl
   _observedBodies.add(tbody);
   const bodyObserver = new MutationObserver(() => {
     if (_selfSortingBodies.has(tbody)) return;
-    // External script re-rendered tbody: clear old original-order stamps & reset sort indicator
+    // Paginated tables manage full-dataset sort across page navigation/filtering explicitly
+    if (tbody.id && _paginatedAdapters.has(tbody.id)) {
+      syncPaginatedHeadersDom(tbody.id);
+      return;
+    }
+    // External script re-rendered non-paginated tbody: clear old original-order stamps & reset sort indicator
     Array.from(tbody.rows).forEach((tr) => {
       delete tr.dataset.akOrigIdx;
     });
@@ -82,26 +224,35 @@ function observeBodyMutations(tbody: HTMLTableSectionElement, table: HTMLTableEl
   bodyObserver.observe(tbody, { childList: true });
 }
 
+function enhanceTableHeaders(table: HTMLTableElement): void {
+  if (!isTableEligible(table)) return;
+  const headerRow = table.tHead?.rows[0];
+  if (!headerRow) return;
+
+  Array.from(headerRow.cells).forEach((th) => {
+    if (!isHeaderCellSortable(th)) return;
+    if (th.dataset.sortableCol !== '1') {
+      th.dataset.sortableCol = '1';
+      if (!th.dataset.sortDir) th.dataset.sortDir = 'none';
+      if (!th.hasAttribute('aria-sort')) th.setAttribute('aria-sort', 'none');
+      if (!th.getAttribute('title')) th.setAttribute('title', 'Bấm để sắp xếp cột này');
+    }
+    ensureSortIndicator(th);
+  });
+
+  const tbody = table.tBodies[0];
+  if (tbody) {
+    observeBodyMutations(tbody, table);
+    if (tbody.id && _paginatedAdapters.has(tbody.id)) {
+      syncPaginatedHeadersDom(tbody.id);
+    }
+  }
+}
+
 export function enhanceAllTables(root: ParentNode = document): void {
   const tables = root.querySelectorAll<HTMLTableElement>('table');
   tables.forEach((table) => {
-    if (!isTableEligible(table)) return;
-    const headerRow = table.tHead?.rows[0];
-    if (!headerRow) return;
-
-    Array.from(headerRow.cells).forEach((th) => {
-      if (!isHeaderCellSortable(th)) return;
-      if (th.dataset.sortableCol !== '1') {
-        th.dataset.sortableCol = '1';
-        if (!th.dataset.sortDir) th.dataset.sortDir = 'none';
-        if (!th.hasAttribute('aria-sort')) th.setAttribute('aria-sort', 'none');
-        if (!th.getAttribute('title')) th.setAttribute('title', 'Bấm để sắp xếp cột này');
-      }
-      ensureSortIndicator(th);
-    });
-
-    const tbody = table.tBodies[0];
-    if (tbody) observeBodyMutations(tbody, table);
+    enhanceTableHeaders(table);
   });
 }
 
@@ -200,6 +351,21 @@ function parseNumericValue(raw: string, preferNumeric: boolean): number | null {
   return null;
 }
 
+function parseUnknownSortValue(
+  rawVal: string | number | null | undefined,
+  isNumericCol: boolean,
+  isCodeCol: boolean
+): ParsedSortValue {
+  if (rawVal === null || rawVal === undefined) {
+    return { kind: 'empty', num: 0, text: '' };
+  }
+  if (typeof rawVal === 'number') {
+    if (!Number.isFinite(rawVal)) return { kind: 'empty', num: 0, text: '' };
+    return { kind: 'number', num: rawVal, text: String(rawVal) };
+  }
+  return parseSortValue(String(rawVal).trim(), isNumericCol, isCodeCol);
+}
+
 function parseSortValue(raw: string, isNumericCol: boolean, isCodeCol: boolean): ParsedSortValue {
   if (!raw || raw === '—' || raw === '-' || raw === '--' || raw === '---' || /^n\/a$/i.test(raw)) {
     return { kind: 'empty', num: 0, text: '' };
@@ -253,14 +419,36 @@ function sortTableByHeader(th: HTMLTableCellElement): void {
   const tbody = table.tBodies[0];
   if (!tbody) return;
 
+  const colIdx = Array.from(headerRow.cells).indexOf(th);
+  if (colIdx < 0) return;
+
+  // Paginated tables sort their full dataset across all pages
+  const paginatedAdapter = tbody.id ? _paginatedAdapters.get(tbody.id) : undefined;
+  if (paginatedAdapter) {
+    const allRows = Array.from(tbody.rows);
+    if (allRows.length === 0) return;
+    if (allRows.length === 1 && allRows[0].cells.length === 1 && allRows[0].cells[0].colSpan > 1) {
+      return;
+    }
+
+    const activeState = _paginatedSortState.get(tbody.id);
+    const curDir: SortDirection =
+      activeState && activeState.colIdx === colIdx
+        ? activeState.dir
+        : ((th.dataset.sortDir as SortDirection) || 'none');
+    const nextDir: SortDirection = curDir === 'none' ? 'asc' : curDir === 'asc' ? 'desc' : 'none';
+
+    setPaginatedTableSort(tbody.id, nextDir === 'none' ? -1 : colIdx, nextDir);
+    paginatedAdapter.onSortChange();
+    return;
+  }
+
+  // Non-paginated tables: sort DOM rows directly
   const allRows = Array.from(tbody.rows);
   if (allRows.length <= 1) return;
   if (allRows.length === 1 && allRows[0].cells.length === 1 && allRows[0].cells[0].colSpan > 1) {
     return;
   }
-
-  const colIdx = Array.from(headerRow.cells).indexOf(th);
-  if (colIdx < 0) return;
 
   const curDir = (th.dataset.sortDir as SortDirection) || 'none';
   const nextDir: SortDirection = curDir === 'none' ? 'asc' : curDir === 'asc' ? 'desc' : 'none';

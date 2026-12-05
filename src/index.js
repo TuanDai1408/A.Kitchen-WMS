@@ -94,6 +94,38 @@ function getMonthRange(yearMonth) {
   };
 }
 
+function getVietnamDateParts(nowDate = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(nowDate);
+  const map = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = Number(p.value);
+  }
+  const year = map.year || nowDate.getUTCFullYear();
+  const month = map.month || (nowDate.getUTCMonth() + 1);
+  const day = map.day || nowDate.getUTCDate();
+  const nextYear = month === 12 ? year + 1 : year;
+  const nextMonth = month === 12 ? 1 : month + 1;
+  const currentMonthYm = `${year}-${String(month).padStart(2, '0')}`;
+  const currentMonthVi = `${String(month).padStart(2, '0')}/${year}`;
+  const targetMonthYm = `${nextYear}-${String(nextMonth).padStart(2, '0')}`;
+  const targetMonthVi = `${String(nextMonth).padStart(2, '0')}/${nextYear}`;
+  return {
+    year,
+    month,
+    day,
+    currentDateVi: `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`,
+    currentMonthYm,
+    currentMonthVi,
+    targetMonthYm,
+    targetMonthVi
+  };
+}
+
 
 const FEATURE_NAME_TO_CODE = {
   'fnb-chain': 'fnb-chain',
@@ -3462,6 +3494,201 @@ export default {
         }), { headers: corsHeaders });
       }
 
+      // 2.3.9 GET /api/orders/vtth-reminder - Kiểm tra nhắc nhở đặt hàng VTTH trước ngày 10 tháng hiện tại (cho tháng M+1)
+      if (pathname === '/api/orders/vtth-reminder' && request.method === 'GET') {
+        const caller = await getCallerPermissions(env, request);
+        if (!caller || !caller.user || !caller.user.email) {
+          return new Response(JSON.stringify({ success: false, error: 'Chưa xác thực người dùng' }), { status: 401, headers: corsHeaders });
+        }
+        if (caller.user.status === 'LOCKED' || caller.user.role_code === 'UNKNOWN') {
+          return new Response(JSON.stringify({ success: false, error: 'Tài khoản không hợp lệ hoặc đã bị khóa' }), { status: 403, headers: corsHeaders });
+        }
+
+        const orderPerm = caller.permissions?.['portal-order'];
+        const canOrderVtth = Boolean(orderPerm && !orderPerm.isRevoked && orderPerm.canView !== false);
+        const canSwitchSite = caller.isMaster ||
+          caller.user.role_code === 'ADMIN' ||
+          Boolean(caller.permissions?.['all_sites']?.canView) ||
+          Boolean(caller.permissions?.['switch_site']?.canView) ||
+          Boolean(caller.permissions?.['chuyen_site']?.canView);
+
+        const vn = getVietnamDateParts(new Date());
+        const deadlineDay = 10;
+        const inReminderWindow = vn.day <= deadlineDay;
+        const isDeadlineDay = vn.day === deadlineDay;
+        const isBeforeDeadline = vn.day < deadlineDay;
+        const daysRemaining = Math.max(0, deadlineDay - vn.day);
+
+        const requestedSite = String(searchParams.get('site') || '').trim();
+        const assignedRaw = String(caller.user.assigned_site || '').trim();
+
+        let isAllMode = false;
+        let targetSiteCode = '';
+        if (!canSwitchSite) {
+          if (assignedRaw && !isAllSites(assignedRaw)) {
+            targetSiteCode = extractSiteCode(assignedRaw);
+          }
+        } else {
+          const effectiveRaw = requestedSite || assignedRaw || 'ALL';
+          if (isAllSites(effectiveRaw)) {
+            isAllMode = true;
+            targetSiteCode = 'ALL';
+          } else {
+            targetSiteCode = extractSiteCode(effectiveRaw);
+          }
+        }
+
+        const { rows: rawSites } = await db.query(env, `
+          SELECT DISTINCT site_code, site_name, name, region
+          FROM sites
+          WHERE site_code IS NOT NULL AND site_code != ''
+          ORDER BY site_code
+        `).catch(() => ({ rows: [] }));
+
+        const siteMap = new Map();
+        const siteSource = (rawSites && rawSites.length > 0) ? rawSites : MASTER_14_SITES_FALLBACK;
+        for (const s of siteSource) {
+          const code = extractSiteCode(s.site_code || s.code || '');
+          if (!code || code === 'ALL') continue;
+          if (!siteMap.has(code)) {
+            siteMap.set(code, {
+              code,
+              name: s.site_name || s.name || code,
+              region: s.region || ''
+            });
+          }
+        }
+
+        const targetMonthUnpadded = `${Number(vn.targetMonthVi.split('/')[0])}/${vn.targetMonthYm.split('-')[0]}`;
+        const { rows: vtthOrderRows } = await db.query(env, `
+          SELECT
+            dh.order_code,
+            dh.order_date,
+            dh.site_name,
+            dh.ordered_by,
+            dh.applied_month,
+            dh.status,
+            dh.item_code,
+            dh.item_name,
+            dh.order_qty,
+            nvl.type_name as nvl_type_name
+          FROM don_hang dh
+          LEFT JOIN nvl_items nvl ON dh.item_code = nvl.item_code
+          WHERE COALESCE(dh.status, '') NOT IN ('Đã xóa', 'Đã hủy')
+            AND COALESCE(dh.order_qty, 0) > 0
+            AND (
+              dh.applied_month LIKE ?
+              OR dh.applied_month LIKE ?
+              OR dh.applied_month = ?
+            )
+            AND (
+              LOWER(COALESCE(nvl.type_name, '')) LIKE '%tiêu hao%'
+              OR LOWER(COALESCE(nvl.type_name, '')) LIKE '%vtth%'
+              OR UPPER(COALESCE(dh.item_code, '')) LIKE '32%'
+            )
+          ORDER BY dh.order_date DESC, dh.id DESC
+        `, [`${vn.targetMonthYm}%`, `%${vn.targetMonthVi}%`, targetMonthUnpadded]).catch(() => ({ rows: [] }));
+
+        const ordersBySite = new Map();
+        for (const row of (vtthOrderRows || [])) {
+          const code = extractSiteCode(row.site_name);
+          if (!code) continue;
+          if (!ordersBySite.has(code)) {
+            ordersBySite.set(code, { orderMap: new Map(), totalQty: 0, itemLines: 0 });
+          }
+          const siteStats = ordersBySite.get(code);
+          const qty = Number(row.order_qty) || 0;
+          siteStats.totalQty += qty;
+          siteStats.itemLines += 1;
+
+          const oCode = String(row.order_code || '');
+          if (!siteStats.orderMap.has(oCode)) {
+            siteStats.orderMap.set(oCode, {
+              orderCode: oCode,
+              orderDate: row.order_date || '',
+              status: row.status || 'Mới tạo',
+              orderedBy: row.ordered_by || '',
+              appliedMonth: row.applied_month || '',
+              itemCount: 0,
+              totalQty: 0
+            });
+          }
+          const oEntry = siteStats.orderMap.get(oCode);
+          oEntry.itemCount += 1;
+          oEntry.totalQty += qty;
+        }
+
+        const missingSites = [];
+        const orderedSites = [];
+        for (const [code, info] of siteMap.entries()) {
+          const st = ordersBySite.get(code);
+          if (st && st.orderMap.size > 0) {
+            orderedSites.push({
+              code: info.code,
+              name: info.name,
+              region: info.region,
+              orderCount: st.orderMap.size,
+              totalQty: st.totalQty,
+              orders: Array.from(st.orderMap.values())
+            });
+          } else {
+            missingSites.push({
+              code: info.code,
+              name: info.name,
+              region: info.region
+            });
+          }
+        }
+
+        let siteName = '';
+        let hasOrderedVtth = false;
+        let existingOrders = [];
+        if (isAllMode) {
+          siteName = 'Tất Cả Điểm Bán (Toàn Chuỗi)';
+          hasOrderedVtth = missingSites.length === 0;
+        } else if (targetSiteCode) {
+          const info = siteMap.get(targetSiteCode);
+          siteName = info ? info.name : targetSiteCode;
+          const st = ordersBySite.get(targetSiteCode);
+          if (st && st.orderMap.size > 0) {
+            hasOrderedVtth = true;
+            existingOrders = Array.from(st.orderMap.values());
+          }
+        }
+
+        const shouldShowPopup = canOrderVtth &&
+          inReminderWindow &&
+          (isAllMode ? missingSites.length > 0 : (Boolean(targetSiteCode) && !hasOrderedVtth));
+
+        return new Response(JSON.stringify({
+          success: true,
+          data: {
+            inReminderWindow,
+            isBeforeDeadline,
+            isDeadlineDay,
+            dayOfMonth: vn.day,
+            deadlineDay,
+            daysRemaining,
+            currentDateVi: vn.currentDateVi,
+            currentMonthYm: vn.currentMonthYm,
+            currentMonthVi: vn.currentMonthVi,
+            targetMonthYm: vn.targetMonthYm,
+            targetMonthVi: vn.targetMonthVi,
+            canOrderVtth,
+            canSwitchSite,
+            isAllMode,
+            siteCode: targetSiteCode,
+            siteName,
+            hasOrderedVtth,
+            shouldShowPopup,
+            existingOrders,
+            missingSites: isAllMode ? missingSites : (hasOrderedVtth || !targetSiteCode ? [] : [{ code: targetSiteCode, name: siteName }]),
+            orderedSites: isAllMode ? orderedSites : (hasOrderedVtth && targetSiteCode ? [{ code: targetSiteCode, name: siteName, orderCount: existingOrders.length, orders: existingOrders }] : []),
+            totalSitesCount: siteMap.size
+          }
+        }), { headers: corsHeaders });
+      }
+
       // 2.4 GET /api/orders
       if (pathname === '/api/orders' && request.method === 'GET') {
         const site = searchParams.get('site') || '';
@@ -4046,7 +4273,7 @@ export default {
       }
 
       if (pathname === '/api/teams-channels/forward' && request.method === 'POST') {
-        const auth = await requireCallerPermission(env, request, ['portal-voucher', 'portal-search'], 'create', 'Bạn không có quyền chuyển tiếp chứng từ lên Microsoft Teams');
+        const auth = await requireCallerPermission(env, request, ['portal-voucher', 'portal-search', 'portal-baocao'], ['create', 'edit'], 'Bạn không có quyền chuyển tiếp chứng từ lên Microsoft Teams');
         if (!auth.ok) return auth.response;
 
         try {
@@ -4093,6 +4320,7 @@ export default {
             return new Response(JSON.stringify({ success: false, error: 'Webhook URL không thuộc tên miền Microsoft Teams hợp lệ.' }), { status: 400, headers: corsHeaders });
           }
 
+          const docType = String(body.docType || 'voucher').trim();
           const maCT = String(body.maCT || '').trim().slice(0, 80);
           const loaiHoaDon = String(body.loaiHoaDon || '').trim().slice(0, 120);
           const siteName = String(body.siteName || channel.site_label || siteCode).trim().slice(0, 160);
@@ -4119,36 +4347,50 @@ export default {
           ).slice(0, 4);
 
           const facts = [];
-          if (maCT) facts.push({ title: 'Mã chứng từ:', value: maCT });
-          if (siteName) facts.push({ title: 'Site / Điểm bán:', value: siteName });
-          if (loaiHoaDon) facts.push({ title: 'Loại chứng từ:', value: loaiHoaDon });
-          if (nhaCungCap) facts.push({ title: 'Nhà cung cấp:', value: nhaCungCap });
-          if (ngayXuat && ngayNhan) {
-            facts.push({ title: 'Ngày xuất / nhận:', value: `${ngayXuat} / ${ngayNhan}` });
-          } else if (ngayXuat) {
-            facts.push({ title: 'Ngày xuất:', value: ngayXuat });
-          } else if (ngayNhan) {
-            facts.push({ title: 'Ngày nhận:', value: ngayNhan });
+          if (Array.isArray(body.customFacts) && body.customFacts.length > 0) {
+            for (const f of body.customFacts.slice(0, 12)) {
+              const title = String(f?.title || f?.label || '').trim().slice(0, 80);
+              const value = String(f?.value || '').trim().slice(0, 300);
+              if (title && value) {
+                facts.push({ title: title.endsWith(':') ? title : `${title}:`, value });
+              }
+            }
+          } else {
+            if (maCT) facts.push({ title: 'Mã chứng từ:', value: maCT });
+            if (siteName) facts.push({ title: 'Site / Điểm bán:', value: siteName });
+            if (loaiHoaDon) facts.push({ title: 'Loại chứng từ:', value: loaiHoaDon });
+            if (nhaCungCap) facts.push({ title: 'Nhà cung cấp:', value: nhaCungCap });
+            if (ngayXuat && ngayNhan) {
+              facts.push({ title: 'Ngày xuất / nhận:', value: `${ngayXuat} / ${ngayNhan}` });
+            } else if (ngayXuat) {
+              facts.push({ title: 'Ngày xuất:', value: ngayXuat });
+            } else if (ngayNhan) {
+              facts.push({ title: 'Ngày nhận:', value: ngayNhan });
+            }
+            if (nguoiGiao && nguoiNhan) {
+              facts.push({ title: 'Giao / Nhận:', value: `${nguoiGiao} → ${nguoiNhan}` });
+            } else if (nguoiGiao) {
+              facts.push({ title: 'Người giao:', value: nguoiGiao });
+            } else if (nguoiNhan) {
+              facts.push({ title: 'Người nhận:', value: nguoiNhan });
+            }
+            if (nguoiNhap) facts.push({ title: 'Người lập:', value: nguoiNhap });
+            if (ghiChu) facts.push({ title: 'Ghi chú:', value: ghiChu });
           }
-          if (nguoiGiao && nguoiNhan) {
-            facts.push({ title: 'Giao / Nhận:', value: `${nguoiGiao} → ${nguoiNhan}` });
-          } else if (nguoiGiao) {
-            facts.push({ title: 'Người giao:', value: nguoiGiao });
-          } else if (nguoiNhan) {
-            facts.push({ title: 'Người nhận:', value: nguoiNhan });
-          }
-          if (nguoiNhap) facts.push({ title: 'Người lập:', value: nguoiNhap });
-          if (ghiChu) facts.push({ title: 'Ghi chú:', value: ghiChu });
           if (validFiles.length > 0) {
             facts.push({ title: 'Số tệp đính kèm:', value: `${validFiles.length} tệp` });
           }
+
+          const cardHeading = docType === 'meal_acceptance'
+            ? `Biên bản nghiệm thu đã ký: ${maCT || 'Biên bản'} — ${channel.site_label}`
+            : `Chứng từ mới: ${maCT || loaiHoaDon || 'Chứng từ'} — ${channel.site_label}`;
 
           const cardBody = [
             {
               type: 'TextBlock',
               size: 'Medium',
               weight: 'Bolder',
-              text: `Chứng từ mới: ${maCT || loaiHoaDon || 'Chứng từ'} — ${channel.site_label}`,
+              text: cardHeading,
               wrap: true
             }
           ];
@@ -5341,11 +5583,15 @@ export default {
             signed_files_json TEXT DEFAULT '[]',
             signed_files_count ${intCol} DEFAULT 0,
             status TEXT DEFAULT 'DRAFT',
+            teams_forwarded_at TEXT DEFAULT '',
+            teams_forwarded_channel TEXT DEFAULT '',
             created_by TEXT DEFAULT '',
             created_at TEXT,
             updated_at TEXT
           )
         `).catch(() => {});
+        await db.exec(envRef, `ALTER TABLE meal_acceptance_records ADD COLUMN teams_forwarded_at TEXT DEFAULT ''`).catch(() => {});
+        await db.exec(envRef, `ALTER TABLE meal_acceptance_records ADD COLUMN teams_forwarded_channel TEXT DEFAULT ''`).catch(() => {});
         await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_meal_acc_site_date ON meal_acceptance_records(site_code, doc_date)`).catch(() => {});
         await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_meal_acc_status ON meal_acceptance_records(status)`).catch(() => {});
       }
@@ -5366,12 +5612,17 @@ export default {
             return { ok: false, error: `Định dạng tệp không hợp lệ (${mime || 'unknown'}). Chỉ chấp nhận ảnh JPG, PNG, WEBP hoặc PDF.` };
           }
           const dataUrl = String(item.dataUrl || '').trim();
-          const expectedPrefix = `data:${mime};base64,`;
-          if (!dataUrl.startsWith(expectedPrefix)) {
-            return { ok: false, error: 'Dữ liệu tệp đính kèm không khớp với định dạng cho phép.' };
-          }
-          if (dataUrl.length > MAX_DATAURL_LEN) {
-            return { ok: false, error: 'Mỗi tệp đính kèm không được vượt quá 5MB.' };
+          const publicUrl = isSafePublicHttpsUrl(item.publicUrl) ? String(item.publicUrl).trim().slice(0, 1000) : '';
+          if (dataUrl) {
+            const expectedPrefix = `data:${mime};base64,`;
+            if (!dataUrl.startsWith(expectedPrefix)) {
+              return { ok: false, error: 'Dữ liệu tệp đính kèm không khớp với định dạng cho phép.' };
+            }
+            if (dataUrl.length > MAX_DATAURL_LEN) {
+              return { ok: false, error: 'Mỗi tệp đính kèm không được vượt quá 5MB.' };
+            }
+          } else if (!publicUrl) {
+            return { ok: false, error: 'Thiếu dữ liệu hoặc đường dẫn hợp lệ cho tệp đính kèm.' };
           }
           const safeName = String(item.name || 'bien-ban-ky').replace(/[\r\n<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 160);
           cleaned.push({
@@ -5380,6 +5631,7 @@ export default {
             type: mime,
             size: Math.max(0, Math.min(Number(item.size) || 0, 10 * 1024 * 1024)),
             dataUrl,
+            ...(publicUrl ? { publicUrl } : {}),
             uploaded_at: String(item.uploaded_at || formatDate(new Date())).slice(0, 32)
           });
         }
@@ -5452,7 +5704,9 @@ export default {
                    qty_status, start_time, end_time,
                    cnsb_rep_name, cnsb_sign_date, customer_rep_name, customer_sign_date,
                    driver_name, driver_plate, driver_receive_time, driver_sign_date,
-                   rows_detail_json, signed_files_count, status, created_by, created_at, updated_at
+                   rows_detail_json, signed_files_count, status,
+                   teams_forwarded_at, teams_forwarded_channel,
+                   created_by, created_at, updated_at
             FROM meal_acceptance_records
             WHERE 1=1
           `;
@@ -5596,6 +5850,29 @@ export default {
 
           const nowStr = formatDate(new Date());
           const mode = String(body.mode || 'full').trim();
+
+          if (mode === 'mark_teams_forwarded') {
+            const channelName = String(body.teams_forwarded_channel || body.channelName || '').trim().slice(0, 180);
+            let nextFilesJson = existing.signed_files_json || '[]';
+            let nextFilesCount = Number(existing.signed_files_count) || 0;
+            if (Array.isArray(body.signed_files)) {
+              const fileCheck = sanitizeMealAcceptanceFiles(body.signed_files);
+              if (fileCheck.ok && fileCheck.files.length > 0) {
+                nextFilesJson = JSON.stringify(fileCheck.files);
+                nextFilesCount = fileCheck.files.length;
+              }
+            }
+            await db.exec(env, `
+              UPDATE meal_acceptance_records
+              SET teams_forwarded_at = ?, teams_forwarded_channel = ?, signed_files_json = ?, signed_files_count = ?, updated_at = ?
+              WHERE id = ?
+            `, [nowStr, channelName, nextFilesJson, nextFilesCount, nowStr, targetId]);
+
+            return new Response(JSON.stringify({
+              success: true,
+              data: { id: targetId, teams_forwarded_at: nowStr, teams_forwarded_channel: channelName }
+            }), { headers: corsHeaders });
+          }
 
           if (mode === 'append_files' || mode === 'replace_files') {
             const existingFiles = Array.isArray(safeParseJsonObj(existing.signed_files_json, []))

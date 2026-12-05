@@ -130,6 +130,7 @@ export interface MealAcceptanceSignedFile {
   type: 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf' | string;
   size: number;
   dataUrl: string;
+  publicUrl?: string;
   uploaded_at?: string;
 }
 
@@ -175,6 +176,8 @@ export interface MealAcceptanceRecord {
   signed_files?: MealAcceptanceSignedFile[];
   signed_files_count?: number;
   status?: 'DRAFT' | 'SIGNED_UPLOADED';
+  teams_forwarded_at?: string;
+  teams_forwarded_channel?: string;
   created_by?: string;
   created_at?: string;
   updated_at?: string;

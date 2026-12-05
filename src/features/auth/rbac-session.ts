@@ -253,6 +253,10 @@ export async function syncCurrentUserPermissions(isBackground: boolean = false):
       if (typeof w.checkTaskNotificationsAndPopup === 'function') {
         w.checkTaskNotificationsAndPopup({ trigger: isBackground ? 'background' : 'app_open' });
       }
+      // Kiểm tra nhắc nhở đặt hàng VTTH trước ngày 10 hằng tháng (cho tháng M+1)
+      if (typeof w.checkVtthOrderReminder === 'function') {
+        w.checkVtthOrderReminder({ trigger: isBackground ? 'background' : 'app_open' });
+      }
     }
   } catch (e) {
     console.error('syncCurrentUserPermissions error:', e);

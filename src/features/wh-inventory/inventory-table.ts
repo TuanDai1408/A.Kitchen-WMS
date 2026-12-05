@@ -1,5 +1,6 @@
 import type { WhInventoryItem, WhInventoryFilterStatus } from './types';
 import { formatNumber, formatVND, paginateList } from '@/ts/utils/formatters';
+import { registerPaginatedTableSort, applyPaginatedSort } from '@/features/app-shell/table-sort';
 import { loadWhSapStock } from './sap-stock';
 
 declare const App: { currentBranch?: string; [key: string]: any };
@@ -107,7 +108,8 @@ export function renderWhInventoryPage(): void {
   const tbody = document.getElementById('whInventoryTableBody');
   const mob = document.getElementById('whInventoryMobileCards');
 
-  const { pagedItems, page, startIdx } = paginateList(list, whInvCurrentPage, whInvPageSize, WH_INV_PAGINATION_IDS);
+  const sortedList = applyPaginatedSort('whInventoryTableBody', list);
+  const { pagedItems, page, startIdx } = paginateList(sortedList, whInvCurrentPage, whInvPageSize, WH_INV_PAGINATION_IDS);
   whInvCurrentPage = page;
 
   if (!pagedItems.length) {
@@ -315,3 +317,27 @@ export async function loadWhInventory(): Promise<void> {
     loadWhSapStock();
   }
 }
+
+registerPaginatedTableSort<WhInventoryItem>({
+  tbodyId: 'whInventoryTableBody',
+  isNumericCol: (colIdx) => colIdx >= 5 && colIdx <= 9,
+  isCodeCol: (colIdx) => colIdx === 1,
+  getValue: (r, colIdx) => {
+    switch (colIdx) {
+      case 1: return r.sku || '';
+      case 2: return r.name || r.sku || '';
+      case 3: return r.category || 'Chưa phân loại';
+      case 4: return r.unit || 'Phần';
+      case 5: return parseFloat(String(r.receipt_qty || 0));
+      case 6: return parseFloat(String(r.book_qty || 0));
+      case 7: return Number(r.unit_price) || 0;
+      case 8: return Number(r.total_value) || 0;
+      case 9: return parseInt(String(r.batch_count || 0), 10);
+      default: return '';
+    }
+  },
+  onSortChange: () => {
+    whInvCurrentPage = 1;
+    renderWhInventoryPage();
+  }
+});

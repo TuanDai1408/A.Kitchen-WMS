@@ -1,4 +1,5 @@
 import { escapeHtml, paginateList } from '@/ts/utils/formatters';
+import { registerPaginatedTableSort, applyPaginatedSort } from '@/features/app-shell/table-sort';
 import { formatReceiptDateYMD, getActiveFnbReceiptSite } from './helpers';
 import { canUserEdit, canUserDelete, assertPermission } from '@/features/auth';
 import { exportReceiptExcel, ReceiptExportSlip } from './export-excel';
@@ -94,7 +95,8 @@ export function renderFnbReceiptsHistoryTable(): void {
     );
   }
 
-  const { pagedItems, page } = paginateList(receipts, fnbReceiptHistCurrentPage, fnbReceiptHistPageSize, RECEIPT_HIST_PAGINATION_IDS);
+  const sortedReceipts = applyPaginatedSort('fnbReceiptsTableBody', receipts);
+  const { pagedItems, page } = paginateList(sortedReceipts, fnbReceiptHistCurrentPage, fnbReceiptHistPageSize, RECEIPT_HIST_PAGINATION_IDS);
   fnbReceiptHistCurrentPage = page;
 
   if (tbody) {
@@ -534,3 +536,25 @@ export async function executeDeleteReceipt(): Promise<void> {
     if (typeof window.hideLoading === 'function') window.hideLoading();
   }
 }
+
+registerPaginatedTableSort<any>({
+  tbodyId: 'fnbReceiptsTableBody',
+  isNumericCol: (colIdx) => colIdx === 5,
+  isCodeCol: (colIdx) => colIdx === 0 || colIdx === 4,
+  getValue: (r, colIdx) => {
+    switch (colIdx) {
+      case 0: return r.receipt_code || '';
+      case 1: return r.site_code || '';
+      case 2: return formatReceiptDateYMD(r.receipt_date);
+      case 3: return r.supplier || 'Bếp Trung Tâm Siba';
+      case 4: return r.invoice_no || '';
+      case 5: return Number(r.total_amount) || 0;
+      case 6: return r.created_by || 'Thủ kho';
+      default: return '';
+    }
+  },
+  onSortChange: () => {
+    fnbReceiptHistCurrentPage = 1;
+    renderFnbReceiptsHistoryTable();
+  }
+});

@@ -47,7 +47,12 @@ export function switchOrderSubView(view: 'create' | 'history'): void {
   }
 }
 
-export async function loadQuota(): Promise<void> {
+export interface LoadQuotaOptions {
+  monthOverride?: string;
+  typeFilterKeyword?: string;
+}
+
+export async function loadQuota(opts?: LoadQuotaOptions): Promise<void> {
   const win = window as any;
 
   // 1. Resolve site name dynamically from user's current site
@@ -69,13 +74,15 @@ export async function loadQuota(): Promise<void> {
   }
   if (!site) return;
 
-  // 2. Default Month to globalMonthPicker or current Month if empty
+  // 2. Default Month to globalMonthPicker or current Month only when empty, respecting explicit M+1 / manual selection
   const globalMonth = (document.getElementById('globalMonthPicker') as HTMLInputElement)?.value;
-  let monthInput = (document.getElementById('orderMonth') as HTMLInputElement)?.value;
-  if (!monthInput || (globalMonth && monthInput !== globalMonth)) {
+  const mEl = document.getElementById('orderMonth') as HTMLInputElement | null;
+  let monthInput = opts?.monthOverride || mEl?.value || '';
+  if (!monthInput) {
     monthInput = globalMonth || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
-    const mEl = document.getElementById('orderMonth') as HTMLInputElement | null;
-    if (mEl) mEl.value = monthInput;
+  }
+  if (mEl && mEl.value !== monthInput) {
+    mEl.value = monthInput;
   }
 
   let thang = '';
@@ -119,11 +126,19 @@ export async function loadQuota(): Promise<void> {
       }
 
       const items = getAppItems();
-      const types = Array.from(new Set(items.map(i => i.tenLoai).filter(Boolean)));
+      const types = Array.from(new Set(items.map(i => i.tenLoai).filter((t): t is string => Boolean(t))));
       const fLoaiEl = document.getElementById('fLoai') as HTMLSelectElement | null;
       if (fLoaiEl) {
+        const prevType = fLoaiEl.value;
         fLoaiEl.innerHTML = '<option value="">Tất cả loại NVL</option>' +
-          types.map(t => `<option value="${t}">${t}</option>`).join('');
+          types.map(t => `<option value="${safeEscapeHtml(t)}">${safeEscapeHtml(t)}</option>`).join('');
+        if (opts?.typeFilterKeyword) {
+          const kw = opts.typeFilterKeyword.toLowerCase();
+          const matchedType = types.find(t => t.toLowerCase().includes(kw));
+          if (matchedType) fLoaiEl.value = matchedType;
+        } else if (prevType && types.includes(prevType)) {
+          fLoaiEl.value = prevType;
+        }
       }
 
       renderOrderTable();
@@ -242,6 +257,9 @@ export async function submitOrder(): Promise<void> {
       if (typeof showToast === 'function') showToast(`Đã tạo đơn hàng thành công! Mã: ${json.data.maDon}`);
       items.forEach(i => { i.soLuongDat = 0; });
       await loadQuota();
+      if (typeof win.checkVtthOrderReminder === 'function') {
+        win.checkVtthOrderReminder({ silentPopup: true, force: true });
+      }
     } else {
       if (typeof showToast === 'function') showToast('Lỗi: ' + json.error);
     }

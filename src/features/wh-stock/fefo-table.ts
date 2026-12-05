@@ -1,5 +1,12 @@
 import type { StockFefoItem, StockSortColumn, StockSortOrder } from './types';
 import {
+  registerPaginatedTableSort,
+  applyPaginatedSort,
+  resetPaginatedTableSort,
+  getPaginatedTableSortState,
+  setPaginatedTableSort
+} from '@/features/app-shell/table-sort';
+import {
   getDangerBadgeClass,
   getExpBadgeClass,
   getDaysRemainingText,
@@ -17,8 +24,6 @@ declare const App: { fefoItems?: StockFefoItem[]; currentBranch?: string; [key: 
 
 let stockCurrentPage = 1;
 let stockPageSize = 25;
-let stockSortColumn: StockSortColumn = 'fefo_priority';
-let stockSortOrder: StockSortOrder = 'asc';
 export const selectedStockSkus = new Set<string>();
 
 export function getSelectedStockSkus(): Set<string> {
@@ -206,26 +211,19 @@ export function filterFefoLive(): void {
     return matchSearch && matchCategory && matchBatch && matchStatus;
   });
 
-  // Sorting
-  filtered.sort((a, b) => {
-    const valA = (a as any)[stockSortColumn] ?? '';
-    const valB = (b as any)[stockSortColumn] ?? '';
-    if (typeof valA === 'number' && typeof valB === 'number') {
-      return stockSortOrder === 'asc' ? valA - valB : valB - valA;
-    }
-    return stockSortOrder === 'asc'
-      ? String(valA).localeCompare(String(valB))
-      : String(valB).localeCompare(String(valA));
-  });
+  // Default FEFO priority ordering before optional user column sort
+  filtered.sort((a, b) => (Number(a.fefo_priority ?? 1) - Number(b.fefo_priority ?? 1)));
+
+  const sorted = applyPaginatedSort('fefoTableBody', filtered);
 
   // Pagination Slice
-  const total = filtered.length;
+  const total = sorted.length;
   const totalPages = Math.ceil(total / stockPageSize) || 1;
   if (stockCurrentPage > totalPages) stockCurrentPage = totalPages;
   if (stockCurrentPage < 1) stockCurrentPage = 1;
 
   const startIdx = (stockCurrentPage - 1) * stockPageSize;
-  const pagedItems = filtered.slice(startIdx, startIdx + stockPageSize);
+  const pagedItems = sorted.slice(startIdx, startIdx + stockPageSize);
 
   // Update pagination UI elements
   const endEl = document.getElementById('stockPageEnd');
@@ -259,12 +257,20 @@ export function changeStockPageSize(size: number | string): void {
 }
 
 export function sortStockBy(col: StockSortColumn): void {
-  if (stockSortColumn === col) {
-    stockSortOrder = stockSortOrder === 'asc' ? 'desc' : 'asc';
-  } else {
-    stockSortColumn = col;
-    stockSortOrder = 'asc';
-  }
+  const colMap: Record<string, number> = {
+    fefo_priority: 1,
+    sku: 2,
+    item_name: 3,
+    exp_date: 5,
+    qty: 6,
+    days_remaining: 7
+  };
+  const colIdx = colMap[col];
+  if (colIdx === undefined) return;
+  const active = getPaginatedTableSortState('fefoTableBody');
+  const nextDir: StockSortOrder = active && active.colIdx === colIdx && active.dir === 'asc' ? 'desc' : 'asc';
+  setPaginatedTableSort('fefoTableBody', colIdx, nextDir);
+  stockCurrentPage = 1;
   filterFefoLive();
 }
 
@@ -281,6 +287,7 @@ export function resetFefoFilters(): void {
   const statusEl = document.getElementById('fefoStatusFilter') as HTMLSelectElement | null;
   if (statusEl) statusEl.value = '';
 
+  resetPaginatedTableSort('fefoTableBody');
   stockCurrentPage = 1;
   filterFefoLive();
 }
@@ -323,3 +330,28 @@ export function clearStockSelection(): void {
   document.querySelectorAll<HTMLInputElement>('.stock-row-checkbox').forEach(cb => { cb.checked = false; });
   updateStockBulkBar();
 }
+
+registerPaginatedTableSort<StockFefoItem>({
+  tbodyId: 'fefoTableBody',
+  isNumericCol: (colIdx) => colIdx === 1 || colIdx === 6 || colIdx === 7,
+  isCodeCol: (colIdx) => colIdx === 2 || colIdx === 4,
+  getValue: (r, colIdx) => {
+    switch (colIdx) {
+      case 1: return Number(r.fefo_priority ?? 1);
+      case 2: return r.sku || '';
+      case 3: return r.item_name || '';
+      case 4: return formatBatchCode(r);
+      case 5: return r.exp_date ? r.exp_date.slice(0, 10) : '';
+      case 6: return parseQty(r.qty);
+      case 7: return r.days_remaining !== undefined
+        ? Number(r.days_remaining)
+        : (r.days_left !== undefined ? Number(r.days_left) : 45);
+      case 8: return r.status_text || 'An toàn';
+      default: return '';
+    }
+  },
+  onSortChange: () => {
+    stockCurrentPage = 1;
+    filterFefoLive();
+  }
+});

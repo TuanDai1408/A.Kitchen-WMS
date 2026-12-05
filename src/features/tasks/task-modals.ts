@@ -720,8 +720,12 @@ function updateHeaderTaskBell(unreadCount: number, notifications: TaskNotificati
   const badge = document.getElementById('headerTaskBellCount');
   const btn = document.getElementById('headerTaskBellBtn');
   if (badge) {
-    badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
-    badge.classList.toggle('hidden', unreadCount <= 0);
+    badge.dataset.taskUnread = String(unreadCount);
+    const w = typeof window !== 'undefined' ? (window as any) : {};
+    const vtthUnread = typeof w.getVtthReminderUnreadCount === 'function' ? Number(w.getVtthReminderUnreadCount()) || 0 : 0;
+    const totalUnread = unreadCount + vtthUnread;
+    badge.textContent = totalUnread > 99 ? '99+' : String(totalUnread);
+    badge.classList.toggle('hidden', totalUnread <= 0);
   }
   if (btn) {
     btn.classList.remove('hidden');
@@ -757,6 +761,10 @@ export function toggleHeaderTaskNotifDropdown(): void {
   const isHidden = dd.classList.contains('hidden');
   if (isHidden) {
     checkTaskNotificationsAndPopup({ silentPopup: true, force: true });
+    const w = typeof window !== 'undefined' ? (window as any) : {};
+    if (typeof w.checkVtthOrderReminder === 'function') {
+      w.checkVtthOrderReminder({ silentPopup: true, force: true });
+    }
     dd.classList.remove('hidden');
   } else {
     dd.classList.add('hidden');
@@ -840,12 +848,20 @@ export async function closeTaskArrivalPopup(dismissNotifs: boolean = true): Prom
     const ids = gCachedPopupTasks.map(t => t.id);
     markTaskNotifications({ action: 'dismiss_popup', task_ids: ids }).catch(() => {});
   }
+  const w = typeof window !== 'undefined' ? (window as any) : {};
+  if (typeof w.tryFlushQueuedVtthPopup === 'function') {
+    w.tryFlushQueuedVtthPopup();
+  }
 }
 
 export async function acknowledgeAllPopupTasks(): Promise<void> {
   const ids = gCachedPopupTasks.map(t => t.id);
   document.getElementById('taskArrivalPopupModal')?.classList.add('hidden');
-  if (ids.length === 0) return;
+  const w = typeof window !== 'undefined' ? (window as any) : {};
+  if (ids.length === 0) {
+    if (typeof w.tryFlushQueuedVtthPopup === 'function') w.tryFlushQueuedVtthPopup();
+    return;
+  }
   try {
     await markTaskNotifications({ action: 'acknowledge_task', task_ids: ids });
     showToast(`Đã xác nhận tiếp nhận ${ids.length} công việc`);
@@ -856,6 +872,10 @@ export async function acknowledgeAllPopupTasks(): Promise<void> {
     }
   } catch (e: any) {
     showToast(e?.message || 'Lỗi xác nhận tiếp nhận');
+  } finally {
+    if (typeof w.tryFlushQueuedVtthPopup === 'function') {
+      w.tryFlushQueuedVtthPopup();
+    }
   }
 }
 

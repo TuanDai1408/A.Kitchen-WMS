@@ -204,6 +204,7 @@ export function switchTab(tabId: string, btn?: HTMLElement, forceReload: boolean
           }
         }
         if (tabId === 'portal-baocao') {
+          if (typeof w.loadSiteTeamsChannels === 'function') w.loadSiteTeamsChannels();
           if (typeof w.loadBcStaffList === 'function') w.loadBcStaffList(true);
           if (typeof w.initMealAcceptanceDefaults === 'function') w.initMealAcceptanceDefaults(false);
           if (typeof w.loadMealAcceptanceList === 'function') w.loadMealAcceptanceList();
@@ -755,6 +756,7 @@ export function onGlobalBranchChange(code?: string): void {
       }
     }
     if (activeTab === 'portal-baocao') {
+      if (typeof w.loadSiteTeamsChannels === 'function') w.loadSiteTeamsChannels();
       if (typeof w.loadBcStaffList === 'function') w.loadBcStaffList(true);
       if (typeof w.initMealAcceptanceDefaults === 'function') w.initMealAcceptanceDefaults(true);
       if (typeof w.loadMealAcceptanceList === 'function') w.loadMealAcceptanceList();
@@ -765,6 +767,9 @@ export function onGlobalBranchChange(code?: string): void {
       if (typeof w.filterHrEmployees === 'function') w.filterHrEmployees();
       if (typeof w.loadHrSalaries === 'function') w.loadHrSalaries();
       if (typeof w.loadHrDailyLaborCost === 'function') w.loadHrDailyLaborCost();
+    }
+    if (typeof w.checkVtthOrderReminder === 'function') {
+      w.checkVtthOrderReminder({ silentPopup: true, force: true });
     }
   } catch (e) {
     console.warn('Reload notice:', e);

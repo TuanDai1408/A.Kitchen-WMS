@@ -70,6 +70,7 @@ import {
   filterMealAcceptanceList,
   triggerQuickUploadSignedAcceptance,
   onMaQuickUploadFileSelected,
+  sendMealAcceptanceToTeams,
   viewMealAcceptanceDetail,
   closeMealAcceptanceDetailModal,
   deleteSignedFileFromAcceptance,
@@ -81,9 +82,13 @@ import {
   loadSiteTeamsChannels,
   renderSiteTeamsChannelsPanel,
   syncVoucherTeamsSelector,
+  syncMealAcceptanceTeamsSelector,
   onVoucherTeamsTargetChange,
+  onMealAcceptanceTeamsTargetChange,
   onVoucherForwardToggleChange,
+  onMaTeamsForwardToggleChange,
   applyTeamsDefaultToggle,
+  applyMaTeamsDefaultToggle,
   copyLastVoucherTeamsMessage,
   openTeamsWebhookConfigModal,
   closeTeamsWebhookConfigModal,
@@ -156,6 +161,7 @@ if (typeof window !== 'undefined') {
   w.filterMealAcceptanceList = filterMealAcceptanceList;
   w.triggerQuickUploadSignedAcceptance = triggerQuickUploadSignedAcceptance;
   w.onMaQuickUploadFileSelected = onMaQuickUploadFileSelected;
+  w.sendMealAcceptanceToTeams = sendMealAcceptanceToTeams;
   w.viewMealAcceptanceDetail = viewMealAcceptanceDetail;
   w.closeMealAcceptanceDetailModal = closeMealAcceptanceDetailModal;
   w.deleteSignedFileFromAcceptance = deleteSignedFileFromAcceptance;
@@ -166,9 +172,13 @@ if (typeof window !== 'undefined') {
   w.loadSiteTeamsChannels = loadSiteTeamsChannels;
   w.renderSiteTeamsChannelsPanel = renderSiteTeamsChannelsPanel;
   w.syncVoucherTeamsSelector = syncVoucherTeamsSelector;
+  w.syncMealAcceptanceTeamsSelector = syncMealAcceptanceTeamsSelector;
   w.onVoucherTeamsTargetChange = onVoucherTeamsTargetChange;
+  w.onMealAcceptanceTeamsTargetChange = onMealAcceptanceTeamsTargetChange;
   w.onVoucherForwardToggleChange = onVoucherForwardToggleChange;
+  w.onMaTeamsForwardToggleChange = onMaTeamsForwardToggleChange;
   w.applyTeamsDefaultToggle = applyTeamsDefaultToggle;
+  w.applyMaTeamsDefaultToggle = applyMaTeamsDefaultToggle;
   w.copyLastVoucherTeamsMessage = copyLastVoucherTeamsMessage;
   w.openTeamsWebhookConfigModal = openTeamsWebhookConfigModal;
   w.closeTeamsWebhookConfigModal = closeTeamsWebhookConfigModal;

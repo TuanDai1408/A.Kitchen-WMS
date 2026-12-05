@@ -834,7 +834,7 @@ export function maybeStartFirstLoginTour(): void {
   if (hasSeenFirstLoginTour(curUser.email)) return;
 
   // Wait if user still needs to pick their initial site or if any blocking modal is open
-  const blockingIds = ['googleAuthModal', 'siteSelectorModal', 'helpGuideModal', 'taskArrivalPopupModal'];
+  const blockingIds = ['googleAuthModal', 'siteSelectorModal', 'helpGuideModal', 'taskArrivalPopupModal', 'vtthOrderReminderModal'];
   const isBlocked = blockingIds.some(id => {
     const el = document.getElementById(id);
     return el && !el.classList.contains('hidden');

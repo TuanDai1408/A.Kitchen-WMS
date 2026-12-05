@@ -326,6 +326,9 @@ export async function saveSiteSelection(): Promise<void> {
         if (typeof (window as any).maybeStartFirstLoginTour === 'function') {
           (window as any).maybeStartFirstLoginTour();
         }
+        if (typeof (window as any).checkVtthOrderReminder === 'function') {
+          (window as any).checkVtthOrderReminder({ trigger: 'app_open', force: true });
+        }
       } catch (err: any) {
         if (typeof showToast === 'function') showToast('Lỗi kết nối: ' + (err?.message || err), 'error');
       } finally {

@@ -1,11 +1,13 @@
 import type { RopItem } from './types';
 import { formatNumber, paginateList } from '@/ts/utils/formatters';
+import { registerPaginatedTableSort, applyPaginatedSort, resetPaginatedTableSort } from '@/features/app-shell/table-sort';
 
 declare const App: { ropItems?: RopItem[]; currentBranch?: string; [key: string]: any };
 
 let ropCurrentPage = 1;
 let ropPageSize = 25;
 let ropActiveItems: RopItem[] = [];
+let lastRopDropdownSort = '';
 
 const ROP_PAGINATION_IDS = {
   startId: 'ropPageStart',
@@ -89,6 +91,10 @@ export function filterRopTable(): void {
   const statusFilter = (document.getElementById('ropStatusFilter') as HTMLSelectElement | null)?.value || 'ALL';
   const catFilter = (document.getElementById('ropCategoryFilter') as HTMLSelectElement | null)?.value || '';
   const sortBy = (document.getElementById('ropSortSelect') as HTMLSelectElement | null)?.value || 'PRIORITY';
+  if (lastRopDropdownSort && sortBy !== lastRopDropdownSort) {
+    resetPaginatedTableSort('ropTableBody');
+  }
+  lastRopDropdownSort = sortBy;
 
   updateRopQuickCounts(raw, statusFilter);
 
@@ -140,7 +146,8 @@ export function renderRopTable(items: RopItem[]): void {
   const tbody = document.getElementById('ropTableBody');
   const mob = document.getElementById('ropMobileCards');
 
-  const { pagedItems, page } = paginateList(ropActiveItems, ropCurrentPage, ropPageSize, ROP_PAGINATION_IDS);
+  const sortedItems = applyPaginatedSort('ropTableBody', ropActiveItems);
+  const { pagedItems, page } = paginateList(sortedItems, ropCurrentPage, ropPageSize, ROP_PAGINATION_IDS);
   ropCurrentPage = page;
 
   if (!pagedItems.length) {
@@ -270,3 +277,33 @@ export async function loadReorderROP(): Promise<void> {
     if (tbody) tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-rose-500">Lỗi kết nối: ${e.message}</td></tr>`;
   }
 }
+
+registerPaginatedTableSort<RopItem>({
+  tbodyId: 'ropTableBody',
+  isNumericCol: (colIdx) => colIdx >= 2 && colIdx <= 7,
+  isCodeCol: (colIdx) => colIdx === 0,
+  getValue: (r, colIdx) => {
+    const currentStock = parseFloat(String(r.current_stock !== undefined ? r.current_stock : 0));
+    const rop = parseFloat(String(r.rop !== undefined ? r.rop : (r.rop_threshold !== undefined ? r.rop_threshold : 25)));
+    switch (colIdx) {
+      case 0: return r.sku || '';
+      case 1: return r.item_name || r.sku || '';
+      case 2: return parseFloat(String(r.daily_usage !== undefined ? r.daily_usage : 10));
+      case 3: return r.lead_time_days !== undefined
+        ? parseFloat(String(r.lead_time_days))
+        : (r.lead_time_hours ? Math.round(parseFloat(String(r.lead_time_hours)) / 24) : 2);
+      case 4: return parseFloat(String(r.safety_stock !== undefined ? r.safety_stock : 5));
+      case 5: return currentStock;
+      case 6: return rop;
+      case 7: return parseFloat(String(r.suggested_order !== undefined
+        ? r.suggested_order
+        : (r.suggested_order_qty !== undefined ? r.suggested_order_qty : (currentStock < rop ? Math.max(0, 35 - currentStock) : 0))));
+      case 8: return resolveRopStatus(r);
+      default: return '';
+    }
+  },
+  onSortChange: () => {
+    ropCurrentPage = 1;
+    renderRopTable(ropActiveItems);
+  }
+});

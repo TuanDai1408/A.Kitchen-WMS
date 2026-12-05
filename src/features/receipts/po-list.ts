@@ -1,4 +1,5 @@
 import { escapeHtml, paginateList } from '@/ts/utils/formatters';
+import { registerPaginatedTableSort, applyPaginatedSort } from '@/features/app-shell/table-sort';
 import { formatReceiptDateYMD, getActiveFnbReceiptSite } from './helpers';
 import type { ReceiptSubView } from './types';
 
@@ -79,6 +80,7 @@ export async function loadFnbReceipts(targetSite?: string): Promise<void> {
 }
 
 export function onFnbPoSearchInput(val: string): void {
+  fnbPoCurrentPage = 1;
   renderFnbPoTable(val);
 }
 
@@ -159,7 +161,8 @@ export function renderFnbPoTable(query: string = ''): void {
     sumEl.textContent = `Hiển thị ${list.length} đơn đặt hàng`;
   }
 
-  const { pagedItems, page } = paginateList(list, fnbPoCurrentPage, fnbPoPageSize, FNB_PO_PAGINATION_IDS);
+  const sortedList = applyPaginatedSort('fnbPoTableBody', list);
+  const { pagedItems, page } = paginateList(sortedList, fnbPoCurrentPage, fnbPoPageSize, FNB_PO_PAGINATION_IDS);
   fnbPoCurrentPage = page;
 
   // Desktop Table
@@ -275,3 +278,26 @@ export function renderFnbPoTable(query: string = ''): void {
 
   if (window.lucide) window.lucide.createIcons();
 }
+
+registerPaginatedTableSort<any>({
+  tbodyId: 'fnbPoTableBody',
+  isNumericCol: (colIdx) => colIdx >= 3 && colIdx <= 5,
+  isCodeCol: (colIdx) => colIdx === 0,
+  getValue: (po, colIdx) => {
+    switch (colIdx) {
+      case 0: return po.po_number || '';
+      case 1: return formatReceiptDateYMD(po.doc_date);
+      case 2: return po.supplier_name || 'Bếp Trung Tâm Siba';
+      case 3: return Number(po.item_count) || 0;
+      case 4: return Number(po.total_qty) || 0;
+      case 5: return Number(po.total_amount) || 0;
+      case 6: return po.status === 'COMPLETED' ? 'Đã Nhập Kho' : (po.status === 'OPEN' ? 'Chờ Nhập Kho' : 'Nhập 1 Phần');
+      default: return '';
+    }
+  },
+  onSortChange: () => {
+    fnbPoCurrentPage = 1;
+    const searchVal = (document.getElementById('fnbPoSearchInput') as HTMLInputElement | null)?.value || '';
+    renderFnbPoTable(searchVal);
+  }
+});

@@ -1,4 +1,5 @@
 import { escapeHtml, paginateList } from '@/ts/utils/formatters';
+import { registerPaginatedTableSort, applyPaginatedSort } from '@/features/app-shell/table-sort';
 import { canUserCreate, canUserEdit, canUserDelete, assertPermission, getCurrentAppUser } from '@/features/auth';
 import {
   canManageHrSalaries,
@@ -209,7 +210,8 @@ export function renderHrEmployeesTable(): void {
 
   const tbody = document.getElementById('hrTableBody');
   const mob = document.getElementById('hrMobileCards');
-  const { pagedItems, page, startIdx } = paginateList(gHrFiltered, hrCurrentPage, hrPageSize, HR_PAGINATION_IDS);
+  const sortedList = applyPaginatedSort('hrTableBody', gHrFiltered);
+  const { pagedItems, page, startIdx } = paginateList(sortedList, hrCurrentPage, hrPageSize, HR_PAGINATION_IDS);
   hrCurrentPage = page;
 
   if (!pagedItems.length) {
@@ -746,3 +748,26 @@ if (typeof window !== 'undefined') {
   w.loadHrDailyLaborCost = loadHrDailyLaborCost;
   w.exportHrLaborCostExcel = exportHrLaborCostExcel;
 }
+
+registerPaginatedTableSort<HrEmployee>({
+  tbodyId: 'hrTableBody',
+  isCodeCol: (colIdx) => colIdx === 1 || colIdx === 7,
+  getValue: (e, colIdx) => {
+    switch (colIdx) {
+      case 1: return e.emp_code || '';
+      case 2: return e.full_name || '';
+      case 3: return e.job_title || '';
+      case 4: return e.work_location || '';
+      case 5: return e.emp_type || 'Fulltime';
+      case 6: return fmtDateYmd(e.hire_date);
+      case 7: return e.phone || '';
+      case 8: return e.company_email || '';
+      case 9: return e.status || 'Đang làm việc';
+      default: return '';
+    }
+  },
+  onSortChange: () => {
+    hrCurrentPage = 1;
+    renderHrEmployeesTable();
+  }
+});

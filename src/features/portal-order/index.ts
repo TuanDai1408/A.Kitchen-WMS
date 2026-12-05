@@ -15,10 +15,20 @@ import {
   submitOrder,
   switchOrderSubView
 } from './order-actions';
+import {
+  checkVtthOrderReminder,
+  openVtthReminderPopup,
+  closeVtthReminderPopup,
+  openVtthOrderFromReminder,
+  getVtthReminderState,
+  getVtthReminderUnreadCount,
+  tryFlushQueuedVtthPopup
+} from './vtth-reminder';
 
 export * from './types';
 export * from './order-table';
 export * from './order-actions';
+export * from './vtth-reminder';
 
 // Attach all functions to window for 100% backward compatibility
 const win = window as any;
@@ -36,3 +46,11 @@ win.submitOrder = submitOrder;
 win.switchOrderSubView = switchOrderSubView;
 win.getAppOrderItems = getAppItems;
 win.setAppOrderItems = setAppItems;
+win.checkVtthOrderReminder = checkVtthOrderReminder;
+win.openVtthReminderPopup = openVtthReminderPopup;
+win.closeVtthReminderPopup = closeVtthReminderPopup;
+win.openVtthOrderFromReminder = openVtthOrderFromReminder;
+win.getVtthReminderState = getVtthReminderState;
+win.getVtthReminderUnreadCount = getVtthReminderUnreadCount;
+win.tryFlushQueuedVtthPopup = tryFlushQueuedVtthPopup;
+
