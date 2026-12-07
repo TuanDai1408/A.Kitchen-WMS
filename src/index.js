@@ -5704,9 +5704,16 @@ export default {
       if (pathname === '/api/site-docs/folder-link' && request.method === 'POST') {
         try {
           await ensureSiteDocumentsTables(env);
-          const auth = await requireCallerPermission(env, request, ['portal-docs', 'sys-config'], ['create', 'edit'], 'Bạn không có quyền cấu hình thư mục OneDrive');
-          if (!auth.ok) return auth.response;
           const body = await request.json();
+          const headerKey = request.headers.get('X-Admin-Key') || request.headers.get('x-admin-key') || '';
+          const expectedKey = String(env.ADMIN_KEY || '').trim();
+          const hasValidKey = Boolean(expectedKey && headerKey === expectedKey);
+          let updatedBy = 'AutoSync';
+          if (!hasValidKey) {
+            const auth = await requireCallerPermission(env, request, ['portal-docs', 'sys-config'], ['create', 'edit'], 'Bạn không có quyền cấu hình thư mục OneDrive');
+            if (!auth.ok) return auth.response;
+            updatedBy = String(auth.caller?.user?.full_name || auth.caller?.user?.email || 'Admin').slice(0, 120);
+          }
           const siteCode = extractSiteCode(body.site_code || body.siteCode || '').toUpperCase();
           const onedriveUrl = String(body.onedrive_url || body.onedriveUrl || '').trim();
           const folderName = String(body.folder_name || body.folderName || '').trim().slice(0, 160);
@@ -5717,7 +5724,6 @@ export default {
           if (onedriveUrl && !/^https?:\/\//i.test(onedriveUrl)) {
             return new Response(JSON.stringify({ success: false, error: 'Link OneDrive phải bắt đầu bằng https://' }), { status: 400, headers: corsHeaders });
           }
-          const updatedBy = String(auth.caller?.user?.full_name || auth.caller?.user?.email || 'Admin').slice(0, 120);
           const nowIso = new Date().toISOString();
           await db.exec(env, `
             INSERT INTO site_doc_folders (site_code, folder_name, onedrive_url, note, updated_by, updated_at)

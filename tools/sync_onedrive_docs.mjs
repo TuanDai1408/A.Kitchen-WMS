@@ -1,0 +1,292 @@
+#!/usr/bin/env node
+/**
+ * A.Kitchen WMS — OneDrive Local Metadata Sync (Windows & macOS)
+ * Scans the local OneDrive folder (e.g., "10.HỒ SƠ PHÁP LÝ"), extracts site codes,
+ * folder paths, file names, sizes, timestamps, and builds direct SharePoint/OneDrive URLs,
+ * then pushes ONLY lightweight metadata to A.Kitchen WMS (/api/site-docs/sync).
+ * Actual binary files remain 100% on company OneDrive (zero Supabase storage cost).
+ *
+ * Usage:
+ *   node tools/sync_onedrive_docs.mjs
+ *   node tools/sync_onedrive_docs.mjs --root "C:\Users\...\OneDrive - ...\A.Kitchen\10.HỒ SƠ PHÁP LÝ" --key "your_admin_key"
+ *   node tools/sync_onedrive_docs.mjs --dry-run
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const REPO_ROOT = path.resolve(__dirname, '..');
+
+// Load .env from repo root if present (without overriding existing env vars)
+const envPath = path.join(REPO_ROOT, '.env');
+if (fs.existsSync(envPath)) {
+  try {
+    const raw = fs.readFileSync(envPath, 'utf-8');
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eq = trimmed.indexOf('=');
+      if (eq === -1) continue;
+      const k = trimmed.slice(0, eq).trim();
+      let v = trimmed.slice(eq + 1).trim();
+      if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+        v = v.slice(1, -1);
+      }
+      if (k && process.env[k] === undefined) process.env[k] = v;
+    }
+  } catch {
+    // ignore .env read errors
+  }
+}
+
+function parseArgs(argv) {
+  const args = { dryRun: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--dry-run') args.dryRun = true;
+    else if (a === '--root' && argv[i + 1]) args.root = argv[++i];
+    else if (a === '--api' && argv[i + 1]) args.api = argv[++i];
+    else if (a === '--key' && argv[i + 1]) args.key = argv[++i];
+    else if (a === '--web-base' && argv[i + 1]) args.webBase = argv[++i];
+  }
+  return args;
+}
+
+const IGNORED_NAMES = new Set(['.DS_Store', 'Thumbs.db', 'desktop.ini', '.git', '.tmp']);
+
+function isIgnored(name) {
+  if (!name) return true;
+  if (IGNORED_NAMES.has(name)) return true;
+  if (name.startsWith('~$') || name.startsWith('._')) return true;
+  return false;
+}
+
+function autoFindDocsRoot() {
+  const candidates = [];
+  const home = os.homedir();
+  const targetRelPaths = [
+    path.join('A.Kitchen', '10.HỒ SƠ PHÁP LÝ'),
+    path.join('10.HỒ SƠ PHÁP LÝ'),
+  ];
+
+  // Windows OneDrive env vars
+  for (const envVar of ['OneDriveCommercial', 'OneDrive', 'OneDriveConsumer']) {
+    if (process.env[envVar]) {
+      for (const rel of targetRelPaths) {
+        candidates.push(path.join(process.env[envVar], rel));
+      }
+    }
+  }
+
+  // Scan %USERPROFILE%\OneDrive* (Windows)
+  try {
+    for (const entry of fs.readdirSync(home, { withFileTypes: true })) {
+      if (entry.isDirectory() && entry.name.toLowerCase().startsWith('onedrive')) {
+        for (const rel of targetRelPaths) {
+          candidates.push(path.join(home, entry.name, rel));
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  // Scan ~/Library/CloudStorage/OneDrive* (macOS)
+  const macCloud = path.join(home, 'Library', 'CloudStorage');
+  if (fs.existsSync(macCloud)) {
+    try {
+      for (const entry of fs.readdirSync(macCloud, { withFileTypes: true })) {
+        if (entry.isDirectory() && entry.name.toLowerCase().includes('onedrive')) {
+          for (const rel of targetRelPaths) {
+            candidates.push(path.join(macCloud, entry.name, rel));
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  for (const c of candidates) {
+    if (fs.existsSync(c) && fs.statSync(c).isDirectory()) {
+      return c;
+    }
+  }
+  return '';
+}
+
+function buildOneDriveWebUrl(webBase, relSegments) {
+  if (!webBase) return '';
+  const cleanBase = webBase.replace(/\/+$/, '');
+  const encodedPath = relSegments.map(seg => encodeURIComponent(seg)).join('/');
+  return encodedPath ? `${cleanBase}/${encodedPath}` : cleanBase;
+}
+
+function extractSiteCodeFromSegments(segments) {
+  const regex = /\b([KD][0-9]{3}|R[0-9]{3})\b/i;
+  for (let i = 0; i < segments.length; i++) {
+    const m = segments[i].match(regex);
+    if (m) return { siteCode: m[1].toUpperCase(), siteIdx: i };
+  }
+  return { siteCode: 'ALL', siteIdx: -1 };
+}
+
+function walkDirectory(rootDir, webBase) {
+  const items = [];
+  const siteRootFolders = new Map();
+
+  function recurse(currentDir, relSegments) {
+    let entries;
+    try {
+      entries = fs.readdirSync(currentDir, { withFileTypes: true });
+    } catch (err) {
+      console.warn(`[Skip unreadable dir] ${currentDir}: ${err.message}`);
+      return;
+    }
+
+    for (const entry of entries) {
+      if (isIgnored(entry.name)) continue;
+      const fullPath = path.join(currentDir, entry.name);
+      const nextRel = [...relSegments, entry.name];
+      const { siteCode, siteIdx } = extractSiteCodeFromSegments(nextRel);
+
+      if (entry.isDirectory()) {
+        // Record top-level site folder URL for "Mở OneDrive Site" button
+        if (siteCode !== 'ALL' && siteIdx === nextRel.length - 1 && !siteRootFolders.has(siteCode)) {
+          siteRootFolders.set(siteCode, {
+            site_code: siteCode,
+            folder_name: entry.name,
+            onedrive_url: buildOneDriveWebUrl(webBase, nextRel)
+          });
+        }
+        recurse(fullPath, nextRel);
+      } else if (entry.isFile()) {
+        let stat;
+        try {
+          stat = fs.statSync(fullPath);
+        } catch {
+          continue;
+        }
+        const dirSegsAfterSite = siteIdx >= 0
+          ? nextRel.slice(siteIdx + 1, -1)
+          : nextRel.slice(0, -1);
+        const folderPath = dirSegsAfterSite.join('/');
+        const ext = entry.name.includes('.') ? entry.name.split('.').pop().toLowerCase() : '';
+
+        items.push({
+          site_code: siteCode,
+          folder_path: folderPath,
+          file_name: entry.name,
+          is_folder: 0,
+          file_ext: ext,
+          file_size: stat.size || 0,
+          onedrive_url: buildOneDriveWebUrl(webBase, nextRel),
+          source: 'onedrive_local_sync',
+          modified_by: os.userInfo().username || 'OneDriveSync',
+          modified_at: stat.mtime ? stat.mtime.toISOString() : new Date().toISOString()
+        });
+      }
+    }
+  }
+
+  recurse(rootDir, []);
+  return { items, siteRootFolders };
+}
+
+async function postJson(url, adminKey, payload) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Admin-Key': adminKey
+    },
+    body: JSON.stringify(payload)
+  });
+  const text = await res.text();
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
+  }
+  if (!res.ok || !json.success) {
+    throw new Error(json?.error || `HTTP ${res.status}`);
+  }
+  return json;
+}
+
+async function main() {
+  const cli = parseArgs(process.argv.slice(2));
+  const docsRoot = cli.root || process.env.ONEDRIVE_DOCS_ROOT || autoFindDocsRoot();
+  const apiBase = (cli.api || process.env.WMS_API_URL || 'https://ops.akitchen.site').replace(/\/+$/, '');
+  const adminKey = cli.key || process.env.ADMIN_KEY || '';
+  const webBase = cli.webBase || process.env.ONEDRIVE_WEB_BASE_URL ||
+    'https://tanlonggroup365-my.sharepoint.com/personal/daitt_sibafood_vn/Documents/A.Kitchen/10.H%E1%BB%92%20S%C6%A0%20PH%C3%81P%20L%C3%9D';
+
+  if (!docsRoot || !fs.existsSync(docsRoot)) {
+    console.error('[ERROR] Khong tim thay thu muc OneDrive "10.HỒ SƠ PHÁP LÝ".');
+    console.error('Hay truyen duong dan bang co: --root "C:\\Duong\\Dan\\Toi\\10.HỒ SƠ PHÁP LÝ"');
+    process.exit(1);
+  }
+
+  console.log(`[Sync] Scanning folder: ${docsRoot}`);
+  const { items, siteRootFolders } = walkDirectory(docsRoot, webBase);
+
+  // Group by site_code
+  const bySite = new Map();
+  for (const item of items) {
+    if (!bySite.has(item.site_code)) bySite.set(item.site_code, []);
+    bySite.get(item.site_code).push(item);
+  }
+
+  console.log(`[Sync] Found ${items.length} files across ${bySite.size} site group(s): ${Array.from(bySite.keys()).join(', ')}`);
+
+  if (cli.dryRun) {
+    console.log('[Dry-Run] Sample items:', JSON.stringify(items.slice(0, 5), null, 2));
+    return;
+  }
+
+  if (!adminKey) {
+    console.error('[ERROR] Thieu ADMIN_KEY. Hay dat trong file .env hoac truyen --key "<ADMIN_KEY>".');
+    process.exit(1);
+  }
+
+  // 1. Sync root OneDrive folder links for each discovered site
+  for (const [siteCode, info] of siteRootFolders.entries()) {
+    try {
+      await postJson(`${apiBase}/api/site-docs/folder-link`, adminKey, info);
+      console.log(`[FolderLink] Updated root link for ${siteCode}`);
+    } catch (err) {
+      console.warn(`[FolderLink] Warning for ${siteCode}: ${err.message}`);
+    }
+  }
+
+  // 2. Sync files per site in chunks of 200 (first chunk uses replace_site so removed files disappear)
+  const CHUNK_SIZE = 200;
+  let totalUpserted = 0;
+
+  for (const [siteCode, siteItems] of bySite.entries()) {
+    for (let i = 0; i < siteItems.length; i += CHUNK_SIZE) {
+      const chunk = siteItems.slice(i, i + CHUNK_SIZE);
+      const mode = i === 0 && siteCode !== 'ALL' ? 'replace_site' : 'upsert';
+      const result = await postJson(`${apiBase}/api/site-docs/sync`, adminKey, {
+        mode,
+        site_code: siteCode,
+        items: chunk
+      });
+      totalUpserted += Number(result.upserted || 0);
+    }
+    console.log(`[Sync] ${siteCode}: synced ${siteItems.length} files`);
+  }
+
+  console.log(`[DONE] Synced ${totalUpserted} documents to ${apiBase}/api/site-docs/sync at ${new Date().toLocaleString('vi-VN')}`);
+}
+
+main().catch((err) => {
+  console.error('[Sync Failed]', err?.message || err);
+  process.exit(1);
+});
