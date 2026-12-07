@@ -2481,6 +2481,42 @@
               </label>
             </div>
           </div>
+
+          <!-- Card 7: Cấu hình OneDrive & Power Automate (Kho Tài Liệu Site - Đồng bộ 2 chiều) -->
+          <div class="lg:col-span-2 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-white/3 p-5 shadow-theme-xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100 dark:border-gray-800">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+                  <i data-lucide="folder-sync" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="text-sm font-bold text-gray-900 dark:text-white">Kho Tài Liệu Site — Cấu hình OneDrive &amp; Power Automate</h3>
+                  <p class="text-xs text-gray-500 dark:text-gray-400">Đồng bộ 2 chiều giữa WebApp và OneDrive công ty (file gốc lưu 100% trên OneDrive, tự dọn file tạm sau khi đẩy xong)</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button" onclick="openSiteDocsConfigModal('powerautomate')" class="btn btn-primary text-xs">
+                  <i data-lucide="zap" class="w-4 h-4"></i> Cấu hình Power Automate
+                </button>
+                <button type="button" onclick="openSiteDocsConfigModal('folders')" class="btn btn-secondary text-xs">
+                  <i data-lucide="link" class="w-4 h-4"></i> Link gốc từng Site
+                </button>
+                <button type="button" onclick="openSiteDocsConfigModal('manual')" class="btn btn-secondary text-xs">
+                  <i data-lucide="file-plus" class="w-4 h-4"></i> Thêm nhanh tài liệu
+                </button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-600 dark:text-slate-300">
+              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 space-y-1">
+                <div class="font-semibold text-slate-800 dark:text-slate-100">1. OneDrive → WebApp (Tự động mỗi 30 phút)</div>
+                <p class="leading-relaxed">Job trên máy Windows (<span class="font-mono text-[11px]">tools/sync_onedrive_docs.mjs</span>) quét thư mục <span class="font-mono text-[11px]">10.HỒ SƠ PHÁP LÝ</span> và đồng bộ mục lục + link mở file lên <span class="font-mono text-[11px]">/api/site-docs/sync</span>.</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 space-y-1">
+                <div class="font-semibold text-slate-800 dark:text-slate-100">2. WebApp → OneDrive (Tạo thư mục &amp; Tải file lên)</div>
+                <p class="leading-relaxed">File/thư mục user tạo trên tab <b>Kho Tài Liệu Site</b> được đưa vào hàng đợi tạm (<span class="font-mono text-[11px]">/api/site-docs/outbox</span>). Máy Windows kéo về ghi thẳng vào OneDrive rồi xóa ngay dữ liệu tạm trên Supabase.</p>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Sub-view 2: Cấu hình Group Microsoft Teams & Gửi chứng từ tự động -->
@@ -5279,7 +5315,7 @@
         <div class="page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 class="page-title">Kho tài liệu Site (OneDrive)</h1>
-            <p class="page-subtitle">Tra cứu nhanh hồ sơ, quy trình, tài liệu từng điểm bán — file gốc lưu trên OneDrive công ty, đồng bộ mục lục tự động qua Power Automate</p>
+            <p class="page-subtitle">Tra cứu, tạo thư mục và tải tài liệu lên từng điểm bán — file gốc lưu an toàn trên OneDrive công ty</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
             <a id="btnOpenSiteOneDriveRoot" href="#" target="_blank" rel="noopener noreferrer" class="hidden btn btn-secondary">
@@ -5288,8 +5324,11 @@
             <button type="button" onclick="loadSiteDocuments(false)" class="btn btn-secondary">
               <i data-lucide="refresh-cw" class="w-4 h-4"></i> Làm mới
             </button>
-            <button type="button" id="btnSiteDocsConfig" onclick="openSiteDocsConfigModal('powerautomate')" class="hidden btn btn-primary">
-              <i data-lucide="zap" class="w-4 h-4"></i> Cấu hình Power Automate
+            <button type="button" onclick="openCreateSiteDocFolderModal()" class="btn btn-secondary">
+              <i data-lucide="folder-plus" class="w-4 h-4"></i> Tạo thư mục
+            </button>
+            <button type="button" onclick="openUploadSiteDocModal()" class="btn btn-primary">
+              <i data-lucide="upload" class="w-4 h-4"></i> Tải tài liệu lên
             </button>
           </div>
         </div>

@@ -105,7 +105,11 @@ import {
   openSiteDocsConfigModal,
   switchSdConfigTab,
   saveSiteDocFolderLink,
-  saveManualSiteDoc
+  saveManualSiteDoc,
+  openCreateSiteDocFolderModal,
+  submitCreateSiteDocFolder,
+  openUploadSiteDocModal,
+  submitUploadSiteDoc
 } from './site-docs';
 
 import {
@@ -236,6 +240,10 @@ if (typeof window !== 'undefined') {
   w.switchSdConfigTab = switchSdConfigTab;
   w.saveSiteDocFolderLink = saveSiteDocFolderLink;
   w.saveManualSiteDoc = saveManualSiteDoc;
+  w.openCreateSiteDocFolderModal = openCreateSiteDocFolderModal;
+  w.submitCreateSiteDocFolder = submitCreateSiteDocFolder;
+  w.openUploadSiteDocModal = openUploadSiteDocModal;
+  w.submitUploadSiteDoc = submitUploadSiteDoc;
 
   // Formatters & Cells
   w.fmtDate = fmtDate;

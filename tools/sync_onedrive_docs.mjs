@@ -219,6 +219,106 @@ async function postJson(url, adminKey, payload) {
   return json;
 }
 
+async function getJson(url, adminKey) {
+  const res = await fetch(url, {
+    method: 'GET',
+    headers: { 'X-Admin-Key': adminKey }
+  });
+  const text = await res.text();
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
+  }
+  if (!res.ok || !json.success) {
+    throw new Error(json?.error || `HTTP ${res.status}`);
+  }
+  return json;
+}
+
+function findOrCreateSiteDir(docsRoot, siteCode) {
+  const regex = new RegExp(`\\b${siteCode}\\b`, 'i');
+  try {
+    for (const entry of fs.readdirSync(docsRoot, { withFileTypes: true })) {
+      if (entry.isDirectory() && regex.test(entry.name)) {
+        return { dirName: entry.name, fullPath: path.join(docsRoot, entry.name) };
+      }
+    }
+  } catch {
+    // ignore
+  }
+  const fallbackPath = path.join(docsRoot, siteCode);
+  fs.mkdirSync(fallbackPath, { recursive: true });
+  return { dirName: siteCode, fullPath: fallbackPath };
+}
+
+async function processPendingOutbox(docsRoot, apiBase, adminKey, webBase) {
+  let outboxResp;
+  try {
+    outboxResp = await getJson(`${apiBase}/api/site-docs/outbox?status=PENDING`, adminKey);
+  } catch (err) {
+    console.warn(`[Outbox] Could not fetch pending outbox: ${err.message}`);
+    return 0;
+  }
+  const pending = Array.isArray(outboxResp.items) ? outboxResp.items : [];
+  if (pending.length === 0) return 0;
+
+  console.log(`[Outbox] Processing ${pending.length} pending WebApp -> OneDrive item(s)...`);
+  let processed = 0;
+
+  for (const item of pending) {
+    try {
+      const siteCode = String(item.site_code || '').trim().toUpperCase();
+      if (!siteCode || siteCode === 'ALL') throw new Error('Invalid site_code');
+
+      const siteDirInfo = findOrCreateSiteDir(docsRoot, siteCode);
+      const relFolderSegs = String(item.folder_path || '')
+        .replace(/\\/g, '/')
+        .split('/')
+        .map(s => s.trim())
+        .filter(s => s && s !== '.' && s !== '..');
+      const safeName = String(item.file_name || '').trim().replace(/[\\/:*?"<>|]/g, '_');
+      if (!safeName) throw new Error('Invalid file_name');
+
+      const targetParent = path.join(siteDirInfo.fullPath, ...relFolderSegs);
+      fs.mkdirSync(targetParent, { recursive: true });
+      const targetFull = path.join(targetParent, safeName);
+      const relAllSegs = [siteDirInfo.dirName, ...relFolderSegs, safeName];
+
+      if (item.action === 'mkdir') {
+        fs.mkdirSync(targetFull, { recursive: true });
+        console.log(`[Outbox] Created folder on OneDrive: ${relAllSegs.join('/')}`);
+      } else if (item.action === 'upload') {
+        if (!item.file_base64) throw new Error('Missing file_base64 payload');
+        const buf = Buffer.from(item.file_base64, 'base64');
+        fs.writeFileSync(targetFull, buf);
+        console.log(`[Outbox] Wrote file to OneDrive (${buf.length} bytes): ${relAllSegs.join('/')}`);
+      } else {
+        throw new Error(`Unsupported action: ${item.action}`);
+      }
+
+      const onedriveUrl = buildOneDriveWebUrl(webBase, relAllSegs);
+      await postJson(`${apiBase}/api/site-docs/outbox/${encodeURIComponent(item.id)}/ack`, adminKey, {
+        status: 'SYNCED',
+        onedrive_url: onedriveUrl
+      });
+      processed++;
+    } catch (err) {
+      console.error(`[Outbox] Failed item ${item.id}: ${err.message}`);
+      try {
+        await postJson(`${apiBase}/api/site-docs/outbox/${encodeURIComponent(item.id)}/ack`, adminKey, {
+          status: 'FAILED',
+          error: err.message
+        });
+      } catch {
+        // ignore ack failure
+      }
+    }
+  }
+  return processed;
+}
+
 async function main() {
   const cli = parseArgs(process.argv.slice(2));
   const docsRoot = cli.root || process.env.ONEDRIVE_DOCS_ROOT || autoFindDocsRoot();
@@ -233,6 +333,12 @@ async function main() {
     process.exit(1);
   }
 
+  // Phase 1: Pull pending uploads / new folders from WebApp and write to local OneDrive folder
+  if (!cli.dryRun && adminKey) {
+    await processPendingOutbox(docsRoot, apiBase, adminKey, webBase);
+  }
+
+  // Phase 2: Scan local OneDrive folder and sync full index back to WebApp
   console.log(`[Sync] Scanning folder: ${docsRoot}`);
   const { items, siteRootFolders } = walkDirectory(docsRoot, webBase);
 

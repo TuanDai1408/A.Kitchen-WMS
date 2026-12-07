@@ -303,15 +303,16 @@ export function renderSiteDocumentsView(): void {
         </p>
         <div class="flex flex-wrap items-center justify-center gap-2.5 pt-2">
           ${hasRootUrl ? `
-            <a href="${escapeHtml(sdRootFolder!.onedrive_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+            <a href="${escapeHtml(sdRootFolder!.onedrive_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
               <i data-lucide="external-link" class="w-4 h-4"></i> Mở thư mục OneDrive của ${escapeHtml(sdCurrentSite)}
             </a>
           ` : ''}
-          ${canManageSiteDocs() ? `
-            <button type="button" onclick="openSiteDocsConfigModal('powerautomate')" class="btn ${hasRootUrl ? 'btn-secondary' : 'btn-primary'}">
-              <i data-lucide="zap" class="w-4 h-4"></i> Cấu hình Power Automate &amp; Link OneDrive
-            </button>
-          ` : ''}
+          <button type="button" onclick="openCreateSiteDocFolderModal()" class="btn btn-secondary">
+            <i data-lucide="folder-plus" class="w-4 h-4"></i> Tạo thư mục mới
+          </button>
+          <button type="button" onclick="openUploadSiteDocModal()" class="btn btn-primary">
+            <i data-lucide="upload" class="w-4 h-4"></i> Tải tài liệu lên
+          </button>
         </div>
       </div>
     `;
@@ -440,7 +441,10 @@ export function renderSiteDocumentsView(): void {
                 <i data-lucide="folder" class="w-4 h-4"></i>
               </div>
               <div class="min-w-0">
-                <div class="font-semibold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(e.name)}</div>
+                <div class="font-semibold text-sm text-slate-900 dark:text-white truncate flex items-center gap-1.5">
+                  <span class="truncate">${escapeHtml(e.name)}</span>
+                  ${e.item?.source === 'pending_onedrive' ? '<span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 font-semibold">Chờ đẩy OneDrive</span>' : ''}
+                </div>
                 <div class="text-[11px] text-slate-500 dark:text-slate-400">
                   ${e.childCount !== undefined ? `${e.childCount} tệp bên trong` : (e.path || 'Thư mục')}
                 </div>
@@ -471,7 +475,10 @@ export function renderSiteDocumentsView(): void {
               <i data-lucide="${vis.icon}" class="w-4 h-4"></i>
             </div>
             <div class="min-w-0">
-              <div class="font-medium text-sm text-slate-900 dark:text-white truncate">${escapeHtml(item.file_name)}</div>
+              <div class="font-medium text-sm text-slate-900 dark:text-white truncate flex items-center gap-1.5">
+                <span class="truncate">${escapeHtml(item.file_name)}</span>
+                ${item.source === 'pending_onedrive' ? '<span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 font-semibold">Chờ đẩy OneDrive</span>' : ''}
+              </div>
               ${item.folder_path ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(item.folder_path)}</div>` : ''}
             </div>
           </div>
@@ -757,5 +764,161 @@ export async function saveManualSiteDoc(): Promise<void> {
     await loadSiteDocuments(false);
   } catch (err: any) {
     if (typeof showToast === 'function') showToast('Lỗi: ' + err.message, 'error');
+  }
+}
+
+export function openCreateSiteDocFolderModal(): void {
+  const siteCode = sdCurrentSite !== 'ALL' ? sdCurrentSite : '';
+  if (!siteCode) {
+    if (typeof showToast === 'function') showToast('Vui lòng chọn 1 Điểm bán (Site) cụ thể ở thanh trên cùng trước khi tạo thư mục!', 'warning');
+    return;
+  }
+  const locationLabel = sdCurrentPath ? `Site ${siteCode} / ${sdCurrentPath}` : `Thư mục gốc Site ${siteCode}`;
+  if (typeof openGeneralModal === 'function') {
+    openGeneralModal('Tạo thư mục mới (Đồng bộ OneDrive)', `
+      <div class="space-y-4 text-xs">
+        <div class="p-3 rounded-xl bg-brand-50/70 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-800 text-slate-700 dark:text-slate-200">
+          Vị trí tạo: <b>${escapeHtml(locationLabel)}</b>
+        </div>
+        <div class="field">
+          <label class="field-label">Tên thư mục mới <span class="text-rose-500">*</span></label>
+          <input type="text" id="sdNewFolderNameInput" placeholder="VD: 01. Hồ sơ ATTP 2026" class="input" onkeydown="if(event.key==='Enter'){submitCreateSiteDocFolder();}">
+          <span class="text-[11px] text-slate-400">Không dùng các ký tự đặc biệt: / \\ : * ? " &lt; &gt; |</span>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeGeneralModal()" class="btn btn-secondary">Hủy</button>
+          <button type="button" id="btnSubmitCreateSdFolder" onclick="submitCreateSiteDocFolder()" class="btn btn-primary">
+            <i data-lucide="folder-plus" class="w-4 h-4"></i> Tạo thư mục
+          </button>
+        </div>
+      </div>
+    `);
+    setTimeout(() => document.getElementById('sdNewFolderNameInput')?.focus(), 50);
+    if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+  }
+}
+
+export async function submitCreateSiteDocFolder(): Promise<void> {
+  const input = document.getElementById('sdNewFolderNameInput') as HTMLInputElement | null;
+  const folderName = input?.value.trim() || '';
+  if (!folderName) {
+    if (typeof showToast === 'function') showToast('Vui lòng nhập tên thư mục!', 'warning');
+    input?.focus();
+    return;
+  }
+  const btn = document.getElementById('btnSubmitCreateSdFolder') as HTMLButtonElement | null;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch('/api/site-docs/mkdir', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify({
+        site_code: sdCurrentSite,
+        folder_path: sdCurrentPath,
+        folder_name: folderName
+      })
+    });
+    const json = await res.json();
+    if (!json.success) throw new Error(json.error || 'Không tạo được thư mục');
+    if (typeof closeGeneralModal === 'function') closeGeneralModal();
+    if (typeof showToast === 'function') showToast(`Đã tạo thư mục "${folderName}" — sẽ tự đồng bộ lên OneDrive ở chu kỳ kế tiếp!`, 'success');
+    await loadSiteDocuments(false);
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi: ' + err.message, 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+export function openUploadSiteDocModal(): void {
+  const siteCode = sdCurrentSite !== 'ALL' ? sdCurrentSite : '';
+  if (!siteCode) {
+    if (typeof showToast === 'function') showToast('Vui lòng chọn 1 Điểm bán (Site) cụ thể ở thanh trên cùng trước khi tải tài liệu lên!', 'warning');
+    return;
+  }
+  const locationLabel = sdCurrentPath ? `Site ${siteCode} / ${sdCurrentPath}` : `Thư mục gốc Site ${siteCode}`;
+  if (typeof openGeneralModal === 'function') {
+    openGeneralModal('Tải tài liệu lên OneDrive', `
+      <div class="space-y-4 text-xs">
+        <div class="p-3 rounded-xl bg-brand-50/70 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-800 text-slate-700 dark:text-slate-200 leading-relaxed">
+          <div>Nơi lưu: <b>${escapeHtml(locationLabel)}</b></div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Tệp sẽ được đẩy tự động vào OneDrive công ty (tối đa <b>10MB/tệp</b>) và tự dọn bộ nhớ tạm sau khi đồng bộ xong.</div>
+        </div>
+        <div class="field">
+          <label class="field-label">Chọn tệp tài liệu (PDF, Excel, Word, Ảnh...) <span class="text-rose-500">*</span></label>
+          <input type="file" id="sdUploadFileInput" multiple class="input py-2 h-auto">
+        </div>
+        <div id="sdUploadProgressMsg" class="hidden text-xs font-medium text-brand-700 dark:text-brand-300"></div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeGeneralModal()" class="btn btn-secondary">Hủy</button>
+          <button type="button" id="btnSubmitUploadSdFile" onclick="submitUploadSiteDoc()" class="btn btn-primary">
+            <i data-lucide="upload" class="w-4 h-4"></i> Tải lên &amp; Đồng bộ OneDrive
+          </button>
+        </div>
+      </div>
+    `);
+    if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+  }
+}
+
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Không đọc được tệp ' + file.name));
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function submitUploadSiteDoc(): Promise<void> {
+  const input = document.getElementById('sdUploadFileInput') as HTMLInputElement | null;
+  const files = Array.from(input?.files || []);
+  if (files.length === 0) {
+    if (typeof showToast === 'function') showToast('Vui lòng chọn ít nhất 1 tệp để tải lên!', 'warning');
+    return;
+  }
+  const maxBytes = 10 * 1024 * 1024;
+  for (const f of files) {
+    if (f.size > maxBytes) {
+      if (typeof showToast === 'function') showToast(`Tệp "${f.name}" vượt quá 10MB. Vui lòng nén nhỏ hơn hoặc bỏ trực tiếp vào OneDrive.`, 'warning');
+      return;
+    }
+  }
+
+  const btn = document.getElementById('btnSubmitUploadSdFile') as HTMLButtonElement | null;
+  const prog = document.getElementById('sdUploadProgressMsg');
+  if (btn) btn.disabled = true;
+
+  let uploadedCount = 0;
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      if (prog) {
+        prog.classList.remove('hidden');
+        prog.textContent = `Đang tải tệp ${i + 1}/${files.length}: ${f.name}...`;
+      }
+      const b64 = await readFileAsBase64(f);
+      const res = await fetch('/api/site-docs/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({
+          site_code: sdCurrentSite,
+          folder_path: sdCurrentPath,
+          file_name: f.name,
+          file_size: f.size,
+          file_base64: b64
+        })
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || `Lỗi tải lên ${f.name}`);
+      uploadedCount++;
+    }
+    if (typeof closeGeneralModal === 'function') closeGeneralModal();
+    if (typeof showToast === 'function') showToast(`Đã tải lên ${uploadedCount} tệp — hệ thống sẽ tự đẩy vào OneDrive công ty!`, 'success');
+    await loadSiteDocuments(false);
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi tải lên: ' + err.message, 'error');
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }

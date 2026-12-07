@@ -5605,6 +5605,23 @@ export default {
           )
         `).catch(() => {});
         await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_site_docs_site_path ON site_documents(site_code, folder_path)`).catch(() => {});
+        await db.exec(envRef, `
+          CREATE TABLE IF NOT EXISTS site_doc_outbox (
+            id TEXT PRIMARY KEY,
+            action TEXT NOT NULL,
+            site_code TEXT NOT NULL,
+            folder_path TEXT DEFAULT '',
+            file_name TEXT NOT NULL,
+            file_ext TEXT DEFAULT '',
+            file_size ${sizeCol},
+            file_base64 TEXT,
+            status TEXT DEFAULT 'PENDING',
+            error_msg TEXT DEFAULT '',
+            created_by TEXT DEFAULT '',
+            created_at ${tsCol},
+            synced_at ${isPgBackend ? 'timestamptz' : 'DATETIME'}
+          )
+        `).catch(() => {});
       }
 
       function parseOneDriveSitePath(rawPath, explicitSiteCode, explicitFolderPath, explicitFileName) {
@@ -5761,7 +5778,7 @@ export default {
           const batchSite = body?.site_code ? extractSiteCode(body.site_code).toUpperCase() : '';
 
           if (mode === 'replace_site' && batchSite && batchSite !== 'ALL') {
-            await db.exec(env, `DELETE FROM site_documents WHERE UPPER(site_code) = UPPER(?)`, [batchSite]);
+            await db.exec(env, `DELETE FROM site_documents WHERE UPPER(site_code) = UPPER(?) AND COALESCE(source, '') != 'pending_onedrive'`, [batchSite]);
           }
 
           let upserted = 0;
@@ -5838,6 +5855,187 @@ export default {
             deleted,
             syncedAt: nowIso
           }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      // POST /api/site-docs/mkdir - Create a new folder on WebApp (queued for Windows OneDrive sync)
+      if (pathname === '/api/site-docs/mkdir' && request.method === 'POST') {
+        try {
+          await ensureSiteDocumentsTables(env);
+          const caller = await getCallerPermissions(env, request).catch(() => null);
+          if (!caller || (!caller.isMaster && !caller.user)) {
+            return new Response(JSON.stringify({ success: false, error: 'Vui lòng đăng nhập để tạo thư mục' }), { status: 401, headers: corsHeaders });
+          }
+          const body = await request.json();
+          const siteCode = extractSiteCode(body.site_code || body.siteCode || '').toUpperCase();
+          const parentPath = String(body.folder_path || body.parent_path || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').slice(0, 300);
+          const rawFolder = String(body.folder_name || body.folderName || '').trim().replace(/[\\/:*?"<>|]/g, '').slice(0, 140);
+          if (!siteCode || siteCode === 'ALL') {
+            return new Response(JSON.stringify({ success: false, error: 'Vui lòng chọn 1 Điểm bán (Site) cụ thể trước khi tạo thư mục' }), { status: 400, headers: corsHeaders });
+          }
+          if (!rawFolder) {
+            return new Response(JSON.stringify({ success: false, error: 'Vui lòng nhập tên thư mục hợp lệ' }), { status: 400, headers: corsHeaders });
+          }
+
+          const nowIso = new Date().toISOString();
+          const createdBy = String(caller.user?.full_name || caller.user?.email || 'User').slice(0, 120);
+          const outboxId = 'OUT-DIR-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+          const docId = `${siteCode}::${parentPath}::${rawFolder}`.slice(0, 240);
+
+          await db.exec(env, `
+            INSERT INTO site_doc_outbox (
+              id, action, site_code, folder_path, file_name, file_ext, file_size, file_base64, status, created_by, created_at
+            ) VALUES (?, 'mkdir', ?, ?, ?, '', 0, NULL, 'PENDING', ?, ?)
+          `, [outboxId, siteCode, parentPath, rawFolder, createdBy, nowIso]);
+
+          await db.exec(env, `
+            INSERT INTO site_documents (
+              id, site_code, folder_path, file_name, is_folder, file_ext, file_size, onedrive_url, source, modified_by, modified_at, synced_at
+            ) VALUES (?, ?, ?, ?, 1, '', 0, '', 'pending_onedrive', ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              source = 'pending_onedrive',
+              modified_by = excluded.modified_by,
+              modified_at = excluded.modified_at
+          `, [docId, siteCode, parentPath, rawFolder, createdBy, nowIso, nowIso]);
+
+          return new Response(JSON.stringify({
+            success: true,
+            outboxId,
+            docId,
+            siteCode,
+            folderPath: parentPath,
+            folderName: rawFolder
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      // POST /api/site-docs/upload - Upload a file on WebApp (temporarily queued in outbox until Windows agent writes to OneDrive)
+      if (pathname === '/api/site-docs/upload' && request.method === 'POST') {
+        try {
+          await ensureSiteDocumentsTables(env);
+          const caller = await getCallerPermissions(env, request).catch(() => null);
+          if (!caller || (!caller.isMaster && !caller.user)) {
+            return new Response(JSON.stringify({ success: false, error: 'Vui lòng đăng nhập để tải tài liệu lên' }), { status: 401, headers: corsHeaders });
+          }
+          const body = await request.json();
+          const siteCode = extractSiteCode(body.site_code || body.siteCode || '').toUpperCase();
+          const folderPath = String(body.folder_path || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').slice(0, 300);
+          const fileName = String(body.file_name || '').trim().replace(/[\\/:*?"<>|]/g, '_').slice(0, 180);
+          const rawB64 = String(body.file_base64 || '').trim();
+          const cleanB64 = rawB64.includes(',') ? rawB64.split(',').pop() : rawB64;
+
+          if (!siteCode || siteCode === 'ALL') {
+            return new Response(JSON.stringify({ success: false, error: 'Vui lòng chọn 1 Điểm bán (Site) cụ thể trước khi tải tài liệu lên' }), { status: 400, headers: corsHeaders });
+          }
+          if (!fileName || !cleanB64) {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu tên tệp hoặc dữ liệu tệp' }), { status: 400, headers: corsHeaders });
+          }
+          // Max ~10MB binary (~14MB base64)
+          if (cleanB64.length > 14 * 1024 * 1024) {
+            return new Response(JSON.stringify({ success: false, error: 'Dung lượng tệp vượt quá giới hạn 10MB/tệp' }), { status: 400, headers: corsHeaders });
+          }
+
+          const fileSize = Math.max(0, Number(body.file_size) || Math.floor((cleanB64.length * 3) / 4));
+          const fileExt = fileName.includes('.') ? fileName.split('.').pop().toLowerCase().slice(0, 16) : '';
+          const nowIso = new Date().toISOString();
+          const createdBy = String(caller.user?.full_name || caller.user?.email || 'User').slice(0, 120);
+          const outboxId = 'OUT-FILE-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+          const docId = `${siteCode}::${folderPath}::${fileName}`.slice(0, 240);
+
+          await db.exec(env, `
+            INSERT INTO site_doc_outbox (
+              id, action, site_code, folder_path, file_name, file_ext, file_size, file_base64, status, created_by, created_at
+            ) VALUES (?, 'upload', ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
+          `, [outboxId, siteCode, folderPath, fileName, fileExt, fileSize, cleanB64, createdBy, nowIso]);
+
+          await db.exec(env, `
+            INSERT INTO site_documents (
+              id, site_code, folder_path, file_name, is_folder, file_ext, file_size, onedrive_url, source, modified_by, modified_at, synced_at
+            ) VALUES (?, ?, ?, ?, 0, ?, ?, '', 'pending_onedrive', ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              file_size = excluded.file_size,
+              source = 'pending_onedrive',
+              modified_by = excluded.modified_by,
+              modified_at = excluded.modified_at
+          `, [docId, siteCode, folderPath, fileName, fileExt, fileSize, createdBy, nowIso, nowIso]);
+
+          return new Response(JSON.stringify({
+            success: true,
+            outboxId,
+            docId,
+            siteCode,
+            folderPath,
+            fileName
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      // GET /api/site-docs/outbox?status=PENDING - Windows OneDrive agent pulls pending uploads/mkdirs
+      if (pathname === '/api/site-docs/outbox' && request.method === 'GET') {
+        try {
+          await ensureSiteDocumentsTables(env);
+          const headerKey = request.headers.get('X-Admin-Key') || request.headers.get('x-admin-key') || '';
+          const expectedKey = String(env.ADMIN_KEY || '').trim();
+          const hasValidKey = Boolean(expectedKey && headerKey === expectedKey);
+          if (!hasValidKey) {
+            return new Response(JSON.stringify({ success: false, error: 'Unauthorized (Invalid X-Admin-Key)' }), { status: 401, headers: corsHeaders });
+          }
+          const statusFilter = String(searchParams.get('status') || 'PENDING').toUpperCase();
+          const { rows } = await db.query(env, `
+            SELECT id, action, site_code, folder_path, file_name, file_ext, file_size, file_base64, status, created_by, created_at
+            FROM site_doc_outbox
+            WHERE UPPER(status) = UPPER(?)
+            ORDER BY created_at ASC
+            LIMIT 25
+          `, [statusFilter]);
+          return new Response(JSON.stringify({ success: true, items: rows || [] }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      // POST /api/site-docs/outbox/:id/ack - Windows agent confirms file written to OneDrive & clears temp base64 from Supabase
+      if (pathname.startsWith('/api/site-docs/outbox/') && pathname.endsWith('/ack') && request.method === 'POST') {
+        try {
+          await ensureSiteDocumentsTables(env);
+          const headerKey = request.headers.get('X-Admin-Key') || request.headers.get('x-admin-key') || '';
+          const expectedKey = String(env.ADMIN_KEY || '').trim();
+          if (!expectedKey || headerKey !== expectedKey) {
+            return new Response(JSON.stringify({ success: false, error: 'Unauthorized (Invalid X-Admin-Key)' }), { status: 401, headers: corsHeaders });
+          }
+          const outboxId = decodeURIComponent(pathname.slice('/api/site-docs/outbox/'.length, -'/ack'.length));
+          const body = await request.json().catch(() => ({}));
+          const status = String(body.status || 'SYNCED').toUpperCase() === 'FAILED' ? 'FAILED' : 'SYNCED';
+          const errorMsg = String(body.error || '').slice(0, 300);
+          const onedriveUrl = String(body.onedrive_url || '').trim().slice(0, 1000);
+          const nowIso = new Date().toISOString();
+
+          const outRow = await db.queryOne(env, `SELECT * FROM site_doc_outbox WHERE id = ?`, [outboxId]);
+          // Immediately clear file_base64 to NULL so Supabase storage stays near zero!
+          await db.exec(env, `
+            UPDATE site_doc_outbox
+            SET status = ?, error_msg = ?, file_base64 = NULL, synced_at = ?
+            WHERE id = ?
+          `, [status, errorMsg, nowIso, outboxId]);
+
+          if (outRow && status === 'SYNCED') {
+            const docId = `${outRow.site_code}::${outRow.folder_path || ''}::${outRow.file_name}`.slice(0, 240);
+            await db.exec(env, `
+              UPDATE site_documents
+              SET source = 'onedrive_local_sync',
+                  onedrive_url = CASE WHEN ? != '' THEN ? ELSE onedrive_url END,
+                  synced_at = ?
+              WHERE id = ?
+            `, [onedriveUrl, onedriveUrl, nowIso, docId]);
+          }
+
+          return new Response(JSON.stringify({ success: true, id: outboxId, status }), { headers: corsHeaders });
         } catch (err) {
           return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
         }
