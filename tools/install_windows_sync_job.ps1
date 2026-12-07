@@ -74,10 +74,11 @@ if ($LASTEXITCODE -ne 0) {
   throw "Dong bo lan dau that bai (ExitCode: $LASTEXITCODE). Vui long kiem tra lai mang hoac ADMIN_KEY."
 }
 
-# 5. Tao file runner .ps1 (gitignored trong .local-sync) de Task Scheduler chay ngam khong hien cua so den
+# 5. Tao file runner .ps1 + .vbs (wscript.exe chay ngam tuyet doi, khong nhay cua so cmd/powershell)
 $LocalSyncDir = Join-Path $env:LOCALAPPDATA "AKitchenSync"
 New-Item -ItemType Directory -Force -Path $LocalSyncDir | Out-Null
 $RunnerPs1 = Join-Path $LocalSyncDir "run_sync.ps1"
+$RunnerVbs = Join-Path $LocalSyncDir "run_sync.vbs"
 $LogFile = Join-Path $LocalSyncDir "sync.log"
 
 $RunnerContent = @"
@@ -88,9 +89,15 @@ Add-Content -Path '$LogFile' -Value "=== [`$ts] Start Sync ==="
 "@
 Set-Content -Path $RunnerPs1 -Value $RunnerContent -Encoding UTF8
 
+$VbsContent = @"
+Set WshShell = CreateObject("WScript.Shell")
+WshShell.Run "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""$RunnerPs1""", 0, False
+"@
+Set-Content -Path $RunnerVbs -Value $VbsContent -Encoding ASCII
+
 # 6. Dang ky Windows Scheduled Task (chay ngam moi $IntervalMinutes phut + khi dang nhap)
 Write-Host "[2/2] Dang cai Windows Task Scheduler '$TaskName' (moi $IntervalMinutes phut)..." -ForegroundColor Cyan
-$Action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$RunnerPs1`""
+$Action = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "//B //Nologo `"$RunnerVbs`""
 $TriggerRepeat = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes $IntervalMinutes)
 $TriggerLogon = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
