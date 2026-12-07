@@ -4771,6 +4771,18 @@ export default {
                     LEFT JOIN branches b ON UPPER(b.code) = COALESCE(mg.site_code, UPPER(?))
                     LEFT JOIN dim_agg d ON mg.item_code = d.material
                     LEFT JOIN kk_agg k ON mg.item_code = k.item_code
+                    WHERE (
+                      COALESCE(d.nganh_hang, mg.merch_category_desc, mg.description_2, mg.rec_nganh, mg.material_group, '') ILIKE '%vật tư tiêu hao%'
+                      OR COALESCE(d.nganh_hang, mg.merch_category_desc, mg.description_2, mg.rec_nganh, mg.material_group, '') ILIKE '%vat tu tieu hao%'
+                      OR COALESCE(d.nganh_hang, mg.merch_category_desc, mg.description_2, mg.rec_nganh, mg.material_group, '') ILIKE '%vtth%'
+                      OR COALESCE(d.nganh_hang, mg.merch_category_desc, mg.description_2, mg.rec_nganh, mg.material_group, '') ILIKE '%công cụ dụng cụ%'
+                      OR COALESCE(d.nganh_hang, mg.merch_category_desc, mg.description_2, mg.rec_nganh, mg.material_group, '') ILIKE '%cong cu dung cu%'
+                      OR COALESCE(d.nganh_hang, mg.merch_category_desc, mg.description_2, mg.rec_nganh, mg.material_group, '') ILIKE '%ccdc%'
+                      OR COALESCE(mg.merch_category_desc, mg.description_2, mg.rec_nhom, d.nhom_hang, '') ILIKE '%vật tư tiêu hao%'
+                      OR COALESCE(mg.merch_category_desc, mg.description_2, mg.rec_nhom, d.nhom_hang, '') ILIKE '%vtth%'
+                      OR COALESCE(mg.merch_category_desc, mg.description_2, mg.rec_nhom, d.nhom_hang, '') ILIKE '%công cụ dụng cụ%'
+                      OR COALESCE(mg.merch_category_desc, mg.description_2, mg.rec_nhom, d.nhom_hang, '') ILIKE '%ccdc%'
+                    )
                     ORDER BY nhom_hang, mg.item_code
                   `, [
                     siteCode, openingDate,
@@ -4918,6 +4930,18 @@ export default {
                     FROM merged mg
                     LEFT JOIN dim_agg d ON mg.item_code = d.material
                     LEFT JOIN kk_agg k ON mg.item_code = k.item_code
+                    WHERE (
+                      COALESCE(d.nganh_hang, mg.merch_category_desc, mg.description_2, mg.rec_nganh, mg.material_group, '') ILIKE '%vật tư tiêu hao%'
+                      OR COALESCE(d.nganh_hang, mg.merch_category_desc, mg.description_2, mg.rec_nganh, mg.material_group, '') ILIKE '%vat tu tieu hao%'
+                      OR COALESCE(d.nganh_hang, mg.merch_category_desc, mg.description_2, mg.rec_nganh, mg.material_group, '') ILIKE '%vtth%'
+                      OR COALESCE(d.nganh_hang, mg.merch_category_desc, mg.description_2, mg.rec_nganh, mg.material_group, '') ILIKE '%công cụ dụng cụ%'
+                      OR COALESCE(d.nganh_hang, mg.merch_category_desc, mg.description_2, mg.rec_nganh, mg.material_group, '') ILIKE '%cong cu dung cu%'
+                      OR COALESCE(d.nganh_hang, mg.merch_category_desc, mg.description_2, mg.rec_nganh, mg.material_group, '') ILIKE '%ccdc%'
+                      OR COALESCE(mg.merch_category_desc, mg.description_2, mg.rec_nhom, d.nhom_hang, '') ILIKE '%vật tư tiêu hao%'
+                      OR COALESCE(mg.merch_category_desc, mg.description_2, mg.rec_nhom, d.nhom_hang, '') ILIKE '%vtth%'
+                      OR COALESCE(mg.merch_category_desc, mg.description_2, mg.rec_nhom, d.nhom_hang, '') ILIKE '%công cụ dụng cụ%'
+                      OR COALESCE(mg.merch_category_desc, mg.description_2, mg.rec_nhom, d.nhom_hang, '') ILIKE '%ccdc%'
+                    )
                     ORDER BY nhom_hang, mg.item_code
                     LIMIT 2500
                   `, [openingDate, activeMonth, activeMonth, activeMonth, openingDate, activeMonth]);
@@ -5045,6 +5069,24 @@ export default {
               console.warn('period_actual enrichment skipped:', e?.message || e);
             }
           }
+
+          // Enforce VTTH & CCDC category filter across all sources (including fallback tables)
+          const isVtthOrCcdcRow = (row) => {
+            const hay = [row?.nganh_hang, row?.nhom_hang, row?.material_type]
+              .filter(Boolean)
+              .join(' | ')
+              .toLowerCase()
+              .normalize('NFD')
+              .replace(/[\u0300-\u036f]/g, '')
+              .replace(/đ/g, 'd');
+            return (
+              hay.includes('vat tu tieu hao') ||
+              hay.includes('vtth') ||
+              hay.includes('cong cu dung cu') ||
+              hay.includes('ccdc')
+            );
+          };
+          results = (results || []).filter(isVtthOrCcdcRow);
 
           // Metadata for frontend filters
           const nganhSet = new Set();

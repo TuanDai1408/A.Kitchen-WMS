@@ -6078,16 +6078,16 @@
             <select id="kkSite" class="hidden"></select>
 
             <!-- Row 1: Search + Trọng tâm + Ngày tồn SAP + Kỳ kiểm kê -->
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-              <div class="md:col-span-4">
-                <label for="kkSearchInput" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1">Tìm kiếm mặt hàng</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-3 items-end">
+              <div class="min-w-0 sm:col-span-2 xl:col-span-4">
+                <label for="kkSearchInput" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Tìm kiếm mặt hàng (VTTH · CCDC)</label>
                 <div class="relative">
                   <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                   <input type="text" id="kkSearchInput" oninput="filterAuditItems()" placeholder="Tìm mã vật tư, tên sản phẩm, ngành hàng, nhóm..." class="input pl-9 w-full font-sans text-xs">
                 </div>
               </div>
-              <div class="md:col-span-3">
-                <label for="kkDiscrepancyFilter" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1">Trọng tâm kiểm kê</label>
+              <div class="min-w-0 xl:col-span-3">
+                <label for="kkDiscrepancyFilter" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Trọng tâm kiểm kê</label>
                 <select id="kkDiscrepancyFilter" onchange="onKkDiscrepancyFilterChange(this.value)" class="select w-full font-sans text-xs">
                   <option value="ALL">Toàn bộ danh mục kiểm kê</option>
                   <option value="DIFF">Có chênh lệch (Thừa / Thiếu)</option>
@@ -6095,44 +6095,48 @@
                   <option value="UNCOUNTED">Chưa nhập số lượng kiểm</option>
                 </select>
               </div>
-              <div class="md:col-span-3">
-                <label for="kkSapDateSelect" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1">Mốc tồn đầu kỳ (SAP)</label>
+              <div class="min-w-0 xl:col-span-3">
+                <label for="kkSapDateSelect" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Mốc tồn đầu kỳ (SAP)</label>
                 <select id="kkSapDateSelect" onchange="onAuditSapDateChange(this.value)" class="select w-full font-mono text-xs">
                   <option value="">Đang tải dữ liệu SAP...</option>
                 </select>
               </div>
-              <div class="md:col-span-2">
-                <label for="kkMonth" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1">Kỳ kiểm kê (Tháng)</label>
+              <div class="min-w-0 xl:col-span-2">
+                <label for="kkMonth" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Kỳ kiểm kê (Tháng)</label>
                 <input type="month" id="kkMonth" onchange="loadAudit('')" class="input w-full font-mono text-xs">
               </div>
             </div>
 
-            <!-- Row 2: Facet Filters + Reset + Counter -->
-            <div class="pt-3 border-t border-gray-100 dark:border-gray-800/80 flex flex-wrap lg:flex-nowrap items-center gap-2.5">
-              <select id="kkNganhSelect" onchange="onAuditNganhChange()" class="select font-sans text-xs w-full sm:w-auto flex-1 min-w-[150px]">
-                <option value="">Tất cả ngành hàng</option>
-              </select>
-              <select id="kkNhomSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full sm:w-auto flex-1 min-w-[150px]">
-                <option value="">Tất cả nhóm hàng</option>
-              </select>
-              <select id="kkPriceSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full sm:w-auto min-w-fit whitespace-nowrap">
-                <option value="ALL">Tất cả đơn giá</option>
-                <option value="WITH_PRICE">Có đơn giá (&gt; 0đ)</option>
-                <option value="NO_PRICE">Chưa có giá (0đ)</option>
-              </select>
-              <select id="kkStatusSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full sm:w-auto min-w-fit whitespace-nowrap">
-                <option value="ALL">Tất cả trạng thái</option>
-                <option value="COUNTED">Đã nhập số lượng</option>
-                <option value="UNCOUNTED">Chưa nhập số lượng</option>
-                <option value="DIFF">Có chênh lệch tồn</option>
-              </select>
-              <button onclick="resetAuditFilters()" title="Xóa toàn bộ bộ lọc và tìm kiếm" class="btn btn-secondary text-xs shrink-0 whitespace-nowrap">
-                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-                <span>Đặt lại</span>
-              </button>
-              <div class="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap ml-auto flex items-center gap-2">
-                <span>Hiển thị: <span id="kkFilteredCount" class="font-bold text-gray-900 dark:text-white font-mono">0</span> / <span id="kkTotalCount" class="font-bold font-mono">0</span></span>
-                <span id="kkActiveFilterBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950/40 dark:text-brand-300 font-semibold">Đang lọc</span>
+            <!-- Row 2: Facet Filters (Responsive Grid — never overlaps on narrow windows) -->
+            <div class="pt-3 border-t border-gray-100 dark:border-gray-800/80 space-y-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <select id="kkNganhSelect" onchange="onAuditNganhChange()" class="select font-sans text-xs w-full min-w-0">
+                  <option value="">Tất cả ngành hàng (VTTH / CCDC)</option>
+                </select>
+                <select id="kkNhomSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full min-w-0">
+                  <option value="">Tất cả nhóm hàng</option>
+                </select>
+                <select id="kkPriceSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full min-w-0">
+                  <option value="ALL">Tất cả đơn giá</option>
+                  <option value="WITH_PRICE">Có đơn giá (&gt; 0đ)</option>
+                  <option value="NO_PRICE">Chưa có giá (0đ)</option>
+                </select>
+                <select id="kkStatusSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full min-w-0">
+                  <option value="ALL">Tất cả trạng thái</option>
+                  <option value="COUNTED">Đã nhập số lượng</option>
+                  <option value="UNCOUNTED">Chưa nhập số lượng</option>
+                  <option value="DIFF">Có chênh lệch tồn</option>
+                </select>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                  <span>Hiển thị: <span id="kkFilteredCount" class="font-bold text-gray-900 dark:text-white font-mono">0</span> / <span id="kkTotalCount" class="font-bold font-mono">0</span> mã (VTTH &amp; CCDC)</span>
+                  <span id="kkActiveFilterBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950/40 dark:text-brand-300 font-semibold">Đang lọc</span>
+                </div>
+                <button type="button" onclick="resetAuditFilters()" title="Xóa toàn bộ bộ lọc và tìm kiếm" class="btn btn-secondary btn-sm text-xs shrink-0 whitespace-nowrap">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                  <span>Đặt lại bộ lọc</span>
+                </button>
               </div>
             </div>
           </div>
