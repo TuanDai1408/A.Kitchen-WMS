@@ -25,6 +25,7 @@ export const TAB_META: Record<string, TabMetadata> = {
 
   // Nhóm 4: Cổng Thông Tin & Đặt Hàng -> mobTab: 'portal-voucher' hoặc 'portal-baocao'
   'portal-voucher': { title: 'Tải Lên Chứng Từ', mobTab: 'portal-voucher' },
+  'portal-docs': { title: 'Kho Tài Liệu Site', mobTab: 'portal-voucher' },
   'portal-search': { title: 'Tra Cứu Chứng Từ', mobTab: 'portal-voucher' },
   'portal-order': { title: 'Đặt Hàng Vật Tư', mobTab: 'portal-voucher' },
   'portal-history': { title: 'Lịch Sử Đặt Hàng', mobTab: 'portal-voucher' },
@@ -134,7 +135,7 @@ export function switchFromHub(tabId: string): void {
 const MOBILE_GROUP_TABS: Record<string, string[]> = {
   'fnb': ['fnb-chain', 'fnb-pl', 'fnb-pos'],
   'kho-van': ['wh-dashboard', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-counts', 'fnb-stock', 'fnb-waste', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap'],
-  'chung-tu': ['portal-voucher', 'portal-search'],
+  'chung-tu': ['portal-voucher', 'portal-docs', 'portal-search'],
   'suat-an': ['portal-baocao', 'ops-tasks', 'portal-order', 'portal-history', 'portal-kiemke']
 };
 

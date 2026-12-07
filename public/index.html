@@ -320,6 +320,15 @@
               </button>
             </li>
             <li>
+              <button onclick="switchTab('portal-docs', this)" data-tab="portal-docs" title="Tra cứu hồ sơ, quy trình, tài liệu từng điểm bán đồng bộ từ OneDrive" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
+                <div class="flex items-center gap-3.5 min-w-0">
+                  <i data-lucide="folder-open" class="menu-icon w-5 h-5 shrink-0 text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-200"></i>
+                  <span class="truncate">Kho Tài Liệu Site</span>
+                </div>
+                <span class="lock-icon hidden text-gray-400 shrink-0"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>
+              </button>
+            </li>
+            <li>
               <button onclick="switchTab('portal-order', this)" data-tab="portal-order" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
                 <div class="flex items-center gap-3.5 min-w-0">
                   <i data-lucide="shopping-cart" class="menu-icon w-5 h-5 shrink-0 text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-200"></i>
@@ -5265,6 +5274,78 @@
           </div>
         </div>
       </section>
+<!-- ==================== TAB: KHO TÀI LIỆU SITE (ONEDRIVE + POWER AUTOMATE) ==================== -->
+<section id="portal-docs" class="tab-panel space-y-4">
+        <div class="page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="page-title">Kho tài liệu Site (OneDrive)</h1>
+            <p class="page-subtitle">Tra cứu nhanh hồ sơ, quy trình, tài liệu từng điểm bán — file gốc lưu trên OneDrive công ty, đồng bộ mục lục tự động qua Power Automate</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <a id="btnOpenSiteOneDriveRoot" href="#" target="_blank" rel="noopener noreferrer" class="hidden btn btn-secondary">
+              <i data-lucide="external-link" class="w-4 h-4"></i> Mở OneDrive Site
+            </a>
+            <button type="button" onclick="loadSiteDocuments(false)" class="btn btn-secondary">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i> Làm mới
+            </button>
+            <button type="button" id="btnSiteDocsConfig" onclick="openSiteDocsConfigModal('powerautomate')" class="hidden btn btn-primary">
+              <i data-lucide="zap" class="w-4 h-4"></i> Cấu hình Power Automate
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Mini Strip -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="table-card p-4 flex items-center gap-3.5">
+            <div class="kpi-icon"><i data-lucide="files" class="w-5 h-5"></i></div>
+            <div>
+              <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Tổng số tài liệu</div>
+              <div id="sdKpiTotalFiles" class="text-xl font-bold num text-slate-900 dark:text-white mt-0.5">0</div>
+            </div>
+          </div>
+          <div class="table-card p-4 flex items-center gap-3.5">
+            <div class="kpi-icon-accent"><i data-lucide="folder" class="w-5 h-5"></i></div>
+            <div>
+              <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Số thư mục</div>
+              <div id="sdKpiTotalFolders" class="text-xl font-bold num text-slate-900 dark:text-white mt-0.5">0</div>
+            </div>
+          </div>
+          <div class="table-card p-4 flex items-center gap-3.5">
+            <div class="kpi-icon"><i data-lucide="clock" class="w-5 h-5"></i></div>
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Đồng bộ gần nhất</div>
+              <div id="sdKpiLastSync" class="text-sm font-semibold text-slate-900 dark:text-white mt-1 truncate">Chưa đồng bộ</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Search & Filter Bar -->
+        <div class="table-card p-4 space-y-3">
+          <div class="flex flex-col md:flex-row md:items-center gap-3">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input type="text" id="siteDocsSearch" oninput="onSiteDocsSearchInput(this.value)" placeholder="Tìm tên tài liệu, tên thư mục (không cần gõ dấu, vd: attp, hop dong, thuc don)..." class="input pl-9">
+            </div>
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              <button type="button" data-sd-type="all" onclick="setSiteDocsTypeFilter('all')" class="sd-type-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white shadow-2xs transition-all whitespace-nowrap">Tất cả</button>
+              <button type="button" data-sd-type="folder" onclick="setSiteDocsTypeFilter('folder')" class="sd-type-chip px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-brand-400 transition-all whitespace-nowrap">Thư mục</button>
+              <button type="button" data-sd-type="pdf" onclick="setSiteDocsTypeFilter('pdf')" class="sd-type-chip px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-brand-400 transition-all whitespace-nowrap">PDF</button>
+              <button type="button" data-sd-type="excel" onclick="setSiteDocsTypeFilter('excel')" class="sd-type-chip px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-brand-400 transition-all whitespace-nowrap">Excel</button>
+              <button type="button" data-sd-type="word" onclick="setSiteDocsTypeFilter('word')" class="sd-type-chip px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-brand-400 transition-all whitespace-nowrap">Word</button>
+              <button type="button" data-sd-type="image" onclick="setSiteDocsTypeFilter('image')" class="sd-type-chip px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-brand-400 transition-all whitespace-nowrap">Hình ảnh</button>
+            </div>
+          </div>
+
+          <!-- Breadcrumb Navigation -->
+          <div id="siteDocsBreadcrumb" class="flex items-center flex-wrap gap-1 pt-2 border-t border-slate-100 dark:border-slate-800"></div>
+        </div>
+
+        <!-- Document Browser Table/Cards -->
+        <div id="siteDocsListContainer" class="table-card overflow-hidden">
+          <div class="p-8 text-center text-xs text-slate-400">Đang tải danh mục tài liệu...</div>
+        </div>
+</section>
+
 <section id="portal-baocao" class="tab-panel space-y-4">
         <!-- Page Header -->
         <div class="page-header">
@@ -6842,6 +6923,15 @@
               <div class="min-w-0 flex-1">
                 <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Tải Lên Chứng Từ</div>
                 <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Tải lên &amp; tra cứu chứng từ</div>
+              </div>
+            </button>
+            <button onclick="switchFromHub('portal-docs')" data-tab="portal-docs" class="hub-item flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/70 dark:border-gray-700/60 text-left active:translate-y-px transition-all hover:border-brand-500 min-h-[64px]">
+              <div class="hub-icon-wrap w-8.5 h-8.5 sm:w-9 sm:h-9 rounded-xl bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0 transition-colors">
+                <i data-lucide="folder-open" class="w-4.5 h-4.5 sm:w-5 sm:h-5"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Kho Tài Liệu Site</div>
+                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Hồ sơ &amp; tài liệu OneDrive</div>
               </div>
             </button>
             <button onclick="switchFromHub('portal-order')" data-tab="portal-order" class="hub-item flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/70 dark:border-gray-700/60 text-left active:translate-y-px transition-all hover:border-brand-500 min-h-[64px]">

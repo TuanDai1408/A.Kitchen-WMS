@@ -96,6 +96,19 @@ import {
 } from './teams-channels';
 
 import {
+  loadSiteDocuments,
+  onSiteDocsSearchInput,
+  setSiteDocsTypeFilter,
+  navigateSiteDocsPath,
+  openSiteDocPreview,
+  deleteSiteDocItem,
+  openSiteDocsConfigModal,
+  switchSdConfigTab,
+  saveSiteDocFolderLink,
+  saveManualSiteDoc
+} from './site-docs';
+
+import {
   fmtDate,
   cellCode,
   cellDate,
@@ -114,6 +127,7 @@ export * from './catering-report';
 export * from './audit';
 export * from './meal-acceptance';
 export * from './teams-channels';
+export * from './site-docs';
 
 // Bind to window for HTML inline event handlers & backwards compatibility
 if (typeof window !== 'undefined') {
@@ -210,6 +224,18 @@ if (typeof window !== 'undefined') {
   w.importAuditExcel = importAuditExcel;
   w.saveAudit = saveAudit;
   w.exportAuditExcel = exportAuditExcel;
+
+  // Site Documents (OneDrive + Power Automate)
+  w.loadSiteDocuments = loadSiteDocuments;
+  w.onSiteDocsSearchInput = onSiteDocsSearchInput;
+  w.setSiteDocsTypeFilter = setSiteDocsTypeFilter;
+  w.navigateSiteDocsPath = navigateSiteDocsPath;
+  w.openSiteDocPreview = openSiteDocPreview;
+  w.deleteSiteDocItem = deleteSiteDocItem;
+  w.openSiteDocsConfigModal = openSiteDocsConfigModal;
+  w.switchSdConfigTab = switchSdConfigTab;
+  w.saveSiteDocFolderLink = saveSiteDocFolderLink;
+  w.saveManualSiteDoc = saveManualSiteDoc;
 
   // Formatters & Cells
   w.fmtDate = fmtDate;

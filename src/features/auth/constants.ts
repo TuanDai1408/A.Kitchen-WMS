@@ -66,6 +66,7 @@ export const ALL_TAB_GROUPS: TabCategoryGroup[] = [
     color: 'blue',
     tabs: [
       { id: 'portal-voucher', name: 'Tải Lên Chứng Từ', desc: 'Tải lên, import Excel và tra cứu chứng từ, hóa đơn', icon: 'file-text' },
+      { id: 'portal-docs', name: 'Kho Tài Liệu Site', desc: 'Tra cứu tài liệu, hồ sơ ATTP, biểu mẫu đồng bộ từ OneDrive', icon: 'folder-open' },
       { id: 'portal-search', name: 'Tra Cứu Chứng Từ', desc: 'Mục tra cứu chứng từ trong tab Tải lên chứng từ', icon: 'search' },
       { id: 'portal-order', name: 'Đặt Hàng Vật Tư', desc: 'Tạo đơn đặt nguyên vật liệu & theo dõi lịch sử đơn', icon: 'shopping-bag' },
       { id: 'portal-history', name: 'Lịch Sử Đặt Hàng', desc: 'Mục lịch sử đơn trong tab Đặt hàng vật tư', icon: 'history' },
@@ -116,6 +117,7 @@ export const FEATURE_TITLES: Record<string, FeatureTitleInfo> = {
 
   // Nhóm 4: Cổng Thông Tin & Đặt Hàng
   'portal-voucher': { name: 'Tải Lên Chứng Từ', role: 'KE_TOAN', desc: 'Tải lên, import Excel và tra cứu chứng từ, hóa đơn' },
+  'portal-docs': { name: 'Kho Tài Liệu Site', role: 'NHAN_VIEN', desc: 'Tra cứu tài liệu, hồ sơ ATTP, biểu mẫu đồng bộ từ OneDrive theo từng điểm bán' },
   'portal-search': { name: 'Tra Cứu Chứng Từ', role: 'KE_TOAN', desc: 'Mục tra cứu chứng từ trong tab Tải lên chứng từ' },
   'portal-order': { name: 'Đặt Hàng Vật Tư', role: 'NHAN_VIEN', desc: 'Tạo đơn đặt nguyên vật liệu & theo dõi lịch sử đơn' },
   'portal-history': { name: 'Lịch Sử Đặt Hàng', role: 'KHO_TRUONG', desc: 'Mục lịch sử đơn trong tab Đặt hàng vật tư' },

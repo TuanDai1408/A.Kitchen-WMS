@@ -572,7 +572,7 @@ async function getSystemConfig(env) {
 const ALL_SYSTEM_FEATURES = [
   'fnb-chain', 'fnb-pl', 'fnb-pos', 'fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste',
   'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap',
-  'portal-voucher', 'portal-search', 'portal-order', 'portal-history', 'portal-baocao', 'portal-kiemke', 'ops-tasks',
+  'portal-voucher', 'portal-docs', 'portal-search', 'portal-order', 'portal-history', 'portal-baocao', 'portal-kiemke', 'ops-tasks',
   'fnb-sites', 'hr-employees', 'user-matrix', 'view-prices'
 ];
 
@@ -615,19 +615,19 @@ async function buildUserPermissions(env, user) {
 
     // Quyền cơ bản nếu chưa có trong role_permissions
     if (user.role_code === 'KHO_TRUONG') {
-      ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-sites', 'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap', 'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao', 'ops-tasks', 'view-prices'].forEach(f => {
+      ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-sites', 'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap', 'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao', 'portal-docs', 'ops-tasks', 'view-prices'].forEach(f => {
         if (!permissions[f] || !permissions[f].canView) {
           permissions[f] = { canView: true, canCreate: true, canEdit: true, canDelete: false };
         }
       });
     } else if (user.role_code === 'BEP_TRUONG') {
-      ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste', 'fnb-sites', 'portal-baocao', 'portal-order', 'portal-kiemke', 'portal-history', 'ops-tasks', 'view-prices'].forEach(f => {
+      ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste', 'fnb-sites', 'portal-baocao', 'portal-docs', 'portal-order', 'portal-kiemke', 'portal-history', 'ops-tasks', 'view-prices'].forEach(f => {
         if (!permissions[f] || !permissions[f].canView) {
           permissions[f] = { canView: true, canCreate: true, canEdit: true, canDelete: false };
         }
       });
     } else if (user.role_code === 'KE_TOAN') {
-      ['fnb-stock', 'fnb-sites', 'portal-baocao', 'portal-voucher', 'portal-search', 'ops-tasks', 'view-prices'].forEach(f => {
+      ['fnb-stock', 'fnb-sites', 'portal-baocao', 'portal-voucher', 'portal-docs', 'portal-search', 'ops-tasks', 'view-prices'].forEach(f => {
         if (!permissions[f] || !permissions[f].canView) {
           permissions[f] = { canView: true, canCreate: true, canEdit: true, canDelete: false };
         }
@@ -666,6 +666,9 @@ async function buildUserPermissions(env, user) {
       // Nhân viên luôn được xem và tiếp nhận/cập nhật task được giao (trừ khi admin cắt quyền riêng ở user_permissions)
       if (!permissions['ops-tasks'] || !permissions['ops-tasks'].canView) {
         permissions['ops-tasks'] = { canView: true, canCreate: false, canEdit: false, canDelete: false };
+      }
+      if (!permissions['portal-docs'] || !permissions['portal-docs'].canView) {
+        permissions['portal-docs'] = { canView: true, canCreate: false, canEdit: false, canDelete: false };
       }
     }
   }
@@ -5570,6 +5573,272 @@ export default {
         }), { headers: corsHeaders });
       }
 
+      // 2.10d KHO TÀI LIỆU SITE (ONEDRIVE + POWER AUTOMATE METADATA INDEX)
+      async function ensureSiteDocumentsTables(envRef) {
+        const isPgBackend = db.isPg(envRef);
+        const tsCol = isPgBackend ? 'timestamptz DEFAULT now()' : 'DATETIME DEFAULT CURRENT_TIMESTAMP';
+        const sizeCol = isPgBackend ? 'bigint DEFAULT 0' : 'INTEGER DEFAULT 0';
+        await db.exec(envRef, `
+          CREATE TABLE IF NOT EXISTS site_doc_folders (
+            site_code TEXT PRIMARY KEY,
+            folder_name TEXT DEFAULT '',
+            onedrive_url TEXT DEFAULT '',
+            note TEXT DEFAULT '',
+            updated_by TEXT DEFAULT '',
+            updated_at ${tsCol}
+          )
+        `).catch(() => {});
+        await db.exec(envRef, `
+          CREATE TABLE IF NOT EXISTS site_documents (
+            id TEXT PRIMARY KEY,
+            site_code TEXT NOT NULL,
+            folder_path TEXT DEFAULT '',
+            file_name TEXT NOT NULL,
+            is_folder INTEGER DEFAULT 0,
+            file_ext TEXT DEFAULT '',
+            file_size ${sizeCol},
+            onedrive_url TEXT DEFAULT '',
+            source TEXT DEFAULT 'power_automate',
+            modified_by TEXT DEFAULT '',
+            modified_at TEXT DEFAULT '',
+            synced_at ${tsCol}
+          )
+        `).catch(() => {});
+        await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_site_docs_site_path ON site_documents(site_code, folder_path)`).catch(() => {});
+      }
+
+      function parseOneDriveSitePath(rawPath, explicitSiteCode, explicitFolderPath, explicitFileName) {
+        const normPath = String(rawPath || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+        const segments = normPath ? normPath.split('/').filter(Boolean) : [];
+        const siteRegex = /\b([KD][0-9]{3}|R[0-9]{3})\b/i;
+
+        let siteCode = '';
+        if (explicitSiteCode) {
+          const m = String(explicitSiteCode).match(siteRegex);
+          siteCode = (m ? m[1] : String(explicitSiteCode)).trim().toUpperCase();
+        }
+        let siteSegmentIdx = -1;
+        for (let i = 0; i < segments.length; i++) {
+          const m = segments[i].match(siteRegex);
+          if (m) {
+            if (!siteCode) siteCode = m[1].toUpperCase();
+            siteSegmentIdx = i;
+            break;
+          }
+        }
+        if (!siteCode) siteCode = 'ALL';
+
+        let fileName = String(explicitFileName || '').trim();
+        let folderPath = String(explicitFolderPath ?? '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+
+        if (!fileName && segments.length > 0) {
+          fileName = segments[segments.length - 1];
+        }
+        if (!folderPath && segments.length > 0) {
+          const afterSite = siteSegmentIdx >= 0 ? segments.slice(siteSegmentIdx + 1) : segments;
+          // Drop trailing segment if it matches fileName
+          const dirSegs = afterSite.length > 0 && afterSite[afterSite.length - 1] === fileName
+            ? afterSite.slice(0, -1)
+            : afterSite;
+          folderPath = dirSegs.join('/');
+        }
+        return { siteCode, folderPath, fileName };
+      }
+
+      // GET /api/site-docs?site=K001&q=...
+      if (pathname === '/api/site-docs' && request.method === 'GET') {
+        try {
+          await ensureSiteDocumentsTables(env);
+          const reqSiteRaw = searchParams.get('site') || searchParams.get('branch') || 'ALL';
+          const caller = await getCallerPermissions(env, request).catch(() => null);
+          let effectiveSite = isAllSites(reqSiteRaw) ? 'ALL' : extractSiteCode(reqSiteRaw).toUpperCase();
+
+          // Lock non-multi-site users to their assigned site
+          if (caller && !caller.isMaster && caller.user && caller.user.role_code !== 'ADMIN' && caller.user.role_code !== 'MANAGER') {
+            const canSwitch = Boolean(
+              caller.permissions?.['all_sites']?.canView ||
+              caller.permissions?.['switch_site']?.canView ||
+              caller.permissions?.['chuyen_site']?.canView
+            );
+            const assigned = extractSiteCode(caller.user.assigned_site || '').toUpperCase();
+            if (!canSwitch && assigned && assigned !== 'ALL') {
+              effectiveSite = assigned;
+            }
+          }
+
+          const { rows: folderRows } = await db.query(env, `SELECT * FROM site_doc_folders ORDER BY site_code ASC`);
+          const rootFolder = effectiveSite !== 'ALL'
+            ? (folderRows || []).find(f => String(f.site_code || '').toUpperCase() === effectiveSite) || null
+            : null;
+
+          let docSql = `SELECT * FROM site_documents`;
+          const docParams = [];
+          if (effectiveSite !== 'ALL') {
+            docSql += ` WHERE UPPER(site_code) = UPPER(?)`;
+            docParams.push(effectiveSite);
+          }
+          docSql += ` ORDER BY is_folder DESC, folder_path ASC, file_name ASC LIMIT 2000`;
+          const { rows: docs } = await db.query(env, docSql, docParams);
+
+          const totalFolders = (docs || []).filter(d => Number(d.is_folder) === 1).length;
+          const totalFiles = (docs || []).length - totalFolders;
+          const lastSyncedAt = (docs || []).reduce((latest, d) => {
+            const t = String(d.synced_at || d.modified_at || '');
+            return t > latest ? t : latest;
+          }, '');
+
+          return new Response(JSON.stringify({
+            success: true,
+            siteCode: effectiveSite,
+            rootFolder,
+            allFolders: folderRows || [],
+            items: docs || [],
+            stats: { totalFiles, totalFolders, lastSyncedAt }
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      // POST /api/site-docs/folder-link - Admin sets root OneDrive link per site
+      if (pathname === '/api/site-docs/folder-link' && request.method === 'POST') {
+        try {
+          await ensureSiteDocumentsTables(env);
+          const auth = await requireCallerPermission(env, request, ['portal-docs', 'sys-config'], ['create', 'edit'], 'Bạn không có quyền cấu hình thư mục OneDrive');
+          if (!auth.ok) return auth.response;
+          const body = await request.json();
+          const siteCode = extractSiteCode(body.site_code || body.siteCode || '').toUpperCase();
+          const onedriveUrl = String(body.onedrive_url || body.onedriveUrl || '').trim();
+          const folderName = String(body.folder_name || body.folderName || '').trim().slice(0, 160);
+          const note = String(body.note || '').trim().slice(0, 300);
+          if (!siteCode || siteCode === 'ALL') {
+            return new Response(JSON.stringify({ success: false, error: 'Vui lòng chọn mã Site hợp lệ (VD: K001)' }), { status: 400, headers: corsHeaders });
+          }
+          if (onedriveUrl && !/^https?:\/\//i.test(onedriveUrl)) {
+            return new Response(JSON.stringify({ success: false, error: 'Link OneDrive phải bắt đầu bằng https://' }), { status: 400, headers: corsHeaders });
+          }
+          const updatedBy = String(auth.caller?.user?.full_name || auth.caller?.user?.email || 'Admin').slice(0, 120);
+          const nowIso = new Date().toISOString();
+          await db.exec(env, `
+            INSERT INTO site_doc_folders (site_code, folder_name, onedrive_url, note, updated_by, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(site_code) DO UPDATE SET
+              folder_name = excluded.folder_name,
+              onedrive_url = excluded.onedrive_url,
+              note = excluded.note,
+              updated_by = excluded.updated_by,
+              updated_at = excluded.updated_at
+          `, [siteCode, folderName, onedriveUrl, note, updatedBy, nowIso]);
+          return new Response(JSON.stringify({ success: true, site_code: siteCode, onedrive_url: onedriveUrl }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      // POST /api/site-docs/sync - Power Automate Webhook & Manual Sync
+      if (pathname === '/api/site-docs/sync' && request.method === 'POST') {
+        try {
+          await ensureSiteDocumentsTables(env);
+          const body = await request.json();
+          const headerKey = request.headers.get('X-Admin-Key') || request.headers.get('x-admin-key') || '';
+          const bodyKey = String(body?.api_key || body?.adminKey || '');
+          const expectedKey = String(env.ADMIN_KEY || '').trim();
+          const hasValidKey = Boolean(expectedKey && (headerKey === expectedKey || bodyKey === expectedKey));
+
+          if (!hasValidKey) {
+            const auth = await requireCallerPermission(env, request, ['portal-docs', 'sys-config'], ['create', 'edit'], 'Thiếu X-Admin-Key hợp lệ hoặc quyền quản trị để đồng bộ tài liệu');
+            if (!auth.ok) return auth.response;
+          }
+
+          const rawItems = Array.isArray(body?.items) ? body.items : [body];
+          const mode = String(body?.mode || 'upsert').toLowerCase();
+          const batchSite = body?.site_code ? extractSiteCode(body.site_code).toUpperCase() : '';
+
+          if (mode === 'replace_site' && batchSite && batchSite !== 'ALL') {
+            await db.exec(env, `DELETE FROM site_documents WHERE UPPER(site_code) = UPPER(?)`, [batchSite]);
+          }
+
+          let upserted = 0;
+          let deleted = 0;
+          const nowIso = new Date().toISOString();
+
+          for (const raw of rawItems) {
+            if (!raw || typeof raw !== 'object') continue;
+            const action = String(raw.action || 'upsert').toLowerCase();
+            const parsed = parseOneDriveSitePath(
+              raw.path || raw.full_path || raw.Path || '',
+              raw.site_code || raw.siteCode || batchSite,
+              raw.folder_path ?? raw.folderPath,
+              raw.file_name || raw.fileName || raw.name || raw.Name
+            );
+            const fileName = parsed.fileName;
+            if (!fileName) continue;
+
+            const docId = String(raw.id || raw.Id || raw.item_id || `${parsed.siteCode}::${parsed.folderPath}::${fileName}`).slice(0, 240);
+
+            if (action === 'delete' || action === 'remove') {
+              await db.exec(env, `DELETE FROM site_documents WHERE id = ?`, [docId]);
+              deleted++;
+              continue;
+            }
+
+            const isFolder = raw.is_folder === true || raw.is_folder === 1 || raw.IsFolder === true ? 1 : 0;
+            const extMatch = !isFolder && fileName.includes('.') ? fileName.split('.').pop() : '';
+            const fileExt = String(raw.file_ext || extMatch || '').toLowerCase().slice(0, 16);
+            const fileSize = Math.max(0, Number(raw.file_size ?? raw.Size ?? 0) || 0);
+            const onedriveUrl = String(raw.onedrive_url || raw.url || raw.Link || raw.webUrl || '').trim().slice(0, 1000);
+            const modifiedBy = String(raw.modified_by || raw.ModifiedBy || raw.author || '').trim().slice(0, 120);
+            const modifiedAt = String(raw.modified_at || raw.LastModified || raw.modified || nowIso).trim().slice(0, 40);
+            const source = String(raw.source || 'power_automate').trim().slice(0, 40);
+
+            await db.exec(env, `
+              INSERT INTO site_documents (
+                id, site_code, folder_path, file_name, is_folder, file_ext,
+                file_size, onedrive_url, source, modified_by, modified_at, synced_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              ON CONFLICT(id) DO UPDATE SET
+                site_code = excluded.site_code,
+                folder_path = excluded.folder_path,
+                file_name = excluded.file_name,
+                is_folder = excluded.is_folder,
+                file_ext = excluded.file_ext,
+                file_size = excluded.file_size,
+                onedrive_url = CASE WHEN excluded.onedrive_url != '' THEN excluded.onedrive_url ELSE site_documents.onedrive_url END,
+                modified_by = excluded.modified_by,
+                modified_at = excluded.modified_at,
+                synced_at = excluded.synced_at
+            `, [
+              docId, parsed.siteCode, parsed.folderPath, fileName, isFolder, fileExt,
+              fileSize, onedriveUrl, source, modifiedBy, modifiedAt, nowIso
+            ]);
+            upserted++;
+          }
+
+          return new Response(JSON.stringify({
+            success: true,
+            upserted,
+            deleted,
+            syncedAt: nowIso
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      // DELETE /api/site-docs/:id
+      if (pathname.startsWith('/api/site-docs/') && request.method === 'DELETE') {
+        try {
+          await ensureSiteDocumentsTables(env);
+          const auth = await requireCallerPermission(env, request, ['portal-docs', 'sys-config'], 'delete', 'Bạn không có quyền xóa mục lục tài liệu');
+          if (!auth.ok) return auth.response;
+          const docId = decodeURIComponent(pathname.slice('/api/site-docs/'.length));
+          await db.exec(env, `DELETE FROM site_documents WHERE id = ?`, [docId]);
+          return new Response(JSON.stringify({ success: true, id: docId }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
       // 2.10c BIÊN BẢN NGHIỆM THU SUẤT ĂN (/api/meal-acceptance)
       async function ensureMealAcceptanceTable(envRef) {
         const isPgBackend = db.isPg(envRef);
@@ -6582,6 +6851,7 @@ export default {
           { code: 'portal-order', name: 'Đặt Hàng Vật Tư', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'shopping-bag', color: 'blue' },
           { code: 'portal-history', name: 'Lịch Sử Đặt Hàng', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'history', color: 'blue' },
           { code: 'portal-baocao', name: 'Báo Cáo Suất Ăn Ca', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'utensils', color: 'blue' },
+          { code: 'portal-docs', name: 'Kho Tài Liệu Site (OneDrive)', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'folder-open', color: 'blue' },
           { code: 'portal-kiemke', name: 'Kiểm Kê Tồn Kho Kỳ', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'check-square', color: 'blue' },
           
           // Nhóm 5: Hệ Thống

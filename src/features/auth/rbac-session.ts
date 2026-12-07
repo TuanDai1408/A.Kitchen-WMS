@@ -754,16 +754,16 @@ export function canAccessRawTab(tabId: string): boolean {
   if (financeTabs.includes(tabId)) return false;
 
   if (curUser.role === 'KHO_TRUONG') {
-    return ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-sites', 'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap', 'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao', 'ops-tasks'].includes(tabId);
+    return ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-sites', 'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap', 'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao', 'portal-docs', 'ops-tasks'].includes(tabId);
   }
   if (curUser.role === 'BEP_TRUONG') {
-    return ['wh-dashboard', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste', 'fnb-sites', 'portal-baocao', 'portal-order', 'portal-kiemke', 'portal-history', 'ops-tasks'].includes(tabId);
+    return ['wh-dashboard', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste', 'fnb-sites', 'portal-baocao', 'portal-docs', 'portal-order', 'portal-kiemke', 'portal-history', 'ops-tasks'].includes(tabId);
   }
   if (curUser.role === 'KE_TOAN') {
-    return ['wh-dashboard', 'fnb-sites', 'portal-baocao', 'portal-voucher', 'portal-search', 'ops-tasks'].includes(tabId);
+    return ['wh-dashboard', 'fnb-sites', 'portal-baocao', 'portal-voucher', 'portal-docs', 'portal-search', 'ops-tasks'].includes(tabId);
   }
   if (curUser.role === 'NHAN_VIEN') {
-    return ['fnb-stock', 'fnb-counts', 'fnb-kitchen-issue', 'portal-baocao', 'portal-order', 'ops-tasks'].includes(tabId);
+    return ['fnb-stock', 'fnb-counts', 'fnb-kitchen-issue', 'portal-baocao', 'portal-docs', 'portal-order', 'ops-tasks'].includes(tabId);
   }
 
   return false;
