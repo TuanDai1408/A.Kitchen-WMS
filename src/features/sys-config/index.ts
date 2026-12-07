@@ -539,13 +539,15 @@ const ENTITY_LABELS: Record<string, { label: string; badge: string }> = {
   VOUCHER: { label: 'Chứng từ kế toán', badge: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700' }
 };
 
-export function switchSysConfigSubView(mode: 'params' | 'teams' | 'restore'): void {
+export function switchSysConfigSubView(mode: 'params' | 'teams' | 'onedrive' | 'restore'): void {
   const paramsBox = document.getElementById('sysConfigFormContainer');
   const teamsBox = document.getElementById('sysConfigTeamsContainer');
+  const onedriveBox = document.getElementById('sysConfigOneDriveContainer');
   const restoreBox = document.getElementById('sysConfigRestoreContainer');
   const headerActions = document.getElementById('sysConfigHeaderActions');
   const btnParams = document.getElementById('btnSubTabSysCfgParams');
   const btnTeams = document.getElementById('btnSubTabSysCfgTeams');
+  const btnOneDrive = document.getElementById('btnSubTabSysCfgOneDrive');
   const btnRestore = document.getElementById('btnSubTabSysCfgRestore');
 
   const activeCls = 'pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all';
@@ -553,11 +555,13 @@ export function switchSysConfigSubView(mode: 'params' | 'teams' | 'restore'): vo
 
   paramsBox?.classList.toggle('hidden', mode !== 'params');
   teamsBox?.classList.toggle('hidden', mode !== 'teams');
+  onedriveBox?.classList.toggle('hidden', mode !== 'onedrive');
   restoreBox?.classList.toggle('hidden', mode !== 'restore');
   headerActions?.classList.toggle('hidden', mode !== 'params');
 
   if (btnParams) btnParams.className = mode === 'params' ? activeCls : inactiveCls;
   if (btnTeams) btnTeams.className = mode === 'teams' ? activeCls : inactiveCls;
+  if (btnOneDrive) btnOneDrive.className = mode === 'onedrive' ? activeCls : inactiveCls;
   if (btnRestore) btnRestore.className = mode === 'restore' ? activeCls : inactiveCls;
 
   if (mode === 'restore') {

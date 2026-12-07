@@ -2191,6 +2191,10 @@
             <i data-lucide="users" class="w-4 h-4"></i>
             <span>Group Microsoft Teams</span>
           </button>
+          <button id="btnSubTabSysCfgOneDrive" type="button" onclick="switchSysConfigSubView('onedrive')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
+            <i data-lucide="folder-sync" class="w-4 h-4"></i>
+            <span>OneDrive &amp; Kho Tài Liệu</span>
+          </button>
           <button id="btnSubTabSysCfgRestore" type="button" onclick="switchSysConfigSubView('restore')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
             <i data-lucide="history" class="w-4 h-4"></i>
             <span>Khôi phục dữ liệu đã xóa</span>
@@ -2481,9 +2485,11 @@
               </label>
             </div>
           </div>
+        </div>
 
-          <!-- Card 7: Cấu hình OneDrive & Power Automate (Kho Tài Liệu Site - Đồng bộ 2 chiều) -->
-          <div class="lg:col-span-2 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-white/3 p-5 shadow-theme-xs space-y-4">
+        <!-- Sub-view 2b: Cấu hình OneDrive & Power Automate (Kho Tài Liệu Site - Đồng bộ 2 chiều) -->
+        <div id="sysConfigOneDriveContainer" class="hidden space-y-4">
+          <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-white/3 p-5 shadow-theme-xs space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100 dark:border-gray-800">
               <div class="flex items-center gap-2.5">
                 <div class="w-9 h-9 rounded-xl bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
@@ -2507,11 +2513,11 @@
               </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-600 dark:text-slate-300">
-              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 space-y-1">
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 space-y-1">
                 <div class="font-semibold text-slate-800 dark:text-slate-100">1. OneDrive → WebApp (Tự động mỗi 30 phút)</div>
                 <p class="leading-relaxed">Job trên máy Windows (<span class="font-mono text-[11px]">tools/sync_onedrive_docs.mjs</span>) quét thư mục <span class="font-mono text-[11px]">10.HỒ SƠ PHÁP LÝ</span> và đồng bộ mục lục + link mở file lên <span class="font-mono text-[11px]">/api/site-docs/sync</span>.</p>
               </div>
-              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 space-y-1">
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 space-y-1">
                 <div class="font-semibold text-slate-800 dark:text-slate-100">2. WebApp → OneDrive (Tạo thư mục &amp; Tải file lên)</div>
                 <p class="leading-relaxed">File/thư mục user tạo trên tab <b>Kho Tài Liệu Site</b> được đưa vào hàng đợi tạm (<span class="font-mono text-[11px]">/api/site-docs/outbox</span>). Máy Windows kéo về ghi thẳng vào OneDrive rồi xóa ngay dữ liệu tạm trên Supabase.</p>
               </div>
