@@ -265,8 +265,8 @@ async function main() {
     }
   }
 
-  // 2. Sync files per site in chunks of 200 (first chunk uses replace_site so removed files disappear)
-  const CHUNK_SIZE = 200;
+  // 2. Sync files per site in chunks of 50 (first chunk uses replace_site so removed files disappear)
+  const CHUNK_SIZE = 50;
   let totalUpserted = 0;
 
   for (const [siteCode, siteItems] of bySite.entries()) {

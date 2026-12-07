@@ -5767,6 +5767,7 @@ export default {
           let upserted = 0;
           let deleted = 0;
           const nowIso = new Date().toISOString();
+          const upsertMap = new Map();
 
           for (const raw of rawItems) {
             if (!raw || typeof raw !== 'object') continue;
@@ -5797,11 +5798,25 @@ export default {
             const modifiedAt = String(raw.modified_at || raw.LastModified || raw.modified || nowIso).trim().slice(0, 40);
             const source = String(raw.source || 'power_automate').trim().slice(0, 40);
 
+            upsertMap.set(docId, [
+              docId, parsed.siteCode, parsed.folderPath, fileName, isFolder, fileExt,
+              fileSize, onedriveUrl, source, modifiedBy, modifiedAt, nowIso
+            ]);
+          }
+
+          const upsertRows = Array.from(upsertMap.values());
+
+          // Batch multi-row INSERT (50 rows per query) to stay well within Worker CPU/time limits
+          const BATCH_SIZE = 50;
+          for (let i = 0; i < upsertRows.length; i += BATCH_SIZE) {
+            const batch = upsertRows.slice(i, i + BATCH_SIZE);
+            const placeholders = batch.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
+            const flatBindings = batch.flat();
             await db.exec(env, `
               INSERT INTO site_documents (
                 id, site_code, folder_path, file_name, is_folder, file_ext,
                 file_size, onedrive_url, source, modified_by, modified_at, synced_at
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              ) VALUES ${placeholders}
               ON CONFLICT(id) DO UPDATE SET
                 site_code = excluded.site_code,
                 folder_path = excluded.folder_path,
@@ -5813,11 +5828,8 @@ export default {
                 modified_by = excluded.modified_by,
                 modified_at = excluded.modified_at,
                 synced_at = excluded.synced_at
-            `, [
-              docId, parsed.siteCode, parsed.folderPath, fileName, isFolder, fileExt,
-              fileSize, onedriveUrl, source, modifiedBy, modifiedAt, nowIso
-            ]);
-            upserted++;
+            `, flatBindings);
+            upserted += batch.length;
           }
 
           return new Response(JSON.stringify({
