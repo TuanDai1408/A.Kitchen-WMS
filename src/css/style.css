@@ -84,18 +84,18 @@
   --color-white: #ffffff;
   --color-black: #101828;
 
-  /* Executive Navy Brand Palette (Enterprise ERP/WMS Theme - Option A) */
-  --color-brand-50: #EEF3F9;
-  --color-brand-100: #DCE7F3;
-  --color-brand-200: #BDD1E8;
-  --color-brand-300: #8FB1D6;
-  --color-brand-400: #5B89BD;
-  --color-brand-500: #36649B;
-  --color-brand-600: #1E3A5F;
-  --color-brand-700: #162C49;
-  --color-brand-800: #102138;
-  --color-brand-900: #0B1728;
-  --color-brand-950: #060D17;
+  /* Slate Cobalt Brand Palette (Clean, Crisp Enterprise SaaS) */
+  --color-brand-50: #EFF6FF;
+  --color-brand-100: #DBEAFE;
+  --color-brand-200: #BFDBFE;
+  --color-brand-300: #93C5FD;
+  --color-brand-400: #60A5FA;
+  --color-brand-500: #2563EB;
+  --color-brand-600: #1E40AF;
+  --color-brand-700: #1E3A8A;
+  --color-brand-800: #172554;
+  --color-brand-900: #101B40;
+  --color-brand-950: #0A1129;
 
   /* Muted Bronze Accent Palette (Restrained executive highlight) */
   --color-accent-50: #FEF9EE;
@@ -158,7 +158,7 @@
     0px 20px 24px -4px rgba(16, 24, 40, 0.08),
     0px 8px 8px -4px rgba(16, 24, 40, 0.03);
   --shadow-datepicker: -5px 0 0 #262d3c, 5px 0 0 #262d3c;
-  --shadow-focus-ring: 0px 0px 0px 4px rgba(30, 58, 95, 0.14);
+  --shadow-focus-ring: 0px 0px 0px 4px rgba(30, 64, 175, 0.14);
   --shadow-tooltip:
     0px 4px 6px -2px rgba(16, 24, 40, 0.05),
     -8px 0px 20px 8px rgba(16, 24, 40, 0.05);
@@ -179,7 +179,7 @@
   font-size: 14px;
   line-height: 1.5;
   font-weight: 400;
-  --brand-primary: #1E3A5F;
+  --brand-primary: #1E40AF;
   --brand-accent: #B45309;
 }
 
@@ -195,6 +195,7 @@
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.5;
+    background-color: #F5F7FA;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -283,7 +284,7 @@ button:active:not(:disabled) {
 }
 
 ::selection {
-  background-color: #1E3A5F;
+  background-color: #1E40AF;
   color: #ffffff;
 }
 
@@ -514,15 +515,15 @@ body.hide-price-columns [data-price-col] {
 
 /* Button Variants */
 .btn-primary {
-  background-color: #1E3A5F;
+  background-color: #1E40AF;
   color: #ffffff;
-  border-color: #1E3A5F;
-  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.14);
+  border-color: #1E40AF;
+  box-shadow: 0 1px 2px 0 rgba(30, 64, 175, 0.18);
 }
 .btn-primary:hover {
-  background-color: #162C49;
-  border-color: #162C49;
-  box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.22);
+  background-color: #1E3A8A;
+  border-color: #1E3A8A;
+  box-shadow: 0 4px 10px -2px rgba(30, 64, 175, 0.28);
 }
 
 .btn-secondary {
@@ -1147,45 +1148,114 @@ th[data-sortable-col="1"][data-sort-dir="desc"] .ak-sort-ind::before {
 /* Minimalist Enterprise Sidebar Active Item (Light tint + left accent bar) */
 .nav-btn.menu-item.menu-item-active,
 .nav-btn.menu-item.active {
-  background-color: #EEF3F9 !important;
-  color: #1E3A5F !important;
+  background-color: #EFF6FF !important;
+  color: #1E40AF !important;
   font-weight: 600 !important;
-  box-shadow: inset 3px 0 0 #1E3A5F !important;
+  box-shadow: inset 3px 0 0 #1E40AF !important;
 }
 .nav-btn.menu-item.menu-item-active .menu-icon,
 .nav-btn.menu-item.active .menu-icon {
-  color: #1E3A5F !important;
+  color: #1E40AF !important;
 }
 :is(.dark *) .nav-btn.menu-item.menu-item-active,
 :is(.dark *) .nav-btn.menu-item.active,
 .dark .nav-btn.menu-item.menu-item-active,
 .dark .nav-btn.menu-item.active {
-  background-color: rgba(54, 100, 155, 0.22) !important;
-  color: #DCE7F3 !important;
+  background-color: rgba(37, 99, 235, 0.2) !important;
+  color: #DBEAFE !important;
   font-weight: 600 !important;
-  box-shadow: inset 3px 0 0 #5B89BD !important;
+  box-shadow: inset 3px 0 0 #60A5FA !important;
 }
 :is(.dark *) .nav-btn.menu-item.menu-item-active .menu-icon,
 :is(.dark *) .nav-btn.menu-item.active .menu-icon,
 .dark .nav-btn.menu-item.menu-item-active .menu-icon,
 .dark .nav-btn.menu-item.active .menu-icon {
-  color: #8FB1D6 !important;
+  color: #93C5FD !important;
 }
 
 /* Tab button / Trend button khi được chọn */
 .trend-btn.active {
-  background-color: #1E3A5F !important;
+  background-color: #1E40AF !important;
   color: #ffffff !important;
   font-weight: 600 !important;
-  border-color: #1E3A5F !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.18) !important;
+  border-color: #1E40AF !important;
+  box-shadow: 0 1px 2px rgba(30, 64, 175, 0.22) !important;
 }
 :is(.dark *) .trend-btn.active,
 .dark .trend-btn.active {
-  background-color: #36649B !important;
+  background-color: #2563EB !important;
   color: #ffffff !important;
   font-weight: 600 !important;
-  border-color: #36649B !important;
+  border-color: #2563EB !important;
+}
+
+/* ==========================================================================
+   GLOBAL UX SIMPLIFICATION: SEGMENTED CONTROL SUB-TABS & CLEAN NAVIGATION
+   1. Upgrades all dim underline sub-tabs into crisp, high-contrast pill trays
+   2. Hides redundant horizontal cross-tab bars that duplicate the Sidebar
+   ========================================================================== */
+div.border-b.border-gray-200:has(> button.border-b-2) {
+  display: inline-flex !important;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px !important;
+  padding: 4px !important;
+  max-width: 100%;
+  border-bottom: none !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 0.75rem !important;
+  background-color: #e9eef5 !important;
+}
+:is(.dark *) div.border-b.border-gray-200:has(> button.border-b-2),
+.dark div.border-b.border-gray-200:has(> button.border-b-2) {
+  border-color: #1e293b !important;
+  background-color: rgba(15, 23, 42, 0.85) !important;
+}
+
+div.border-b.border-gray-200:has(> button.border-b-2) > button.border-b-2 {
+  border-bottom-width: 0 !important;
+  padding: 0.5rem 0.875rem !important;
+  border-radius: 0.5625rem !important;
+  font-size: 13px !important;
+  line-height: 1.25 !important;
+  transition: all 150ms ease !important;
+}
+
+div.border-b.border-gray-200:has(> button.border-b-2) > button.border-brand-500 {
+  background-color: #ffffff !important;
+  color: #1E40AF !important;
+  font-weight: 700 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1), 0 1px 2px rgba(15, 23, 42, 0.06) !important;
+}
+:is(.dark *) div.border-b.border-gray-200:has(> button.border-b-2) > button.border-brand-500,
+.dark div.border-b.border-gray-200:has(> button.border-b-2) > button.border-brand-500 {
+  background-color: #1e293b !important;
+  color: #93c5fd !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4) !important;
+}
+
+div.border-b.border-gray-200:has(> button.border-b-2) > button.border-transparent {
+  background-color: transparent !important;
+  color: #475569 !important;
+  font-weight: 500 !important;
+}
+div.border-b.border-gray-200:has(> button.border-b-2) > button.border-transparent:hover {
+  background-color: rgba(255, 255, 255, 0.65) !important;
+  color: #0f172a !important;
+}
+:is(.dark *) div.border-b.border-gray-200:has(> button.border-b-2) > button.border-transparent,
+.dark div.border-b.border-gray-200:has(> button.border-b-2) > button.border-transparent {
+  color: #94a3b8 !important;
+}
+:is(.dark *) div.border-b.border-gray-200:has(> button.border-b-2) > button.border-transparent:hover,
+.dark div.border-b.border-gray-200:has(> button.border-b-2) > button.border-transparent:hover {
+  background-color: rgba(30, 41, 59, 0.6) !important;
+  color: #f8fafc !important;
+}
+
+/* Remove redundant horizontal cross-tab bars that duplicate the Sidebar menu */
+section.tab-panel > div.w-fit:has(> button[onclick^="switchTab("]) {
+  display: none !important;
 }
 
 /* ==========================================================================
