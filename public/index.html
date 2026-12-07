@@ -3672,9 +3672,9 @@
           </div>
         </div>
 
-        <!-- Sub-View Navigation (Tầng 2: Underline Tabs) -->
-        <div class="flex items-center justify-between flex-wrap gap-3 border-b border-gray-200 dark:border-gray-800">
-          <div class="flex items-center gap-5 overflow-x-auto">
+        <!-- Sub-View Navigation (Tầng 2: Segmented Control Tabs) -->
+        <div class="flex items-center justify-between flex-wrap gap-3">
+          <div class="flex items-center gap-5 border-b border-gray-200 dark:border-gray-800 overflow-x-auto">
             <button type="button" id="subtab-fnb-waste-stock" onclick="switchFnbWasteSubView('stock')" class="pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all">
               <i data-lucide="package-check" class="w-4 h-4"></i>
               <span>Mặt hàng tồn kho (Tồn &gt; 0)</span>
@@ -3687,7 +3687,7 @@
             </button>
           </div>
 
-          <button type="button" id="btnSubmitDirectWaste" onclick="submitDirectWaste()" disabled class="btn btn-primary btn-sm mb-2">
+          <button type="button" id="btnSubmitDirectWaste" onclick="submitDirectWaste()" disabled class="btn btn-primary btn-sm">
             <i data-lucide="trash-2" class="w-4 h-4"></i>
             <span id="btnSubmitDirectWasteText">Xác nhận tạo biên bản hủy (0)</span>
           </button>
