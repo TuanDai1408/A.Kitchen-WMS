@@ -6248,7 +6248,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
               <div class="flex items-center gap-1.5 min-w-0">
                 <i data-lucide="calculator" class="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0"></i>
-                <span id="kkFormulaHint" class="font-medium text-gray-600 dark:text-gray-300 truncate">Tồn sổ sách = Tồn đầu kỳ + Nhập kỳ − Sử dụng kỳ  •  Tiền lệch = (Tồn thực tế − Tồn sổ sách) × Đơn giá</span>
+                <span id="kkFormulaHint" class="font-medium text-gray-600 dark:text-gray-300 truncate">Kiểm kê định kỳ: Tồn đầu kỳ • Nhập trong kỳ • Sử dụng trong kỳ • Tồn thực tế</span>
               </div>
               <span class="text-[11px] text-gray-400 dark:text-gray-500 shrink-0">Nguồn: SAP MB52 (đầu kỳ) + SAP MB51 / Nhập kho WMS (trong kỳ)</span>
             </div>
@@ -6261,17 +6261,14 @@
                     <th>Tên hàng hóa</th>
                     <th class="text-center">ĐVT</th>
                     <th class="col-num text-right price-col">Đơn giá</th>
-                    <th class="col-num text-right whitespace-nowrap">Tồn đầu<span id="kkOpeningDateColHint" class="text-[10px] font-normal text-gray-400"></span></th>
-                    <th class="col-num text-right whitespace-nowrap text-emerald-700 dark:text-emerald-400">Nhập kỳ</th>
-                    <th class="text-right w-24 whitespace-nowrap">Sử dụng kỳ</th>
-                    <th class="col-num text-right whitespace-nowrap">Tồn sổ sách</th>
-                    <th class="text-right w-24 whitespace-nowrap text-blue-700 dark:text-blue-400">Tồn thực tế</th>
-                    <th class="col-num text-right whitespace-nowrap">Lệch SL</th>
-                    <th class="col-num text-right whitespace-nowrap price-col">Tiền lệch</th>
+                    <th class="col-num text-right whitespace-nowrap">Tồn đầu kỳ<span id="kkOpeningDateColHint" class="text-[10px] font-normal text-gray-400"></span></th>
+                    <th class="col-num text-right whitespace-nowrap text-emerald-700 dark:text-emerald-400">Nhập trong kỳ</th>
+                    <th class="text-right w-28 whitespace-nowrap">Sử dụng trong kỳ</th>
+                    <th class="text-right w-28 whitespace-nowrap text-blue-700 dark:text-blue-400">Tồn thực tế</th>
                   </tr>
                 </thead>
                 <tbody id="kkBody">
-                  <tr><td colspan="12" class="p-8 text-center text-gray-400 dark:text-gray-500">Đang tải danh mục kiểm kê của site...</td></tr>
+                  <tr><td colspan="9" class="p-8 text-center text-gray-400 dark:text-gray-500">Đang tải danh mục kiểm kê của site...</td></tr>
                 </tbody>
               </table>
             </div>
@@ -6298,14 +6295,11 @@
                       <th class="py-1.5 px-2 w-24">Mã hàng</th>
                       <th class="py-1.5 px-2">Tên hàng hóa</th>
                       <th class="py-1.5 px-1.5 text-center w-14">ĐVT</th>
-                      <th class="py-1.5 px-2 text-right w-20">Tồn đầu</th>
-                      <th class="py-1.5 px-2 text-right w-20">Nhập kỳ</th>
-                      <th class="py-1.5 px-2 text-right w-24">Sử dụng</th>
-                      <th class="py-1.5 px-2 text-right w-20">Sổ sách</th>
-                      <th class="py-1.5 px-2 text-right w-24 text-blue-700 dark:text-blue-300">Thực tế</th>
-                      <th class="py-1.5 px-2 text-right w-20">Lệch SL</th>
-                      <th class="py-1.5 px-2 text-right w-28 price-col">Tiền lệch</th>
-                      <th class="py-1.5 px-2 w-32">Ghi chú</th>
+                      <th class="py-1.5 px-2 text-right w-24">Tồn đầu kỳ</th>
+                      <th class="py-1.5 px-2 text-right w-24">Nhập trong kỳ</th>
+                      <th class="py-1.5 px-2 text-right w-28">Sử dụng trong kỳ</th>
+                      <th class="py-1.5 px-2 text-right w-24 text-blue-700 dark:text-blue-300">Tồn thực tế</th>
+                      <th class="py-1.5 px-2 w-36">Ghi chú</th>
                       <th class="py-1.5 px-1.5 text-center w-9">Bỏ</th>
                     </tr>
                   </thead>
@@ -6323,7 +6317,7 @@
                   </div>
                 </div>
                 <div>
-                  <div class="text-[11px] text-gray-400 font-semibold uppercase">Tổng sử dụng kỳ:</div>
+                  <div class="text-[11px] text-gray-400 font-semibold uppercase">Tổng sử dụng trong kỳ:</div>
                   <div class="font-mono font-bold text-base sm:text-lg text-teal-600 dark:text-teal-400 tabular-nums">
                     <span id="kkSelectedTotalUsage">0</span>
                   </div>
@@ -6332,12 +6326,6 @@
                   <div class="text-[11px] text-gray-400 font-semibold uppercase">Giá trị tồn thực tế:</div>
                   <div class="font-mono font-bold text-base sm:text-lg text-brand-600 dark:text-brand-400 tabular-nums">
                     <span id="kkSelectedTotalValue">0 ₫</span>
-                  </div>
-                </div>
-                <div class="price-col">
-                  <div class="text-[11px] text-gray-400 font-semibold uppercase">Tổng tiền lệch:</div>
-                  <div class="font-mono font-bold text-base sm:text-lg text-gray-700 dark:text-gray-200 tabular-nums" id="kkSelectedTotalDiffValWrap">
-                    <span id="kkSelectedTotalDiffVal">0 ₫</span>
                   </div>
                 </div>
               </div>

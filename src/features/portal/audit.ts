@@ -257,7 +257,7 @@ export async function loadAudit(dateOverride?: string): Promise<void> {
       const periodStr = meta.period_month
         ? `${meta.period_month.slice(5, 7)}/${meta.period_month.slice(0, 4)}`
         : '—';
-      hintEl.textContent = `Tồn sổ sách = Tồn đầu (${openDateStr}) + Nhập (${periodStr}) − Sử dụng  •  Tiền lệch = (Tồn thực tế − Tồn sổ sách) × Đơn giá`;
+      hintEl.textContent = `Kiểm kê kỳ ${periodStr} • Tồn đầu kỳ (${openDateStr}) • Nhập trong kỳ • Sử dụng trong kỳ • Tồn thực tế`;
     }
     const openColHint = document.getElementById('kkOpeningDateColHint');
     if (openColHint) {
@@ -291,7 +291,7 @@ export async function loadAudit(dateOverride?: string): Promise<void> {
       auditItems = [];
       syncAppAudit();
 
-      if (tbody) tbody.innerHTML = '<tr><td colspan="12" class="p-8 text-center text-gray-400 dark:text-gray-500 text-xs">Điểm bán này chưa có dữ liệu tồn kho trong bảng SAP (wms.mb52_stock_daily).</td></tr>';
+      if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="p-8 text-center text-gray-400 dark:text-gray-500 text-xs">Điểm bán này chưa có dữ liệu tồn kho trong bảng SAP (wms.mb52_stock_daily).</td></tr>';
       if (mob) mob.innerHTML = '<div class="p-6 text-center text-gray-400 dark:text-gray-500 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800 text-xs">Điểm bán này chưa có mặt hàng nào.</div>';
       updateAuditCounts(0, 0);
       renderAuditSelectedSlip();
@@ -624,21 +624,15 @@ export function renderAuditSelectedSlip(): void {
     const tonDau = getOpeningQty(it);
     const nhapKy = getReceiptQty(it);
     const suDung = getUsageQty(it);
-    const tonSoSach = getBookClosingQty(it);
     const tonThucTe = getActualClosingQty(it);
-    const diffQty = tonThucTe - tonSoSach;
     const price = getPriceVal(it);
-    const diffVal = diffQty * price;
     const noteVal = auditNotesMap.get(key) || '';
-    const bookColorCls = tonSoSach < -0.0001
-      ? 'text-rose-600 dark:text-rose-400'
-      : 'text-gray-800 dark:text-gray-200';
 
     return `
       <tr class="hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20">
         <td class="py-1.5 px-2 text-center font-mono text-[11px] text-gray-400">${idx + 1}</td>
         <td class="py-1.5 px-2 font-mono text-[11px] font-semibold text-gray-700 dark:text-gray-300">${escapeHtml(it.item_code)}</td>
-        <td class="py-1.5 px-2 font-medium text-gray-900 dark:text-white text-xs truncate max-w-[180px]" title="${escapeHtml(it.item_name)}">${escapeHtml(it.item_name)}</td>
+        <td class="py-1.5 px-2 font-medium text-gray-900 dark:text-white text-xs truncate max-w-[200px]" title="${escapeHtml(it.item_name)}">${escapeHtml(it.item_name)}</td>
         <td class="py-1.5 px-1.5 text-center text-[11px] text-gray-500">${escapeHtml(it.unit || '')}</td>
         <td class="py-1.5 px-2 text-right font-mono text-xs text-gray-700 dark:text-gray-300">${formatAuditQty(tonDau)}</td>
         <td class="py-1.5 px-2 text-right font-mono text-xs ${nhapKy > 0 ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'text-gray-400'}">${nhapKy > 0 ? '+' + formatAuditQty(nhapKy) : formatAuditQty(nhapKy)}</td>
@@ -647,14 +641,11 @@ export function renderAuditSelectedSlip(): void {
             class="input num text-right h-7 py-0.5 w-20 text-xs font-mono"
             oninput="onAuditChange(${it.id}, this.value, ${tonDau}, ${price}, 'slip')">
         </td>
-        <td class="py-1.5 px-2 text-right font-mono font-semibold text-xs ${bookColorCls}" id="aud-slip-book-${it.id}">${formatAuditQty(tonSoSach)}</td>
         <td class="py-1.5 px-2 text-right">
           <input type="number" id="aud-slip-actual-${it.id}" min="0" step="any" value="${formatInputNum(tonThucTe)}"
             class="input num text-right h-7 py-0.5 w-20 text-xs font-mono border-blue-200 dark:border-blue-800 bg-blue-50/30 dark:bg-blue-950/20"
             oninput="onAuditActualChange(${it.id}, this.value, 'slip')">
         </td>
-        <td class="py-1.5 px-2 text-right font-mono text-xs ${getDiffColorClass(diffQty)}" id="aud-slip-diff-${it.id}">${formatSignedAuditQty(diffQty)}</td>
-        <td class="py-1.5 px-2 text-right font-mono text-xs price-col ${getDiffColorClass(diffVal)}" id="aud-slip-diffval-${it.id}">${formatSignedAuditMoney(diffVal)}</td>
         <td class="py-1.5 px-2">
           <input type="text" value="${escapeHtml(noteVal)}" placeholder="Ghi chú..."
             class="input h-7 py-0.5 px-2 text-[11px] w-full"
@@ -681,7 +672,7 @@ export function renderAuditList(items?: AuditItem[]): void {
   const list = items || auditItems;
 
   if (!list || !list.length) {
-    if (tbody) tbody.innerHTML = '<tr><td colspan="12" class="p-8 text-center text-gray-400 dark:text-gray-500 text-xs">Không tìm thấy sản phẩm nào khớp với bộ lọc / từ khóa.</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="p-8 text-center text-gray-400 dark:text-gray-500 text-xs">Không tìm thấy sản phẩm nào khớp với bộ lọc / từ khóa.</td></tr>';
     if (mob) mob.innerHTML = '<div class="p-6 text-center text-gray-400 dark:text-gray-500 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800 text-xs">Không tìm thấy sản phẩm nào khớp với bộ lọc.</div>';
     renderAuditSelectedSlip();
     return;
@@ -696,15 +687,9 @@ export function renderAuditList(items?: AuditItem[]): void {
       const tonDau = getOpeningQty(it);
       const nhapKy = getReceiptQty(it);
       const suDung = getUsageQty(it);
-      const tonSoSach = getBookClosingQty(it);
       const tonThucTe = getActualClosingQty(it);
-      const diffQty = tonThucTe - tonSoSach;
       const price = getPriceVal(it);
-      const diffVal = diffQty * price;
       const catLabel = (it.nhom_hang && it.nhom_hang !== 'Chưa phân loại') ? it.nhom_hang : (it.nganh_hang || 'Vật tư');
-      const bookColorCls = tonSoSach < -0.0001
-        ? 'text-rose-600 dark:text-rose-400'
-        : 'text-gray-800 dark:text-gray-200';
 
       return `
         <tr id="aud-row-${it.id}" class="${isSelected ? 'bg-emerald-50/40 dark:bg-emerald-950/20 ' : ''}hover:bg-gray-50/70 dark:hover:bg-gray-800/40 transition-colors">
@@ -728,17 +713,14 @@ export function renderAuditList(items?: AuditItem[]): void {
           <td class="col-num text-right num font-mono text-xs ${nhapKy > 0 ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'text-gray-400 dark:text-gray-500'}">${nhapKy > 0 ? '+' + formatAuditQty(nhapKy) : formatAuditQty(nhapKy)}</td>
           <td class="text-right">
             <input type="number" id="aud-input-${it.id}" min="0" step="any" value="${formatInputNum(suDung)}"
-              class="input num text-right h-8 py-1 w-20 text-xs font-mono"
+              class="input num text-right h-8 py-1 w-24 text-xs font-mono"
               oninput="onAuditChange(${it.id}, this.value, ${tonDau}, ${price}, 'table')">
           </td>
-          <td class="col-num text-right num font-semibold ${bookColorCls} font-mono text-xs" id="aud-book-${it.id}">${formatAuditQty(tonSoSach)}</td>
           <td class="text-right">
             <input type="number" id="aud-actual-${it.id}" min="0" step="any" value="${formatInputNum(tonThucTe)}"
-              class="input num text-right h-8 py-1 w-20 text-xs font-mono border-blue-200 dark:border-blue-800 bg-blue-50/30 dark:bg-blue-950/20 focus:ring-blue-500"
+              class="input num text-right h-8 py-1 w-24 text-xs font-mono border-blue-200 dark:border-blue-800 bg-blue-50/30 dark:bg-blue-950/20 focus:ring-blue-500"
               oninput="onAuditActualChange(${it.id}, this.value, 'table')">
           </td>
-          <td class="col-num text-right num font-mono text-xs ${getDiffColorClass(diffQty)}" id="aud-diff-${it.id}">${formatSignedAuditQty(diffQty)}</td>
-          <td class="col-num text-right num font-mono text-xs price-col ${getDiffColorClass(diffVal)}" id="aud-diffval-${it.id}">${formatSignedAuditMoney(diffVal)}</td>
         </tr>
       `;
     }).join('');
@@ -753,15 +735,9 @@ export function renderAuditList(items?: AuditItem[]): void {
       const tonDau = getOpeningQty(it);
       const nhapKy = getReceiptQty(it);
       const suDung = getUsageQty(it);
-      const tonSoSach = getBookClosingQty(it);
       const tonThucTe = getActualClosingQty(it);
-      const diffQty = tonThucTe - tonSoSach;
       const price = getPriceVal(it);
-      const diffVal = diffQty * price;
       const catLabel = (it.nhom_hang && it.nhom_hang !== 'Chưa phân loại') ? it.nhom_hang : (it.nganh_hang || 'Vật tư');
-      const bookColorCls = tonSoSach < -0.0001
-        ? 'text-rose-600 dark:text-rose-400'
-        : 'text-gray-900 dark:text-white';
 
       return `
         <div id="aud-mob-card-${it.id}" class="data-card space-y-2.5 ${isSelected ? 'ring-1 ring-emerald-400' : ''}">
@@ -777,23 +753,19 @@ export function renderAuditList(items?: AuditItem[]): void {
             </div>
             <span class="badge badge-neutral shrink-0 max-w-[120px] truncate text-xs">${escapeHtml(catLabel)}</span>
           </div>
-          <div class="grid grid-cols-3 gap-2 text-xs p-2.5 rounded-lg bg-gray-50 dark:bg-gray-800/50">
+          <div class="grid grid-cols-2 gap-2 text-xs p-2.5 rounded-lg bg-gray-50 dark:bg-gray-800/50">
             <div class="text-center">
-              <div class="text-[10px] text-gray-500 dark:text-gray-400">Tồn đầu</div>
+              <div class="text-[10px] text-gray-500 dark:text-gray-400">Tồn đầu kỳ</div>
               <div class="num font-semibold text-gray-900 dark:text-white font-mono">${formatAuditQty(tonDau)}</div>
             </div>
             <div class="text-center">
-              <div class="text-[10px] text-gray-500 dark:text-gray-400">Nhập kỳ</div>
+              <div class="text-[10px] text-gray-500 dark:text-gray-400">Nhập trong kỳ</div>
               <div class="num font-semibold font-mono ${nhapKy > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-400'}">${nhapKy > 0 ? '+' + formatAuditQty(nhapKy) : formatAuditQty(nhapKy)}</div>
-            </div>
-            <div class="text-center">
-              <div class="text-[10px] text-gray-500 dark:text-gray-400">Tồn sổ sách</div>
-              <div class="num font-semibold ${bookColorCls} font-mono" id="aud-mob-book-${it.id}">${formatAuditQty(tonSoSach)}</div>
             </div>
           </div>
           <div class="grid grid-cols-2 gap-2.5 text-xs">
             <div>
-              <label class="block text-[10px] text-gray-500 dark:text-gray-400 mb-0.5">Sử dụng kỳ</label>
+              <label class="block text-[10px] text-gray-500 dark:text-gray-400 mb-0.5">Sử dụng trong kỳ</label>
               <input type="number" id="aud-mob-input-${it.id}" min="0" step="any" value="${formatInputNum(suDung)}"
                 class="input num text-center h-8 py-1 w-full text-xs font-mono"
                 oninput="onAuditChange(${it.id}, this.value, ${tonDau}, ${price}, 'mobile')">
@@ -804,10 +776,6 @@ export function renderAuditList(items?: AuditItem[]): void {
                 class="input num text-center h-8 py-1 w-full text-xs font-mono border-blue-200 dark:border-blue-800 bg-blue-50/30 dark:bg-blue-950/20"
                 oninput="onAuditActualChange(${it.id}, this.value, 'mobile')">
             </div>
-          </div>
-          <div class="flex items-center justify-between text-xs pt-1 px-1 border-t border-gray-100 dark:border-gray-800/60">
-            <span class="text-gray-500 dark:text-gray-400">Lệch SL: <strong class="font-mono ${getDiffColorClass(diffQty)}" id="aud-mob-diff-${it.id}">${formatSignedAuditQty(diffQty)}</strong></span>
-            <span class="text-gray-500 dark:text-gray-400">Tiền lệch: <strong class="font-mono ${getDiffColorClass(diffVal)}" id="aud-mob-diffval-${it.id}">${formatSignedAuditMoney(diffVal)}</strong></span>
           </div>
         </div>
       `;
