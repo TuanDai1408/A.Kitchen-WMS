@@ -6073,12 +6073,12 @@
         <!-- ==================== VIEW 1: LẬP PHIẾU KIỂM KÊ TỒN KHO KỲ ==================== -->
         <div id="kkCreateView" class="space-y-4">
           <!-- Unified Modern 2-Tier Filter Card -->
-          <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-white/3 p-4 shadow-theme-xs space-y-3">
+          <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-white/3 p-3.5 shadow-theme-xs space-y-2.5">
             <select id="kkVung" class="hidden"></select>
             <select id="kkSite" class="hidden"></select>
 
             <!-- Row 1: Search + Trọng tâm + Ngày tồn SAP + Kỳ kiểm kê -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-3 items-end">
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-2.5 items-end">
               <div class="min-w-0 sm:col-span-2 xl:col-span-4">
                 <label for="kkSearchInput" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Tìm kiếm mặt hàng (VTTH · CCDC)</label>
                 <div class="relative">
@@ -6086,16 +6086,16 @@
                   <input type="text" id="kkSearchInput" oninput="filterAuditItems()" placeholder="Tìm mã vật tư, tên sản phẩm, ngành hàng, nhóm..." class="input pl-9 w-full font-sans text-xs">
                 </div>
               </div>
-              <div class="min-w-0 xl:col-span-3">
+              <div class="min-w-0 xl:col-span-2">
                 <label for="kkDiscrepancyFilter" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Trọng tâm kiểm kê</label>
                 <select id="kkDiscrepancyFilter" onchange="onKkDiscrepancyFilterChange(this.value)" class="select w-full font-sans text-xs">
-                  <option value="ALL">Toàn bộ danh mục kiểm kê</option>
-                  <option value="DIFF">Có chênh lệch (Thừa / Thiếu)</option>
-                  <option value="COUNTED">Đã kiểm xong (Có số thực tế)</option>
-                  <option value="UNCOUNTED">Chưa nhập số lượng kiểm</option>
+                  <option value="ALL">Toàn bộ danh mục</option>
+                  <option value="DIFF">Có chênh lệch</option>
+                  <option value="COUNTED">Đã kiểm xong</option>
+                  <option value="UNCOUNTED">Chưa nhập SL</option>
                 </select>
               </div>
-              <div class="min-w-0 xl:col-span-3">
+              <div class="min-w-0 xl:col-span-4">
                 <label for="kkSapDateSelect" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Mốc tồn đầu kỳ (SAP)</label>
                 <select id="kkSapDateSelect" onchange="onAuditSapDateChange(this.value)" class="select w-full font-mono text-xs">
                   <option value="">Đang tải dữ liệu SAP...</option>
@@ -6107,128 +6107,37 @@
               </div>
             </div>
 
-            <!-- Row 2: Facet Filters (Responsive Grid — never overlaps on narrow windows) -->
-            <div class="pt-3 border-t border-gray-100 dark:border-gray-800/80 space-y-2.5">
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                <select id="kkNganhSelect" onchange="onAuditNganhChange()" class="select font-sans text-xs w-full min-w-0">
+            <!-- Row 2: Facet Filters (Balanced widths) -->
+            <div class="pt-2.5 border-t border-gray-100 dark:border-gray-800/80 space-y-2">
+              <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-2.5">
+                <select id="kkNganhSelect" onchange="onAuditNganhChange()" class="select font-sans text-xs w-full min-w-0 xl:col-span-3">
                   <option value="">Tất cả ngành hàng (VTTH / CCDC)</option>
                 </select>
-                <select id="kkNhomSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full min-w-0">
+                <select id="kkNhomSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full min-w-0 xl:col-span-3">
                   <option value="">Tất cả nhóm hàng</option>
                 </select>
-                <select id="kkPriceSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full min-w-0">
+                <select id="kkPriceSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full min-w-0 xl:col-span-2">
                   <option value="ALL">Tất cả đơn giá</option>
                   <option value="WITH_PRICE">Có đơn giá (&gt; 0đ)</option>
                   <option value="NO_PRICE">Chưa có giá (0đ)</option>
                 </select>
-                <select id="kkStatusSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full min-w-0">
+                <select id="kkStatusSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full min-w-0 xl:col-span-2">
                   <option value="ALL">Tất cả trạng thái</option>
                   <option value="COUNTED">Đã nhập số lượng</option>
                   <option value="UNCOUNTED">Chưa nhập số lượng</option>
                   <option value="DIFF">Có chênh lệch tồn</option>
                 </select>
+                <button type="button" onclick="resetAuditFilters()" title="Xóa toàn bộ bộ lọc và tìm kiếm" class="btn btn-secondary text-xs w-full xl:col-span-2 whitespace-nowrap">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                  <span>Đặt lại lọc</span>
+                </button>
               </div>
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+                <div class="flex items-center gap-2">
                   <span>Hiển thị: <span id="kkFilteredCount" class="font-bold text-gray-900 dark:text-white font-mono">0</span> / <span id="kkTotalCount" class="font-bold font-mono">0</span> mã (VTTH &amp; CCDC)</span>
                   <span id="kkActiveFilterBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950/40 dark:text-brand-300 font-semibold">Đang lọc</span>
                 </div>
-                <button type="button" onclick="resetAuditFilters()" title="Xóa toàn bộ bộ lọc và tìm kiếm" class="btn btn-secondary btn-sm text-xs shrink-0 whitespace-nowrap">
-                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-                  <span>Đặt lại bộ lọc</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- TailAdmin Unified KPI Grid: Báo Cáo Kiểm Kê -->
-          <div class="kpi-grid">
-            <!-- Card 1: Tổng Mặt Hàng Site -->
-            <div class="kpi-card">
-              <div class="kpi-header">
-                <div>
-                  <span class="kpi-label">Tổng Mặt Hàng Site</span>
-                  <p class="kpi-sub mt-0.5">Danh mục kiểm kê điểm bán</p>
-                </div>
-                <div class="kpi-icon"><i data-lucide="clipboard-check" class="size-5"></i></div>
-              </div>
-              <div class="kpi-body">
-                <div class="flex items-baseline">
-                  <span class="kpi-value" id="kkMetricTotalSkus">—</span>
-                </div>
-                <div class="kpi-footer">
-                  <span class="kpi-delta-neutral">
-                    <span>Toàn bộ SKU</span>
-                  </span>
-                  <span class="kpi-sub">Theo site</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Card 2: Tỷ Lệ Khớp Sổ Sách -->
-            <div class="kpi-card">
-              <div class="kpi-header">
-                <div>
-                  <span class="kpi-label">Tỷ Lệ Khớp Sổ Sách</span>
-                  <p class="kpi-sub mt-0.5">Không chênh lệch tồn</p>
-                </div>
-                <div class="kpi-icon"><i data-lucide="shield-check" class="size-5"></i></div>
-              </div>
-              <div class="kpi-body">
-                <div class="flex items-baseline">
-                  <span class="kpi-value" id="kkMetricMatchRate">—</span>
-                </div>
-                <div class="kpi-footer">
-                  <span class="kpi-delta-good">
-                    <svg class="size-3 stroke-[2.5]" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6"/></svg>
-                    <span>Mục tiêu 95%</span>
-                  </span>
-                  <span class="kpi-sub">Độ tin cậy cao</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Card 3: Tổng Tiền Lệch -->
-            <div class="kpi-card">
-              <div class="kpi-header">
-                <div>
-                  <span class="kpi-label">Tổng Tiền Lệch</span>
-                  <p class="kpi-sub mt-0.5">(Tồn thực tế − Tồn sổ sách) × Giá</p>
-                </div>
-                <div class="kpi-icon"><i data-lucide="circle-dollar-sign" class="size-5"></i></div>
-              </div>
-              <div class="kpi-body">
-                <div class="flex items-baseline">
-                  <span class="kpi-value" id="kkMetricDiffValue" title="—">—</span>
-                </div>
-                <div class="kpi-footer">
-                  <span class="kpi-delta-neutral">
-                    <span id="kkMetricClosingTotalSub">Tồn thực tế: —</span>
-                  </span>
-                  <span class="kpi-sub">Theo giá vốn</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Card 4: Số Mã Có Độ Lệch -->
-            <div class="kpi-card">
-              <div class="kpi-header">
-                <div>
-                  <span class="kpi-label">Số Mã Có Độ Lệch</span>
-                  <p class="kpi-sub mt-0.5">Cần đối soát biên bản</p>
-                </div>
-                <div class="kpi-icon-warning"><i data-lucide="alert-triangle" class="size-5"></i></div>
-              </div>
-              <div class="kpi-body">
-                <div class="flex items-baseline">
-                  <span class="kpi-value" id="kkMetricDiffCount">—</span>
-                </div>
-                <div class="kpi-footer">
-                  <span class="kpi-delta-neutral">
-                    <span>Cần xử lý</span>
-                  </span>
-                  <span class="kpi-sub">Biên bản giải trình</span>
-                </div>
+                <span class="text-[11px] text-gray-400 dark:text-gray-500">Nguồn: SAP MB52 (đầu kỳ) + SAP MB51 / Nhập kho WMS (trong kỳ)</span>
               </div>
             </div>
           </div>
@@ -6244,15 +6153,14 @@
             <div id="kkImportUnmatchedList" class="hidden text-[11px] text-amber-700 dark:text-amber-300 font-mono break-words"></div>
           </div>
 
-          <div class="table-card p-5 space-y-3">
+          <div class="table-card p-4 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
               <div class="flex items-center gap-1.5 min-w-0">
                 <i data-lucide="calculator" class="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0"></i>
                 <span id="kkFormulaHint" class="font-medium text-gray-600 dark:text-gray-300 truncate">Kiểm kê định kỳ: Tồn đầu kỳ • Nhập trong kỳ • Sử dụng trong kỳ • Tồn thực tế</span>
               </div>
-              <span class="text-[11px] text-gray-400 dark:text-gray-500 shrink-0">Nguồn: SAP MB52 (đầu kỳ) + SAP MB51 / Nhập kho WMS (trong kỳ)</span>
             </div>
-            <div id="kkTableScrollWrap" class="hidden lg:block table-scroll max-h-[420px] overflow-y-auto custom-scrollbar rounded-xl border border-gray-100 dark:border-gray-800">
+            <div id="kkTableScrollWrap" class="hidden lg:block table-scroll max-h-[62vh] overflow-y-auto custom-scrollbar rounded-xl border border-gray-100 dark:border-gray-800">
               <table class="data-table">
                 <thead class="sticky top-0 z-10 bg-gray-50 dark:bg-gray-800">
                   <tr>
@@ -6273,7 +6181,7 @@
               </table>
             </div>
             <!-- Native Mobile Card View -->
-            <div id="kkMobileCards" class="block lg:hidden space-y-3 mt-4 max-h-[400px] overflow-y-auto custom-scrollbar"></div>
+            <div id="kkMobileCards" class="block lg:hidden space-y-3 mt-3 max-h-[60vh] overflow-y-auto custom-scrollbar"></div>
           </div>
 
           <!-- Sticky Bottom Summary Bar & Bảng con hiển thị các mã đã chọn kiểm kê -->

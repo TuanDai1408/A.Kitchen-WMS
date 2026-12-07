@@ -604,10 +604,10 @@ export function renderAuditSelectedSlip(): void {
     count > 0,
     'kkTableScrollWrap',
     'kkMobileCards',
-    '420px',
-    '400px',
-    '280px',
-    '260px'
+    '62vh',
+    '60vh',
+    '42vh',
+    '38vh'
   );
 
   if (!slipBox || !slipList) return;
