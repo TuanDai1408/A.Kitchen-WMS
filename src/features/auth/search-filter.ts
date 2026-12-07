@@ -1,5 +1,14 @@
 import { canAccessTab } from './rbac-session';
 
+function normalizeSearchText(raw: string): string {
+  return String(raw || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .trim();
+}
+
 export function filterGlobalQuickSearch(query: string): void {
   const sidebarSearch = document.getElementById('sidebarMenuSearch') as HTMLInputElement | null;
   if (sidebarSearch && sidebarSearch.value !== query) {
@@ -9,7 +18,14 @@ export function filterGlobalQuickSearch(query: string): void {
 }
 
 export function filterSidebarMenu(query: string): void {
-  const q = (query || '').toLowerCase().trim();
+  const q = normalizeSearchText(query);
+  const clearBtn = document.getElementById('sidebarSearchClearBtn');
+  if (clearBtn) {
+    if (q) clearBtn.classList.remove('hidden');
+    else clearBtn.classList.add('hidden');
+  }
+
+  let anyVisible = false;
   document.querySelectorAll('#sidebar .sidebar-category').forEach(cat => {
     let catHasVisible = false;
     cat.querySelectorAll('.nav-btn').forEach(btn => {
@@ -29,8 +45,10 @@ export function filterSidebarMenu(query: string): void {
         return;
       }
 
-      const text = btn.textContent?.toLowerCase() || '';
-      if (!q || text.includes(q)) {
+      const haystack = normalizeSearchText(
+        `${btn.textContent || ''} ${btn.getAttribute('title') || ''} ${tabId}`
+      );
+      if (!q || haystack.includes(q)) {
         btn.classList.remove('hidden');
         (btn as HTMLElement).style.display = '';
         if (li) {
@@ -38,6 +56,7 @@ export function filterSidebarMenu(query: string): void {
           li.style.display = '';
         }
         catHasVisible = true;
+        anyVisible = true;
       } else {
         btn.classList.add('hidden');
         (btn as HTMLElement).style.display = 'none';
@@ -56,4 +75,10 @@ export function filterSidebarMenu(query: string): void {
       (cat as HTMLElement).style.display = 'none';
     }
   });
+
+  const emptyEl = document.getElementById('sidebarSearchEmpty');
+  if (emptyEl) {
+    if (q && !anyVisible) emptyEl.classList.remove('hidden');
+    else emptyEl.classList.add('hidden');
+  }
 }

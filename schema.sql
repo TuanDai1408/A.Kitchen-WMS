@@ -126,6 +126,8 @@ CREATE TABLE IF NOT EXISTS daily_catering_reports (
   planned_meals INTEGER NOT NULL,
   actual_meals INTEGER NOT NULL,
   wasted_meals INTEGER DEFAULT 0,
+  hub_sample_meals INTEGER DEFAULT 0,
+  support_team_meals INTEGER DEFAULT 0,
   staff_actual INTEGER,
   staff_standard INTEGER,
   food_quality_note TEXT,

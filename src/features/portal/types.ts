@@ -66,6 +66,8 @@ export interface CateringReportPayload {
   plannedMeals: number;
   actualMeals: number;
   wastedMeals: number;
+  hubSampleMeals?: number;
+  supportTeamMeals?: number;
   staffActual: number;
   staffStandard: number;
   foodQualityNote?: string;

@@ -10,7 +10,7 @@
   <link rel="icon" href="/assets/brand/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="/assets/brand/favicon-16.png" type="image/png" sizes="16x16">
   <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
-  <meta name="theme-color" content="#19723C">
+  <meta name="theme-color" content="#1E3A5F">
   <meta name="apple-mobile-web-app-title" content="A.Kitchen WMS">
   <meta name="application-name" content="A.Kitchen WMS">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -152,11 +152,17 @@
       </button>
     </div>
 
-    <!-- SIDEBAR SEARCH BAR (TailAdmin exact input styling) -->
-    <div class="mb-5">
+    <!-- SIDEBAR SEARCH BAR (Accent-insensitive Vietnamese + Clear button) -->
+    <div class="mb-4">
       <div class="relative">
-        <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-        <input type="text" id="sidebarMenuSearch" oninput="filterSidebarMenu(this.value)" placeholder="Tìm chức năng..." class="w-full pl-9 pr-3 py-2 rounded-lg bg-gray-50 dark:bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100/5 border border-gray-200 dark:border-gray-800 text-xs text-gray-800 dark:text-gray-200 placeholder-gray-400 outline-none focus:border-brand-500 transition-all">
+        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input type="text" id="sidebarMenuSearch" oninput="filterSidebarMenu(this.value)" placeholder="Tìm nhanh (vd: suất ăn, nhập kho)..." class="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 outline-none focus:border-brand-500 focus:bg-white dark:focus:bg-slate-800 transition-all">
+        <button type="button" id="sidebarSearchClearBtn" onclick="const el=document.getElementById('sidebarMenuSearch'); if(el){el.value=''; el.focus();} filterSidebarMenu('');" aria-label="Xóa từ khóa tìm kiếm" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+      <div id="sidebarSearchEmpty" class="hidden mt-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 text-center">
+        Không tìm thấy chức năng phù hợp.
       </div>
     </div>
 
@@ -261,28 +267,28 @@
           </div>
           <ul class="mb-4 flex flex-col gap-2">
             <li>
-              <button onclick="switchTab('wh-stock', this)" data-tab="wh-stock" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
+              <button onclick="switchTab('wh-stock', this)" data-tab="wh-stock" title="Theo dõi hạn sử dụng & ưu tiên xuất trước (FEFO)" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
                 <div class="flex items-center gap-3.5 min-w-0">
                   <i data-lucide="calendar-clock" class="menu-icon w-5 h-5 shrink-0 text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-200"></i>
-                  <span class="truncate">Hạn Dùng & Xuất FEFO</span>
+                  <span class="truncate">Hạn dùng &amp; Hàng cận date</span>
                 </div>
                 <span class="lock-icon hidden text-gray-400 shrink-0"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>
               </button>
             </li>
             <li>
-              <button onclick="switchTab('wh-reorder', this)" data-tab="wh-reorder" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
+              <button onclick="switchTab('wh-reorder', this)" data-tab="wh-reorder" title="Cảnh báo mặt hàng tồn dưới mức an toàn cần đặt bổ sung (ROP)" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
                 <div class="flex items-center gap-3.5 min-w-0">
                   <i data-lucide="alert-triangle" class="menu-icon w-5 h-5 shrink-0 text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-200"></i>
-                  <span class="truncate">Cảnh Báo Tồn ROP</span>
+                  <span class="truncate">Cảnh báo sắp hết hàng</span>
                 </div>
                 <span class="lock-icon hidden text-gray-400 shrink-0"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>
               </button>
             </li>
             <li>
-              <button onclick="switchTab('wh-leadtime', this)" data-tab="wh-leadtime" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
+              <button onclick="switchTab('wh-leadtime', this)" data-tab="wh-leadtime" title="Theo dõi thời gian giao hàng (Lead Time) & Nhà cung cấp (NCC)" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
                 <div class="flex items-center gap-3.5 min-w-0">
                   <i data-lucide="truck" class="menu-icon w-5 h-5 shrink-0 text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-200"></i>
-                  <span class="truncate">Lead Time & NCC</span>
+                  <span class="truncate">Tiến độ giao hàng NCC</span>
                 </div>
                 <span class="lock-icon hidden text-gray-400 shrink-0"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>
               </button>
@@ -377,10 +383,10 @@
               </button>
             </li>
             <li>
-              <button onclick="switchTab('user-matrix', this)" data-tab="user-matrix" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
+              <button onclick="switchTab('user-matrix', this)" data-tab="user-matrix" title="Quản lý vai trò và phân quyền truy cập (User Matrix)" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
                 <div class="flex items-center gap-3.5 min-w-0">
                   <i data-lucide="shield-check" class="menu-icon w-5 h-5 shrink-0 text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-200"></i>
-                  <span class="truncate">Phân Quyền User Matrix</span>
+                  <span class="truncate">Phân quyền tài khoản</span>
                 </div>
                 <span class="lock-icon hidden text-gray-400 shrink-0"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>
               </button>
@@ -405,7 +411,7 @@
         <!-- User Info (Click to open Auth Modal) -->
         <div class="flex items-center gap-2.5 min-w-0 cursor-pointer hover:opacity-90 transition-opacity" onclick="handleUserProfileClick()" role="button" title="Thông tin tài khoản & Chuyển đổi">
           <div class="relative shrink-0">
-            <img id="userAvatarImg" src="https://ui-avatars.com/api/?name=TD&background=19723c&color=fff&bold=true" alt="User" class="w-9 h-9 rounded-lg object-cover ring-1 ring-gray-200 dark:ring-gray-700">
+            <img id="userAvatarImg" src="https://ui-avatars.com/api/?name=TD&background=1e3a5f&color=fff&bold=true" alt="User" class="w-9 h-9 rounded-lg object-cover ring-1 ring-gray-200 dark:ring-gray-700">
             <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-black"></span>
           </div>
           <div class="min-w-0">
@@ -462,6 +468,7 @@
             <div class="w-5 h-5 rounded-md bg-brand-100/90 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300 flex items-center justify-center shrink-0">
               <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
             </div>
+            <span class="hidden lg:inline text-[11px] font-medium text-slate-400 dark:text-slate-500 shrink-0">Điểm bán:</span>
             <span id="taskbarRegionBadge" class="hidden 2xl:inline-block text-xs px-2 py-0.5 rounded font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60 shrink-0">Miền Nam</span>
             <span id="taskbarSiteName" class="font-semibold md:font-medium text-[13px] md:text-xs text-gray-900 dark:text-white truncate">K001 - Bếp ĐH Hùng Vương</span>
           </div>
@@ -552,10 +559,10 @@
           <span id="adminPendingReqCount" class="px-1.5 py-0.2 rounded-full text-[11px] font-semibold bg-rose-600 text-white">0</span>
         </button>
 
-        <!-- Contextual Help & Onboarding Guide Button (PC & Mobile) -->
-        <button id="headerHelpGuideBtn" type="button" onclick="openHelpGuideModal()" title="Hướng dẫn sử dụng nhanh theo màn hình &amp; vai trò" aria-label="Hướng dẫn sử dụng" class="header-control size-[38px] md:w-auto md:px-3 rounded-xl md:rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 hover:text-brand-600 dark:hover:bg-gray-700/80 dark:hover:text-brand-400 flex items-center justify-center gap-1.5 text-xs font-medium text-gray-600 dark:text-gray-300 shadow-theme-xs active:translate-y-px transition-all shrink-0 whitespace-nowrap">
+        <!-- Contextual Help & Onboarding Guide Button (Prominent for first-time users) -->
+        <button id="headerHelpGuideBtn" type="button" onclick="openHelpGuideModal()" title="Hướng dẫn sử dụng nhanh theo màn hình &amp; vai trò" aria-label="Hướng dẫn sử dụng" class="header-control size-[38px] md:w-auto md:px-3 rounded-xl md:rounded-lg border border-brand-200 dark:border-brand-800/70 bg-brand-50/70 dark:bg-brand-950/30 hover:bg-brand-100/80 dark:hover:bg-brand-900/40 flex items-center justify-center gap-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 shadow-theme-xs active:translate-y-px transition-all shrink-0 whitespace-nowrap">
           <i data-lucide="help-circle" class="w-4 h-4"></i>
-          <span class="hidden 2xl:inline">Hướng dẫn</span>
+          <span class="hidden md:inline">Hướng dẫn</span>
         </button>
 
         <!-- Theme Toggler Button -->
@@ -565,7 +572,7 @@
 
         <!-- User Profile Button -->
         <button onclick="handleUserProfileClick()" class="header-control flex items-center justify-center gap-2 px-1.5 sm:px-2.5 rounded-xl md:rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700/80 shadow-theme-xs active:translate-y-px transition-all shrink-0" title="Thông tin tài khoản &amp; Chuyển đổi">
-          <img id="headerUserAvatar" src="https://ui-avatars.com/api/?name=TD&background=465fff&color=fff&bold=true" alt="Avatar" class="w-7 h-7 rounded-full object-cover ring-1 ring-gray-200 dark:ring-gray-700 shrink-0">
+          <img id="headerUserAvatar" src="https://ui-avatars.com/api/?name=TD&background=1e3a5f&color=fff&bold=true" alt="Avatar" class="w-7 h-7 rounded-full object-cover ring-1 ring-gray-200 dark:ring-gray-700 shrink-0">
           <div class="hidden xl:flex flex-col text-left leading-tight">
             <span id="headerUserName" class="text-xs sm:text-sm font-medium text-gray-800 dark:text-white/90 truncate max-w-[100px]">Tuấn Đại</span>
             <span id="headerUserRoleBadge" class="text-xs font-bold text-brand-500 uppercase">ADMIN</span>
@@ -5300,11 +5307,21 @@
           </button>
         </div>
 
-        <!-- Banner cảnh báo Site -->
-        <div class="p-3.5 rounded-lg border border-amber-200 dark:border-amber-800/40 bg-amber-50 dark:bg-amber-950/20 flex items-center gap-3 text-xs text-amber-800 dark:text-amber-200">
-          <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0"></i>
-          <div>
-            <b>Lưu ý quan trọng:</b> Chọn đúng tên <b>Điểm bán (Site)</b> đang quản lý trên thanh điều hướng phía trên trước khi ghi nhận và gửi báo cáo ca bếp.
+        <!-- Banner hướng dẫn nhanh & chọn Site -->
+        <div class="p-3.5 rounded-xl border border-brand-200/80 dark:border-brand-800/50 bg-brand-50/60 dark:bg-brand-950/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-700 dark:text-slate-200">
+          <div class="flex items-start sm:items-center gap-2.5">
+            <i data-lucide="info" class="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0 mt-0.5 sm:mt-0"></i>
+            <div class="leading-relaxed">
+              <b>Quy trình 3 bước:</b> <b>1.</b> Chọn đúng <b>Điểm bán (Site)</b> &amp; <b>Người báo cáo</b> → <b>2.</b> Nhập <b>Kế hoạch</b> &amp; <b>Số suất thực tế</b> → <b>3.</b> Chấm công nhân sự &amp; bấm <b>Gửi báo cáo</b>.
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="openSiteSelectorModal()" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-brand-500 hover:text-brand-700 font-semibold text-xs transition-colors whitespace-nowrap">
+              Đổi Điểm bán
+            </button>
+            <button type="button" onclick="startCurrentScreenTour()" class="px-2.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs flex items-center gap-1 transition-colors whitespace-nowrap">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Chỉ dẫn từng ô
+            </button>
           </div>
         </div>
 
@@ -5347,47 +5364,83 @@
               </h3>
               <span class="text-xs text-gray-500 dark:text-gray-400">Bắt buộc nhập các ô (*), có thể nhập số 0</span>
             </div>
+            <!-- Tóm tắt nhanh Kế hoạch vs Thực tế -->
+            <div class="grid grid-cols-3 gap-3 mb-5 p-3 rounded-xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800">
+              <div class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800/70 border border-slate-200/60 dark:border-slate-700/60">
+                <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Kế hoạch</div>
+                <div id="bcKpiPlan" class="text-lg font-bold num text-slate-800 dark:text-slate-100 mt-0.5">0</div>
+              </div>
+              <div class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800/70 border border-brand-200/70 dark:border-brand-800/60">
+                <div class="text-[11px] font-medium text-brand-700 dark:text-brand-400">Thực tế đã xuất</div>
+                <div id="bcKpiActual" class="text-lg font-bold num text-brand-700 dark:text-brand-300 mt-0.5">0</div>
+              </div>
+              <div id="bcKpiDiffBox" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800/70 border border-slate-200/60 dark:border-slate-700/60">
+                <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Chênh lệch</div>
+                <div id="bcKpiDiff" class="text-lg font-bold num text-slate-700 dark:text-slate-200 mt-0.5">0</div>
+              </div>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
               <div class="field">
+                <label class="field-label text-brand-700 dark:text-brand-400 font-semibold">Suất ăn theo kế hoạch</label>
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcKeHoach" name="Suất ăn theo kế hoạch" oninput="tinhTongSuat()" class="input num text-right font-semibold border-brand-200 dark:border-brand-800 bg-brand-50/40 dark:bg-brand-950/20 text-brand-800 dark:text-brand-300">
+              </div>
+              <div class="field">
                 <label class="field-label">Suất KH - Sáng <span class="text-rose-500">*</span></label>
-                <input type="number" min="0" value="0" id="bcSang" name="Số suất ăn khách hàng - Sáng" oninput="tinhTongSuat()" class="input num text-right font-medium">
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcSang" name="Số suất ăn khách hàng - Sáng" oninput="tinhTongSuat()" class="input num text-right font-medium">
               </div>
               <div class="field">
                 <label class="field-label">Suất KH - Trưa <span class="text-rose-500">*</span></label>
-                <input type="number" min="0" value="0" id="bcTrua" name="Số suất ăn khách hàng - Trưa" oninput="tinhTongSuat()" class="input num text-right font-medium">
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcTrua" name="Số suất ăn khách hàng - Trưa" oninput="tinhTongSuat()" class="input num text-right font-medium">
               </div>
               <div class="field">
                 <label class="field-label">Suất KH - Chiều <span class="text-rose-500">*</span></label>
-                <input type="number" min="0" value="0" id="bcChieu" name="Số suất ăn khách hàng - Chiều" oninput="tinhTongSuat()" class="input num text-right font-medium">
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcChieu" name="Số suất ăn khách hàng - Chiều" oninput="tinhTongSuat()" class="input num text-right font-medium">
               </div>
               <div class="field">
                 <label class="field-label">Suất Nhân viên <span class="text-rose-500">*</span></label>
-                <input type="number" min="0" value="0" id="bcNhanVien" name="Số suất ăn nhân viên" oninput="tinhTongSuat()" class="input num text-right font-medium">
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcNhanVien" name="Số suất ăn nhân viên" oninput="tinhTongSuat()" class="input num text-right font-medium">
               </div>
               <div class="field">
                 <label class="field-label">Suất ăn Hủy <span class="text-rose-500">*</span></label>
-                <input type="number" min="0" value="0" id="bcHuy" name="Số suất ăn hủy" oninput="tinhTongSuat()" class="input num text-right font-medium text-rose-600 dark:text-rose-400">
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcHuy" name="Số suất ăn hủy" oninput="tinhTongSuat()" class="input num text-right font-medium text-rose-600 dark:text-rose-400">
               </div>
               <div class="field">
                 <label class="field-label text-brand-700 dark:text-brand-400 font-semibold">Tổng suất đã xuất (Tự tính)</label>
                 <input type="text" id="bcTong" value="0" disabled readonly class="input num text-right font-bold bg-brand-50/50 dark:bg-brand-950/20 text-brand-700 dark:text-brand-400 border-brand-200 dark:border-brand-800">
               </div>
               <div class="field">
+                <label class="field-label font-semibold">Chênh lệch (Thực tế - KH)</label>
+                <input type="text" id="bcChenhLech" value="0" disabled readonly class="input num text-right font-bold bg-gray-50 dark:bg-gray-800/60 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700">
+              </div>
+              <div class="field">
                 <label class="field-label">Suất Lưu mẫu <span class="text-rose-500">*</span></label>
-                <input type="number" min="0" value="0" id="bcLuuMau" name="Số suất ăn lưu mẫu" class="input num text-right font-medium">
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcLuuMau" name="Số suất ăn lưu mẫu" class="input num text-right font-medium">
+              </div>
+              <div class="field">
+                <label class="field-label">Suất lưu mẫu tại HUB</label>
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcLuuMauHub" name="Suất lưu mẫu tại HUB" class="input num text-right font-medium">
+              </div>
+              <div class="field">
+                <label class="field-label">Suất ăn team hỗ trợ</label>
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcTeamHoTro" name="Suất ăn team hỗ trợ" class="input num text-right font-medium">
               </div>
               <div class="field">
                 <label class="field-label">Suất Giáo viên (Cả ngày)</label>
-                <input type="number" min="0" value="0" id="bcGiaoVien" name="Số suất ăn giáo viên (Cả ngày)" class="input num text-right font-medium">
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcGiaoVien" name="Số suất ăn giáo viên (Cả ngày)" class="input num text-right font-medium">
               </div>
               <div class="field">
                 <label class="field-label">Số suất ăn dư</label>
-                <input type="number" min="0" value="0" id="bcSuatDu" name="Số suất ăn dư" class="input num text-right font-medium text-amber-600 dark:text-amber-400">
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcSuatDu" name="Số suất ăn dư" class="input num text-right font-medium text-amber-600 dark:text-amber-400">
               </div>
               <div class="field sm:col-span-1 md:col-span-3">
                 <label class="field-label">Nguyên nhân suất ăn dư</label>
                 <input type="text" id="bcNguyenNhanDu" name="Nguyên nhân suất ăn dư" placeholder="Khách báo hủy đột xuất, thời tiết..." class="input">
               </div>
+            </div>
+            <!-- Cảnh báo chênh lệch suất ăn thực tế vs kế hoạch -->
+            <div id="bcChenhLechAlert" class="hidden mt-4 p-3.5 rounded-xl border text-xs flex items-start gap-2.5">
+              <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+              <div id="bcChenhLechAlertText" class="leading-relaxed"></div>
             </div>
           </div>
 
@@ -5512,13 +5565,20 @@
             </div>
           </div>
 
-          <div class="flex justify-end gap-3 pb-8">
-            <button type="button" onclick="resetBaoCao()" class="btn btn-secondary">
-              Làm mới form
-            </button>
-            <button type="button" id="btnGuiBaoCao" onclick="guiBaoCao()" class="btn btn-primary">
-              <i data-lucide="send" class="w-4 h-4"></i> Gửi báo cáo ca bếp
-            </button>
+          <div class="sticky bottom-20 lg:bottom-3 z-20 mb-8 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 p-3.5 shadow-theme-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div id="bcStickySummary" class="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-medium">Kế hoạch: <b class="num text-slate-900 dark:text-white">0</b></span>
+              <span class="px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 font-medium">Đã xuất: <b class="num">0</b></span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-medium">Chênh lệch: <b class="num">0</b></span>
+            </div>
+            <div class="flex items-center justify-end gap-2.5">
+              <button type="button" onclick="resetBaoCao()" class="btn btn-secondary">
+                Làm mới form
+              </button>
+              <button type="button" id="btnGuiBaoCao" onclick="guiBaoCao()" class="btn btn-primary">
+                <i data-lucide="send" class="w-4 h-4"></i> Gửi báo cáo ca bếp
+              </button>
+            </div>
           </div>
         </form>
         </div>

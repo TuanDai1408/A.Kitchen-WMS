@@ -5458,7 +5458,18 @@ export default {
       }
 
       // 2.10 GET & POST /api/report & /api/daily-report
+      async function ensureDailyCateringReportColumns(envRef) {
+        if (db.isPg(envRef)) {
+          await db.exec(envRef, `ALTER TABLE daily_catering_reports ADD COLUMN IF NOT EXISTS hub_sample_meals bigint DEFAULT 0`).catch(() => {});
+          await db.exec(envRef, `ALTER TABLE daily_catering_reports ADD COLUMN IF NOT EXISTS support_team_meals bigint DEFAULT 0`).catch(() => {});
+        } else {
+          await db.exec(envRef, `ALTER TABLE daily_catering_reports ADD COLUMN hub_sample_meals INTEGER DEFAULT 0`).catch(() => {});
+          await db.exec(envRef, `ALTER TABLE daily_catering_reports ADD COLUMN support_team_meals INTEGER DEFAULT 0`).catch(() => {});
+        }
+      }
+
       if ((pathname === '/api/report' || pathname === '/api/daily-report') && request.method === 'GET') {
+        await ensureDailyCateringReportColumns(env);
         const branch = searchParams.get('branch') || searchParams.get('site') || 'ALL';
         let query = `
           SELECT r.*, b.name as branch_name, b.code as branch_code
@@ -5477,13 +5488,20 @@ export default {
       }
 
       if ((pathname === '/api/report' || pathname === '/api/daily-report') && request.method === 'POST') {
+        await ensureDailyCateringReportColumns(env);
         const body = await request.json();
         const {
           branchCode, site, reportDate, reporterName, shiftCode,
-          plannedMeals, actualMeals, wastedMeals, staffActual, staffStandard,
+          plannedMeals, actualMeals, wastedMeals, hubSampleMeals, supportTeamMeals,
+          staffActual, staffStandard,
           foodQualityNote, feedback, extraCost, images,
           staffAttendance, reportData
         } = body;
+        const parsedReportData = typeof reportData === 'object' && reportData !== null
+          ? reportData
+          : (() => { try { return JSON.parse(reportData || '{}'); } catch { return {}; } })();
+        const cleanHubSampleMeals = Math.max(0, Number(hubSampleMeals ?? parsedReportData?.['Suất lưu mẫu tại HUB'] ?? 0) || 0);
+        const cleanSupportTeamMeals = Math.max(0, Number(supportTeamMeals ?? parsedReportData?.['Suất ăn team hỗ trợ'] ?? 0) || 0);
         const nowStr = formatDate(new Date());
         const id = 'RPT-' + Date.now();
         const siteCodeUpper = extractSiteCode(site || branchCode || 'k001').toUpperCase();
@@ -5503,12 +5521,14 @@ export default {
         await db.exec(env, `
           INSERT INTO daily_catering_reports (
             id, branch_id, report_date, planned_meals, actual_meals, wasted_meals,
+            hub_sample_meals, support_team_meals,
             staff_actual, staff_standard, food_quality_note, customer_feedback, extra_cost,
             created_at, reporter_name, report_data, images_link
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [
           id, validBranchId, reportDate || nowStr.slice(0, 10),
           Number(plannedMeals) || 0, Number(actualMeals) || 0, Number(wastedMeals) || 0,
+          cleanHubSampleMeals, cleanSupportTeamMeals,
           computedStaffActual, computedStaffStandard,
           foodQualityNote || '', feedback || '', Number(extraCost) || 0,
           nowStr, reporterName || 'Quản lý Site',
@@ -5518,7 +5538,7 @@ export default {
 
         if (attList.length > 0) {
           await ensureLaborTables(env);
-          const cleanShift = String(shiftCode || reportData?.['Ca báo cáo'] || 'CA_HC').trim() || 'CA_HC';
+          const cleanShift = String(shiftCode || parsedReportData?.['Ca báo cáo'] || 'CA_HC').trim() || 'CA_HC';
           const cleanDate = String(reportDate || nowStr.slice(0, 10)).slice(0, 10);
           for (const row of attList) {
             const empCode = String(row.emp_code || '').trim();
@@ -5543,6 +5563,8 @@ export default {
           data: {
             id,
             tongSuatAn: Number(actualMeals) || Number(plannedMeals) || 0,
+            hubSampleMeals: cleanHubSampleMeals,
+            supportTeamMeals: cleanSupportTeamMeals,
             staffAttendanceSaved: attList.length
           }
         }), { headers: corsHeaders });

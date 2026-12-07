@@ -279,14 +279,119 @@ export function bcNguoiBaoCaoChange(): void {
 }
 
 export function tinhTongSuat(): void {
+  const keHoach = Math.max(0, parseFloat((document.getElementById('bcKeHoach') as HTMLInputElement | null)?.value || '0') || 0);
   const sang = parseFloat((document.getElementById('bcSang') as HTMLInputElement | null)?.value || '0') || 0;
   const trua = parseFloat((document.getElementById('bcTrua') as HTMLInputElement | null)?.value || '0') || 0;
   const chieu = parseFloat((document.getElementById('bcChieu') as HTMLInputElement | null)?.value || '0') || 0;
   const nv = parseFloat((document.getElementById('bcNhanVien') as HTMLInputElement | null)?.value || '0') || 0;
   const huy = parseFloat((document.getElementById('bcHuy') as HTMLInputElement | null)?.value || '0') || 0;
   const tong = sang + trua + chieu + nv + huy;
+  const tongRound = Math.round(tong);
+  const keHoachRound = Math.round(keHoach);
+  const chenhLech = tongRound - keHoachRound;
+
   const tongEl = document.getElementById('bcTong') as HTMLInputElement | null;
-  if (tongEl) tongEl.value = Math.round(tong).toLocaleString('vi-VN');
+  if (tongEl) tongEl.value = tongRound.toLocaleString('vi-VN');
+
+  // Sync top KPI summary strip & sticky action bar
+  const kpiPlanEl = document.getElementById('bcKpiPlan');
+  const kpiActualEl = document.getElementById('bcKpiActual');
+  const kpiDiffEl = document.getElementById('bcKpiDiff');
+  const kpiDiffBox = document.getElementById('bcKpiDiffBox');
+  const stickyEl = document.getElementById('bcStickySummary');
+
+  const diffLabel =
+    keHoachRound === 0 && tongRound === 0
+      ? '0'
+      : chenhLech === 0
+        ? '0 (Khớp)'
+        : chenhLech > 0
+          ? `+${chenhLech.toLocaleString('vi-VN')}`
+          : `${chenhLech.toLocaleString('vi-VN')}`;
+
+  if (kpiPlanEl) kpiPlanEl.textContent = keHoachRound.toLocaleString('vi-VN');
+  if (kpiActualEl) kpiActualEl.textContent = tongRound.toLocaleString('vi-VN');
+  if (kpiDiffEl) {
+    kpiDiffEl.textContent = diffLabel;
+    kpiDiffEl.className =
+      'text-lg font-bold num mt-0.5 ' +
+      (keHoachRound === 0 && tongRound === 0
+        ? 'text-slate-700 dark:text-slate-200'
+        : chenhLech === 0
+          ? 'text-emerald-700 dark:text-emerald-400'
+          : chenhLech > 0
+            ? 'text-amber-700 dark:text-amber-400'
+            : 'text-rose-700 dark:text-rose-400');
+  }
+  if (kpiDiffBox) {
+    kpiDiffBox.className =
+      'px-2.5 py-1.5 rounded-lg border ' +
+      (keHoachRound === 0 && tongRound === 0
+        ? 'bg-white dark:bg-slate-800/70 border-slate-200/60 dark:border-slate-700/60'
+        : chenhLech === 0
+          ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800'
+          : chenhLech > 0
+            ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800'
+            : 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800');
+  }
+  if (stickyEl) {
+    const diffPillClass =
+      keHoachRound === 0 && tongRound === 0
+        ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+        : chenhLech === 0
+          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+          : chenhLech > 0
+            ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+            : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300';
+    stickyEl.innerHTML = `
+      <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-medium">Kế hoạch: <b class="num text-slate-900 dark:text-white">${keHoachRound.toLocaleString('vi-VN')}</b></span>
+      <span class="px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 font-medium">Đã xuất: <b class="num">${tongRound.toLocaleString('vi-VN')}</b></span>
+      <span class="px-2.5 py-1 rounded-lg font-medium ${diffPillClass}">Chênh lệch: <b class="num">${diffLabel}</b></span>
+    `;
+  }
+
+  const diffEl = document.getElementById('bcChenhLech') as HTMLInputElement | null;
+  const alertBox = document.getElementById('bcChenhLechAlert');
+  const alertText = document.getElementById('bcChenhLechAlertText');
+
+  const baseDiffClass = 'input num text-right font-bold ';
+  if (diffEl) {
+    if (keHoachRound === 0 && tongRound === 0) {
+      diffEl.value = '0';
+      diffEl.className = baseDiffClass + 'bg-gray-50 dark:bg-gray-800/60 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700';
+    } else if (chenhLech === 0) {
+      diffEl.value = '0 (Khớp)';
+      diffEl.className = baseDiffClass + 'bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
+    } else if (chenhLech > 0) {
+      diffEl.value = `+${chenhLech.toLocaleString('vi-VN')}`;
+      diffEl.className = baseDiffClass + 'bg-amber-50/80 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-700';
+    } else {
+      diffEl.value = `${chenhLech.toLocaleString('vi-VN')}`;
+      diffEl.className = baseDiffClass + 'bg-rose-50/80 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border-rose-300 dark:border-rose-700';
+    }
+  }
+
+  if (alertBox && alertText) {
+    if (chenhLech === 0) {
+      alertBox.classList.add('hidden');
+      alertText.innerHTML = '';
+    } else if (keHoachRound === 0 && tongRound > 0) {
+      alertBox.className = 'mt-4 p-3.5 rounded-xl border text-xs flex items-start gap-2.5 bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300';
+      alertText.innerHTML = `<b>Lưu ý kế hoạch:</b> Bạn chưa nhập <b>Suất ăn theo kế hoạch</b> (đang là 0) trong khi Tổng suất đã xuất là <b>${tongRound.toLocaleString('vi-VN')} suất</b> (chênh lệch <b>+${tongRound.toLocaleString('vi-VN')}</b>).`;
+    } else {
+      const pct = keHoachRound > 0 ? Math.round((Math.abs(chenhLech) / keHoachRound) * 1000) / 10 : 0;
+      const isOver = chenhLech > 0;
+      alertBox.className = isOver
+        ? 'mt-4 p-3.5 rounded-xl border text-xs flex items-start gap-2.5 bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
+        : 'mt-4 p-3.5 rounded-xl border text-xs flex items-start gap-2.5 bg-rose-50 dark:bg-rose-950/30 border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-200';
+      const directionLabel = isOver ? 'VƯỢT' : 'THẤP HƠN';
+      const sign = isOver ? '+' : '-';
+      alertText.innerHTML = `<b>Cảnh báo chênh lệch (${sign}${Math.abs(chenhLech).toLocaleString('vi-VN')} suất · ${sign}${pct}%):</b> Tổng suất thực tế đã xuất (<b>${tongRound.toLocaleString('vi-VN')}</b>) đang <b>${directionLabel}</b> so với kế hoạch (<b>${keHoachRound.toLocaleString('vi-VN')}</b>). Vui lòng kiểm tra lại số liệu hoặc ghi rõ nguyên nhân.`;
+    }
+    if (!alertBox.classList.contains('hidden') && typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+      lucide.createIcons();
+    }
+  }
 }
 
 export function bcChonAnh(input: HTMLInputElement): void {
@@ -342,6 +447,7 @@ export function resetBaoCao(): void {
   if (bcNgay) bcNgay.value = d.toISOString().split('T')[0];
   const tongEl = document.getElementById('bcTong') as HTMLInputElement | null;
   if (tongEl) tongEl.value = '0';
+  tinhTongSuat();
   const khac = document.getElementById('bcNguoiBaoCaoKhac') as HTMLInputElement | null;
   if (khac) {
     khac.classList.add('hidden');
@@ -363,6 +469,22 @@ export function resetBaoCao(): void {
   }
 }
 
+function focusInvalidBcField(el: HTMLElement | null, msg: string, toastType: 'warning' | 'error' = 'warning'): void {
+  if (typeof showToast === 'function') showToast(msg, toastType);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.add('ring-2', 'ring-rose-500', 'border-rose-500');
+  if (typeof (el as HTMLInputElement).focus === 'function') {
+    (el as HTMLInputElement).focus({ preventScroll: true });
+  }
+  const clearHighlight = () => {
+    el.classList.remove('ring-2', 'ring-rose-500', 'border-rose-500');
+  };
+  el.addEventListener('input', clearHighlight, { once: true });
+  el.addEventListener('change', clearHighlight, { once: true });
+  setTimeout(clearHighlight, 4000);
+}
+
 export async function guiBaoCao(): Promise<void> {
   const siteSelVal = (document.getElementById('bcSite') as HTMLSelectElement | null)?.value || '';
   const activeCode = getActiveBcSiteCode();
@@ -370,30 +492,43 @@ export async function guiBaoCao(): Promise<void> {
     ? siteSelVal
     : (activeCode !== 'ALL' ? activeCode : '');
   if (!site || site.toUpperCase() === 'ALL') {
-    if (typeof showToast === 'function') showToast('Vui lòng chọn Site cụ thể ở thanh điều hướng phía trên!', 'warning');
+    focusInvalidBcField(
+      document.getElementById('headerSiteSelectorBox'),
+      'Vui lòng chọn 1 Điểm bán (Site) cụ thể ở thanh trên cùng trước khi gửi báo cáo!'
+    );
     return;
   }
 
-  const ngay = (document.getElementById('bcNgay') as HTMLInputElement | null)?.value || '';
+  const ngayEl = document.getElementById('bcNgay') as HTMLInputElement | null;
+  const ngay = ngayEl?.value || '';
   if (!ngay) {
-    if (typeof showToast === 'function') showToast('Vui lòng chọn Ngày báo cáo!');
+    focusInvalidBcField(ngayEl, 'Vui lòng chọn Ngày báo cáo!');
     return;
   }
 
-  const nguoiSel = (document.getElementById('bcNguoiBaoCao') as HTMLSelectElement | null)?.value || '';
-  const nguoiKhac = (document.getElementById('bcNguoiBaoCaoKhac') as HTMLInputElement | null)?.value.trim() || '';
+  const nguoiSelEl = document.getElementById('bcNguoiBaoCao') as HTMLSelectElement | null;
+  const nguoiKhacEl = document.getElementById('bcNguoiBaoCaoKhac') as HTMLInputElement | null;
+  const nguoiSel = nguoiSelEl?.value || '';
+  const nguoiKhac = nguoiKhacEl?.value.trim() || '';
   const nguoiBC = (nguoiSel === 'Khác' ? nguoiKhac : nguoiSel);
   if (!nguoiBC) {
-    if (typeof showToast === 'function') showToast('Vui lòng chọn hoặc nhập Người báo cáo!');
+    focusInvalidBcField(
+      nguoiSel === 'Khác' ? nguoiKhacEl : nguoiSelEl,
+      'Vui lòng chọn hoặc nhập tên Người báo cáo!'
+    );
     return;
   }
 
+  const keHoach = Math.max(0, parseFloat((document.getElementById('bcKeHoach') as HTMLInputElement | null)?.value || '0') || 0);
   const sang = parseFloat((document.getElementById('bcSang') as HTMLInputElement | null)?.value || '0') || 0;
   const trua = parseFloat((document.getElementById('bcTrua') as HTMLInputElement | null)?.value || '0') || 0;
   const chieu = parseFloat((document.getElementById('bcChieu') as HTMLInputElement | null)?.value || '0') || 0;
   const nv = parseFloat((document.getElementById('bcNhanVien') as HTMLInputElement | null)?.value || '0') || 0;
   const huy = parseFloat((document.getElementById('bcHuy') as HTMLInputElement | null)?.value || '0') || 0;
+  const hubSampleMeals = Math.max(0, parseFloat((document.getElementById('bcLuuMauHub') as HTMLInputElement | null)?.value || '0') || 0);
+  const supportTeamMeals = Math.max(0, parseFloat((document.getElementById('bcTeamHoTro') as HTMLInputElement | null)?.value || '0') || 0);
   const tongXuat = sang + trua + chieu + nv + huy;
+  const chenhLechKeHoach = Math.round(tongXuat) - Math.round(keHoach);
 
   // Collect form fields
   const f = document.getElementById('bcForm') as HTMLFormElement | null;
@@ -428,9 +563,11 @@ export async function guiBaoCao(): Promise<void> {
       reportDate: ngay,
       reporterName: nguoiBC,
       shiftCode,
-      plannedMeals: tongXuat,
+      plannedMeals: keHoach,
       actualMeals: tongXuat - huy,
       wastedMeals: huy,
+      hubSampleMeals,
+      supportTeamMeals,
       staffActual: staffCoMat,
       staffStandard,
       foodQualityNote: (document.getElementById('bcTinhTrangNVL') as HTMLInputElement | null)?.value || '',
@@ -443,7 +580,9 @@ export async function guiBaoCao(): Promise<void> {
         'Site': site,
         'Ca báo cáo': shiftCode,
         'Người báo cáo': nguoiBC,
+        'Suất ăn theo kế hoạch': Math.round(keHoach),
         'Tổng suất ăn đã xuất': tongXuat,
+        'Chênh lệch so với kế hoạch': chenhLechKeHoach,
         'Số nhân viên có mặt': staffCoMat,
         'Tổng ngày công': totalWorkDays,
         'Tổng giờ OT': totalOtHours,

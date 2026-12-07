@@ -320,6 +320,8 @@ CREATE TABLE IF NOT EXISTS wms_staging.daily_catering_reports (
     planned_meals bigint NOT NULL,
     actual_meals bigint NOT NULL,
     wasted_meals bigint DEFAULT 0,
+    hub_sample_meals bigint DEFAULT 0,
+    support_team_meals bigint DEFAULT 0,
     staff_actual bigint,
     staff_standard bigint,
     food_quality_note text,
