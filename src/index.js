@@ -5976,6 +5976,78 @@ export default {
         }
       }
 
+      // GET /api/site-docs/pending-file?site=...&folder=...&name=... - Instant view/download of pending uploaded file before OneDrive sync finishes
+      if (pathname === '/api/site-docs/pending-file' && request.method === 'GET') {
+        try {
+          await ensureSiteDocumentsTables(env);
+          const siteCode = extractSiteCode(searchParams.get('site') || '').toUpperCase();
+          const folderPath = String(searchParams.get('folder') || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+          const fileName = String(searchParams.get('name') || '').trim();
+          if (!siteCode || !fileName) {
+            return new Response('Missing site or file name', { status: 400, headers: corsHeaders });
+          }
+
+          const row = await db.queryOne(env, `
+            SELECT file_name, file_ext, file_base64, status
+            FROM site_doc_outbox
+            WHERE UPPER(site_code) = UPPER(?)
+              AND COALESCE(folder_path, '') = ?
+              AND file_name = ?
+              AND action = 'upload'
+              AND file_base64 IS NOT NULL
+              AND file_base64 != ''
+            ORDER BY created_at DESC
+            LIMIT 1
+          `, [siteCode, folderPath, fileName]);
+
+          if (!row || !row.file_base64) {
+            return new Response('File đã được đồng bộ lên OneDrive hoặc không còn bản tạm. Vui lòng bấm Làm mới để mở trên OneDrive.', {
+              status: 404,
+              headers: { ...corsHeaders, 'Content-Type': 'text/plain; charset=utf-8' }
+            });
+          }
+
+          const b64 = String(row.file_base64);
+          const binStr = atob(b64);
+          const bytes = new Uint8Array(binStr.length);
+          for (let i = 0; i < binStr.length; i++) {
+            bytes[i] = binStr.charCodeAt(i);
+          }
+
+          const ext = String(row.file_ext || '').toLowerCase();
+          const mimeMap = {
+            pdf: 'application/pdf',
+            png: 'image/png',
+            jpg: 'image/jpeg',
+            jpeg: 'image/jpeg',
+            webp: 'image/webp',
+            gif: 'image/gif',
+            txt: 'text/plain; charset=utf-8',
+            csv: 'text/csv; charset=utf-8',
+            xls: 'application/vnd.ms-excel',
+            xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            doc: 'application/msword',
+            docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+          };
+          const contentType = mimeMap[ext] || 'application/octet-stream';
+          const isInline = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'txt'].includes(ext);
+          const disp = isInline ? 'inline' : 'attachment';
+          const encodedName = encodeURIComponent(row.file_name);
+
+          return new Response(bytes, {
+            status: 200,
+            headers: {
+              ...corsHeaders,
+              'Content-Type': contentType,
+              'Content-Disposition': `${disp}; filename*=UTF-8''${encodedName}`,
+              'Cache-Control': 'no-store'
+            }
+          });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
       // GET /api/site-docs/outbox?status=PENDING - Windows OneDrive agent pulls pending uploads/mkdirs
       if (pathname === '/api/site-docs/outbox' && request.method === 'GET') {
         try {

@@ -218,6 +218,9 @@ function getEffectiveItemUrl(item: SiteDocItem): string {
   if (item.onedrive_url && /^https?:\/\//i.test(item.onedrive_url)) {
     return item.onedrive_url;
   }
+  if (item.source === 'pending_onedrive' && Number(item.is_folder) !== 1) {
+    return `/api/site-docs/pending-file?site=${encodeURIComponent(item.site_code)}&folder=${encodeURIComponent(item.folder_path || '')}&name=${encodeURIComponent(item.file_name)}`;
+  }
   const siteFolder = sdAllFolders.find(f => f.site_code.toUpperCase() === item.site_code.toUpperCase());
   if (siteFolder?.onedrive_url && /^https?:\/\//i.test(siteFolder.onedrive_url)) {
     return siteFolder.onedrive_url;
@@ -557,12 +560,18 @@ export function openSiteDocPreview(_idx: number, encodedId: string): void {
           </div>
           <div class="flex items-center gap-2">
             ${url ? `
-              <button type="button" onclick="navigator.clipboard.writeText('${url.replace(/'/g, "\\'")}'); showToast('Đã copy link OneDrive!', 'success');" class="btn btn-secondary">
-                <i data-lucide="copy" class="w-4 h-4"></i> Copy link
-              </button>
-              <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-                <i data-lucide="external-link" class="w-4 h-4"></i> Mở trên OneDrive
-              </a>
+              ${item.source === 'pending_onedrive' ? `
+                <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+                  <i data-lucide="eye" class="w-4 h-4"></i> Xem / Tải bản tạm ngay
+                </a>
+              ` : `
+                <button type="button" onclick="navigator.clipboard.writeText('${url.replace(/'/g, "\\'")}'); showToast('Đã copy link OneDrive!', 'success');" class="btn btn-secondary">
+                  <i data-lucide="copy" class="w-4 h-4"></i> Copy link
+                </button>
+                <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+                  <i data-lucide="external-link" class="w-4 h-4"></i> Mở trên OneDrive
+                </a>
+              `}
             ` : `<span class="text-xs text-amber-600">Chưa có link OneDrive cho tài liệu này</span>`}
           </div>
         </div>
