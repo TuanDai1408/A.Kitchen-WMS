@@ -5181,10 +5181,21 @@
               <i data-lucide="clipboard-list" class="w-5 h-5 text-brand-600 dark:text-brand-400"></i>
               <span>Danh sách vật tư & công cụ dụng cụ</span>
             </h2>
-            <button onclick="reviewOrder()" class="btn btn-primary">
-              <i data-lucide="check" class="w-4 h-4"></i>
-              <span>Xác nhận gửi đơn hàng</span>
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="file" id="orderImportFileInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleOrderFileImport(this)">
+              <button type="button" onclick="downloadOrderImportTemplate()" title="Tải file Excel mẫu chứa danh mục mã hàng của Site để điền nhanh SL đặt" class="btn btn-secondary text-xs">
+                <i data-lucide="file-down" class="w-4 h-4"></i>
+                <span>File mẫu Excel</span>
+              </button>
+              <button type="button" onclick="triggerOrderFileImport()" title="Import file Excel / CSV có cột Mã hàng và SL đặt" class="px-3.5 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                <span>Import File</span>
+              </button>
+              <button type="button" onclick="reviewOrder()" class="btn btn-primary">
+                <i data-lucide="check" class="w-4 h-4"></i>
+                <span>Xác nhận gửi đơn hàng</span>
+              </button>
+            </div>
           </div>
 
           <div class="flex flex-wrap items-center gap-3">

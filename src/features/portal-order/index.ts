@@ -16,6 +16,12 @@ import {
   switchOrderSubView
 } from './order-actions';
 import {
+  downloadOrderImportTemplate,
+  triggerOrderFileImport,
+  handleOrderFileImport,
+  applyOrderImportPreview
+} from './order-import';
+import {
   checkVtthOrderReminder,
   openVtthReminderPopup,
   closeVtthReminderPopup,
@@ -28,6 +34,7 @@ import {
 export * from './types';
 export * from './order-table';
 export * from './order-actions';
+export * from './order-import';
 export * from './vtth-reminder';
 
 // Attach all functions to window for 100% backward compatibility
@@ -44,6 +51,10 @@ win.clearOrderCart = clearOrderCart;
 win.reviewOrder = reviewOrder;
 win.submitOrder = submitOrder;
 win.switchOrderSubView = switchOrderSubView;
+win.downloadOrderImportTemplate = downloadOrderImportTemplate;
+win.triggerOrderFileImport = triggerOrderFileImport;
+win.handleOrderFileImport = handleOrderFileImport;
+win.applyOrderImportPreview = applyOrderImportPreview;
 win.getAppOrderItems = getAppItems;
 win.setAppOrderItems = setAppItems;
 win.checkVtthOrderReminder = checkVtthOrderReminder;
