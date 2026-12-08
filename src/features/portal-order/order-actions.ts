@@ -109,12 +109,12 @@ export async function loadQuota(opts?: LoadQuotaOptions): Promise<void> {
   }
   if (!site) return;
 
-  // 2. Default Month to globalMonthPicker or current Month only when empty, respecting explicit M+1 / manual selection
-  const globalMonth = (document.getElementById('globalMonthPicker') as HTMLInputElement)?.value;
+  // 2. Default Month to current Month + 1 (tháng tiếp theo) when empty, respecting explicit manual selection / override
   const mEl = document.getElementById('orderMonth') as HTMLInputElement | null;
   let monthInput = opts?.monthOverride || mEl?.value || '';
   if (!monthInput) {
-    monthInput = globalMonth || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+    const now = new Date();
+    monthInput = formatYearMonth(new Date(now.getFullYear(), now.getMonth() + 1, 1));
   }
   if (mEl && mEl.value !== monthInput) {
     mEl.value = monthInput;

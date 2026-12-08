@@ -55,12 +55,28 @@ export function renderJourneyBadge(currentStep: number | string | undefined, cur
   `;
 }
 
+function formatAppliedMonthLabel(raw?: string | null): string {
+  const s = String(raw || '').trim();
+  if (!s) return '—';
+  // Match YYYY-MM or YYYY-MM-DD...
+  const iso = s.match(/^(\d{4})[-/](\d{1,2})/);
+  if (iso) {
+    return `Tháng ${iso[2].padStart(2, '0')}/${iso[1]}`;
+  }
+  // Match MM/YYYY or M/YYYY
+  const vn = s.match(/^(\d{1,2})[-/](\d{4})/);
+  if (vn) {
+    return `Tháng ${vn[1].padStart(2, '0')}/${vn[2]}`;
+  }
+  return s;
+}
+
 export function renderHsOrdersList(items: OrderHistoryItem[]): void {
   const tbody = document.getElementById('hsBody');
   const mob = document.getElementById('hsMobileCards');
 
   if (!items || !items.length) {
-    if (tbody) tbody.innerHTML = '<tr><td colspan="10" class="p-8 text-center text-gray-400">Không có đơn hàng nào phù hợp với bộ lọc.</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="11" class="p-8 text-center text-gray-400">Không có đơn hàng nào phù hợp với bộ lọc.</td></tr>';
     if (mob) mob.innerHTML = '<div class="p-8 text-center text-gray-400 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800">Không có đơn hàng nào phù hợp với bộ lọc.</div>';
     return;
   }
@@ -70,10 +86,14 @@ export function renderHsOrdersList(items: OrderHistoryItem[]): void {
     tbody.innerHTML = items.map(o => {
       const canEdit = canEditOrders(o);
       const canDelete = canDeleteOrders(o);
+      const appliedMonthLabel = formatAppliedMonthLabel(o.thang);
       return `
         <tr>
           <td class="col-code min-w-[130px]">${safeCellCode(o.maDon)}</td>
           <td class="col-date min-w-[110px]">${safeCellDate(o.ngayDat)}</td>
+          <td class="col-date text-center min-w-[125px]">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold font-mono bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300 border border-brand-200/70 dark:border-brand-800/60 whitespace-nowrap">${safeEscapeHtml(appliedMonthLabel)}</span>
+          </td>
           <td class="min-w-[260px] max-w-[360px]">
             <div class="font-semibold text-gray-900 dark:text-gray-100 text-sm whitespace-normal leading-snug break-words">
               ${safeEscapeHtml(o.site || '—')}
@@ -139,9 +159,9 @@ export function renderHsOrdersList(items: OrderHistoryItem[]): void {
           </div>
           <div class="grid grid-cols-2 gap-2 text-xs p-2.5 rounded-xl bg-gray-50 dark:bg-white/[0.03] text-gray-600 dark:text-gray-400 border border-gray-100 dark:border-gray-800">
             <div>Ngày đặt: <b class="num text-gray-900 dark:text-white whitespace-nowrap">${fmtDate(o.ngayDat)}</b></div>
+            <div>Tháng áp dụng: <b class="num text-brand-700 dark:text-brand-300 whitespace-nowrap">${safeEscapeHtml(formatAppliedMonthLabel(o.thang))}</b></div>
             <div>Người đặt: <b>${safeCellPerson(o.nguoiDat)}</b></div>
-            <div>Số mặt hàng: <b class="num text-gray-900 dark:text-white">${o.soDong} dòng</b></div>
-            <div>Tổng SL: <b class="num text-gray-900 dark:text-white">${fmtNum(o.tongSL)}</b></div>
+            <div>Số dòng / SL: <b class="num text-gray-900 dark:text-white">${o.soDong} dòng • ${fmtNum(o.tongSL)}</b></div>
             <div class="col-span-2 flex justify-between items-center pt-1.5 border-t border-gray-100 dark:border-gray-800">
               <span class="text-gray-500 font-medium">Tổng giá trị đơn:</span>
               <span class="num font-semibold text-sm text-brand-600 dark:text-brand-400">${fmtVND(o.tongTien)}</span>
