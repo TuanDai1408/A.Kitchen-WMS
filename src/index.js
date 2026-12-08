@@ -798,6 +798,10 @@ async function getCallerPermissions(env, request) {
   try {
     const callerEmail = (request.headers.get('x-user-email') || '').toLowerCase().trim();
     if (!callerEmail) return null;
+    const cacheKey = `auth_me_caller_${callerEmail}`;
+    const cached = getMemoryCache(cacheKey);
+    if (cached) return cached;
+
     const isMaster = isMasterEmail(callerEmail);
     let user = await db.queryOne(env, `SELECT * FROM app_users WHERE email = ? LIMIT 1`, [callerEmail]);
     if (!user && isMaster) {
@@ -807,7 +811,9 @@ async function getCallerPermissions(env, request) {
       return { user: { email: callerEmail, role_code: 'UNKNOWN', status: 'LOCKED' }, permissions: {}, isMaster: false };
     }
     const permissions = await buildUserPermissions(env, user);
-    return { user, permissions, isMaster };
+    const result = { user, permissions, isMaster };
+    setMemoryCache(cacheKey, result, 30);
+    return result;
   } catch (e) {
     console.error('getCallerPermissions error:', e);
     return null;
@@ -1110,7 +1116,10 @@ export default {
       '/api/quota',
       '/api/orders',
       '/api/order-detail',
-      '/api/vouchers'
+      '/api/vouchers',
+      '/api/inventory-audit',
+      '/api/system/tab-visibility',
+      '/api/system/config'
     ];
     const isCacheableReport = CACHEABLE_GET_ROUTES.includes(pathname) && request.method === 'GET';
     const isNoCache = searchParams.get('refresh') === 'true' || searchParams.get('nocache') === '1' || searchParams.get('no-cache') === '1';
@@ -5786,6 +5795,16 @@ export default {
             }
           }
 
+          const docsCacheKey = `site_docs_${effectiveSite}`;
+          if (!isNoCache) {
+            const cachedDocs = getMemoryCache(docsCacheKey);
+            if (cachedDocs) {
+              const resp = new Response(JSON.stringify(cachedDocs), { headers: corsHeaders });
+              resp.headers.set('X-D1-Cache', 'RAM-HIT');
+              return resp;
+            }
+          }
+
           let docSql = `SELECT * FROM site_documents`;
           const docParams = [];
           if (effectiveSite !== 'ALL') {
@@ -5819,7 +5838,8 @@ export default {
             items: docs || [],
             stats: { totalFiles, totalFolders, lastSyncedAt }
           };
-          return createCachedResponse(payload, 45, corsHeaders, isNoCache, url, request, ctx);
+          setMemoryCache(docsCacheKey, payload, 45);
+          return new Response(JSON.stringify(payload), { headers: corsHeaders });
         } catch (err) {
           return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
         }
