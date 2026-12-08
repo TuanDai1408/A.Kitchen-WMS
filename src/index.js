@@ -4607,11 +4607,13 @@ export default {
 
           // 1. Primary source: wms.mb52_stock_daily (Tồn đầu kỳ = Tồn cuối kỳ tháng trước)
           //    + Nhập kho trong kỳ (mb51_material_docs 101/102 + fnb_stock_receipts chưa đồng bộ SAP)
+          //    Reuses 1 single DB connection via db.withClient (cuts 8-10 TCP+TLS handshakes down to 1)
+          await db.withClient(env, async (conn) => {
           if (db.isPg(env)) {
             try {
               const latestRes = allSitesMode
-                ? await db.queryOne(env, `SELECT MAX(stock_date)::text AS latest_date FROM wms.mb52_stock_daily`)
-                : await db.queryOne(env, `SELECT MAX(stock_date)::text AS latest_date FROM wms.mb52_stock_daily WHERE UPPER(site) = UPPER(?)`, [siteCode]);
+                ? await conn.queryOne(`SELECT MAX(stock_date)::text AS latest_date FROM wms.mb52_stock_daily`)
+                : await conn.queryOne(`SELECT MAX(stock_date)::text AS latest_date FROM wms.mb52_stock_daily WHERE UPPER(site) = UPPER(?)`, [siteCode]);
 
               latestDate = latestRes?.latest_date ? String(latestRes.latest_date).slice(0, 10) : null;
 
@@ -4623,16 +4625,16 @@ export default {
 
                 // Ngày cuối cùng có dữ liệu của tháng trước (< ngày 01 tháng đang kiểm kê)
                 const prevEndRes = allSitesMode
-                  ? await db.queryOne(env, `SELECT MAX(stock_date)::text AS prev_end FROM wms.mb52_stock_daily WHERE stock_date < ?::date`, [periodStart])
-                  : await db.queryOne(env, `SELECT MAX(stock_date)::text AS prev_end FROM wms.mb52_stock_daily WHERE UPPER(site) = UPPER(?) AND stock_date < ?::date`, [siteCode, periodStart]);
+                  ? await conn.queryOne(`SELECT MAX(stock_date)::text AS prev_end FROM wms.mb52_stock_daily WHERE stock_date < ?::date`, [periodStart])
+                  : await conn.queryOne(`SELECT MAX(stock_date)::text AS prev_end FROM wms.mb52_stock_daily WHERE UPPER(site) = UPPER(?) AND stock_date < ?::date`, [siteCode, periodStart]);
                 prevMonthEndDate = prevEndRes?.prev_end ? String(prevEndRes.prev_end).slice(0, 10) : null;
 
                 // Nếu tháng trước chưa có snapshot (vd chọn tháng đầu tiên có dữ liệu), lấy ngày sớm nhất trong tháng đang chọn
                 let fallbackMonthStartDate = null;
                 if (!prevMonthEndDate) {
                   const firstInMonthRes = allSitesMode
-                    ? await db.queryOne(env, `SELECT MIN(stock_date)::text AS first_d FROM wms.mb52_stock_daily WHERE SUBSTR(stock_date::text, 1, 7) = ?`, [activeMonth])
-                    : await db.queryOne(env, `SELECT MIN(stock_date)::text AS first_d FROM wms.mb52_stock_daily WHERE UPPER(site) = UPPER(?) AND SUBSTR(stock_date::text, 1, 7) = ?`, [siteCode, activeMonth]);
+                    ? await conn.queryOne(`SELECT MIN(stock_date)::text AS first_d FROM wms.mb52_stock_daily WHERE SUBSTR(stock_date::text, 1, 7) = ?`, [activeMonth])
+                    : await conn.queryOne(`SELECT MIN(stock_date)::text AS first_d FROM wms.mb52_stock_daily WHERE UPPER(site) = UPPER(?) AND SUBSTR(stock_date::text, 1, 7) = ?`, [siteCode, activeMonth]);
                   fallbackMonthStartDate = firstInMonthRes?.first_d ? String(firstInMonthRes.first_d).slice(0, 10) : null;
                 }
 
@@ -4665,7 +4667,7 @@ export default {
                 const datesBinds = allSitesMode
                   ? [latestDate, latestDate, prevBind, prevBind]
                   : [siteCode, latestDate, latestDate, prevBind, prevBind];
-                const { rows: dateRows } = await db.query(env, datesSql, datesBinds);
+                const { rows: dateRows } = await conn.query(datesSql, datesBinds);
                 availableDates = (dateRows || []).map((r) => ({
                   stock_date: String(r.stock_date).slice(0, 10),
                   total_rows: Number(r.total_rows || 0),
@@ -4684,7 +4686,7 @@ export default {
                 }
 
                 if (!allSitesMode) {
-                  const res = await db.query(env, `
+                  const res = await conn.query(`
                     WITH sap_agg AS (
                       SELECT
                         MIN(m.id) AS id,
@@ -4854,7 +4856,7 @@ export default {
                   ]);
                   results = res.rows || [];
                 } else {
-                  const res = await db.query(env, `
+                  const res = await conn.query(`
                     WITH sap_agg AS (
                       SELECT
                         MIN(m.id) AS id,
@@ -5016,7 +5018,7 @@ export default {
             dataSource = 'dim_article_stock';
             try {
               if (!allSitesMode) {
-                const res = await db.query(env, `
+                const res = await conn.query(`
                   SELECT 
                     d.id,
                     d.site as site_code,
@@ -5043,7 +5045,7 @@ export default {
                 `, [siteCode]);
                 results = res.rows || [];
               } else {
-                const res = await db.query(env, `
+                const res = await conn.query(`
                   SELECT 
                     MIN(d.id) as id,
                     'ALL' as site_code,
@@ -5086,7 +5088,7 @@ export default {
             }
             query += ` ORDER BY item_code LIMIT 1000`;
             try {
-              const res = await db.query(env, query, bindings);
+              const res = await conn.query(query, bindings);
               results = res.rows || [];
             } catch (e) {}
           }
@@ -5094,7 +5096,7 @@ export default {
           // 4. Đồng bộ số Tồn thực tế đã lưu gần nhất trong kỳ (PERIODIC) từ fnb_stock_counts -> Lập phiếu kiểm kê
           if (!allSitesMode && results.length && activeMonth) {
             try {
-              const { rows: periodLines } = await db.query(env, `
+              const { rows: periodLines } = await conn.query(`
                 SELECT l.item_code, l.count_qty, l.note
                 FROM fnb_stock_counts c
                 INNER JOIN fnb_stock_count_lines l ON l.count_id = c.id
@@ -5127,6 +5129,7 @@ export default {
               console.warn('period_actual enrichment skipped:', e?.message || e);
             }
           }
+          });
 
           // Enforce VTTH & CCDC category filter across all sources (including fallback tables)
           const isVtthOrCcdcRow = (row) => {
@@ -5167,7 +5170,8 @@ export default {
             total: results.length
           };
 
-          return new Response(JSON.stringify({ success: true, data: results, meta }), { headers: corsHeaders });
+          const auditPayload = { success: true, data: results, meta };
+          return createCachedResponse(auditPayload, 45, corsHeaders, isNoCache, url, request, ctx);
         }
         if (request.method === 'POST') {
           try {
