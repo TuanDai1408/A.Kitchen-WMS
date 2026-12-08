@@ -959,12 +959,19 @@ export function applyUserSessionToUI(): void {
     }
   });
 
-  // 6. Kiểm tra tab hiện tại: nếu bị khóa -> chuyển về tab an toàn hoặc tab-403
+  // 6. Kiểm tra tab hiện tại: nếu bị khóa hoặc đang bị kẹt ở màn hình chờ phân quyền (tab-403/404) dù đã có quyền -> tự động chuyển vào tab hợp lệ
   const curActivePanel = document.querySelector('.tab-panel.active');
-  const curTabId = curActivePanel ? curActivePanel.id : (localStorage.getItem('orbit_active_tab') || 'fnb-chain');
-  if (!canAccessTab(curTabId)) {
-    const firstAllowedBtn = document.querySelector('#sidebar .nav-btn:not(.hidden)');
-    const safeTabId = firstAllowedBtn ? firstAllowedBtn.getAttribute('data-tab') : 'tab-403';
+  const savedTab = localStorage.getItem('orbit_active_tab');
+  const isNoticeTab = (id?: string | null) => id === 'tab-403' || id === 'tab-404' || id === 'tab-account-locked';
+  const curTabId = curActivePanel ? curActivePanel.id : (savedTab || 'fnb-chain');
+  const firstAllowedBtn = document.querySelector('#sidebar .nav-btn:not(.hidden)');
+  const firstAllowedTabId = firstAllowedBtn ? firstAllowedBtn.getAttribute('data-tab') : null;
+  const isStuckOnNoticeTab = isNoticeTab(curTabId) && Boolean(firstAllowedTabId);
+
+  if (!canAccessTab(curTabId) || isStuckOnNoticeTab) {
+    const safeTabId = (savedTab && !isNoticeTab(savedTab) && canAccessTab(savedTab))
+      ? savedTab
+      : (firstAllowedTabId || 'tab-403');
     const switchFn = (window as any)._origSwitchTab || (window as any).switchTab;
     if (safeTabId && typeof switchFn === 'function') {
       switchFn(safeTabId);
@@ -972,6 +979,9 @@ export function applyUserSessionToUI(): void {
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
       const safePanel = document.getElementById(safeTabId || 'tab-403');
       if (safePanel) safePanel.classList.add('active');
+    }
+    if (firstAllowedTabId) {
+      document.getElementById('requestAccessModal')?.classList.add('hidden');
     }
   }
 

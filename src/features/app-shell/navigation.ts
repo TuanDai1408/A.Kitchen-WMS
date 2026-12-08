@@ -135,7 +135,10 @@ export function switchTab(tabId: string, btn?: HTMLElement, forceReload: boolean
     _activeNavBtn = btn;
   }
 
-  try { localStorage.setItem('orbit_active_tab', tabId); } catch (e) {}
+  // Không lưu các màn hình thông báo hệ thống (tab-403/404/locked) vào localStorage để tránh user bị kẹt mãi ở màn hình chờ phân quyền sau khi đã được cấp quyền
+  if (tabId !== 'tab-403' && tabId !== 'tab-404' && tabId !== 'tab-account-locked') {
+    try { localStorage.setItem('orbit_active_tab', tabId); } catch (e) {}
+  }
 
   // Close mobile drawer on tab click (< 1280px)
   if (typeof window !== 'undefined' && window.innerWidth < 1280) {

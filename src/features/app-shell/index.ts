@@ -258,7 +258,9 @@ if (typeof window !== 'undefined') {
 
     try {
       const savedActiveTab = localStorage.getItem('orbit_active_tab');
-      if (savedActiveTab && document.getElementById(savedActiveTab)) {
+      if (savedActiveTab === 'tab-403' || savedActiveTab === 'tab-404' || savedActiveTab === 'tab-account-locked') {
+        localStorage.removeItem('orbit_active_tab');
+      } else if (savedActiveTab && document.getElementById(savedActiveTab)) {
         setTimeout(() => {
           switchTab(savedActiveTab);
         }, 50);
