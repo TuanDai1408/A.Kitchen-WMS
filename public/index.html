@@ -5710,8 +5710,14 @@
                 <button type="button" onclick="bcSetAllWorkDays(0)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-800 dark:text-gray-300 border border-gray-200 dark:border-gray-700 transition-colors">
                   Đặt công = 0
                 </button>
-                <button type="button" onclick="bcSetAllStaffMeal('meal_t', true)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 transition-colors" title="Đánh dấu ăn Trưa (T) cho toàn bộ nhân sự đi làm">
+                <button type="button" onclick="bcSetAllStaffMeal('meal_s')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60 transition-colors" title="Chọn / bỏ chọn ăn Sáng (S) cho toàn bộ nhân sự đi làm">
+                  Ăn Sáng tất cả
+                </button>
+                <button type="button" onclick="bcSetAllStaffMeal('meal_t')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 transition-colors" title="Chọn / bỏ chọn ăn Trưa (T) cho toàn bộ nhân sự đi làm">
                   Ăn Trưa tất cả
+                </button>
+                <button type="button" onclick="bcSetAllStaffMeal('meal_c')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 transition-colors" title="Chọn / bỏ chọn ăn Chiều (C) cho toàn bộ nhân sự đi làm">
+                  Ăn Chiều tất cả
                 </button>
                 <button type="button" onclick="loadBcStaffList(true)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 flex items-center gap-1 transition-colors">
                   <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Tải lại DS

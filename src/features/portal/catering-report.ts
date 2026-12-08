@@ -241,10 +241,14 @@ export function bcToggleStaffMeal(idx: number, mealKey: 'meal_s' | 'meal_t' | 'm
   syncStaffMealsToSection2();
 }
 
-export function bcSetAllStaffMeal(mealKey: 'meal_s' | 'meal_t' | 'meal_c', checked: boolean): void {
+export function bcSetAllStaffMeal(mealKey: 'meal_s' | 'meal_t' | 'meal_c', checked?: boolean): void {
+  const presentRows = bcStaffRows.filter(r => (Number(r.work_days) || 0) > 0);
+  const nextVal = typeof checked === 'boolean'
+    ? checked
+    : !(presentRows.length > 0 && presentRows.every(r => !!r[mealKey]));
   bcStaffRows.forEach(r => {
-    if (checked && (Number(r.work_days) || 0) <= 0) return;
-    r[mealKey] = !!checked;
+    if (nextVal && (Number(r.work_days) || 0) <= 0) return;
+    r[mealKey] = nextVal;
     r.meal_code = getStaffMealCode(r);
   });
   bcRenderStaffList();
