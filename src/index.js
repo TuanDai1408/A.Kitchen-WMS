@@ -4281,7 +4281,9 @@ export default {
         if (!auth.ok) return auth.response;
 
         try {
-          await ensureSiteTeamsChannelsTable(env);
+          if (!db.isPg(env)) {
+            await ensureSiteTeamsChannelsTable(env);
+          }
           const body = await request.json();
           const items = Array.isArray(body.channels) ? body.channels : [body];
           const nowStr = formatDate(new Date());
@@ -4347,7 +4349,9 @@ export default {
         if (!auth.ok) return auth.response;
 
         try {
-          await ensureSiteTeamsChannelsTable(env);
+          if (!db.isPg(env)) {
+            await ensureSiteTeamsChannelsTable(env);
+          }
           const body = await request.json();
           const siteCode = extractSiteCode(body.siteCode || body.site_code || body.site || '').toUpperCase();
           if (!siteCode || siteCode === 'ALL') {
@@ -6053,7 +6057,9 @@ export default {
       // POST /api/site-docs/upload - Upload a file on WebApp (temporarily queued in outbox until Windows agent writes to OneDrive)
       if (pathname === '/api/site-docs/upload' && request.method === 'POST') {
         try {
-          await ensureSiteDocumentsTables(env);
+          if (!db.isPg(env)) {
+            await ensureSiteDocumentsTables(env);
+          }
           const caller = await getCallerPermissions(env, request).catch(() => null);
           if (!caller || (!caller.isMaster && !caller.user)) {
             return new Response(JSON.stringify({ success: false, error: 'Vui lòng đăng nhập để tải tài liệu lên' }), { status: 401, headers: corsHeaders });
@@ -6083,22 +6089,24 @@ export default {
           const outboxId = 'OUT-FILE-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
           const docId = `${siteCode}::${folderPath}::${fileName}`.slice(0, 240);
 
-          await db.exec(env, `
-            INSERT INTO site_doc_outbox (
-              id, action, site_code, folder_path, file_name, file_ext, file_size, file_base64, status, created_by, created_at
-            ) VALUES (?, 'upload', ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
-          `, [outboxId, siteCode, folderPath, fileName, fileExt, fileSize, cleanB64, createdBy, nowIso]);
+          await db.withClient(env, async (cx) => {
+            await cx.exec(`
+              INSERT INTO site_doc_outbox (
+                id, action, site_code, folder_path, file_name, file_ext, file_size, file_base64, status, created_by, created_at
+              ) VALUES (?, 'upload', ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
+            `, [outboxId, siteCode, folderPath, fileName, fileExt, fileSize, cleanB64, createdBy, nowIso]);
 
-          await db.exec(env, `
-            INSERT INTO site_documents (
-              id, site_code, folder_path, file_name, is_folder, file_ext, file_size, onedrive_url, source, modified_by, modified_at, synced_at
-            ) VALUES (?, ?, ?, ?, 0, ?, ?, '', 'pending_onedrive', ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET
-              file_size = excluded.file_size,
-              source = 'pending_onedrive',
-              modified_by = excluded.modified_by,
-              modified_at = excluded.modified_at
-          `, [docId, siteCode, folderPath, fileName, fileExt, fileSize, createdBy, nowIso, nowIso]);
+            await cx.exec(`
+              INSERT INTO site_documents (
+                id, site_code, folder_path, file_name, is_folder, file_ext, file_size, onedrive_url, source, modified_by, modified_at, synced_at
+              ) VALUES (?, ?, ?, ?, 0, ?, ?, '', 'pending_onedrive', ?, ?, ?)
+              ON CONFLICT(id) DO UPDATE SET
+                file_size = excluded.file_size,
+                source = 'pending_onedrive',
+                modified_by = excluded.modified_by,
+                modified_at = excluded.modified_at
+            `, [docId, siteCode, folderPath, fileName, fileExt, fileSize, createdBy, nowIso, nowIso]);
+          });
 
           return new Response(JSON.stringify({
             success: true,
@@ -6116,7 +6124,9 @@ export default {
       // GET /api/site-docs/pending-file?site=...&folder=...&name=... - Instant view/download of pending uploaded file before OneDrive sync finishes
       if (pathname === '/api/site-docs/pending-file' && request.method === 'GET') {
         try {
-          await ensureSiteDocumentsTables(env);
+          if (!db.isPg(env)) {
+            await ensureSiteDocumentsTables(env);
+          }
           const siteCode = extractSiteCode(searchParams.get('site') || '').toUpperCase();
           const folderPath = String(searchParams.get('folder') || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
           const fileName = String(searchParams.get('name') || '').trim();

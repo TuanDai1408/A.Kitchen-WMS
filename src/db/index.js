@@ -68,15 +68,27 @@ export function createPgClient(env) {
   });
 }
 
-function isPoolLimitError(err) {
+function isTransientPgError(err) {
   const msg = String(err?.message || err || '').toLowerCase();
   const code = String(err?.code || '').toUpperCase();
   return (
     code === 'EMAXCONNSESSION' ||
     code === '53300' ||
+    code === '57P01' ||
+    code === '08000' ||
+    code === '08003' ||
+    code === '08006' ||
+    code === 'ECONNRESET' ||
+    code === 'ETIMEDOUT' ||
+    code === 'EPIPE' ||
     msg.includes('max clients reached') ||
     msg.includes('emaxconnsession') ||
-    msg.includes('too many clients')
+    msg.includes('too many clients') ||
+    msg.includes('connection terminated unexpectedly') ||
+    msg.includes('connection terminated due to connection timeout') ||
+    msg.includes('connection ended unexpectedly') ||
+    msg.includes('socket hang up') ||
+    msg.includes('econnreset')
   );
 }
 
@@ -91,7 +103,7 @@ async function runWithPgClient(env, fn) {
       return await fn(client);
     } catch (err) {
       lastErr = err;
-      if (isPoolLimitError(err) && attempt < maxAttempts - 1) {
+      if (isTransientPgError(err) && attempt < maxAttempts - 1) {
         const delayMs = 80 * Math.pow(2, attempt) + Math.floor(Math.random() * 100);
         await new Promise((r) => setTimeout(r, delayMs));
         continue;
