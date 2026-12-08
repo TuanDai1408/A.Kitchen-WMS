@@ -5049,47 +5049,22 @@
               <option value="URGENT">Đặt hàng khẩn cấp</option>
             </select>
           </div>
-          <div class="field flex-1 min-w-[290px]">
-            <label for="orderMonthNum" class="field-label">Tháng áp dụng</label>
+          <div class="field" data-month-picker-wrap="order">
+            <label class="field-label">Tháng áp dụng</label>
             <input type="hidden" id="orderMonth" value="">
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="inline-flex items-center rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-2xs overflow-hidden">
-                <button type="button" onclick="stepOrderMonth(-1)" title="Lùi 1 tháng" aria-label="Lùi 1 tháng" class="h-10 w-10 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 transition-colors border-r border-gray-200 dark:border-gray-700 shrink-0">
-                  <i data-lucide="chevron-left" class="w-5 h-5"></i>
-                </button>
-                <select id="orderMonthNum" onchange="onOrderMonthSelectChange()" aria-label="Chọn tháng" class="h-10 px-3 bg-transparent text-sm font-bold text-gray-900 dark:text-white focus:outline-none cursor-pointer">
-                  <option value="01">Tháng 01</option>
-                  <option value="02">Tháng 02</option>
-                  <option value="03">Tháng 03</option>
-                  <option value="04">Tháng 04</option>
-                  <option value="05">Tháng 05</option>
-                  <option value="06">Tháng 06</option>
-                  <option value="07">Tháng 07</option>
-                  <option value="08">Tháng 08</option>
-                  <option value="09">Tháng 09</option>
-                  <option value="10">Tháng 10</option>
-                  <option value="11">Tháng 11</option>
-                  <option value="12">Tháng 12</option>
-                </select>
-                <span class="text-gray-300 dark:text-gray-700 select-none">/</span>
-                <select id="orderYearNum" onchange="onOrderMonthSelectChange()" aria-label="Chọn năm" class="h-10 px-3 bg-transparent text-sm font-bold text-gray-900 dark:text-white focus:outline-none cursor-pointer">
-                  <option value="2025">Năm 2025</option>
-                  <option value="2026">Năm 2026</option>
-                  <option value="2027">Năm 2027</option>
-                  <option value="2028">Năm 2028</option>
-                </select>
-                <button type="button" onclick="stepOrderMonth(1)" title="Tiến 1 tháng" aria-label="Tiến 1 tháng" class="h-10 w-10 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 transition-colors border-l border-gray-200 dark:border-gray-700 shrink-0">
-                  <i data-lucide="chevron-right" class="w-5 h-5"></i>
-                </button>
-              </div>
-              <div class="inline-flex items-center gap-1.5">
-                <button type="button" id="btnOrderMonthThis" onclick="setOrderMonthPreset(0)" class="h-10 px-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:border-brand-400 hover:text-brand-700 text-xs font-bold transition-colors whitespace-nowrap">
-                  Tháng này
-                </button>
-                <button type="button" id="btnOrderMonthNext" onclick="setOrderMonthPreset(1)" class="h-10 px-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:border-brand-400 hover:text-brand-700 text-xs font-bold transition-colors whitespace-nowrap">
-                  Tháng sau
-                </button>
-              </div>
+            <div class="relative inline-flex items-center rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-2xs hover:border-brand-400 transition-colors h-[38px]">
+              <button type="button" onclick="stepVisualMonthPicker('order', -1)" title="Tháng trước" aria-label="Tháng trước" class="h-full w-9 flex items-center justify-center text-gray-500 hover:text-brand-600 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-l-xl transition-colors border-r border-gray-100 dark:border-gray-800 shrink-0">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+              <button type="button" onclick="toggleMonthPickerPopover('order', event)" class="h-full px-3.5 inline-flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-gray-100 hover:text-brand-600 transition-colors whitespace-nowrap cursor-pointer">
+                <i data-lucide="calendar" class="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0"></i>
+                <span id="orderMonthDisplayLabel" class="tabular-nums">Tháng hiện tại</span>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-gray-400 shrink-0"></i>
+              </button>
+              <button type="button" onclick="stepVisualMonthPicker('order', 1)" title="Tháng sau" aria-label="Tháng sau" class="h-full w-9 flex items-center justify-center text-gray-500 hover:text-brand-600 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-r-xl transition-colors border-l border-gray-100 dark:border-gray-800 shrink-0">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+              <div id="orderMonthPopover" class="hidden absolute left-0 top-full mt-2 z-50 w-72 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-3.5 shadow-xl"></div>
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -5361,51 +5336,22 @@
                 <option value="REJECTED">Đã hủy đơn</option>
               </select>
             </div>
-            <div class="field flex-1 min-w-[300px]">
-              <label for="hsMonthNum" class="field-label">Tháng đặt</label>
+            <div class="field" data-month-picker-wrap="hs">
+              <label class="field-label">Tháng đặt</label>
               <input type="hidden" id="hsMonth" value="">
-              <div class="flex flex-wrap items-center gap-2">
-                <div class="inline-flex items-center rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-2xs overflow-hidden">
-                  <button type="button" onclick="stepHsMonth(-1)" title="Lùi 1 tháng" aria-label="Lùi 1 tháng" class="h-10 w-10 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 transition-colors border-r border-gray-200 dark:border-gray-700 shrink-0">
-                    <i data-lucide="chevron-left" class="w-5 h-5"></i>
-                  </button>
-                  <select id="hsMonthNum" onchange="onHsMonthSelectChange()" aria-label="Chọn tháng đặt" class="h-10 px-3 bg-transparent text-sm font-bold text-gray-900 dark:text-white focus:outline-none cursor-pointer">
-                    <option value="">Tất cả tháng</option>
-                    <option value="01">Tháng 01</option>
-                    <option value="02">Tháng 02</option>
-                    <option value="03">Tháng 03</option>
-                    <option value="04">Tháng 04</option>
-                    <option value="05">Tháng 05</option>
-                    <option value="06">Tháng 06</option>
-                    <option value="07">Tháng 07</option>
-                    <option value="08">Tháng 08</option>
-                    <option value="09">Tháng 09</option>
-                    <option value="10">Tháng 10</option>
-                    <option value="11">Tháng 11</option>
-                    <option value="12">Tháng 12</option>
-                  </select>
-                  <span class="text-gray-300 dark:text-gray-700 select-none">/</span>
-                  <select id="hsYearNum" onchange="onHsMonthSelectChange()" aria-label="Chọn năm đặt" class="h-10 px-3 bg-transparent text-sm font-bold text-gray-900 dark:text-white focus:outline-none cursor-pointer">
-                    <option value="2025">Năm 2025</option>
-                    <option value="2026">Năm 2026</option>
-                    <option value="2027">Năm 2027</option>
-                    <option value="2028">Năm 2028</option>
-                  </select>
-                  <button type="button" onclick="stepHsMonth(1)" title="Tiến 1 tháng" aria-label="Tiến 1 tháng" class="h-10 w-10 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 transition-colors border-l border-gray-200 dark:border-gray-700 shrink-0">
-                    <i data-lucide="chevron-right" class="w-5 h-5"></i>
-                  </button>
-                </div>
-                <div class="inline-flex items-center gap-1.5">
-                  <button type="button" id="btnHsMonthAll" onclick="setHsMonthPreset('ALL')" class="h-10 px-3.5 rounded-xl border border-brand-600 bg-brand-600 text-white text-xs font-bold shadow-xs transition-colors whitespace-nowrap">
-                    Tất cả
-                  </button>
-                  <button type="button" id="btnHsMonthThis" onclick="setHsMonthPreset(0)" class="h-10 px-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:border-brand-400 hover:text-brand-700 text-xs font-bold transition-colors whitespace-nowrap">
-                    Tháng này
-                  </button>
-                  <button type="button" id="btnHsMonthNext" onclick="setHsMonthPreset(1)" class="h-10 px-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:border-brand-400 hover:text-brand-700 text-xs font-bold transition-colors whitespace-nowrap">
-                    Tháng sau
-                  </button>
-                </div>
+              <div class="relative inline-flex items-center rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-2xs hover:border-brand-400 transition-colors h-[38px]">
+                <button type="button" onclick="stepVisualMonthPicker('hs', -1)" title="Tháng trước" aria-label="Tháng trước" class="h-full w-9 flex items-center justify-center text-gray-500 hover:text-brand-600 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-l-xl transition-colors border-r border-gray-100 dark:border-gray-800 shrink-0">
+                  <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                </button>
+                <button type="button" onclick="toggleMonthPickerPopover('hs', event)" class="h-full px-3.5 inline-flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-gray-100 hover:text-brand-600 transition-colors whitespace-nowrap cursor-pointer">
+                  <i data-lucide="calendar" class="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0"></i>
+                  <span id="hsMonthDisplayLabel" class="tabular-nums">Tất cả các tháng</span>
+                  <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-gray-400 shrink-0"></i>
+                </button>
+                <button type="button" onclick="stepVisualMonthPicker('hs', 1)" title="Tháng sau" aria-label="Tháng sau" class="h-full w-9 flex items-center justify-center text-gray-500 hover:text-brand-600 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-r-xl transition-colors border-l border-gray-100 dark:border-gray-800 shrink-0">
+                  <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+                <div id="hsMonthPopover" class="hidden absolute left-0 top-full mt-2 z-50 w-72 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-3.5 shadow-xl"></div>
               </div>
             </div>
             <div class="flex items-center gap-2">

@@ -27,6 +27,12 @@ import {
   applyAndSubmitOrderImport
 } from './order-import';
 import {
+  toggleMonthPickerPopover,
+  changeMonthPickerYear,
+  pickMonthFromPopover,
+  stepVisualMonthPicker
+} from './month-picker';
+import {
   checkVtthOrderReminder,
   openVtthReminderPopup,
   closeVtthReminderPopup,
@@ -40,6 +46,7 @@ export * from './types';
 export * from './order-table';
 export * from './order-actions';
 export * from './order-import';
+export * from './month-picker';
 export * from './vtth-reminder';
 
 // Attach all functions to window for 100% backward compatibility
@@ -60,6 +67,10 @@ win.syncOrderMonthPickerUI = syncOrderMonthPickerUI;
 win.onOrderMonthSelectChange = onOrderMonthSelectChange;
 win.stepOrderMonth = stepOrderMonth;
 win.setOrderMonthPreset = setOrderMonthPreset;
+win.toggleMonthPickerPopover = toggleMonthPickerPopover;
+win.changeMonthPickerYear = changeMonthPickerYear;
+win.pickMonthFromPopover = pickMonthFromPopover;
+win.stepVisualMonthPicker = stepVisualMonthPicker;
 win.downloadOrderImportTemplate = downloadOrderImportTemplate;
 win.triggerOrderFileImport = triggerOrderFileImport;
 win.handleOrderFileImport = handleOrderFileImport;
