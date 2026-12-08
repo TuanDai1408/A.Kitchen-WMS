@@ -7169,11 +7169,11 @@ export default {
           { code: 'fnb-waste', name: 'Hủy Hàng & Hao Hụt', group: 'fnb-inventory', groupName: 'Bếp & Tồn Kho Điểm Bán', icon: 'trash-2', color: 'emerald' },
           
           // Nhóm 3: Kho Tổng WMS
-          { code: 'wh-dashboard', name: 'Tổng Quan Kho WMS', group: 'wh-wms', groupName: 'Kho Tổng WMS', icon: 'layout-dashboard', color: 'amber' },
-          { code: 'wh-stock', name: 'Tồn Kho & FEFO Tổng', group: 'wh-wms', groupName: 'Kho Tổng WMS', icon: 'layers', color: 'amber' },
-          { code: 'wh-reorder', name: 'Điểm Đặt Hàng ROP', group: 'wh-wms', groupName: 'Kho Tổng WMS', icon: 'alert-triangle', color: 'amber' },
-          { code: 'wh-leadtime', name: 'Lead Time Nhà Cung Cấp', group: 'wh-wms', groupName: 'Kho Tổng WMS', icon: 'clock', color: 'amber' },
-          { code: 'wh-posap', name: 'Đơn Hàng SAP PO', group: 'wh-wms', groupName: 'Kho Tổng WMS', icon: 'shopping-cart', color: 'amber' },
+          { code: 'wh-dashboard', name: 'Tổng Quan Kho Vận', group: 'wh-wms', groupName: 'Kho Tổng WMS', icon: 'layout-dashboard', color: 'amber' },
+          { code: 'wh-stock', name: 'Hạn dùng & Hàng cận date', group: 'wh-wms', groupName: 'Kho Tổng WMS', icon: 'layers', color: 'amber' },
+          { code: 'wh-reorder', name: 'Cảnh báo sắp hết hàng', group: 'wh-wms', groupName: 'Kho Tổng WMS', icon: 'alert-triangle', color: 'amber' },
+          { code: 'wh-leadtime', name: 'Tiến độ giao hàng NCC', group: 'wh-wms', groupName: 'Kho Tổng WMS', icon: 'clock', color: 'amber' },
+          { code: 'wh-posap', name: 'Tồn Kho', group: 'wh-wms', groupName: 'Kho Tổng WMS', icon: 'shopping-cart', color: 'amber' },
           
           // Nhóm 4: Portal Nghiệp Vụ
           { code: 'portal-voucher', name: 'Tải Lên Chứng Từ', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'file-text', color: 'blue' },
@@ -7181,14 +7181,14 @@ export default {
           { code: 'portal-order', name: 'Đặt Hàng Vật Tư', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'shopping-bag', color: 'blue' },
           { code: 'portal-history', name: 'Lịch Sử Đặt Hàng', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'history', color: 'blue' },
           { code: 'portal-baocao', name: 'Báo Cáo Suất Ăn Ca', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'utensils', color: 'blue' },
-          { code: 'portal-docs', name: 'Kho Tài Liệu Site (OneDrive)', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'folder-open', color: 'blue' },
+          { code: 'portal-docs', name: 'Kho Tài Liệu Site', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'folder-open', color: 'blue' },
           { code: 'portal-kiemke', name: 'Kiểm Kê Tồn Kho Kỳ', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'check-square', color: 'blue' },
           
           // Nhóm 5: Hệ Thống
           { code: 'fnb-sites', name: 'Danh Mục 14 Điểm Bán', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'building-2', color: 'purple' },
           { code: 'hr-employees', name: 'Quản Lý Nhân Sự', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'users', color: 'purple' },
           { code: 'ops-tasks', name: 'Giao Việc & Điều Phối Site', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'send', color: 'purple' },
-          { code: 'user-matrix', name: 'Quản Lý User & Phân Quyền', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'users-cog', color: 'purple' },
+          { code: 'user-matrix', name: 'Phân quyền tài khoản', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'users-cog', color: 'purple' },
           { code: 'view-prices', name: 'Xem Giá & Thành Tiền', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'dollar-sign', color: 'purple' }
         ];
 

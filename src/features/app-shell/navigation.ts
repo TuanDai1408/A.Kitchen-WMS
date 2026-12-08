@@ -242,6 +242,11 @@ export function switchTab(tabId: string, btn?: HTMLElement, forceReload: boolean
     }
   }
 
+  // Enforce sub-tab visibility (hide disabled sub-tabs & auto-switch away from hidden default)
+  if (typeof w.applySubTabVisibilityToUI === 'function') {
+    w.applySubTabVisibilityToUI(undefined, tabId);
+  }
+
   // Scoped Lucide icon rendering on active tab only
   if (typeof lucide !== 'undefined' && lucide.createIcons) {
     requestAnimationFrame(() => {

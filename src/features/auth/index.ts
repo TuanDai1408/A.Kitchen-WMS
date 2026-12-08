@@ -66,6 +66,7 @@ import {
   gSystemTabVisibility,
   setSystemTabVisibility,
   loadPersistedTabVisibility,
+  applySubTabVisibilityToUI,
   gSystemTabOrder,
   setSystemTabOrder,
   loadPersistedTabOrder,
@@ -206,6 +207,7 @@ if (typeof window !== 'undefined') {
   w.gSystemTabVisibility = gSystemTabVisibility;
   w.setSystemTabVisibility = setSystemTabVisibility;
   w.loadPersistedTabVisibility = loadPersistedTabVisibility;
+  w.applySubTabVisibilityToUI = applySubTabVisibilityToUI;
   w.gSystemTabOrder = gSystemTabOrder;
   w.setSystemTabOrder = setSystemTabOrder;
   w.loadPersistedTabOrder = loadPersistedTabOrder;

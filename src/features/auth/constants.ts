@@ -53,10 +53,10 @@ export const ALL_TAB_GROUPS: TabCategoryGroup[] = [
     icon: 'boxes',
     color: 'amber',
     tabs: [
-      { id: 'wh-stock', name: 'Hạn Dùng & Xuất FEFO', desc: 'Kiểm soát hạn dùng, lô date và giá trị tồn kho tổng', icon: 'layers' },
-      { id: 'wh-reorder', name: 'Cảnh Báo Tồn ROP', desc: 'Tính toán tồn an toàn và cảnh báo thiếu hàng tự động', icon: 'alert-triangle' },
-      { id: 'wh-leadtime', name: 'Lead Time & NCC', desc: 'Đánh giá độ trễ giao hàng của từng nhà cung cấp', icon: 'clock' },
-      { id: 'wh-posap', name: 'Tồn Kho & Quản Lý Lô', desc: 'Số lượng mặt hàng đã nhập kho, thẻ kho xuất nhập và quản lý lô', icon: 'shopping-cart' }
+      { id: 'wh-stock', name: 'Hạn dùng & Hàng cận date', desc: 'Kiểm soát hạn dùng, lô date và ưu tiên xuất trước (FEFO)', icon: 'layers' },
+      { id: 'wh-reorder', name: 'Cảnh báo sắp hết hàng', desc: 'Tính toán tồn an toàn và cảnh báo thiếu hàng tự động (ROP)', icon: 'alert-triangle' },
+      { id: 'wh-leadtime', name: 'Tiến độ giao hàng NCC', desc: 'Đánh giá độ trễ giao hàng (Lead Time) của từng nhà cung cấp', icon: 'clock' },
+      { id: 'wh-posap', name: 'Tồn Kho', desc: 'Số lượng mặt hàng đã nhập kho, thẻ kho xuất nhập và quản lý lô', icon: 'shopping-cart' }
     ]
   },
   {
@@ -83,10 +83,58 @@ export const ALL_TAB_GROUPS: TabCategoryGroup[] = [
       { id: 'fnb-sites', name: 'Danh Mục 14 Điểm Bán', desc: 'Quản lý thông tin điểm bán, mã trạm và cấu hình hệ thống', icon: 'map-pin' },
       { id: 'hr-employees', name: 'Quản Lý Nhân Sự', desc: 'Quản lý hồ sơ nhân sự, chức danh, nơi làm việc và trạng thái', icon: 'users' },
       { id: 'ops-tasks', name: 'Giao Việc & Điều Phối Site', desc: 'Giao task xuống site, nhắc việc qua email & popup, duyệt minh chứng', icon: 'send' },
-      { id: 'user-matrix', name: 'Phân Quyền User Matrix', desc: 'Ma trận phân quyền người dùng và kiểm soát truy cập', icon: 'shield' }
+      { id: 'user-matrix', name: 'Phân quyền tài khoản', desc: 'Ma trận phân quyền người dùng và kiểm soát truy cập', icon: 'shield' }
     ]
   }
 ];
+
+export interface SubTabConfigItem {
+  id: string;
+  label: string;
+  btnId: string;
+  switchFn: string;
+  switchArg: string;
+}
+
+export const TAB_SUB_VIEWS: Record<string, SubTabConfigItem[]> = {
+  'fnb-receipts': [
+    { id: 'subtab:fnb-receipts:po', label: 'Đơn đặt hàng chờ nhập kho (PO / PR)', btnId: 'fnbReceiptTabBtnPo', switchFn: 'switchFnbReceiptSubView', switchArg: 'po' },
+    { id: 'subtab:fnb-receipts:history', label: 'Lịch sử phiếu nhập kho tại site', btnId: 'fnbReceiptTabBtnHistory', switchFn: 'switchFnbReceiptSubView', switchArg: 'history' }
+  ],
+  'fnb-kitchen-issue': [
+    { id: 'subtab:fnb-kitchen-issue:create', label: 'Lập phiếu xuất bếp', btnId: 'btnSubTabKitchenCreate', switchFn: 'switchKitchenIssueSubView', switchArg: 'create' },
+    { id: 'subtab:fnb-kitchen-issue:history', label: 'Lịch sử xuất kho sử dụng', btnId: 'btnSubTabKitchenHistory', switchFn: 'switchKitchenIssueSubView', switchArg: 'history' }
+  ],
+  'fnb-waste': [
+    { id: 'subtab:fnb-waste:stock', label: 'Mặt hàng tồn kho (Tồn > 0)', btnId: 'subtab-fnb-waste-stock', switchFn: 'switchFnbWasteSubView', switchArg: 'stock' },
+    { id: 'subtab:fnb-waste:history', label: 'Lịch sử biên bản hủy', btnId: 'subtab-fnb-waste-history', switchFn: 'switchFnbWasteSubView', switchArg: 'history' }
+  ],
+  'wh-stock': [
+    { id: 'subtab:wh-stock:fefo', label: 'Xuất kho FEFO & Cận date', btnId: 'btnSubTabWhFefo', switchFn: 'switchWhStockSubView', switchArg: 'fefo' },
+    { id: 'subtab:wh-stock:batches', label: 'Quản lý lô hàng', btnId: 'btnSubTabWhBatches', switchFn: 'switchWhStockSubView', switchArg: 'batches' }
+  ],
+  'wh-posap': [
+    { id: 'subtab:wh-posap:balance', label: 'Cân đối tồn kho', btnId: 'whInvTabBtnBalance', switchFn: 'switchWhInvSubView', switchArg: 'balance' },
+    { id: 'subtab:wh-posap:receipts', label: 'Đơn hàng PO/PR đã nhập', btnId: 'whInvTabBtnReceipts', switchFn: 'switchWhInvSubView', switchArg: 'receipts' },
+    { id: 'subtab:wh-posap:sap', label: 'Tồn kho SAP (MB52)', btnId: 'whInvTabBtnSap', switchFn: 'switchWhInvSubView', switchArg: 'sap' }
+  ],
+  'portal-voucher': [
+    { id: 'subtab:portal-voucher:upload', label: 'Tải lên chứng từ', btnId: 'btnSubTabVoucherUpload', switchFn: 'switchVoucherSubView', switchArg: 'upload' },
+    { id: 'subtab:portal-voucher:search', label: 'Tra cứu chứng từ', btnId: 'btnSubTabVoucherSearch', switchFn: 'switchVoucherSubView', switchArg: 'search' }
+  ],
+  'portal-order': [
+    { id: 'subtab:portal-order:create', label: 'Tạo đơn đặt hàng', btnId: 'btnSubTabOrderCreate', switchFn: 'switchOrderSubView', switchArg: 'create' },
+    { id: 'subtab:portal-order:history', label: 'Lịch sử đặt hàng', btnId: 'btnSubTabOrderHistory', switchFn: 'switchOrderSubView', switchArg: 'history' }
+  ],
+  'portal-baocao': [
+    { id: 'subtab:portal-baocao:report', label: 'Báo cáo suất ăn ca', btnId: 'btnSubTabBcReport', switchFn: 'switchBcSubView', switchArg: 'report' },
+    { id: 'subtab:portal-baocao:acceptance', label: 'Biên bản nghiệm thu suất ăn', btnId: 'btnSubTabBcAcceptance', switchFn: 'switchBcSubView', switchArg: 'acceptance' }
+  ],
+  'portal-kiemke': [
+    { id: 'subtab:portal-kiemke:create', label: 'Lập phiếu kiểm kê', btnId: 'btnSubTabKkCreate', switchFn: 'switchKkSubView', switchArg: 'create' },
+    { id: 'subtab:portal-kiemke:history', label: 'Lịch sử các phiếu kiểm kê', btnId: 'btnSubTabKkHistory', switchFn: 'switchKkSubView', switchArg: 'history' }
+  ]
+};
 
 export const APP_SYSTEM_ROLES: AuthRoleDefinition[] = [
   { code: 'ADMIN', name: 'Ban Quản Trị (ADMIN)', desc: 'Toàn quyền quản trị 20/20 chức năng hệ thống', color: 'rose', icon: 'shield-alert' },
@@ -110,10 +158,10 @@ export const FEATURE_TITLES: Record<string, FeatureTitleInfo> = {
   'fnb-waste': { name: 'Hủy Hàng & Hao Hụt', role: 'BEP_TRUONG', desc: 'Ghi nhận hàng hỏng, quá hạn, tự động giảm tồn kho thực tế' },
 
   // Nhóm 3: Kho Vận & WMS
-  'wh-stock': { name: 'Hạn Dùng & Xuất FEFO', role: 'KHO_TRUONG', desc: 'Kiểm soát hạn dùng, lô date và giá trị tồn kho tổng' },
-  'wh-reorder': { name: 'Cảnh Báo Tồn ROP', role: 'KHO_TRUONG', desc: 'Tính toán tồn an toàn và cảnh báo thiếu hàng tự động' },
-  'wh-leadtime': { name: 'Lead Time & NCC', role: 'KHO_TRUONG', desc: 'Đánh giá độ trễ giao hàng của từng nhà cung cấp' },
-  'wh-posap': { name: 'Tồn Kho & Quản Lý Lô', role: 'KHO_TRUONG', desc: 'Số lượng các mặt hàng đã nhập kho, thẻ kho xuất nhập và quản lý lô hàng' },
+  'wh-stock': { name: 'Hạn dùng & Hàng cận date', role: 'KHO_TRUONG', desc: 'Kiểm soát hạn dùng, lô date và ưu tiên xuất trước (FEFO)' },
+  'wh-reorder': { name: 'Cảnh báo sắp hết hàng', role: 'KHO_TRUONG', desc: 'Tính toán tồn an toàn và cảnh báo thiếu hàng tự động (ROP)' },
+  'wh-leadtime': { name: 'Tiến độ giao hàng NCC', role: 'KHO_TRUONG', desc: 'Đánh giá độ trễ giao hàng (Lead Time) của từng nhà cung cấp' },
+  'wh-posap': { name: 'Tồn Kho', role: 'KHO_TRUONG', desc: 'Số lượng các mặt hàng đã nhập kho, thẻ kho xuất nhập và quản lý lô hàng' },
 
   // Nhóm 4: Cổng Thông Tin & Đặt Hàng
   'portal-voucher': { name: 'Tải Lên Chứng Từ', role: 'KE_TOAN', desc: 'Tải lên, import Excel và tra cứu chứng từ, hóa đơn' },
@@ -128,7 +176,7 @@ export const FEATURE_TITLES: Record<string, FeatureTitleInfo> = {
   // Nhóm 5: Hệ Thống & Danh Mục
   'fnb-sites': { name: 'Danh Mục 14 Điểm Bán', role: 'KHO_TRUONG', desc: 'Quản lý thông tin điểm bán, mã trạm và cấu hình hệ thống' },
   'hr-employees': { name: 'Quản Lý Nhân Sự', role: 'ADMIN', desc: 'Quản lý hồ sơ nhân sự, chức danh, điểm làm việc và tình trạng công tác' },
-  'user-matrix': { name: 'Phân Quyền User Matrix', role: 'ADMIN', desc: 'Ma trận phân quyền người dùng và kiểm soát truy cập' }
+  'user-matrix': { name: 'Phân quyền tài khoản', role: 'ADMIN', desc: 'Ma trận phân quyền người dùng và kiểm soát truy cập' }
 };
 
 export const DEFAULT_SITES_LIST: AuthSiteOption[] = [

@@ -1,4 +1,4 @@
-import { ALL_TAB_GROUPS, isMasterAccount, loadPersistedUser } from './constants';
+import { ALL_TAB_GROUPS, TAB_SUB_VIEWS, isMasterAccount, loadPersistedUser } from './constants';
 import { gCurrentUser } from './accounts';
 import {
   gSystemTabVisibility,
@@ -340,13 +340,15 @@ export function renderTabVisibilityList(): void {
             const isHidden = localTabVisibility[tab.id] === true;
             const isFirst = originalIdx === 0;
             const isLast = originalIdx === group.tabs.length - 1;
+            const subViews = TAB_SUB_VIEWS[tab.id] || [];
 
             return `
-              <div class="p-3 sm:px-4 flex items-center justify-between gap-3 transition-colors ${
+              <div class="p-3 sm:px-4 transition-colors ${
                 isHidden
                   ? 'bg-rose-50/40 dark:bg-rose-950/20'
                   : 'hover:bg-gray-50/60 dark:hover:bg-gray-800/30'
               }">
+                <div class="flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
                   <!-- Nút di chuyển tab lên / xuống -->
                   <div class="flex flex-col gap-0.5 shrink-0">
@@ -397,6 +399,25 @@ export function renderTabVisibilityList(): void {
                     <div class="w-11 h-6 bg-rose-500 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
                   </label>
                 </div>
+                </div>
+                ${subViews.length > 0 && !isHidden ? `
+                  <div class="mt-2.5 ml-10 sm:ml-14 pl-3 border-l-2 border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-2">
+                    <span class="text-[11px] font-semibold text-slate-400 dark:text-slate-500 mr-1">Mục con:</span>
+                    ${subViews.map(sv => {
+                      const subHidden = localTabVisibility[sv.id] === true;
+                      return `
+                        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer select-none transition-colors ${
+                          subHidden
+                            ? 'bg-rose-50/70 border-rose-200 text-rose-600 line-through dark:bg-rose-950/30 dark:border-rose-800 dark:text-rose-400'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-brand-400 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200'
+                        }">
+                          <input type="checkbox" class="w-3.5 h-3.5 rounded border-gray-300 text-brand-600 focus:ring-brand-500" ${!subHidden ? 'checked' : ''} onchange="window.toggleTabVisibilityItem('${sv.id}', !this.checked)">
+                          <span>${sv.label}</span>
+                        </label>
+                      `;
+                    }).join('')}
+                  </div>
+                ` : ''}
               </div>
             `;
           }).join('')}

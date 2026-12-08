@@ -1,6 +1,6 @@
 import { gCurrentUser, saveAccountToList } from './accounts';
 import { canUserViewPrices } from './action-guards';
-import { APP_SYSTEM_ROLES, repairAtobMojibake, loadPersistedUser, isMasterAccount } from './constants';
+import { APP_SYSTEM_ROLES, TAB_SUB_VIEWS, repairAtobMojibake, loadPersistedUser, isMasterAccount } from './constants';
 import { checkAndPromptUserSite, renderSitesOptions } from './sites-modal';
 import { checkPendingAccessRequests } from './access-requests';
 import { getCleanInitials } from '@/ts/utils/formatters';
@@ -42,6 +42,66 @@ export function setSystemTabVisibility(vis: Record<string, boolean>): void {
       localStorage.setItem('orbit_tab_visibility', JSON.stringify(gSystemTabVisibility));
     }
   } catch (e) {}
+  applySubTabVisibilityToUI(gSystemTabVisibility);
+}
+
+/**
+ * Áp dụng trạng thái Ẩn/Hiện cho các mục con (sub-tab) bên trong từng tab chính.
+ * Nếu mục con đang active bị ẩn, tự động chuyển sang mục con đầu tiên còn hiển thị.
+ */
+export function applySubTabVisibilityToUI(visMap?: Record<string, boolean>, targetTabId?: string): void {
+  if (typeof document === 'undefined') return;
+  const vis = visMap || gSystemTabVisibility || {};
+  const w = typeof window !== 'undefined' ? (window as any) : {};
+
+  const entries = targetTabId
+    ? (TAB_SUB_VIEWS[targetTabId] ? [[targetTabId, TAB_SUB_VIEWS[targetTabId]] as const] : [])
+    : Object.entries(TAB_SUB_VIEWS);
+
+  entries.forEach(([, subViews]) => {
+    let activeHidden = false;
+    let firstVisible: { id: string; btnId: string; switchFn: string; switchArg: string } | null = null;
+
+    subViews.forEach(sv => {
+      let isHidden = vis[sv.id] === true;
+      if (!isHidden && sv.id === 'subtab:portal-voucher:upload' && !canAccessRawTab('portal-voucher')) {
+        isHidden = true;
+      }
+      if (!isHidden && sv.id === 'subtab:portal-order:create' && !canAccessRawTab('portal-order')) {
+        isHidden = true;
+      }
+
+      const btn = document.getElementById(sv.btnId);
+      if (btn) {
+        if (isHidden) {
+          const isActive =
+            btn.classList.contains('border-brand-500') ||
+            btn.classList.contains('border-rose-500') ||
+            btn.classList.contains('bg-brand-500') ||
+            btn.classList.contains('text-brand-600') ||
+            btn.classList.contains('active');
+          if (isActive) activeHidden = true;
+          btn.classList.add('hidden');
+          btn.style.display = 'none';
+        } else {
+          btn.classList.remove('hidden');
+          btn.style.display = '';
+        }
+      }
+      if (!isHidden && !firstVisible) {
+        firstVisible = sv;
+      }
+    });
+
+    if (activeHidden && firstVisible) {
+      const fn = w[(firstVisible as any).switchFn];
+      if (typeof fn === 'function') {
+        try {
+          fn((firstVisible as any).switchArg);
+        } catch (e) {}
+      }
+    }
+  });
 }
 
 export function loadPersistedTabOrder(): CustomTabGroupOrder[] | null {
@@ -125,6 +185,7 @@ export function applyCustomTabOrderToUI(customStructure?: CustomTabGroupOrder[])
 
   // Tái áp dụng quyền và trạng thái hiển thị / ẩn
   applyUserSessionToUI();
+  applySubTabVisibilityToUI(gSystemTabVisibility);
 }
 
 export function initRbacAuth(): void {
