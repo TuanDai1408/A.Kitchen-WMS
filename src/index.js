@@ -4530,6 +4530,12 @@ export default {
           const attachFileBase64 = attachFileBase64Raw.includes(',') ? attachFileBase64Raw.split(',').pop() : attachFileBase64Raw;
           const hasBinaryFile = Boolean(attachFileName && attachFileBase64 && attachFileBase64.length <= 10 * 1024 * 1024);
 
+          const callerEmail = String(auth.caller?.user?.email || request.headers.get('X-User-Email') || '').trim().slice(0, 120);
+          const callerFullName = String(auth.caller?.user?.full_name || '').trim().slice(0, 120);
+          const operatorDisplay = callerFullName && callerEmail
+            ? `${callerFullName} (${callerEmail})`
+            : (callerEmail || callerFullName || nguoiNhap || 'Người dùng WebApp');
+
           const escHtml = (s) => String(s || '')
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
@@ -4537,7 +4543,7 @@ export default {
           const factsHtml = facts
             .map(f => `<li><b>${escHtml(f.title)}</b> ${escHtml(f.value)}</li>`)
             .join('');
-          const messageHtml = `<p><b>${escHtml(cardHeading)}</b></p>${factsHtml ? `<ul>${factsHtml}</ul>` : ''}`;
+          const messageHtml = `<p><b>${escHtml(cardHeading)}</b></p><p>👤 <b>Người thao tác gửi:</b> ${escHtml(operatorDisplay)}</p>${factsHtml ? `<ul>${factsHtml}</ul>` : ''}`;
 
           const adaptivePayload = {
             type: 'message',
