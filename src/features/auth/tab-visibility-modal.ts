@@ -407,82 +407,77 @@ export function renderTabVisibilityList(): void {
             const subViews = TAB_SUB_VIEWS[tab.id] || [];
 
             return `
-              <div class="p-3 sm:px-4 transition-colors ${
+              <div class="px-4 py-3.5 transition-colors ${
                 isHidden
                   ? 'bg-rose-50/40 dark:bg-rose-950/20'
-                  : 'hover:bg-gray-50/60 dark:hover:bg-gray-800/30'
+                  : 'hover:bg-slate-50/70 dark:hover:bg-gray-800/30'
               }">
-                <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3 min-w-0">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="flex items-center gap-3.5 min-w-0 flex-1">
                   <!-- Nút di chuyển tab lên / xuống -->
-                  <div class="flex flex-col gap-0.5 shrink-0">
-                    <button onclick="window.moveTabItem('${tab.id}', -1)" type="button" ${isFirst ? 'disabled' : ''} title="${isFirst ? 'Đang ở đầu nhóm' : 'Di chuyển tab lên trên'}" class="w-6 h-6 rounded-md flex items-center justify-center transition-colors select-none ${isFirst ? 'opacity-25 cursor-not-allowed bg-gray-100 dark:bg-gray-800 text-gray-400' : 'bg-gray-100 hover:bg-indigo-600 hover:text-white dark:bg-gray-800 dark:hover:bg-indigo-600 text-gray-500 dark:text-gray-400 cursor-pointer'}">
-                      <i data-lucide="chevron-up" class="w-3.5 h-3.5 pointer-events-none"></i>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button onclick="window.moveTabItem('${tab.id}', -1)" type="button" ${isFirst ? 'disabled' : ''} title="${isFirst ? 'Đang ở đầu nhóm' : 'Di chuyển lên'}" class="w-7 h-7 rounded-lg flex items-center justify-center transition-colors select-none ${isFirst ? 'opacity-25 cursor-not-allowed bg-gray-100 dark:bg-gray-800 text-gray-400' : 'bg-gray-100 hover:bg-brand-600 hover:text-white dark:bg-gray-800 dark:hover:bg-brand-600 text-gray-600 dark:text-gray-300 cursor-pointer'}">
+                      <i data-lucide="chevron-up" class="w-4 h-4 pointer-events-none"></i>
                     </button>
-                    <button onclick="window.moveTabItem('${tab.id}', 1)" type="button" ${isLast ? 'disabled' : ''} title="${isLast ? 'Đang ở cuối nhóm' : 'Di chuyển tab xuống dưới'}" class="w-6 h-6 rounded-md flex items-center justify-center transition-colors select-none ${isLast ? 'opacity-25 cursor-not-allowed bg-gray-100 dark:bg-gray-800 text-gray-400' : 'bg-gray-100 hover:bg-indigo-600 hover:text-white dark:bg-gray-800 dark:hover:bg-indigo-600 text-gray-500 dark:text-gray-400 cursor-pointer'}">
-                      <i data-lucide="chevron-down" class="w-3.5 h-3.5 pointer-events-none"></i>
+                    <button onclick="window.moveTabItem('${tab.id}', 1)" type="button" ${isLast ? 'disabled' : ''} title="${isLast ? 'Đang ở cuối nhóm' : 'Di chuyển xuống'}" class="w-7 h-7 rounded-lg flex items-center justify-center transition-colors select-none ${isLast ? 'opacity-25 cursor-not-allowed bg-gray-100 dark:bg-gray-800 text-gray-400' : 'bg-gray-100 hover:bg-brand-600 hover:text-white dark:bg-gray-800 dark:hover:bg-brand-600 text-gray-600 dark:text-gray-300 cursor-pointer'}">
+                      <i data-lucide="chevron-down" class="w-4 h-4 pointer-events-none"></i>
                     </button>
                   </div>
-
-                  <!-- Thứ tự tab trong nhóm -->
-                  <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 shrink-0 select-none">
-                    #${originalIdx + 1}
-                  </span>
 
                   <!-- Icon Tab -->
                   <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                     isHidden
                       ? 'bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400'
-                      : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                   }">
                     <i data-lucide="${tab.icon}" class="w-4 h-4"></i>
                   </div>
 
                   <!-- Tên & Mô tả tab -->
-                  <div class="min-w-0 text-left">
+                  <div class="min-w-0 flex-1 text-left">
                     <div class="flex items-center gap-2 flex-wrap">
-                      <span class="font-bold text-xs sm:text-sm text-gray-900 dark:text-white">${tab.name}</span>
-                      <code class="font-mono text-[10.5px] px-1.5 py-0.2 rounded bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">${tab.id}</code>
+                      <span class="font-semibold text-sm text-gray-900 dark:text-white">${tab.name}</span>
+                      <code class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400">${tab.id}</code>
                       ${
                         isHidden
-                          ? '<span class="text-[10px] px-2 py-0.5 rounded-full font-extrabold uppercase bg-rose-600 text-white shadow-xs tracking-wider">ĐÃ ẨN (CHẶN ADMIN)</span>'
-                          : '<span class="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">HIỂN THỊ</span>'
+                          ? '<span class="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-rose-600 text-white tracking-wider">ĐÃ ẨN</span>'
+                          : ''
                       }
                     </div>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">${tab.desc}</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">${tab.desc}</p>
                   </div>
                 </div>
 
                 <!-- Chuyển danh mục + Toggle Switch Control -->
-                <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
-                  <select
-                    aria-label="Chuyển danh mục"
-                    title="Chuyển tab này sang danh mục khác"
-                    onchange="window.moveTabToGroup('${tab.id}', this.value)"
-                    class="text-[11px] font-medium px-2 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:border-indigo-400 focus:outline-none focus:border-indigo-500 max-w-[140px] sm:max-w-[175px] truncate cursor-pointer"
-                  >
-                    ${localTabGroups.map(gOpt => `
-                      <option value="${gOpt.groupId}" ${gOpt.groupId === group.groupId ? 'selected' : ''}>
-                        ${gOpt.groupId === group.groupId ? gOpt.groupName : '→ ' + gOpt.groupName}
-                      </option>
-                    `).join('')}
-                  </select>
-                  <span class="text-xs font-semibold ${isHidden ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'} hidden md:inline">
-                    ${isHidden ? 'Ẩn tab' : 'Hiện tab'}
-                  </span>
-                  <label class="relative inline-flex items-center cursor-pointer select-none">
+                <div class="flex items-center justify-end gap-3 shrink-0 pl-16 md:pl-0">
+                  <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-medium text-gray-400 hidden xl:inline">Danh mục:</span>
+                    <select
+                      aria-label="Chuyển danh mục"
+                      title="Chuyển tab này sang danh mục khác"
+                      onchange="window.moveTabToGroup('${tab.id}', this.value)"
+                      class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:border-brand-400 focus:outline-none focus:border-brand-500 w-52 cursor-pointer"
+                    >
+                      ${localTabGroups.map(gOpt => `
+                        <option value="${gOpt.groupId}" ${gOpt.groupId === group.groupId ? 'selected' : ''}>
+                          ${gOpt.groupId === group.groupId ? gOpt.groupName : '→ ' + gOpt.groupName}
+                        </option>
+                      `).join('')}
+                    </select>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer select-none" title="${isHidden ? 'Đang ẩn — bấm để hiện' : 'Đang hiện — bấm để ẩn'}">
                     <input type="checkbox" class="sr-only peer" ${!isHidden ? 'checked' : ''} onchange="window.toggleTabVisibilityItem('${tab.id}', !this.checked)">
-                    <div class="w-11 h-6 bg-rose-500 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+                    <div class="w-11 h-6 bg-gray-300 dark:bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
                   </label>
                 </div>
                 </div>
                 ${subViews.length > 0 && !isHidden ? `
-                  <div class="mt-2.5 ml-10 sm:ml-14 pl-3 border-l-2 border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-2">
+                  <div class="mt-3 ml-16 pl-3.5 border-l-2 border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-2">
                     <span class="text-[11px] font-semibold text-slate-400 dark:text-slate-500 mr-1">Mục con:</span>
                     ${subViews.map(sv => {
                       const subHidden = localTabVisibility[sv.id] === true;
                       return `
-                        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer select-none transition-colors ${
+                        <label class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs font-medium cursor-pointer select-none transition-colors ${
                           subHidden
                             ? 'bg-rose-50/70 border-rose-200 text-rose-600 line-through dark:bg-rose-950/30 dark:border-rose-800 dark:text-rose-400'
                             : 'bg-white border-slate-200 text-slate-700 hover:border-brand-400 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200'

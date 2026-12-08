@@ -9112,74 +9112,64 @@
        Khi ẩn một tab, toàn bộ người dùng (kể cả ADMIN) đều bị chặn truy cập.
        ===================================================================== -->
   <div id="tabVisibilityModal" style="z-index: 100020;" class="fixed inset-0 hidden bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 select-none" onclick="if(event.target===this)closeTabVisibilityModal()">
-    <div class="bg-white dark:bg-gray-900 w-full max-w-3xl xl:max-w-4xl rounded-3xl border border-gray-200 dark:border-gray-800 shadow-2xl flex flex-col overflow-hidden animate-scale-up max-h-[92vh]">
+    <div class="bg-white dark:bg-gray-900 w-full max-w-6xl 2xl:max-w-7xl rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl flex flex-col overflow-hidden animate-scale-up max-h-[94vh]">
       
       <!-- Header -->
-      <div class="p-4 sm:p-5 pb-3 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-700 to-purple-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/20 shrink-0">
+      <div class="px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-4 shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
             <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
           </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <h3 class="font-bold text-base text-gray-900 dark:text-white leading-tight">Ẩn / Hiện & Đổi Vị Trí Tab Webapp</h3>
-              <span class="text-[10px] px-2 py-0.5 rounded-full font-extrabold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 flex items-center gap-1">
-                👑 trantuandai2508 Only
-              </span>
-            </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Bấm nút ↑ / ↓ để thay đổi vị trí tab hoặc nhóm. Sau khi Lưu, thanh Sidebar trên Mobile &amp; PC sẽ thay đổi theo.</p>
+          <div class="min-w-0">
+            <h3 class="font-bold text-base sm:text-lg text-gray-900 dark:text-white leading-tight">Quản lý Ẩn / Hiện &amp; Vị Trí Tab</h3>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Sắp xếp thứ tự, chuyển danh mục hoặc bật/tắt tab và mục con trên toàn hệ thống.</p>
           </div>
         </div>
-        <button onclick="closeTabVisibilityModal()" class="p-2 rounded-full text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 bg-gray-100 dark:bg-gray-800 transition-colors">
+        <button onclick="closeTabVisibilityModal()" class="p-2 rounded-xl text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 bg-gray-100 dark:bg-gray-800 transition-colors shrink-0">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
       <!-- Controls & Filter Toolbar -->
-      <div class="p-4 sm:px-5 pb-3 bg-gray-50/70 dark:bg-gray-800/40 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div class="relative flex-1">
+      <div class="px-5 py-3 bg-gray-50/70 dark:bg-gray-800/40 border-b border-gray-100 dark:border-gray-800 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 shrink-0">
+        <div class="relative flex-1 max-w-md">
           <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-          <input id="tabVisSearchInput" type="text" placeholder="Tìm nhanh tên tab, tab id, chức năng..." oninput="onTabVisSearch(this.value)" class="w-full pl-9 pr-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <input id="tabVisSearchInput" type="text" placeholder="Tìm nhanh tên tab, mã tab, mô tả..." oninput="onTabVisSearch(this.value)" class="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-500">
         </div>
 
-        <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
-          <div class="flex items-center p-0.5 bg-gray-200/70 dark:bg-gray-800 rounded-xl text-xs">
-            <button id="tabVisFilterBtn_all" onclick="filterTabVisibility('all')" class="px-3 py-1.5 rounded-xl font-bold text-xs bg-indigo-600 text-white shadow-xs">Tất cả</button>
-            <button id="tabVisFilterBtn_hidden" onclick="filterTabVisibility('hidden')" class="px-3 py-1.5 rounded-xl font-semibold text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">Đang ẩn</button>
-            <button id="tabVisFilterBtn_visible" onclick="filterTabVisibility('visible')" class="px-3 py-1.5 rounded-xl font-semibold text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">Đang hiện</button>
+        <div class="flex items-center gap-2 shrink-0 flex-wrap">
+          <div id="tabVisHiddenCountBadge" class="mr-1">
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">Tất cả tabs đang hiển thị</span>
           </div>
-          <button onclick="setAllTabsVisible()" class="px-2.5 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 text-gray-700 dark:text-gray-300 font-semibold text-xs flex items-center gap-1 transition-colors" title="Bật hiển thị tất cả tab">
+          <div class="flex items-center p-0.5 bg-gray-200/70 dark:bg-gray-800 rounded-xl text-xs">
+            <button id="tabVisFilterBtn_all" onclick="filterTabVisibility('all')" class="px-3 py-1.5 rounded-lg font-bold text-xs bg-indigo-600 text-white shadow-xs">Tất cả</button>
+            <button id="tabVisFilterBtn_hidden" onclick="filterTabVisibility('hidden')" class="px-3 py-1.5 rounded-lg font-semibold text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">Đang ẩn</button>
+            <button id="tabVisFilterBtn_visible" onclick="filterTabVisibility('visible')" class="px-3 py-1.5 rounded-lg font-semibold text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">Đang hiện</button>
+          </div>
+          <button onclick="setAllTabsVisible()" class="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 text-gray-700 dark:text-gray-300 font-semibold text-xs flex items-center gap-1.5 transition-colors" title="Bật hiển thị tất cả tab">
+            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+            <span>Hiện tất cả</span>
+          </button>
+          <button onclick="resetTabOrderToDefault()" class="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 text-gray-700 dark:text-gray-300 font-semibold text-xs flex items-center gap-1.5 transition-colors" title="Khôi phục thứ tự và danh mục về mặc định ban đầu">
             <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-            <span class="hidden sm:inline">Hiện tất cả</span>
-          </button>
-          <button onclick="resetTabOrderToDefault()" class="px-2.5 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 text-gray-700 dark:text-gray-300 font-semibold text-xs flex items-center gap-1 transition-colors" title="Khôi phục thứ tự các tab về mặc định ban đầu">
-            <i data-lucide="arrow-down-up" class="w-3.5 h-3.5"></i>
-            <span class="hidden sm:inline">Thứ tự gốc</span>
+            <span>Thứ tự gốc</span>
           </button>
         </div>
-      </div>
-
-      <!-- Status Summary Banner -->
-      <div class="px-4 sm:px-5 py-2 bg-indigo-50/50 dark:bg-indigo-950/20 border-b border-indigo-100/60 dark:border-indigo-900/40 flex items-center justify-between text-xs">
-        <div id="tabVisHiddenCountBadge">
-          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">Tất cả tabs đang hiển thị bình thường</span>
-        </div>
-        <span class="text-[11px] text-gray-400">Trạng thái lưu trữ bền vững tại Cloudflare D1</span>
       </div>
 
       <!-- Body / Scrollable Tab List -->
-      <div id="tabVisibilityList" class="p-4 sm:p-5 overflow-y-auto space-y-4 text-sm custom-scrollbar flex-1 max-h-[60vh]">
+      <div id="tabVisibilityList" class="p-5 overflow-y-auto space-y-5 text-sm custom-scrollbar flex-1 min-h-0 bg-slate-50/50 dark:bg-gray-950/30">
         <!-- Dynamically rendered via tab-visibility-modal.ts -->
       </div>
 
       <!-- Footer Actions -->
-      <div class="p-4 sm:px-5 border-t border-gray-100 dark:border-gray-800/80 bg-gray-50/70 dark:bg-gray-800/40 flex items-center justify-between gap-3">
-        <button onclick="closeTabVisibilityModal()" class="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-bold text-xs hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+      <div class="px-5 py-3.5 border-t border-gray-100 dark:border-gray-800/80 bg-white dark:bg-gray-900 flex items-center justify-between gap-3 shrink-0">
+        <button onclick="closeTabVisibilityModal()" class="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-semibold text-xs hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
           Đóng
         </button>
-        <button onclick="saveSystemTabVisibility()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold text-xs shadow-md shadow-indigo-500/20 flex items-center gap-1.5 transition-all">
+        <button onclick="saveSystemTabVisibility()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold text-xs shadow-sm flex items-center gap-2 transition-all">
           <i data-lucide="save" class="w-4 h-4"></i>
-          <span>Lưu Cấu Hình &amp; Vị Trí Vào CSDL D1</span>
+          <span>Lưu Cấu Hình &amp; Áp Dụng Toàn Hệ Thống</span>
         </button>
       </div>
 

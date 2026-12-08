@@ -412,68 +412,63 @@ function R(e){return e==null||isNaN(e)?"0 \u20AB":Math.round(e).toLocaleString("
         <!-- Group Tabs List v\u1EDBi n\xFAt \u0110\u1ED5i v\u1ECB tr\xED t\u1EEBng tab (Up/Down) -->
         <div class="divide-y divide-gray-100 dark:divide-gray-800/70">
           ${c.map(({tab:u,originalIdx:g})=>{let p=Nt[u.id]===!0,f=g===0,h=g===r.tabs.length-1,b=Bt[u.id]||[];return`
-              <div class="p-3 sm:px-4 transition-colors ${p?"bg-rose-50/40 dark:bg-rose-950/20":"hover:bg-gray-50/60 dark:hover:bg-gray-800/30"}">
-                <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3 min-w-0">
+              <div class="px-4 py-3.5 transition-colors ${p?"bg-rose-50/40 dark:bg-rose-950/20":"hover:bg-slate-50/70 dark:hover:bg-gray-800/30"}">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="flex items-center gap-3.5 min-w-0 flex-1">
                   <!-- N\xFAt di chuy\u1EC3n tab l\xEAn / xu\u1ED1ng -->
-                  <div class="flex flex-col gap-0.5 shrink-0">
-                    <button onclick="window.moveTabItem('${u.id}', -1)" type="button" ${f?"disabled":""} title="${f?"\u0110ang \u1EDF \u0111\u1EA7u nh\xF3m":"Di chuy\u1EC3n tab l\xEAn tr\xEAn"}" class="w-6 h-6 rounded-md flex items-center justify-center transition-colors select-none ${f?"opacity-25 cursor-not-allowed bg-gray-100 dark:bg-gray-800 text-gray-400":"bg-gray-100 hover:bg-indigo-600 hover:text-white dark:bg-gray-800 dark:hover:bg-indigo-600 text-gray-500 dark:text-gray-400 cursor-pointer"}">
-                      <i data-lucide="chevron-up" class="w-3.5 h-3.5 pointer-events-none"></i>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button onclick="window.moveTabItem('${u.id}', -1)" type="button" ${f?"disabled":""} title="${f?"\u0110ang \u1EDF \u0111\u1EA7u nh\xF3m":"Di chuy\u1EC3n l\xEAn"}" class="w-7 h-7 rounded-lg flex items-center justify-center transition-colors select-none ${f?"opacity-25 cursor-not-allowed bg-gray-100 dark:bg-gray-800 text-gray-400":"bg-gray-100 hover:bg-brand-600 hover:text-white dark:bg-gray-800 dark:hover:bg-brand-600 text-gray-600 dark:text-gray-300 cursor-pointer"}">
+                      <i data-lucide="chevron-up" class="w-4 h-4 pointer-events-none"></i>
                     </button>
-                    <button onclick="window.moveTabItem('${u.id}', 1)" type="button" ${h?"disabled":""} title="${h?"\u0110ang \u1EDF cu\u1ED1i nh\xF3m":"Di chuy\u1EC3n tab xu\u1ED1ng d\u01B0\u1EDBi"}" class="w-6 h-6 rounded-md flex items-center justify-center transition-colors select-none ${h?"opacity-25 cursor-not-allowed bg-gray-100 dark:bg-gray-800 text-gray-400":"bg-gray-100 hover:bg-indigo-600 hover:text-white dark:bg-gray-800 dark:hover:bg-indigo-600 text-gray-500 dark:text-gray-400 cursor-pointer"}">
-                      <i data-lucide="chevron-down" class="w-3.5 h-3.5 pointer-events-none"></i>
+                    <button onclick="window.moveTabItem('${u.id}', 1)" type="button" ${h?"disabled":""} title="${h?"\u0110ang \u1EDF cu\u1ED1i nh\xF3m":"Di chuy\u1EC3n xu\u1ED1ng"}" class="w-7 h-7 rounded-lg flex items-center justify-center transition-colors select-none ${h?"opacity-25 cursor-not-allowed bg-gray-100 dark:bg-gray-800 text-gray-400":"bg-gray-100 hover:bg-brand-600 hover:text-white dark:bg-gray-800 dark:hover:bg-brand-600 text-gray-600 dark:text-gray-300 cursor-pointer"}">
+                      <i data-lucide="chevron-down" class="w-4 h-4 pointer-events-none"></i>
                     </button>
                   </div>
 
-                  <!-- Th\u1EE9 t\u1EF1 tab trong nh\xF3m -->
-                  <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 shrink-0 select-none">
-                    #${g+1}
-                  </span>
-
                   <!-- Icon Tab -->
-                  <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${p?"bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400":"bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"}">
+                  <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${p?"bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400":"bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}">
                     <i data-lucide="${u.icon}" class="w-4 h-4"></i>
                   </div>
 
                   <!-- T\xEAn & M\xF4 t\u1EA3 tab -->
-                  <div class="min-w-0 text-left">
+                  <div class="min-w-0 flex-1 text-left">
                     <div class="flex items-center gap-2 flex-wrap">
-                      <span class="font-bold text-xs sm:text-sm text-gray-900 dark:text-white">${u.name}</span>
-                      <code class="font-mono text-[10.5px] px-1.5 py-0.2 rounded bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">${u.id}</code>
-                      ${p?'<span class="text-[10px] px-2 py-0.5 rounded-full font-extrabold uppercase bg-rose-600 text-white shadow-xs tracking-wider">\u0110\xC3 \u1EA8N (CH\u1EB6N ADMIN)</span>':'<span class="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">HI\u1EC2N TH\u1ECA</span>'}
+                      <span class="font-semibold text-sm text-gray-900 dark:text-white">${u.name}</span>
+                      <code class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400">${u.id}</code>
+                      ${p?'<span class="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-rose-600 text-white tracking-wider">\u0110\xC3 \u1EA8N</span>':""}
                     </div>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">${u.desc}</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">${u.desc}</p>
                   </div>
                 </div>
 
                 <!-- Chuy\u1EC3n danh m\u1EE5c + Toggle Switch Control -->
-                <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
-                  <select
-                    aria-label="Chuy\u1EC3n danh m\u1EE5c"
-                    title="Chuy\u1EC3n tab n\xE0y sang danh m\u1EE5c kh\xE1c"
-                    onchange="window.moveTabToGroup('${u.id}', this.value)"
-                    class="text-[11px] font-medium px-2 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:border-indigo-400 focus:outline-none focus:border-indigo-500 max-w-[140px] sm:max-w-[175px] truncate cursor-pointer"
-                  >
-                    ${we.map(y=>`
-                      <option value="${y.groupId}" ${y.groupId===r.groupId?"selected":""}>
-                        ${y.groupId===r.groupId?y.groupName:"\u2192 "+y.groupName}
-                      </option>
-                    `).join("")}
-                  </select>
-                  <span class="text-xs font-semibold ${p?"text-rose-600 dark:text-rose-400":"text-emerald-600 dark:text-emerald-400"} hidden md:inline">
-                    ${p?"\u1EA8n tab":"Hi\u1EC7n tab"}
-                  </span>
-                  <label class="relative inline-flex items-center cursor-pointer select-none">
+                <div class="flex items-center justify-end gap-3 shrink-0 pl-16 md:pl-0">
+                  <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-medium text-gray-400 hidden xl:inline">Danh m\u1EE5c:</span>
+                    <select
+                      aria-label="Chuy\u1EC3n danh m\u1EE5c"
+                      title="Chuy\u1EC3n tab n\xE0y sang danh m\u1EE5c kh\xE1c"
+                      onchange="window.moveTabToGroup('${u.id}', this.value)"
+                      class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:border-brand-400 focus:outline-none focus:border-brand-500 w-52 cursor-pointer"
+                    >
+                      ${we.map(y=>`
+                        <option value="${y.groupId}" ${y.groupId===r.groupId?"selected":""}>
+                          ${y.groupId===r.groupId?y.groupName:"\u2192 "+y.groupName}
+                        </option>
+                      `).join("")}
+                    </select>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer select-none" title="${p?"\u0110ang \u1EA9n \u2014 b\u1EA5m \u0111\u1EC3 hi\u1EC7n":"\u0110ang hi\u1EC7n \u2014 b\u1EA5m \u0111\u1EC3 \u1EA9n"}">
                     <input type="checkbox" class="sr-only peer" ${p?"":"checked"} onchange="window.toggleTabVisibilityItem('${u.id}', !this.checked)">
-                    <div class="w-11 h-6 bg-rose-500 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+                    <div class="w-11 h-6 bg-gray-300 dark:bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
                   </label>
                 </div>
                 </div>
                 ${b.length>0&&!p?`
-                  <div class="mt-2.5 ml-10 sm:ml-14 pl-3 border-l-2 border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-2">
+                  <div class="mt-3 ml-16 pl-3.5 border-l-2 border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-2">
                     <span class="text-[11px] font-semibold text-slate-400 dark:text-slate-500 mr-1">M\u1EE5c con:</span>
                     ${b.map(y=>{let x=Nt[y.id]===!0;return`
-                        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer select-none transition-colors ${x?"bg-rose-50/70 border-rose-200 text-rose-600 line-through dark:bg-rose-950/30 dark:border-rose-800 dark:text-rose-400":"bg-white border-slate-200 text-slate-700 hover:border-brand-400 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"}">
+                        <label class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs font-medium cursor-pointer select-none transition-colors ${x?"bg-rose-50/70 border-rose-200 text-rose-600 line-through dark:bg-rose-950/30 dark:border-rose-800 dark:text-rose-400":"bg-white border-slate-200 text-slate-700 hover:border-brand-400 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"}">
                           <input type="checkbox" class="w-3.5 h-3.5 rounded border-gray-300 text-brand-600 focus:ring-brand-500" ${x?"":"checked"} onchange="window.toggleTabVisibilityItem('${y.id}', !this.checked)">
                           <span>${y.label}</span>
                         </label>
