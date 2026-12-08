@@ -4453,7 +4453,9 @@ export default {
 
           const cardHeading = docType === 'meal_acceptance'
             ? `Biên bản nghiệm thu đã ký: ${maCT || 'Biên bản'} — ${channel.site_label}`
-            : `Chứng từ mới: ${maCT || loaiHoaDon || 'Chứng từ'} — ${channel.site_label}`;
+            : docType === 'catering_report'
+              ? `Báo cáo suất ăn: ${loaiHoaDon || 'Tổng hợp suất ăn'} — ${channel.site_label}`
+              : `Chứng từ mới: ${maCT || loaiHoaDon || 'Chứng từ'} — ${channel.site_label}`;
 
           const cardBody = [
             {
@@ -4484,9 +4486,12 @@ export default {
           if (validFiles.length > 0) {
             const safeMdLabel = (name) => String(name || 'Tệp đính kèm').replace(/[\[\]()]/g, ' ').trim();
             const linkLines = validFiles.map((f, idx) => `${idx + 1}. [${safeMdLabel(f.name)}](${f.url})`).join('\n\n');
+            const filesHeading = docType === 'catering_report'
+              ? '**File Excel đính kèm (bấm để tải về):**'
+              : '**Tệp chứng từ đính kèm (bấm để mở xem):**';
             cardBody.push({
               type: 'TextBlock',
-              text: `**Tệp chứng từ đính kèm (bấm để mở xem):**\n\n${linkLines}`,
+              text: `${filesHeading}\n\n${linkLines}`,
               wrap: true,
               spacing: 'Medium'
             });
@@ -6129,7 +6134,19 @@ export default {
           `, [siteCode, folderPath, fileName]);
 
           if (!row || !row.file_base64) {
-            return new Response('File đã được đồng bộ lên OneDrive hoặc không còn bản tạm. Vui lòng bấm Làm mới để mở trên OneDrive.', {
+            const syncedDoc = await db.queryOne(env, `
+              SELECT onedrive_url FROM site_documents
+              WHERE UPPER(site_code) = UPPER(?)
+                AND COALESCE(folder_path, '') = ?
+                AND file_name = ?
+                AND onedrive_url IS NOT NULL
+                AND onedrive_url != ''
+              LIMIT 1
+            `, [siteCode, folderPath, fileName]).catch(() => null);
+            if (syncedDoc?.onedrive_url && /^https:\/\//i.test(String(syncedDoc.onedrive_url))) {
+              return Response.redirect(String(syncedDoc.onedrive_url), 302);
+            }
+            return new Response('File đã được đồng bộ lên OneDrive hoặc không còn bản tạm. Vui lòng mở trong Kho Tài Liệu Site.', {
               status: 404,
               headers: { ...corsHeaders, 'Content-Type': 'text/plain; charset=utf-8' }
             });

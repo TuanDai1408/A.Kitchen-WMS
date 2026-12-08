@@ -5499,12 +5499,12 @@
           <select id="bcVung" class="hidden"></select>
           <select id="bcSite" class="hidden"></select>
           <div class="field flex-1 min-w-[200px]">
-            <label class="field-label">Ca báo cáo</label>
+            <label class="field-label">Phạm vi báo cáo</label>
             <select id="bcShiftSelect" name="Ca báo cáo" class="select">
+              <option value="CA_HC" selected>Cả ngày (Sáng - Trưa - Chiều)</option>
               <option value="CA_SANG">Ca Sáng (06:00 - 14:00)</option>
               <option value="CA_CHIEU">Ca Chiều (14:00 - 22:00)</option>
               <option value="CA_TOI">Ca Tối / Giao Ca Đêm</option>
-              <option value="CA_HC">Hành Chính / Trọn Ngày</option>
             </select>
           </div>
           <button onclick="resetBaoCao()" class="btn btn-secondary self-end">
@@ -5587,6 +5587,7 @@
                 <div id="bcKpiDiff" class="text-lg font-bold num text-slate-700 dark:text-slate-200 mt-0.5">0</div>
               </div>
             </div>
+            <input type="hidden" id="bcNhanVien" name="Số suất ăn nhân viên" value="0">
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
               <div class="field">
                 <label for="bcKeHoach" class="field-label text-brand-700 dark:text-brand-400 font-semibold">Suất ăn theo kế hoạch</label>
@@ -5594,31 +5595,35 @@
               </div>
               <div class="field">
                 <label class="field-label">Suất KH - Sáng <span class="text-rose-500">*</span></label>
-                <input type="number" inputmode="numeric" min="0" value="0" id="bcSang" name="Số suất ăn khách hàng - Sáng" oninput="tinhTongSuat()" class="input num text-right font-medium">
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcSang" name="Số suất ăn khách hàng - Sáng" onfocus="this.select()" oninput="tinhTongSuat()" class="input num text-right font-medium">
               </div>
               <div class="field">
                 <label class="field-label">Suất KH - Trưa <span class="text-rose-500">*</span></label>
-                <input type="number" inputmode="numeric" min="0" value="0" id="bcTrua" name="Số suất ăn khách hàng - Trưa" oninput="tinhTongSuat()" class="input num text-right font-medium">
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcTrua" name="Số suất ăn khách hàng - Trưa" onfocus="this.select()" oninput="tinhTongSuat()" class="input num text-right font-medium">
               </div>
               <div class="field">
                 <label class="field-label">Suất KH - Chiều <span class="text-rose-500">*</span></label>
-                <input type="number" inputmode="numeric" min="0" value="0" id="bcChieu" name="Số suất ăn khách hàng - Chiều" oninput="tinhTongSuat()" class="input num text-right font-medium">
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcChieu" name="Số suất ăn khách hàng - Chiều" onfocus="this.select()" oninput="tinhTongSuat()" class="input num text-right font-medium">
               </div>
               <div class="field">
-                <label class="field-label">Suất Nhân viên <span class="text-rose-500">*</span></label>
-                <input type="number" inputmode="numeric" min="0" value="0" id="bcNhanVien" name="Số suất ăn nhân viên" oninput="tinhTongSuat()" class="input num text-right font-medium">
-              </div>
-              <div class="field">
-                <label class="field-label">Suất ăn Hủy <span class="text-rose-500">*</span></label>
-                <input type="number" inputmode="numeric" min="0" value="0" id="bcHuy" name="Số suất ăn hủy" oninput="tinhTongSuat()" class="input num text-right font-medium text-rose-600 dark:text-rose-400">
-              </div>
-              <div class="field">
-                <label class="field-label text-brand-700 dark:text-brand-400 font-semibold">Tổng suất đã xuất (Tự tính)</label>
+                <label class="field-label text-brand-700 dark:text-brand-400 font-semibold">Tổng số suất ăn (Sáng, Trưa, Chiều)</label>
                 <input type="text" id="bcTong" value="0" disabled readonly class="input num text-right font-bold bg-brand-50/50 dark:bg-brand-950/20 text-brand-700 dark:text-brand-400 border-brand-200 dark:border-brand-800">
               </div>
               <div class="field">
-                <label class="field-label font-semibold">Chênh lệch (Thực tế - KH)</label>
-                <input type="text" id="bcChenhLech" value="0" disabled readonly class="input num text-right font-bold bg-gray-50 dark:bg-gray-800/60 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700">
+                <label class="field-label">Suất NV - Sáng</label>
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcNvSang" name="Số suất ăn nhân viên - Sáng" onfocus="this.select()" oninput="tinhTongSuat()" class="input num text-right font-medium">
+              </div>
+              <div class="field">
+                <label class="field-label">Suất NV - Trưa</label>
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcNvTrua" name="Số suất ăn nhân viên - Trưa" onfocus="this.select()" oninput="tinhTongSuat()" class="input num text-right font-medium">
+              </div>
+              <div class="field">
+                <label class="field-label">Suất NV - Chiều</label>
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcNvChieu" name="Số suất ăn nhân viên - Chiều" onfocus="this.select()" oninput="tinhTongSuat()" class="input num text-right font-medium">
+              </div>
+              <div class="field">
+                <label class="field-label">Suất Giáo viên (Cả ngày)</label>
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcGiaoVien" name="Số suất ăn giáo viên (Cả ngày)" onfocus="this.select()" oninput="tinhTongSuat()" class="input num text-right font-medium">
               </div>
               <div class="field">
                 <label class="field-label">Suất Lưu mẫu <span class="text-rose-500">*</span></label>
@@ -5633,14 +5638,14 @@
                 <input type="number" inputmode="numeric" min="0" value="0" id="bcTeamHoTro" name="Suất ăn team hỗ trợ" onfocus="this.select()" oninput="tinhTongSuat()" class="input num text-right font-medium">
               </div>
               <div class="field">
-                <label class="field-label">Suất Giáo viên (Cả ngày)</label>
-                <input type="number" inputmode="numeric" min="0" value="0" id="bcGiaoVien" name="Số suất ăn giáo viên (Cả ngày)" onfocus="this.select()" oninput="tinhTongSuat()" class="input num text-right font-medium">
+                <label class="field-label">Suất ăn Hủy <span class="text-rose-500">*</span></label>
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcHuy" name="Số suất ăn hủy" onfocus="this.select()" oninput="tinhTongSuat()" class="input num text-right font-medium text-rose-600 dark:text-rose-400">
               </div>
               <div class="field">
                 <label class="field-label">Số suất ăn dư</label>
                 <input type="number" inputmode="numeric" min="0" value="0" id="bcSuatDu" name="Số suất ăn dư" onfocus="this.select()" oninput="tinhTongSuat()" class="input num text-right font-medium text-amber-600 dark:text-amber-400">
               </div>
-              <div class="field sm:col-span-1 md:col-span-3">
+              <div class="field sm:col-span-2 md:col-span-2">
                 <label class="field-label">Nguyên nhân suất ăn dư</label>
                 <input type="text" id="bcNguyenNhanDu" name="Nguyên nhân suất ăn dư" placeholder="Khách báo hủy đột xuất, thời tiết..." class="input">
               </div>
@@ -5715,7 +5720,7 @@
             </div>
 
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
-              <span>Danh sách lấy tự động từ Quản lý nhân sự của site. Nhập <b>Ngày công</b> (đi làm = <b>1</b>, nghỉ = <b>0</b>), <b>OT</b> và đánh dấu <b>Suất ăn NV (Sáng / Trưa / Tối)</b>.</span>
+              <span>Danh sách lấy tự động từ Quản lý nhân sự của site. Nhập <b>Ngày công</b> (đi làm = <b>1</b>, nghỉ = <b>0</b>), <b>OT</b> và đánh dấu <b>Suất ăn NV cả ngày (Sáng / Trưa / Chiều)</b> — tự đồng bộ lên mục 2.</span>
               <div class="relative w-full sm:w-64">
                 <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                 <input type="text" id="bcStaffSearch" oninput="bcFilterStaffList(this.value)" placeholder="Lọc nhanh mã NV, họ tên..." class="input pl-8 py-1.5 text-xs w-full">
@@ -5732,8 +5737,8 @@
                     <th class="min-w-[170px]">Họ tên</th>
                     <th class="min-w-[150px]">Chức danh</th>
                     <th class="text-center w-36">Ngày công <span class="font-normal text-gray-400">(1 = đi làm)</span></th>
-                    <th class="text-center w-32">Số giờ OT</th>
-                    <th class="text-center w-48">Suất ăn NV <span class="font-normal text-gray-400">(S / T / Tối)</span></th>
+                    <th class="text-center w-28">Số giờ OT</th>
+                    <th class="text-center w-56">Suất ăn NV <span class="font-normal text-gray-400">(Sáng / Trưa / Chiều)</span></th>
                   </tr>
                 </thead>
                 <tbody id="bcStaffTableBody">

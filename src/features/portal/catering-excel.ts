@@ -156,7 +156,8 @@ function collectCurrentFormBucket(reportDate: string): DailyMealBucket {
   const trua = getNumVal('bcTrua');
   const chieu = getNumVal('bcChieu');
   const giaoVien = getNumVal('bcGiaoVien');
-  const nhanVien = getNumVal('bcNhanVien');
+  const nvMeals3 = getNumVal('bcNvSang') + getNumVal('bcNvTrua') + getNumVal('bcNvChieu');
+  const nhanVien = nvMeals3 > 0 ? nvMeals3 : getNumVal('bcNhanVien');
   const luuMau = getNumVal('bcLuuMau') || getNumVal('bcLuuMauHub');
   const huy = getNumVal('bcHuy');
   const noteParts = [
@@ -275,7 +276,10 @@ export async function buildCateringSummaryExcel(opts?: CateringExcelOptions): Pr
       const trua = Number(rd['Số suất ăn khách hàng - Trưa'] ?? 0) || 0;
       const chieu = Number(rd['Số suất ăn khách hàng - Chiều'] ?? 0) || 0;
       const giaoVien = Number(rd['Số suất ăn giáo viên (Cả ngày)'] ?? 0) || 0;
-      const nhanVien = Number(rd['Số suất ăn nhân viên'] ?? 0) || 0;
+      const nv3 = (Number(rd['Số suất ăn nhân viên - Sáng'] ?? 0) || 0)
+        + (Number(rd['Số suất ăn nhân viên - Trưa'] ?? 0) || 0)
+        + (Number(rd['Số suất ăn nhân viên - Chiều'] ?? 0) || 0);
+      const nhanVien = nv3 > 0 ? nv3 : (Number(rd['Số suất ăn nhân viên'] ?? 0) || 0);
       const luuMau = Number(rd['Số suất ăn lưu mẫu'] ?? r.hub_sample_meals ?? rd['Suất lưu mẫu tại HUB'] ?? 0) || 0;
       const huy = Number(r.wasted_meals ?? rd['Số suất ăn hủy'] ?? 0) || 0;
       const ghiChu = String(r.food_quality_note || rd['Tình trạng nguyên vật liệu (thiếu hụt/đổi trả nếu có)'] || '').trim();
@@ -583,34 +587,52 @@ export async function exportCateringTemplateExcel(opts?: CateringExcelOptions): 
  * Tạo file Excel TH suất ăn -> Lưu lên Kho Tài Liệu Site (lấy link tải + đồng bộ OneDrive)
  * -> Gửi trực tiếp thẻ báo cáo + link file lên Group Microsoft Teams của Site
  */
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = String(reader.result || '');
+      const commaIdx = result.indexOf(',');
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('Không đọc được dữ liệu file Excel'));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export async function sendCateringExcelToTeams(opts?: CateringExcelOptions): Promise<void> {
   if (typeof showLoading === 'function') showLoading('Đang tạo file TH suất ăn và gửi lên Group Teams...');
   try {
     const res = await buildCateringSummaryExcel(opts);
 
-    // 1. Upload file vào Kho Tài Liệu Site (thư mục "Suất ăn") để có URL tải trực tiếp + đồng bộ OneDrive
+    // 1. Upload file (JSON + base64) vào Kho Tài Liệu Site (thư mục "Suất ăn") để có URL HTTPS tải trực tiếp + đồng bộ OneDrive
     let fileDownloadUrl = '';
     try {
-      const fd = new FormData();
-      fd.append('site_code', res.siteCode);
-      fd.append('folder_path', 'Suất ăn');
-      fd.append('file', new File([res.blob], res.fileName, { type: res.blob.type }));
-
+      const fileBase64 = await blobToBase64(res.blob);
       const upResp = await fetch('/api/site-docs/upload', {
         method: 'POST',
-        headers: getAuthHeaders(),
-        body: fd
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders()
+        },
+        body: JSON.stringify({
+          site_code: res.siteCode,
+          folder_path: 'Suất ăn',
+          file_name: res.fileName,
+          file_size: res.blob.size,
+          file_base64: fileBase64
+        })
       });
       const upJson = await upResp.json().catch(() => ({}));
-      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://ops.akitchen.site';
+      const rawOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://ops.akitchen.site';
+      const publicOrigin = rawOrigin.startsWith('https://') ? rawOrigin : 'https://ops.akitchen.site';
       if (upResp.ok && upJson?.success) {
-        const outboxId = upJson?.outbox_id || upJson?.data?.outbox_id || upJson?.id;
-        const directUrl = upJson?.url || upJson?.web_url || upJson?.download_url;
-        if (directUrl && String(directUrl).startsWith('https://')) {
-          fileDownloadUrl = String(directUrl);
-        } else if (outboxId) {
-          fileDownloadUrl = `${origin}/api/site-docs/pending-file?id=${encodeURIComponent(String(outboxId))}`;
-        }
+        const sc = String(upJson.siteCode || res.siteCode);
+        const fp = String(upJson.folderPath || 'Suất ăn');
+        const fn = String(upJson.fileName || res.fileName);
+        fileDownloadUrl = `${publicOrigin}/api/site-docs/pending-file?site=${encodeURIComponent(sc)}&folder=${encodeURIComponent(fp)}&name=${encodeURIComponent(fn)}`;
+      } else {
+        console.warn('Site docs upload before Teams forward returned error:', upJson);
       }
     } catch (uploadErr) {
       console.warn('Site docs upload before Teams forward failed:', uploadErr);

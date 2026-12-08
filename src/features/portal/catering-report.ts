@@ -58,7 +58,7 @@ export function bcUpdateStaffSummary(): void {
   const cntT = bcStaffRows.filter(r => !!r.meal_t).length;
   const cntC = bcStaffRows.filter(r => !!r.meal_c).length;
   const totalMeals = cntS + cntT + cntC;
-  badge.textContent = `Có mặt: ${present}/${total} NV • Công: ${Math.round(totalDays * 100) / 100} • OT: ${Math.round(totalOt * 100) / 100}h • Ăn NV: ${totalMeals} (S:${cntS}/T:${cntT}/Tối:${cntC})`;
+  badge.textContent = `Có mặt: ${present}/${total} NV • Công: ${Math.round(totalDays * 100) / 100} • OT: ${Math.round(totalOt * 100) / 100}h • Ăn NV: ${totalMeals} (S:${cntS}/T:${cntT}/C:${cntC})`;
 }
 
 function renderMealPillCheckbox(idx: number, key: 'meal_s' | 'meal_t' | 'meal_c', label: string, checked: boolean, activeClass: string): string {
@@ -154,9 +154,9 @@ export function bcRenderStaffList(): void {
         </td>
         <td class="p-2 text-center">
           <div class="inline-flex items-center justify-center gap-1.5">
-            ${renderMealPillCheckbox(idx, 'meal_s', 'S', !!row.meal_s, sCls)}
-            ${renderMealPillCheckbox(idx, 'meal_t', 'T', !!row.meal_t, tCls)}
-            ${renderMealPillCheckbox(idx, 'meal_c', 'Tối', !!row.meal_c, cCls)}
+            ${renderMealPillCheckbox(idx, 'meal_s', 'Sáng', !!row.meal_s, sCls)}
+            ${renderMealPillCheckbox(idx, 'meal_t', 'Trưa', !!row.meal_t, tCls)}
+            ${renderMealPillCheckbox(idx, 'meal_c', 'Chiều', !!row.meal_c, cCls)}
           </div>
         </td>
       </tr>
@@ -207,16 +207,29 @@ export function bcRenderStaffList(): void {
           </div>
         </div>
         <div>
-          <div class="text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-1.5">Có sử dụng suất ăn:</div>
+          <div class="text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-1.5">Có sử dụng suất ăn cả ngày (3 bữa):</div>
           <div class="flex flex-wrap items-center gap-2">
             ${renderMealPillCheckbox(idx, 'meal_s', 'Sáng', !!row.meal_s, sCls)}
             ${renderMealPillCheckbox(idx, 'meal_t', 'Trưa', !!row.meal_t, tCls)}
-            ${renderMealPillCheckbox(idx, 'meal_c', 'Tối', !!row.meal_c, cCls)}
+            ${renderMealPillCheckbox(idx, 'meal_c', 'Chiều', !!row.meal_c, cCls)}
           </div>
         </div>
       </div>
     `).join('');
   }
+}
+
+function syncStaffMealsToSection2(): void {
+  const cntS = bcStaffRows.filter(r => !!r.meal_s).length;
+  const cntT = bcStaffRows.filter(r => !!r.meal_t).length;
+  const cntC = bcStaffRows.filter(r => !!r.meal_c).length;
+  const elS = document.getElementById('bcNvSang') as HTMLInputElement | null;
+  const elT = document.getElementById('bcNvTrua') as HTMLInputElement | null;
+  const elC = document.getElementById('bcNvChieu') as HTMLInputElement | null;
+  if (elS) elS.value = String(cntS);
+  if (elT) elT.value = String(cntT);
+  if (elC) elC.value = String(cntC);
+  tinhTongSuat();
 }
 
 export function bcToggleStaffMeal(idx: number, mealKey: 'meal_s' | 'meal_t' | 'meal_c', checked: boolean): void {
@@ -225,6 +238,7 @@ export function bcToggleStaffMeal(idx: number, mealKey: 'meal_s' | 'meal_t' | 'm
   row[mealKey] = !!checked;
   row.meal_code = getStaffMealCode(row);
   bcRenderStaffList();
+  syncStaffMealsToSection2();
 }
 
 export function bcSetAllStaffMeal(mealKey: 'meal_s' | 'meal_t' | 'meal_c', checked: boolean): void {
@@ -234,6 +248,7 @@ export function bcSetAllStaffMeal(mealKey: 'meal_s' | 'meal_t' | 'meal_c', check
     r.meal_code = getStaffMealCode(r);
   });
   bcRenderStaffList();
+  syncStaffMealsToSection2();
 }
 
 export function bcUpdateStaffField(idx: number, field: 'work_days' | 'ot_hours', rawValue: string): void {
@@ -350,20 +365,26 @@ export function tinhTongSuat(): void {
   const sang = Math.max(0, parseFloat((document.getElementById('bcSang') as HTMLInputElement | null)?.value || '0') || 0);
   const trua = Math.max(0, parseFloat((document.getElementById('bcTrua') as HTMLInputElement | null)?.value || '0') || 0);
   const chieu = Math.max(0, parseFloat((document.getElementById('bcChieu') as HTMLInputElement | null)?.value || '0') || 0);
-  const nv = Math.max(0, parseFloat((document.getElementById('bcNhanVien') as HTMLInputElement | null)?.value || '0') || 0);
+  const nvSang = Math.max(0, parseFloat((document.getElementById('bcNvSang') as HTMLInputElement | null)?.value || '0') || 0);
+  const nvTrua = Math.max(0, parseFloat((document.getElementById('bcNvTrua') as HTMLInputElement | null)?.value || '0') || 0);
+  const nvChieu = Math.max(0, parseFloat((document.getElementById('bcNvChieu') as HTMLInputElement | null)?.value || '0') || 0);
+  const nv = nvSang + nvTrua + nvChieu;
+  const nvHiddenEl = document.getElementById('bcNhanVien') as HTMLInputElement | null;
+  if (nvHiddenEl) nvHiddenEl.value = String(Math.round(nv));
   const huy = Math.max(0, parseFloat((document.getElementById('bcHuy') as HTMLInputElement | null)?.value || '0') || 0);
   const luuMau = Math.max(0, parseFloat((document.getElementById('bcLuuMau') as HTMLInputElement | null)?.value || '0') || 0);
   const luuMauHub = Math.max(0, parseFloat((document.getElementById('bcLuuMauHub') as HTMLInputElement | null)?.value || '0') || 0);
   const teamHoTro = Math.max(0, parseFloat((document.getElementById('bcTeamHoTro') as HTMLInputElement | null)?.value || '0') || 0);
   const giaoVien = Math.max(0, parseFloat((document.getElementById('bcGiaoVien') as HTMLInputElement | null)?.value || '0') || 0);
   const suatDu = Math.max(0, parseFloat((document.getElementById('bcSuatDu') as HTMLInputElement | null)?.value || '0') || 0);
+  const tongKhRound = Math.round(sang + trua + chieu);
   const tong = sang + trua + chieu + nv + huy + luuMau + luuMauHub + teamHoTro + giaoVien + suatDu;
   const tongRound = Math.round(tong);
   const keHoachRound = Math.round(keHoach);
   const chenhLech = tongRound - keHoachRound;
 
   const tongEl = document.getElementById('bcTong') as HTMLInputElement | null;
-  if (tongEl) tongEl.value = tongRound.toLocaleString('vi-VN');
+  if (tongEl) tongEl.value = tongKhRound.toLocaleString('vi-VN');
 
   // Sync top KPI summary strip & sticky action bar
   const kpiPlanEl = document.getElementById('bcKpiPlan');
@@ -599,14 +620,18 @@ export async function guiBaoCao(): Promise<void> {
   const sang = Math.max(0, parseFloat((document.getElementById('bcSang') as HTMLInputElement | null)?.value || '0') || 0);
   const trua = Math.max(0, parseFloat((document.getElementById('bcTrua') as HTMLInputElement | null)?.value || '0') || 0);
   const chieu = Math.max(0, parseFloat((document.getElementById('bcChieu') as HTMLInputElement | null)?.value || '0') || 0);
-  const nv = Math.max(0, parseFloat((document.getElementById('bcNhanVien') as HTMLInputElement | null)?.value || '0') || 0);
+  const nvSang = Math.max(0, parseFloat((document.getElementById('bcNvSang') as HTMLInputElement | null)?.value || '0') || 0);
+  const nvTrua = Math.max(0, parseFloat((document.getElementById('bcNvTrua') as HTMLInputElement | null)?.value || '0') || 0);
+  const nvChieu = Math.max(0, parseFloat((document.getElementById('bcNvChieu') as HTMLInputElement | null)?.value || '0') || 0);
+  const nv = nvSang + nvTrua + nvChieu;
   const huy = Math.max(0, parseFloat((document.getElementById('bcHuy') as HTMLInputElement | null)?.value || '0') || 0);
   const luuMau = Math.max(0, parseFloat((document.getElementById('bcLuuMau') as HTMLInputElement | null)?.value || '0') || 0);
   const hubSampleMeals = Math.max(0, parseFloat((document.getElementById('bcLuuMauHub') as HTMLInputElement | null)?.value || '0') || 0);
   const supportTeamMeals = Math.max(0, parseFloat((document.getElementById('bcTeamHoTro') as HTMLInputElement | null)?.value || '0') || 0);
   const giaoVien = Math.max(0, parseFloat((document.getElementById('bcGiaoVien') as HTMLInputElement | null)?.value || '0') || 0);
   const suatDu = Math.max(0, parseFloat((document.getElementById('bcSuatDu') as HTMLInputElement | null)?.value || '0') || 0);
-  const tongXuat = sang + trua + chieu + nv + huy + luuMau + hubSampleMeals + supportTeamMeals + giaoVien + suatDu;
+  const tongKh = sang + trua + chieu;
+  const tongXuat = tongKh + nv + huy + luuMau + hubSampleMeals + supportTeamMeals + giaoVien + suatDu;
   const chenhLechKeHoach = Math.round(tongXuat) - Math.round(keHoach);
 
   // Collect form fields
@@ -620,10 +645,10 @@ export async function guiBaoCao(): Promise<void> {
 
   const shiftCode = (document.getElementById('bcShiftSelect') as HTMLSelectElement | null)?.value || 'CA_HC';
   const shiftLabelMap: Record<string, string> = {
+    CA_HC: 'Cả ngày (Sáng - Trưa - Chiều)',
     CA_SANG: 'Ca Sáng',
     CA_CHIEU: 'Ca Chiều',
-    CA_TOI: 'Ca Tối',
-    CA_HC: 'Hành Chính / Trọn Ngày'
+    CA_TOI: 'Ca Tối'
   };
   const shiftLabel = shiftLabelMap[shiftCode] || shiftCode;
   const staffAttendance = bcStaffRows.map(r => {
@@ -681,6 +706,11 @@ export async function guiBaoCao(): Promise<void> {
         'Ca báo cáo': shiftCode,
         'Người báo cáo': nguoiBC,
         'Suất ăn theo kế hoạch': Math.round(keHoach),
+        'Tổng số suất ăn (Sáng, Trưa, Chiều)': Math.round(tongKh),
+        'Số suất ăn nhân viên - Sáng': Math.round(nvSang),
+        'Số suất ăn nhân viên - Trưa': Math.round(nvTrua),
+        'Số suất ăn nhân viên - Chiều': Math.round(nvChieu),
+        'Số suất ăn nhân viên': Math.round(nv),
         'Tổng suất ăn đã xuất': tongXuat,
         'Chênh lệch so với kế hoạch': chenhLechKeHoach,
         'Số nhân viên có mặt': staffCoMat,
@@ -885,10 +915,10 @@ function parseBcReportJson(raw: any): Record<string, any> {
 
 function formatShiftLabel(code: string): string {
   const map: Record<string, string> = {
+    CA_HC: 'Cả ngày',
     CA_SANG: 'Ca Sáng',
     CA_CHIEU: 'Ca Chiều',
-    CA_TOI: 'Ca Tối',
-    CA_HC: 'Hành Chính'
+    CA_TOI: 'Ca Tối'
   };
   return map[String(code || '').toUpperCase()] || code || '—';
 }
