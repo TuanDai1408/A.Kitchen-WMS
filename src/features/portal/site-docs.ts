@@ -152,7 +152,7 @@ function getFileVisual(ext: string, isFolder: boolean): { icon: string; badgeCla
   };
 }
 
-export async function loadSiteDocuments(resetPath = false): Promise<void> {
+export async function loadSiteDocuments(resetPath = false, forceNoCache = false): Promise<void> {
   const siteCode = getActiveDocsSite();
   if (resetPath || sdCurrentSite !== siteCode) {
     sdCurrentPath = '';
@@ -172,7 +172,8 @@ export async function loadSiteDocuments(resetPath = false): Promise<void> {
   }
 
   try {
-    const res = await fetch(`/api/site-docs?site=${encodeURIComponent(siteCode)}&no-cache=1`, {
+    const qs = forceNoCache ? '&no-cache=1' : '';
+    const res = await fetch(`/api/site-docs?site=${encodeURIComponent(siteCode)}${qs}`, {
       headers: getAuthHeaders()
     });
     const json = await res.json();
@@ -592,7 +593,7 @@ export async function deleteSiteDocItem(encodedId: string): Promise<void> {
     if (!json.success) throw new Error(json.error || 'Không xóa được mục lục');
     if (typeof closeGeneralModal === 'function') closeGeneralModal();
     if (typeof showToast === 'function') showToast('Đã xóa tài liệu khỏi mục lục (file gốc trên OneDrive vẫn nguyên vẹn).', 'success');
-    await loadSiteDocuments(false);
+    await loadSiteDocuments(false, true);
   } catch (err: any) {
     if (typeof showToast === 'function') showToast('Lỗi: ' + err.message, 'error');
   }
@@ -739,7 +740,7 @@ export async function saveSiteDocFolderLink(): Promise<void> {
     if (!json.success) throw new Error(json.error || 'Không lưu được link thư mục');
     if (typeof showToast === 'function') showToast(`Đã lưu link OneDrive cho Site ${siteCode}!`, 'success');
     if (typeof closeGeneralModal === 'function') closeGeneralModal();
-    await loadSiteDocuments(false);
+    await loadSiteDocuments(false, true);
   } catch (err: any) {
     if (typeof showToast === 'function') showToast('Lỗi: ' + err.message, 'error');
   }
@@ -770,7 +771,7 @@ export async function saveManualSiteDoc(): Promise<void> {
     if (!json.success) throw new Error(json.error || 'Không thêm được tài liệu');
     if (typeof showToast === 'function') showToast(`Đã thêm "${fileName}" vào mục lục Site ${siteCode}!`, 'success');
     if (typeof closeGeneralModal === 'function') closeGeneralModal();
-    await loadSiteDocuments(false);
+    await loadSiteDocuments(false, true);
   } catch (err: any) {
     if (typeof showToast === 'function') showToast('Lỗi: ' + err.message, 'error');
   }
@@ -831,7 +832,7 @@ export async function submitCreateSiteDocFolder(): Promise<void> {
     if (!json.success) throw new Error(json.error || 'Không tạo được thư mục');
     if (typeof closeGeneralModal === 'function') closeGeneralModal();
     if (typeof showToast === 'function') showToast(`Đã tạo thư mục "${folderName}" — sẽ tự đồng bộ lên OneDrive ở chu kỳ kế tiếp!`, 'success');
-    await loadSiteDocuments(false);
+    await loadSiteDocuments(false, true);
   } catch (err: any) {
     if (typeof showToast === 'function') showToast('Lỗi: ' + err.message, 'error');
   } finally {
@@ -924,7 +925,7 @@ export async function submitUploadSiteDoc(): Promise<void> {
     }
     if (typeof closeGeneralModal === 'function') closeGeneralModal();
     if (typeof showToast === 'function') showToast(`Đã tải lên ${uploadedCount} tệp — hệ thống sẽ tự đẩy vào OneDrive công ty!`, 'success');
-    await loadSiteDocuments(false);
+    await loadSiteDocuments(false, true);
   } catch (err: any) {
     if (typeof showToast === 'function') showToast('Lỗi tải lên: ' + err.message, 'error');
   } finally {

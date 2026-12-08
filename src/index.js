@@ -5769,7 +5769,6 @@ export default {
       // GET /api/site-docs?site=K001&q=...
       if (pathname === '/api/site-docs' && request.method === 'GET') {
         try {
-          await ensureSiteDocumentsTables(env);
           const reqSiteRaw = searchParams.get('site') || searchParams.get('branch') || 'ALL';
           const caller = await getCallerPermissions(env, request).catch(() => null);
           let effectiveSite = isAllSites(reqSiteRaw) ? 'ALL' : extractSiteCode(reqSiteRaw).toUpperCase();
@@ -5787,11 +5786,6 @@ export default {
             }
           }
 
-          const { rows: folderRows } = await db.query(env, `SELECT * FROM site_doc_folders ORDER BY site_code ASC`);
-          const rootFolder = effectiveSite !== 'ALL'
-            ? (folderRows || []).find(f => String(f.site_code || '').toUpperCase() === effectiveSite) || null
-            : null;
-
           let docSql = `SELECT * FROM site_documents`;
           const docParams = [];
           if (effectiveSite !== 'ALL') {
@@ -5799,7 +5793,16 @@ export default {
             docParams.push(effectiveSite);
           }
           docSql += ` ORDER BY is_folder DESC, folder_path ASC, file_name ASC LIMIT 2000`;
-          const { rows: docs } = await db.query(env, docSql, docParams);
+
+          const { folderRows, docs } = await db.withClient(env, async (conn) => {
+            const fRes = await conn.query(`SELECT * FROM site_doc_folders ORDER BY site_code ASC`).catch(() => ({ rows: [] }));
+            const dRes = await conn.query(docSql, docParams).catch(() => ({ rows: [] }));
+            return { folderRows: fRes.rows || [], docs: dRes.rows || [] };
+          });
+
+          const rootFolder = effectiveSite !== 'ALL'
+            ? (folderRows || []).find(f => String(f.site_code || '').toUpperCase() === effectiveSite) || null
+            : null;
 
           const totalFolders = (docs || []).filter(d => Number(d.is_folder) === 1).length;
           const totalFiles = (docs || []).length - totalFolders;
@@ -5808,14 +5811,15 @@ export default {
             return t > latest ? t : latest;
           }, '');
 
-          return new Response(JSON.stringify({
+          const payload = {
             success: true,
             siteCode: effectiveSite,
             rootFolder,
             allFolders: folderRows || [],
             items: docs || [],
             stats: { totalFiles, totalFolders, lastSyncedAt }
-          }), { headers: corsHeaders });
+          };
+          return createCachedResponse(payload, 45, corsHeaders, isNoCache, url, request, ctx);
         } catch (err) {
           return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
         }
