@@ -3126,7 +3126,11 @@ export default {
             SUM(dh.order_qty) as total_sl,
             SUM(dh.order_qty * COALESCE(nvl.unit_price, 0)) as total_tien
           FROM don_hang dh
-          LEFT JOIN nvl_items nvl ON dh.item_code = nvl.item_code
+          LEFT JOIN (
+            SELECT item_code, MAX(unit_price) AS unit_price, MAX(type_name) AS type_name
+            FROM nvl_items
+            GROUP BY item_code
+          ) nvl ON dh.item_code = nvl.item_code
           WHERE LOWER(COALESCE(dh.status, '')) NOT LIKE '%hủy%'
             AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%huy%'
             AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%xóa%'
@@ -3142,7 +3146,11 @@ export default {
             SUM(dh.order_qty) as total_sl,
             SUM(dh.order_qty * COALESCE(nvl.unit_price, 0)) as total_tien
           FROM don_hang dh
-          LEFT JOIN nvl_items nvl ON dh.item_code = nvl.item_code
+          LEFT JOIN (
+            SELECT item_code, MAX(unit_price) AS unit_price, MAX(type_name) AS type_name
+            FROM nvl_items
+            GROUP BY item_code
+          ) nvl ON dh.item_code = nvl.item_code
           WHERE (dh.site_name = ? OR dh.site_name LIKE ?)
             AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%hủy%'
             AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%huy%'
@@ -3607,7 +3615,11 @@ export default {
             dh.order_qty,
             nvl.type_name as nvl_type_name
           FROM don_hang dh
-          LEFT JOIN nvl_items nvl ON dh.item_code = nvl.item_code
+          LEFT JOIN (
+            SELECT item_code, MAX(unit_price) AS unit_price, MAX(type_name) AS type_name
+            FROM nvl_items
+            GROUP BY item_code
+          ) nvl ON dh.item_code = nvl.item_code
           WHERE COALESCE(dh.status, '') NOT IN ('Đã xóa', 'Đã hủy')
             AND COALESCE(dh.order_qty, 0) > 0
             AND (
@@ -3745,7 +3757,11 @@ export default {
             (SELECT MAX(qtd.step) FROM quy_trinh_don qtd WHERE qtd.order_code = dh.order_code) as currentStep,
             (SELECT qtd.step_name FROM quy_trinh_don qtd WHERE qtd.order_code = dh.order_code ORDER BY qtd.step DESC, qtd.action_time DESC LIMIT 1) as currentStepName
           FROM don_hang dh
-          LEFT JOIN nvl_items nvl ON dh.item_code = nvl.item_code
+          LEFT JOIN (
+            SELECT item_code, MAX(unit_price) AS unit_price, MAX(type_name) AS type_name
+            FROM nvl_items
+            GROUP BY item_code
+          ) nvl ON dh.item_code = nvl.item_code
         `;
 
         const conditions = [];
@@ -3796,7 +3812,11 @@ export default {
             COALESCE(nvl.unit_price, 0) as donGia,
             (dh.order_qty * COALESCE(nvl.unit_price, 0)) as thanhTien
           FROM don_hang dh
-          LEFT JOIN nvl_items nvl ON dh.item_code = nvl.item_code
+          LEFT JOIN (
+            SELECT item_code, MAX(unit_price) AS unit_price, MAX(type_name) AS type_name
+            FROM nvl_items
+            GROUP BY item_code
+          ) nvl ON dh.item_code = nvl.item_code
           WHERE dh.order_code = ?
           ORDER BY dh.id
         `, [orderCode]);
