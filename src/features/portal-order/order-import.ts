@@ -682,7 +682,7 @@ function renderOrderImportPreviewModal(): void {
       ${modeSelectorHtml}
       ${unmatchedHtml}
 
-      <div class="max-h-[44vh] overflow-y-auto overflow-x-auto custom-scrollbar rounded-xl border border-gray-200 dark:border-gray-800">
+      <div class="max-h-[54vh] overflow-y-auto overflow-x-auto custom-scrollbar rounded-xl border border-gray-200 dark:border-gray-800">
         <table class="w-full text-xs text-left">
           <thead class="bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-bold uppercase text-[10px] sticky top-0 z-10 border-b border-gray-200 dark:border-gray-700">
             <tr>

@@ -1551,7 +1551,7 @@ H\u1ECD t\xEAn: \u2026\u2026\u2026\u2026\u2026\u2026\u2026`]);let d=XLSX.utils.a
       </div>
 
       <!-- Desktop Table -->
-      <div class="hidden sm:block overflow-x-auto max-h-[48vh] overflow-y-auto custom-scrollbar rounded-xl border border-gray-200 dark:border-gray-800">
+      <div class="hidden sm:block overflow-x-auto max-h-[58vh] overflow-y-auto custom-scrollbar rounded-xl border border-gray-200 dark:border-gray-800">
         <table class="data-table w-full text-sm">
           <thead class="sticky top-0 z-10 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
             <tr>
@@ -1581,7 +1581,7 @@ H\u1ECD t\xEAn: \u2026\u2026\u2026\u2026\u2026\u2026\u2026`]);let d=XLSX.utils.a
       </div>
 
       <!-- Mobile Order Items Cards -->
-      <div class="block sm:hidden space-y-2 max-h-[45vh] overflow-y-auto">
+      <div class="block sm:hidden space-y-2 max-h-[55vh] overflow-y-auto">
         ${t.map((l,d)=>`
           <div class="p-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-sm flex justify-between items-center gap-2">
             <div class="min-w-0">
@@ -1673,7 +1673,7 @@ H\u1ECD t\xEAn: \u2026\u2026\u2026\u2026\u2026\u2026\u2026`]);let d=XLSX.utils.a
       ${l}
       ${s}
 
-      <div class="max-h-[44vh] overflow-y-auto overflow-x-auto custom-scrollbar rounded-xl border border-gray-200 dark:border-gray-800">
+      <div class="max-h-[54vh] overflow-y-auto overflow-x-auto custom-scrollbar rounded-xl border border-gray-200 dark:border-gray-800">
         <table class="w-full text-xs text-left">
           <thead class="bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-bold uppercase text-[10px] sticky top-0 z-10 border-b border-gray-200 dark:border-gray-700">
             <tr>
@@ -1973,7 +1973,7 @@ H\u1ECD t\xEAn: \u2026\u2026\u2026\u2026\u2026\u2026\u2026`]);let d=XLSX.utils.a
             </button>
           </div>
           <!-- Desktop Table -->
-          <div class="hidden sm:block overflow-x-auto max-h-[44vh] overflow-y-auto custom-scrollbar rounded-xl border border-gray-200 dark:border-gray-800">
+          <div class="hidden sm:block overflow-x-auto max-h-[56vh] overflow-y-auto custom-scrollbar rounded-xl border border-gray-200 dark:border-gray-800">
             <table class="data-table">
               <thead class="bg-gray-50 dark:bg-gray-900/50"><tr><th class="p-2">M\xE3</th><th class="p-2">T\xEAn</th><th class="p-2">\u0110VT</th><th class="p-2 text-right">SL</th><th class="p-2 text-right price-col">\u0110\u01A1n gi\xE1</th><th class="p-2 text-right price-col">Th\xE0nh ti\u1EC1n</th></tr></thead>
               <tbody>
@@ -1983,7 +1983,7 @@ H\u1ECD t\xEAn: \u2026\u2026\u2026\u2026\u2026\u2026\u2026`]);let d=XLSX.utils.a
           </div>
 
           <!-- Native Mobile Cards for Order Details -->
-          <div class="block sm:hidden space-y-2 max-h-48 overflow-y-auto">
+          <div class="block sm:hidden space-y-2 max-h-[52vh] overflow-y-auto">
             ${(a||[]).map(s=>`
               <div class="p-2.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-xs flex justify-between items-center gap-2">
                 <div class="min-w-0">

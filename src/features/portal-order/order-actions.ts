@@ -266,7 +266,7 @@ export function reviewOrder(): void {
       </div>
 
       <!-- Desktop Table -->
-      <div class="hidden sm:block overflow-x-auto max-h-[48vh] overflow-y-auto custom-scrollbar rounded-xl border border-gray-200 dark:border-gray-800">
+      <div class="hidden sm:block overflow-x-auto max-h-[58vh] overflow-y-auto custom-scrollbar rounded-xl border border-gray-200 dark:border-gray-800">
         <table class="data-table w-full text-sm">
           <thead class="sticky top-0 z-10 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
             <tr>
@@ -296,7 +296,7 @@ export function reviewOrder(): void {
       </div>
 
       <!-- Mobile Order Items Cards -->
-      <div class="block sm:hidden space-y-2 max-h-[45vh] overflow-y-auto">
+      <div class="block sm:hidden space-y-2 max-h-[55vh] overflow-y-auto">
         ${orderItems.map((it, idx) => `
           <div class="p-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-sm flex justify-between items-center gap-2">
             <div class="min-w-0">

@@ -274,7 +274,7 @@ export async function viewOrderDetail(orderCode: string): Promise<void> {
             </button>
           </div>
           <!-- Desktop Table -->
-          <div class="hidden sm:block overflow-x-auto max-h-[44vh] overflow-y-auto custom-scrollbar rounded-xl border border-gray-200 dark:border-gray-800">
+          <div class="hidden sm:block overflow-x-auto max-h-[56vh] overflow-y-auto custom-scrollbar rounded-xl border border-gray-200 dark:border-gray-800">
             <table class="data-table">
               <thead class="bg-gray-50 dark:bg-gray-900/50"><tr><th class="p-2">Mã</th><th class="p-2">Tên</th><th class="p-2">ĐVT</th><th class="p-2 text-right">SL</th><th class="p-2 text-right price-col">Đơn giá</th><th class="p-2 text-right price-col">Thành tiền</th></tr></thead>
               <tbody>
@@ -284,7 +284,7 @@ export async function viewOrderDetail(orderCode: string): Promise<void> {
           </div>
 
           <!-- Native Mobile Cards for Order Details -->
-          <div class="block sm:hidden space-y-2 max-h-48 overflow-y-auto">
+          <div class="block sm:hidden space-y-2 max-h-[52vh] overflow-y-auto">
             ${(items || []).map((it: any) => `
               <div class="p-2.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-xs flex justify-between items-center gap-2">
                 <div class="min-w-0">
