@@ -841,14 +841,11 @@ export async function guiBaoCao(): Promise<void> {
               </div>
             </div>
 
-            <!-- Footer -->
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+            <!-- Liên kết nhanh sang Lịch sử báo cáo -->
+            <div class="flex items-center justify-start pt-1">
               <button type="button" onclick="closeGeneralModal(); switchBcSubView('history');" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/40 inline-flex items-center gap-1.5 transition-colors">
                 <i data-lucide="history" class="w-3.5 h-3.5"></i>
                 <span>Xem lịch sử báo cáo suất ăn</span>
-              </button>
-              <button type="button" onclick="closeGeneralModal();" class="px-5 py-2 rounded-xl bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs font-bold hover:opacity-90 transition-opacity">
-                Đóng
               </button>
             </div>
           </div>
@@ -1294,16 +1291,13 @@ export function viewBcHistoryDetail(idx: number): void {
       ` : ''}
 
       <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
-        <button type="button" onclick="exportCateringTemplateExcel(window.__lastBcHistorySnapshot)" class="px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5">
+        <button type="button" onclick="exportCateringTemplateExcel(window.__lastBcHistorySnapshot)" class="px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
           <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
           <span>Tải Excel TH suất ăn</span>
         </button>
-        <button type="button" onclick="sendCateringExcelToTeams(window.__lastBcHistorySnapshot)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
+        <button type="button" onclick="sendCateringExcelToTeams(window.__lastBcHistorySnapshot)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
           <i data-lucide="share-2" class="w-4 h-4"></i>
           <span>Gửi lên Group Teams</span>
-        </button>
-        <button type="button" onclick="closeGeneralModal();" class="px-4 py-2 rounded-xl bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs font-bold">
-          Đóng
         </button>
       </div>
     </div>

@@ -3314,14 +3314,11 @@ H\u1ECD t\xEAn: \u2026\u2026\u2026\u2026\u2026\u2026\u2026`]);let d=XLSX.utils.a
               </div>
             </div>
 
-            <!-- Footer -->
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+            <!-- Li\xEAn k\u1EBFt nhanh sang L\u1ECBch s\u1EED b\xE1o c\xE1o -->
+            <div class="flex items-center justify-start pt-1">
               <button type="button" onclick="closeGeneralModal(); switchBcSubView('history');" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/40 inline-flex items-center gap-1.5 transition-colors">
                 <i data-lucide="history" class="w-3.5 h-3.5"></i>
                 <span>Xem l\u1ECBch s\u1EED b\xE1o c\xE1o su\u1EA5t \u0103n</span>
-              </button>
-              <button type="button" onclick="closeGeneralModal();" class="px-5 py-2 rounded-xl bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs font-bold hover:opacity-90 transition-opacity">
-                \u0110\xF3ng
               </button>
             </div>
           </div>
@@ -3438,16 +3435,13 @@ H\u1ECD t\xEAn: \u2026\u2026\u2026\u2026\u2026\u2026\u2026`]);let d=XLSX.utils.a
       `:""}
 
       <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
-        <button type="button" onclick="exportCateringTemplateExcel(window.__lastBcHistorySnapshot)" class="px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5">
+        <button type="button" onclick="exportCateringTemplateExcel(window.__lastBcHistorySnapshot)" class="px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
           <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
           <span>T\u1EA3i Excel TH su\u1EA5t \u0103n</span>
         </button>
-        <button type="button" onclick="sendCateringExcelToTeams(window.__lastBcHistorySnapshot)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
+        <button type="button" onclick="sendCateringExcelToTeams(window.__lastBcHistorySnapshot)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
           <i data-lucide="share-2" class="w-4 h-4"></i>
           <span>G\u1EEDi l\xEAn Group Teams</span>
-        </button>
-        <button type="button" onclick="closeGeneralModal();" class="px-4 py-2 rounded-xl bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs font-bold">
-          \u0110\xF3ng
         </button>
       </div>
     </div>
