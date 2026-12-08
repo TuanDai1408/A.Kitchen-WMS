@@ -607,8 +607,8 @@ export async function sendCateringExcelToTeams(opts?: CateringExcelOptions): Pro
 
     // 1. Upload file (JSON + base64) vào Kho Tài Liệu Site (thư mục "Suất ăn") để có URL HTTPS tải trực tiếp + đồng bộ OneDrive
     let fileDownloadUrl = '';
+    const fileBase64 = await blobToBase64(res.blob);
     try {
-      const fileBase64 = await blobToBase64(res.blob);
       const upResp = await fetch('/api/site-docs/upload', {
         method: 'POST',
         headers: {
@@ -648,6 +648,11 @@ export async function sendCateringExcelToTeams(opts?: CateringExcelOptions): Pro
       loaiHoaDon: `Tổng hợp Suất ăn tháng ${res.monthLabel}`,
       nguoiNhap: res.reporterName,
       ghiChu: tb.ghiChu || `File tổng hợp ${res.dayCount} ngày trong tháng ${res.monthLabel}`,
+      fileAttachment: {
+        fileName: res.fileName,
+        fileBase64,
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      },
       customFacts: [
         { title: 'Điểm bán (Site)', value: `${res.siteCode} - ${res.siteName}` },
         { title: 'Ngày báo cáo', value: formatDateVn(res.reportDate) },

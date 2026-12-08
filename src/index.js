@@ -4522,6 +4522,23 @@ export default {
             cardContent.actions = cardActions;
           }
 
+          const rawAttachment = body.fileAttachment && typeof body.fileAttachment === 'object' ? body.fileAttachment : null;
+          const attachFileName = rawAttachment?.fileName
+            ? String(rawAttachment.fileName).trim().replace(/[\\/:*?"<>|]/g, '_').slice(0, 180)
+            : '';
+          const attachFileBase64Raw = rawAttachment?.fileBase64 ? String(rawAttachment.fileBase64).trim() : '';
+          const attachFileBase64 = attachFileBase64Raw.includes(',') ? attachFileBase64Raw.split(',').pop() : attachFileBase64Raw;
+          const hasBinaryFile = Boolean(attachFileName && attachFileBase64 && attachFileBase64.length <= 10 * 1024 * 1024);
+
+          const escHtml = (s) => String(s || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+          const factsHtml = facts
+            .map(f => `<li><b>${escHtml(f.title)}</b> ${escHtml(f.value)}</li>`)
+            .join('');
+          const messageHtml = `<p><b>${escHtml(cardHeading)}</b></p>${factsHtml ? `<ul>${factsHtml}</ul>` : ''}`;
+
           const adaptivePayload = {
             type: 'message',
             attachments: [
@@ -4530,11 +4547,17 @@ export default {
                 contentUrl: null,
                 content: cardContent
               }
-            ]
+            ],
+            hasFile: hasBinaryFile,
+            fileName: attachFileName || (validFiles[0]?.name || ''),
+            fileBase64: hasBinaryFile ? attachFileBase64 : '',
+            fileUrl: validFiles[0]?.url || '',
+            messageTitle: cardHeading,
+            messageHtml
           };
 
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 10000);
+          const timer = setTimeout(() => controller.abort(), 20000);
           let teamsResp;
           try {
             teamsResp = await fetch(webhookUrl, {
