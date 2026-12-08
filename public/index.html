@@ -5566,8 +5566,11 @@
             </div>
             <!-- Tóm tắt nhanh Kế hoạch vs Thực tế -->
             <div class="grid grid-cols-3 gap-3 mb-5 p-3 rounded-xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800">
-              <div class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800/70 border border-slate-200/60 dark:border-slate-700/60">
-                <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Kế hoạch</div>
+              <div onclick="const el=document.getElementById('bcKeHoach'); if(el){el.focus(); el.select();}" title="Bấm để nhập Suất ăn theo kế hoạch" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800/70 border border-slate-200/60 dark:border-slate-700/60 cursor-pointer hover:border-brand-400 transition-colors">
+                <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between gap-1">
+                  <span>Kế hoạch</span>
+                  <span class="text-[10px] text-brand-600 dark:text-brand-400 font-semibold">Bấm để nhập ↓</span>
+                </div>
                 <div id="bcKpiPlan" class="text-lg font-bold num text-slate-800 dark:text-slate-100 mt-0.5">0</div>
               </div>
               <div class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800/70 border border-brand-200/70 dark:border-brand-800/60">
@@ -5581,8 +5584,8 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
               <div class="field">
-                <label class="field-label text-brand-700 dark:text-brand-400 font-semibold">Suất ăn theo kế hoạch</label>
-                <input type="number" inputmode="numeric" min="0" value="0" id="bcKeHoach" name="Suất ăn theo kế hoạch" oninput="tinhTongSuat()" class="input num text-right font-semibold border-brand-200 dark:border-brand-800 bg-brand-50/40 dark:bg-brand-950/20 text-brand-800 dark:text-brand-300">
+                <label for="bcKeHoach" class="field-label text-brand-700 dark:text-brand-400 font-semibold">Suất ăn theo kế hoạch</label>
+                <input type="number" inputmode="numeric" min="0" value="0" id="bcKeHoach" name="Suất ăn theo kế hoạch" onfocus="this.select()" oninput="tinhTongSuat()" class="input num text-right font-semibold border-brand-200 dark:border-brand-800 bg-brand-50/40 dark:bg-brand-950/20 text-brand-800 dark:text-brand-300">
               </div>
               <div class="field">
                 <label class="field-label">Suất KH - Sáng <span class="text-rose-500">*</span></label>
