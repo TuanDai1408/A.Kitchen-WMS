@@ -55,6 +55,10 @@ export interface CateringStaffRow {
   emp_type?: string;
   work_days: number;
   ot_hours: number;
+  meal_s?: boolean;
+  meal_t?: boolean;
+  meal_c?: boolean;
+  meal_code?: string;
 }
 
 export interface CateringReportPayload {
@@ -80,6 +84,10 @@ export interface CateringReportPayload {
     job_title: string;
     work_days: number;
     ot_hours: number;
+    meal_s?: boolean;
+    meal_t?: boolean;
+    meal_c?: boolean;
+    meal_code?: string;
   }>;
   reportData?: Record<string, any>;
 }

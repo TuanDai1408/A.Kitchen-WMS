@@ -26,7 +26,14 @@ import {
   loadBcStaffList,
   bcFilterStaffList,
   bcSetAllWorkDays,
-  bcUpdateStaffField
+  bcUpdateStaffField,
+  bcToggleStaffMeal,
+  bcSetAllStaffMeal,
+  loadBcHistory,
+  filterBcHistory,
+  viewBcHistoryDetail,
+  exportBcHistoryExcel,
+  sendBcHistoryTeams
 } from './catering-report';
 
 import {
@@ -171,6 +178,13 @@ if (typeof window !== 'undefined') {
   w.bcFilterStaffList = bcFilterStaffList;
   w.bcSetAllWorkDays = bcSetAllWorkDays;
   w.bcUpdateStaffField = bcUpdateStaffField;
+  w.bcToggleStaffMeal = bcToggleStaffMeal;
+  w.bcSetAllStaffMeal = bcSetAllStaffMeal;
+  w.loadBcHistory = loadBcHistory;
+  w.filterBcHistory = filterBcHistory;
+  w.viewBcHistoryDetail = viewBcHistoryDetail;
+  w.exportBcHistoryExcel = exportBcHistoryExcel;
+  w.sendBcHistoryTeams = sendBcHistoryTeams;
 
   // Meal Acceptance (Biên bản nghiệm thu suất ăn)
   w.switchBcSubView = switchBcSubView;

@@ -128,6 +128,7 @@ export const TAB_SUB_VIEWS: Record<string, SubTabConfigItem[]> = {
   ],
   'portal-baocao': [
     { id: 'subtab:portal-baocao:report', label: 'Báo cáo suất ăn ca', btnId: 'btnSubTabBcReport', switchFn: 'switchBcSubView', switchArg: 'report' },
+    { id: 'subtab:portal-baocao:history', label: 'Lịch sử báo cáo suất ăn', btnId: 'btnSubTabBcHistory', switchFn: 'switchBcSubView', switchArg: 'history' },
     { id: 'subtab:portal-baocao:acceptance', label: 'Biên bản nghiệm thu suất ăn', btnId: 'btnSubTabBcAcceptance', switchFn: 'switchBcSubView', switchArg: 'acceptance' }
   ],
   'portal-kiemke': [

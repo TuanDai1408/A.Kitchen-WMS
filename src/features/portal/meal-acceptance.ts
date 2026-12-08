@@ -220,28 +220,34 @@ function readFilesAsSignedAttachments(fileList: FileList | File[]): Promise<{ ok
   });
 }
 
-export function switchBcSubView(view: 'report' | 'acceptance'): void {
+export function switchBcSubView(view: 'report' | 'history' | 'acceptance'): void {
   const reportView = document.getElementById('bcReportView');
+  const historyView = document.getElementById('bcHistoryView');
   const accView = document.getElementById('bcAcceptanceView');
   const btnReport = document.getElementById('btnSubTabBcReport');
+  const btnHistory = document.getElementById('btnSubTabBcHistory');
   const btnAcc = document.getElementById('btnSubTabBcAcceptance');
 
   const activeCls = 'pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all';
   const inactiveCls = 'pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all';
 
+  if (reportView) reportView.classList.toggle('hidden', view !== 'report');
+  if (historyView) historyView.classList.toggle('hidden', view !== 'history');
+  if (accView) accView.classList.toggle('hidden', view !== 'acceptance');
+
+  if (btnReport) btnReport.className = view === 'report' ? activeCls : inactiveCls;
+  if (btnHistory) btnHistory.className = view === 'history' ? activeCls : inactiveCls;
+  if (btnAcc) btnAcc.className = view === 'acceptance' ? activeCls : inactiveCls;
+
   if (view === 'acceptance') {
-    if (reportView) reportView.classList.add('hidden');
-    if (accView) accView.classList.remove('hidden');
-    if (btnReport) btnReport.className = inactiveCls;
-    if (btnAcc) btnAcc.className = activeCls;
     initMealAcceptanceDefaults();
     void loadSiteTeamsChannels();
     loadMealAcceptanceList();
-  } else {
-    if (reportView) reportView.classList.remove('hidden');
-    if (accView) accView.classList.add('hidden');
-    if (btnReport) btnReport.className = activeCls;
-    if (btnAcc) btnAcc.className = inactiveCls;
+  } else if (view === 'history') {
+    const w = window as any;
+    if (typeof w.loadBcHistory === 'function') {
+      void w.loadBcHistory(true);
+    }
   }
 
   if (typeof lucide !== 'undefined' && lucide.createIcons) {

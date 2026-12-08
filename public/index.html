@@ -5480,6 +5480,11 @@
             <i data-lucide="clipboard-list" class="w-4 h-4"></i>
             <span>Báo cáo suất ăn ca</span>
           </button>
+          <button type="button" id="btnSubTabBcHistory" onclick="switchBcSubView('history')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
+            <i data-lucide="history" class="w-4 h-4"></i>
+            <span>Lịch sử báo cáo suất ăn</span>
+            <span id="bcHistoryTabBadge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-brand-50 text-brand-600 dark:bg-brand-950/50 dark:text-brand-300">0</span>
+          </button>
           <button type="button" id="btnSubTabBcAcceptance" onclick="switchBcSubView('acceptance')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
             <i data-lucide="file-signature" class="w-4 h-4"></i>
             <span>Biên bản nghiệm thu suất ăn</span>
@@ -5700,6 +5705,9 @@
                 <button type="button" onclick="bcSetAllWorkDays(0)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-800 dark:text-gray-300 border border-gray-200 dark:border-gray-700 transition-colors">
                   Đặt công = 0
                 </button>
+                <button type="button" onclick="bcSetAllStaffMeal('meal_t', true)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 transition-colors" title="Đánh dấu ăn Trưa (T) cho toàn bộ nhân sự đi làm">
+                  Ăn Trưa tất cả
+                </button>
                 <button type="button" onclick="loadBcStaffList(true)" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 flex items-center gap-1 transition-colors">
                   <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Tải lại DS
                 </button>
@@ -5707,7 +5715,7 @@
             </div>
 
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
-              <span>Danh sách lấy tự động từ Quản lý nhân sự của site. Nhập <b>Ngày công</b> (đi làm = <b>1</b>, nghỉ = <b>0</b>) và <b>Số giờ OT</b>.</span>
+              <span>Danh sách lấy tự động từ Quản lý nhân sự của site. Nhập <b>Ngày công</b> (đi làm = <b>1</b>, nghỉ = <b>0</b>), <b>OT</b> và đánh dấu <b>Suất ăn NV (Sáng / Trưa / Tối)</b>.</span>
               <div class="relative w-full sm:w-64">
                 <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                 <input type="text" id="bcStaffSearch" oninput="bcFilterStaffList(this.value)" placeholder="Lọc nhanh mã NV, họ tên..." class="input pl-8 py-1.5 text-xs w-full">
@@ -5721,14 +5729,15 @@
                   <tr>
                     <th class="text-center w-14">STT</th>
                     <th class="col-code w-32">Mã NV</th>
-                    <th class="min-w-[180px]">Họ tên</th>
-                    <th class="min-w-[160px]">Chức danh</th>
-                    <th class="text-center w-40">Ngày công <span class="font-normal text-gray-400">(Đi làm = 1)</span></th>
-                    <th class="text-center w-36">Số giờ OT</th>
+                    <th class="min-w-[170px]">Họ tên</th>
+                    <th class="min-w-[150px]">Chức danh</th>
+                    <th class="text-center w-36">Ngày công <span class="font-normal text-gray-400">(1 = đi làm)</span></th>
+                    <th class="text-center w-32">Số giờ OT</th>
+                    <th class="text-center w-48">Suất ăn NV <span class="font-normal text-gray-400">(S / T / Tối)</span></th>
                   </tr>
                 </thead>
                 <tbody id="bcStaffTableBody">
-                  <tr><td colspan="6" class="p-6 text-center text-gray-400">Đang tải danh sách nhân viên của site...</td></tr>
+                  <tr><td colspan="7" class="p-6 text-center text-gray-400">Đang tải danh sách nhân viên của site...</td></tr>
                 </tbody>
               </table>
             </div>
@@ -5778,20 +5787,70 @@
               <button type="button" onclick="resetBaoCao()" class="btn btn-secondary">
                 Làm mới form
               </button>
-              <button type="button" onclick="exportCateringTemplateExcel()" title="Điền tự động dữ liệu tháng theo ngày vào biểu mẫu 4 sheet TH suất ăn và tải về" class="px-3.5 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors">
-                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-                <span>Tải Excel TH suất ăn</span>
-              </button>
-              <button type="button" onclick="sendCateringExcelToTeams()" title="Xuất file Excel TH suất ăn theo ngày và gửi trực tiếp lên Group Microsoft Teams của Site" class="px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors">
-                <i data-lucide="share-2" class="w-4 h-4"></i>
-                <span>Gửi lên Group Teams</span>
-              </button>
               <button type="button" id="btnGuiBaoCao" onclick="guiBaoCao()" class="btn btn-primary">
                 <i data-lucide="send" class="w-4 h-4"></i> Gửi báo cáo ca bếp
               </button>
             </div>
           </div>
         </form>
+        </div>
+
+        <!-- ==================== VIEW 1.5: LỊCH SỬ BÁO CÁO SUẤT ĂN ==================== -->
+        <div id="bcHistoryView" class="hidden space-y-4 pb-8">
+          <div class="filter-bar">
+            <div class="field flex-1 min-w-[200px]">
+              <label class="field-label">Tìm kiếm</label>
+              <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" id="bcHistorySearch" oninput="filterBcHistory()" placeholder="Tìm theo ngày, site, người báo cáo, ghi chú..." class="input pl-9 w-full">
+              </div>
+            </div>
+            <div class="field w-full sm:w-48">
+              <label class="field-label">Tháng báo cáo</label>
+              <select id="bcHistoryMonth" onchange="filterBcHistory()" class="select w-full">
+                <option value="">Tất cả các tháng</option>
+              </select>
+            </div>
+            <button type="button" onclick="loadBcHistory(true)" class="btn btn-secondary self-end">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i> Tải lại
+            </button>
+          </div>
+
+          <div class="table-card overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <i data-lucide="history" class="w-4 h-4 text-brand-600"></i>
+                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">Lịch sử báo cáo suất ăn ca bếp</h3>
+              </div>
+              <span id="bcHistorySummaryBadge" class="text-xs font-medium text-gray-500 dark:text-gray-400">Đang tải...</span>
+            </div>
+
+            <!-- Desktop Table -->
+            <div class="hidden md:block table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th class="w-28">Ngày BC</th>
+                    <th class="min-w-[140px]">Điểm bán (Site)</th>
+                    <th class="w-28">Ca</th>
+                    <th class="min-w-[130px]">Người báo cáo</th>
+                    <th class="text-right w-24">Kế hoạch</th>
+                    <th class="text-right w-24">Thực tế</th>
+                    <th class="text-right w-24">Chênh lệch</th>
+                    <th class="text-center w-32">Nhân sự / Ăn NV</th>
+                    <th class="min-w-[160px]">Ghi chú</th>
+                    <th class="text-right w-40">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="bcHistoryTableBody">
+                  <tr><td colspan="10" class="p-8 text-center text-xs text-gray-400">Chọn mục này để tải lịch sử báo cáo...</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Mobile Cards -->
+            <div id="bcHistoryMobileList" class="block md:hidden p-3 space-y-3"></div>
+          </div>
         </div>
 
         <!-- ==================== VIEW 2: BIÊN BẢN NGHIỆM THU SUẤT ĂN ==================== -->

@@ -16,7 +16,22 @@ interface DailyMealBucket {
   luuMau: number;
   huy: number;
   ghiChu: string;
-  staff: Array<{ full_name: string; job_title: string; work_days: number; shift_code?: string }>;
+  staff: Array<{
+    full_name: string;
+    job_title: string;
+    work_days: number;
+    shift_code?: string;
+    meal_code?: string;
+    has_meal_flags?: boolean;
+  }>;
+}
+
+export interface CateringExcelOptions {
+  siteCode?: string;
+  siteName?: string;
+  reportDate?: string;
+  reporterName?: string;
+  preferSaved?: boolean;
 }
 
 export interface CateringExcelBuildResult {
@@ -38,11 +53,12 @@ export interface CateringExcelBuildResult {
   };
 }
 
-function resolveBcSiteInfo(): { siteCode: string; siteName: string } {
+function resolveBcSiteInfo(opts?: CateringExcelOptions): { siteCode: string; siteName: string } {
   const w = typeof window !== 'undefined' ? (window as any) : {};
   const globalSel = document.getElementById('globalBranchSelect') as HTMLSelectElement | null;
   const bcSiteSel = document.getElementById('bcSite') as HTMLSelectElement | null;
   const rawCode = (
+    opts?.siteCode ||
     globalSel?.value ||
     bcSiteSel?.value ||
     w.gCurrentUser?.assignedSite ||
@@ -53,8 +69,8 @@ function resolveBcSiteInfo(): { siteCode: string; siteName: string } {
   const match = rawCode.match(/\b([KD][0-9]{3}|R[0-9]{3})\b/i);
   const siteCode = match ? match[1].toUpperCase() : rawCode.toUpperCase();
 
-  let siteName = '';
-  if (globalSel && globalSel.selectedOptions?.[0]?.textContent) {
+  let siteName = (opts?.siteName || '').trim();
+  if (!siteName && globalSel && globalSel.selectedOptions?.[0]?.textContent) {
     siteName = globalSel.selectedOptions[0].textContent.trim();
   }
   if ((!siteName || siteName.toLowerCase().includes('tất cả')) && bcSiteSel?.value) {
@@ -119,6 +135,21 @@ function mergeMealMark(prev: string, add: string): string {
   return ['S', 'T', 'C'].filter(ch => set.has(ch)).join('');
 }
 
+function extractMealCode(a: any): { mealCode: string; hasMealFlags: boolean } {
+  if (!a || typeof a !== 'object') return { mealCode: '', hasMealFlags: false };
+  const hasMealFlags =
+    typeof a.meal_code === 'string' ||
+    typeof a.meal_s === 'boolean' ||
+    typeof a.meal_t === 'boolean' ||
+    typeof a.meal_c === 'boolean';
+  if (!hasMealFlags) return { mealCode: '', hasMealFlags: false };
+  if (typeof a.meal_code === 'string') {
+    return { mealCode: mergeMealMark('', a.meal_code), hasMealFlags: true };
+  }
+  const code = `${a.meal_s ? 'S' : ''}${a.meal_t ? 'T' : ''}${a.meal_c ? 'C' : ''}`;
+  return { mealCode: code, hasMealFlags: true };
+}
+
 function collectCurrentFormBucket(reportDate: string): DailyMealBucket {
   const w = typeof window !== 'undefined' ? (window as any) : {};
   const sang = getNumVal('bcSang');
@@ -134,7 +165,7 @@ function collectCurrentFormBucket(reportDate: string): DailyMealBucket {
   ].filter(Boolean);
   const shiftCode = (document.getElementById('bcShiftSelect') as HTMLSelectElement | null)?.value || 'CA_HC';
 
-  const staffRows: Array<{ full_name: string; job_title: string; work_days: number; shift_code?: string }> = [];
+  const staffRows: DailyMealBucket['staff'] = [];
   const tbody = document.getElementById('bcStaffTableBody');
   if (tbody) {
     tbody.querySelectorAll('tr').forEach(tr => {
@@ -144,19 +175,34 @@ function collectCurrentFormBucket(reportDate: string): DailyMealBucket {
         const fullName = (tds[2].textContent || '').trim();
         const jobTitle = (tds[3].textContent || '').trim();
         const workDays = Number(wdInput.value) || 0;
+        const cbS = tr.querySelector('input[data-staff-meal="meal_s"]') as HTMLInputElement | null;
+        const cbT = tr.querySelector('input[data-staff-meal="meal_t"]') as HTMLInputElement | null;
+        const cbC = tr.querySelector('input[data-staff-meal="meal_c"]') as HTMLInputElement | null;
+        const hasMealFlags = !!(cbS || cbT || cbC);
+        const mealCode = hasMealFlags ? `${cbS?.checked ? 'S' : ''}${cbT?.checked ? 'T' : ''}${cbC?.checked ? 'C' : ''}` : '';
         if (fullName) {
-          staffRows.push({ full_name: fullName, job_title: jobTitle === '—' ? '' : jobTitle, work_days: workDays, shift_code: shiftCode });
+          staffRows.push({
+            full_name: fullName,
+            job_title: jobTitle === '—' ? '' : jobTitle,
+            work_days: workDays,
+            shift_code: shiftCode,
+            meal_code: mealCode,
+            has_meal_flags: hasMealFlags
+          });
         }
       }
     });
   } else if (Array.isArray(w.bcStaffRows)) {
     w.bcStaffRows.forEach((r: any) => {
       if (r?.full_name) {
+        const { mealCode, hasMealFlags } = extractMealCode(r);
         staffRows.push({
           full_name: String(r.full_name),
           job_title: String(r.job_title || ''),
           work_days: Number(r.work_days) || 0,
-          shift_code: shiftCode
+          shift_code: shiftCode,
+          meal_code: mealCode,
+          has_meal_flags: hasMealFlags
         });
       }
     });
@@ -186,22 +232,22 @@ function getReporterName(): string {
   return user?.fullName || user?.email || 'Quản lý Site';
 }
 
-export async function buildCateringSummaryExcel(): Promise<CateringExcelBuildResult> {
+export async function buildCateringSummaryExcel(opts?: CateringExcelOptions): Promise<CateringExcelBuildResult> {
   if (typeof ExcelJS === 'undefined' || !ExcelJS?.Workbook) {
     throw new Error('Thư viện ExcelJS chưa sẵn sàng. Vui lòng F5 tải lại trang.');
   }
 
-  const { siteCode, siteName } = resolveBcSiteInfo();
+  const { siteCode, siteName } = resolveBcSiteInfo(opts);
   if (!siteCode || siteCode === 'ALL') {
     throw new Error('Vui lòng chọn 1 Điểm bán (Site) cụ thể ở thanh trên cùng trước khi xuất file!');
   }
 
-  const ngayInput = (document.getElementById('bcNgay') as HTMLInputElement | null)?.value?.trim() || '';
+  const ngayInput = (opts?.reportDate || (document.getElementById('bcNgay') as HTMLInputElement | null)?.value || '').trim();
   const reportDate = /^\d{4}-\d{2}-\d{2}$/.test(ngayInput) ? ngayInput : new Date().toISOString().slice(0, 10);
   const activeMonth = reportDate.slice(0, 7); // YYYY-MM
   const [yrStr, moStr, ddStr] = reportDate.split('-');
   const monthLabel = `${moStr}/${yrStr}`;
-  const reporterName = getReporterName();
+  const reporterName = (opts?.reporterName || '').trim() || getReporterName();
 
   // 1. Fetch official template + saved reports in parallel
   const [tplResp, rptResp] = await Promise.all([
@@ -249,12 +295,17 @@ export async function buildCateringSummaryExcel(): Promise<CateringExcelBuildRes
           luuMau,
           huy,
           ghiChu,
-          staff: att.map((a: any) => ({
-            full_name: String(a.full_name || ''),
-            job_title: String(a.job_title || ''),
-            work_days: Number(a.work_days) || 0,
-            shift_code: shiftCode
-          }))
+          staff: att.map((a: any) => {
+            const { mealCode, hasMealFlags } = extractMealCode(a);
+            return {
+              full_name: String(a.full_name || ''),
+              job_title: String(a.job_title || ''),
+              work_days: Number(a.work_days) || 0,
+              shift_code: shiftCode,
+              meal_code: mealCode,
+              has_meal_flags: hasMealFlags
+            };
+          })
         });
       } else {
         // Keep latest / sum multiple shifts on the same day if needed
@@ -268,23 +319,33 @@ export async function buildCateringSummaryExcel(): Promise<CateringExcelBuildRes
         if (ghiChu && !existing.ghiChu.includes(ghiChu)) {
           existing.ghiChu = existing.ghiChu ? `${existing.ghiChu}; ${ghiChu}` : ghiChu;
         }
-        if (att.length && !existing.staff.length) {
-          existing.staff = att.map((a: any) => ({
-            full_name: String(a.full_name || ''),
-            job_title: String(a.job_title || ''),
-            work_days: Number(a.work_days) || 0,
-            shift_code: shiftCode
-          }));
+        if (att.length) {
+          const mappedAtt = att.map((a: any) => {
+            const { mealCode, hasMealFlags } = extractMealCode(a);
+            return {
+              full_name: String(a.full_name || ''),
+              job_title: String(a.job_title || ''),
+              work_days: Number(a.work_days) || 0,
+              shift_code: shiftCode,
+              meal_code: mealCode,
+              has_meal_flags: hasMealFlags
+            };
+          });
+          if (!existing.staff.length) {
+            existing.staff = mappedAtt;
+          } else {
+            existing.staff = existing.staff.concat(mappedAtt);
+          }
         }
       }
     }
   }
 
-  // Merge current form inputs on screen for reportDate (if user entered any value)
+  // Merge current form inputs on screen for reportDate (unless preferSaved is set and DB already has it)
   const formBucket = collectCurrentFormBucket(reportDate);
   const formHasMeals =
     formBucket.sang + formBucket.trua + formBucket.chieu + formBucket.giaoVien + formBucket.nhanVien + formBucket.luuMau + formBucket.huy > 0;
-  if (formHasMeals || !dayMap.has(reportDate)) {
+  if (!opts?.preferSaved && (formHasMeals || !dayMap.has(reportDate))) {
     const prev = dayMap.get(reportDate);
     dayMap.set(reportDate, {
       dateStr: reportDate,
@@ -432,7 +493,11 @@ export async function buildCateringSummaryExcel(): Promise<CateringExcelBuildRes
           rec = { full_name: st.full_name.trim(), job_title: st.job_title || '', days: {} };
           staffMap.set(key, rec);
         }
-        if (st.work_days > 0) {
+        if (st.has_meal_flags) {
+          if (st.meal_code) {
+            rec.days[dayOfMonth] = mergeMealMark(rec.days[dayOfMonth] || '', st.meal_code);
+          }
+        } else if (st.work_days > 0) {
           const mark = shiftCodeToMealMark(st.shift_code);
           rec.days[dayOfMonth] = mergeMealMark(rec.days[dayOfMonth] || '', mark);
         }
@@ -490,10 +555,10 @@ export async function buildCateringSummaryExcel(): Promise<CateringExcelBuildRes
 /**
  * Tải trực tiếp file Excel Tổng hợp suất ăn (đã fill tự động theo ngày từ mẫu chuẩn 4 sheet)
  */
-export async function exportCateringTemplateExcel(): Promise<void> {
+export async function exportCateringTemplateExcel(opts?: CateringExcelOptions): Promise<void> {
   if (typeof showLoading === 'function') showLoading('Đang điền dữ liệu vào mẫu TH suất ăn...');
   try {
-    const res = await buildCateringSummaryExcel();
+    const res = await buildCateringSummaryExcel(opts);
     const url = URL.createObjectURL(res.blob);
     const a = document.createElement('a');
     a.href = url;
@@ -518,10 +583,10 @@ export async function exportCateringTemplateExcel(): Promise<void> {
  * Tạo file Excel TH suất ăn -> Lưu lên Kho Tài Liệu Site (lấy link tải + đồng bộ OneDrive)
  * -> Gửi trực tiếp thẻ báo cáo + link file lên Group Microsoft Teams của Site
  */
-export async function sendCateringExcelToTeams(): Promise<void> {
+export async function sendCateringExcelToTeams(opts?: CateringExcelOptions): Promise<void> {
   if (typeof showLoading === 'function') showLoading('Đang tạo file TH suất ăn và gửi lên Group Teams...');
   try {
-    const res = await buildCateringSummaryExcel();
+    const res = await buildCateringSummaryExcel(opts);
 
     // 1. Upload file vào Kho Tài Liệu Site (thư mục "Suất ăn") để có URL tải trực tiếp + đồng bộ OneDrive
     let fileDownloadUrl = '';

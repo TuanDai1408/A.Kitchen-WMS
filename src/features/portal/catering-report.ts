@@ -43,6 +43,10 @@ function getActiveBcSiteCode(): string {
   return 'ALL';
 }
 
+export function getStaffMealCode(r: Pick<CateringStaffRow, 'meal_s' | 'meal_t' | 'meal_c'>): string {
+  return `${r.meal_s ? 'S' : ''}${r.meal_t ? 'T' : ''}${r.meal_c ? 'C' : ''}`;
+}
+
 export function bcUpdateStaffSummary(): void {
   const badge = document.getElementById('bcStaffSummaryBadge');
   if (!badge) return;
@@ -50,7 +54,30 @@ export function bcUpdateStaffSummary(): void {
   const present = bcStaffRows.filter(r => (Number(r.work_days) || 0) > 0).length;
   const totalDays = bcStaffRows.reduce((s, r) => s + (Number(r.work_days) || 0), 0);
   const totalOt = bcStaffRows.reduce((s, r) => s + (Number(r.ot_hours) || 0), 0);
-  badge.textContent = `Có mặt: ${present}/${total} NV • Tổng công: ${Math.round(totalDays * 100) / 100} • OT: ${Math.round(totalOt * 100) / 100} giờ`;
+  const cntS = bcStaffRows.filter(r => !!r.meal_s).length;
+  const cntT = bcStaffRows.filter(r => !!r.meal_t).length;
+  const cntC = bcStaffRows.filter(r => !!r.meal_c).length;
+  const totalMeals = cntS + cntT + cntC;
+  badge.textContent = `Có mặt: ${present}/${total} NV • Công: ${Math.round(totalDays * 100) / 100} • OT: ${Math.round(totalOt * 100) / 100}h • Ăn NV: ${totalMeals} (S:${cntS}/T:${cntT}/Tối:${cntC})`;
+}
+
+function renderMealPillCheckbox(idx: number, key: 'meal_s' | 'meal_t' | 'meal_c', label: string, checked: boolean, activeClass: string): string {
+  const baseCls = checked
+    ? activeClass
+    : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600';
+  return `
+    <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer select-none transition-colors ${baseCls}" data-staff-meal-pill="${idx}:${key}">
+      <input
+        type="checkbox"
+        ${checked ? 'checked' : ''}
+        data-staff-idx="${idx}"
+        data-staff-meal="${key}"
+        onchange="bcToggleStaffMeal(${idx}, '${key}', this.checked)"
+        class="w-3.5 h-3.5 rounded accent-brand-600 cursor-pointer"
+      >
+      <span>${label}</span>
+    </label>
+  `;
 }
 
 export function bcRenderStaffList(): void {
@@ -74,17 +101,21 @@ export function bcRenderStaffList(): void {
     const emptyMsg = siteCode === 'ALL'
       ? 'Vui lòng chọn một Điểm bán (Site) cụ thể trên thanh điều hướng phía trên để tải danh sách nhân viên ca bếp.'
       : `Chưa có nhân viên đang làm việc nào thuộc site ${escapeHtml(siteCode)} trong danh mục Quản lý nhân sự.`;
-    if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-xs text-gray-500 dark:text-gray-400">${emptyMsg}</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-xs text-gray-500 dark:text-gray-400">${emptyMsg}</td></tr>`;
     if (mob) mob.innerHTML = `<div class="p-4 text-center text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-900/40 rounded-xl border border-gray-200 dark:border-gray-800">${emptyMsg}</div>`;
     return;
   }
 
   if (!filtered.length) {
     const noMatch = 'Không tìm thấy nhân viên nào khớp từ khóa lọc.';
-    if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-xs text-gray-400">${noMatch}</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-xs text-gray-400">${noMatch}</td></tr>`;
     if (mob) mob.innerHTML = `<div class="p-4 text-center text-xs text-gray-400 bg-gray-50 dark:bg-gray-900/40 rounded-xl border border-gray-200 dark:border-gray-800">${noMatch}</div>`;
     return;
   }
+
+  const sCls = 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-700';
+  const tCls = 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700';
+  const cCls = 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700';
 
   if (tbody) {
     tbody.innerHTML = filtered.map(({ row, idx }, displayIdx) => `
@@ -103,7 +134,7 @@ export function bcRenderStaffList(): void {
             data-staff-idx="${idx}"
             data-staff-field="work_days"
             oninput="bcUpdateStaffField(${idx}, 'work_days', this.value)"
-            class="input num text-center font-semibold w-24 mx-auto py-1 text-xs"
+            class="input num text-center font-semibold w-20 mx-auto py-1 text-xs"
             title="Nếu đi làm thì để số 1, nghỉ để 0"
           >
         </td>
@@ -117,9 +148,16 @@ export function bcRenderStaffList(): void {
             data-staff-idx="${idx}"
             data-staff-field="ot_hours"
             oninput="bcUpdateStaffField(${idx}, 'ot_hours', this.value)"
-            class="input num text-center font-medium w-24 mx-auto py-1 text-xs"
+            class="input num text-center font-medium w-20 mx-auto py-1 text-xs"
             title="Số giờ tăng ca (OT)"
           >
+        </td>
+        <td class="p-2 text-center">
+          <div class="inline-flex items-center justify-center gap-1.5">
+            ${renderMealPillCheckbox(idx, 'meal_s', 'S', !!row.meal_s, sCls)}
+            ${renderMealPillCheckbox(idx, 'meal_t', 'T', !!row.meal_t, tCls)}
+            ${renderMealPillCheckbox(idx, 'meal_c', 'Tối', !!row.meal_c, cCls)}
+          </div>
         </td>
       </tr>
     `).join('');
@@ -168,9 +206,34 @@ export function bcRenderStaffList(): void {
             >
           </div>
         </div>
+        <div>
+          <div class="text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-1.5">Có sử dụng suất ăn:</div>
+          <div class="flex flex-wrap items-center gap-2">
+            ${renderMealPillCheckbox(idx, 'meal_s', 'Sáng', !!row.meal_s, sCls)}
+            ${renderMealPillCheckbox(idx, 'meal_t', 'Trưa', !!row.meal_t, tCls)}
+            ${renderMealPillCheckbox(idx, 'meal_c', 'Tối', !!row.meal_c, cCls)}
+          </div>
+        </div>
       </div>
     `).join('');
   }
+}
+
+export function bcToggleStaffMeal(idx: number, mealKey: 'meal_s' | 'meal_t' | 'meal_c', checked: boolean): void {
+  const row = bcStaffRows[idx];
+  if (!row) return;
+  row[mealKey] = !!checked;
+  row.meal_code = getStaffMealCode(row);
+  bcRenderStaffList();
+}
+
+export function bcSetAllStaffMeal(mealKey: 'meal_s' | 'meal_t' | 'meal_c', checked: boolean): void {
+  bcStaffRows.forEach(r => {
+    if (checked && (Number(r.work_days) || 0) <= 0) return;
+    r[mealKey] = !!checked;
+    r.meal_code = getStaffMealCode(r);
+  });
+  bcRenderStaffList();
 }
 
 export function bcUpdateStaffField(idx: number, field: 'work_days' | 'ot_hours', rawValue: string): void {
@@ -218,7 +281,7 @@ export async function loadBcStaffList(forceReload = false): Promise<void> {
 
   const tbody = document.getElementById('bcStaffTableBody');
   if (tbody && siteCode !== 'ALL') {
-    tbody.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-xs text-gray-400">Đang tải danh sách nhân viên từ QLNS...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-xs text-gray-400">Đang tải danh sách nhân viên từ QLNS...</td></tr>';
   }
 
   if (!siteCode || siteCode === 'ALL') {
@@ -251,7 +314,11 @@ export async function loadBcStaffList(forceReload = false): Promise<void> {
       work_location: String(emp.work_location || ''),
       emp_type: String(emp.emp_type || 'Fulltime'),
       work_days: 1,
-      ot_hours: 0
+      ot_hours: 0,
+      meal_s: false,
+      meal_t: false,
+      meal_c: false,
+      meal_code: ''
     }));
     bcRenderStaffList();
   } catch (err: any) {
@@ -464,6 +531,10 @@ export function resetBaoCao(): void {
   bcStaffRows.forEach(r => {
     r.work_days = 1;
     r.ot_hours = 0;
+    r.meal_s = false;
+    r.meal_t = false;
+    r.meal_c = false;
+    r.meal_code = '';
   });
   bcRenderStaffList();
   bcAnhFiles.length = 0;
@@ -548,17 +619,38 @@ export async function guiBaoCao(): Promise<void> {
   }
 
   const shiftCode = (document.getElementById('bcShiftSelect') as HTMLSelectElement | null)?.value || 'CA_HC';
-  const staffAttendance = bcStaffRows.map(r => ({
-    emp_code: r.emp_code,
-    full_name: r.full_name,
-    job_title: r.job_title,
-    work_days: Math.max(0, Number(r.work_days) || 0),
-    ot_hours: Math.max(0, Number(r.ot_hours) || 0)
-  }));
+  const shiftLabelMap: Record<string, string> = {
+    CA_SANG: 'Ca Sáng',
+    CA_CHIEU: 'Ca Chiều',
+    CA_TOI: 'Ca Tối',
+    CA_HC: 'Hành Chính / Trọn Ngày'
+  };
+  const shiftLabel = shiftLabelMap[shiftCode] || shiftCode;
+  const staffAttendance = bcStaffRows.map(r => {
+    const meal_s = !!r.meal_s;
+    const meal_t = !!r.meal_t;
+    const meal_c = !!r.meal_c;
+    const meal_code = `${meal_s ? 'S' : ''}${meal_t ? 'T' : ''}${meal_c ? 'C' : ''}`;
+    return {
+      emp_code: r.emp_code,
+      full_name: r.full_name,
+      job_title: r.job_title,
+      work_days: Math.max(0, Number(r.work_days) || 0),
+      ot_hours: Math.max(0, Number(r.ot_hours) || 0),
+      meal_s,
+      meal_t,
+      meal_c,
+      meal_code
+    };
+  });
   const staffCoMat = staffAttendance.filter(r => r.work_days > 0).length;
   const staffStandard = staffAttendance.length;
   const totalWorkDays = Math.round(staffAttendance.reduce((s, r) => s + r.work_days, 0) * 100) / 100;
   const totalOtHours = Math.round(staffAttendance.reduce((s, r) => s + r.ot_hours, 0) * 100) / 100;
+  const staffMealS = staffAttendance.filter(r => r.meal_s).length;
+  const staffMealT = staffAttendance.filter(r => r.meal_t).length;
+  const staffMealC = staffAttendance.filter(r => r.meal_c).length;
+  const totalStaffMeals = staffMealS + staffMealT + staffMealC;
 
   if (typeof showLoading === 'function') showLoading('Đang gửi báo cáo vận hành ca bếp...');
   const btn = document.getElementById('btnGuiBaoCao') as HTMLButtonElement | null;
@@ -594,6 +686,7 @@ export async function guiBaoCao(): Promise<void> {
         'Số nhân viên có mặt': staffCoMat,
         'Tổng ngày công': totalWorkDays,
         'Tổng giờ OT': totalOtHours,
+        'Tổng suất ăn NV (chấm công)': totalStaffMeals,
         'Chấm công nhân sự': staffAttendance,
         'Ảnh đính kèm': bcAnhFiles.map((im) => im.name)
       }
@@ -606,32 +699,132 @@ export async function guiBaoCao(): Promise<void> {
     });
     const json = await res.json();
     if (json.success) {
+      const submitSnapshot = {
+        siteCode: activeCode !== 'ALL' ? activeCode : site,
+        siteName: site,
+        reportDate: ngay,
+        reporterName: nguoiBC,
+        preferSaved: true
+      };
+      if (typeof window !== 'undefined') {
+        (window as any).__lastBcSubmitSnapshot = submitSnapshot;
+      }
+
+      const diffText =
+        chenhLechKeHoach === 0
+          ? '0 (Khớp)'
+          : chenhLechKeHoach > 0
+            ? `+${chenhLechKeHoach.toLocaleString('vi-VN')}`
+            : chenhLechKeHoach.toLocaleString('vi-VN');
+      const diffCls =
+        chenhLechKeHoach === 0
+          ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800'
+          : chenhLechKeHoach > 0
+            ? 'text-amber-700 dark:text-amber-400 bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800'
+            : 'text-rose-700 dark:text-rose-400 bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800';
+
+      const breakdownParts: string[] = [];
+      if (sang > 0) breakdownParts.push(`Sáng: <b>${sang}</b>`);
+      if (trua > 0) breakdownParts.push(`Trưa: <b>${trua}</b>`);
+      if (chieu > 0) breakdownParts.push(`Chiều: <b>${chieu}</b>`);
+      if (giaoVien > 0) breakdownParts.push(`GV: <b>${giaoVien}</b>`);
+      if (nv > 0) breakdownParts.push(`NV: <b>${nv}</b>`);
+      if (luuMau > 0) breakdownParts.push(`Lưu mẫu: <b>${luuMau}</b>`);
+      if (hubSampleMeals > 0) breakdownParts.push(`HUB: <b>${hubSampleMeals}</b>`);
+      if (supportTeamMeals > 0) breakdownParts.push(`Hỗ trợ: <b>${supportTeamMeals}</b>`);
+      if (suatDu > 0) breakdownParts.push(`Dư: <b>${suatDu}</b>`);
+      if (huy > 0) breakdownParts.push(`Hủy: <b class="text-rose-600">${huy}</b>`);
+
+      const dateVn = formatBcDateVn(ngay);
+
       if (typeof openGeneralModal === 'function') {
-        openGeneralModal('Gửi Báo Cáo Thành Công', `
-          <div class="text-center py-4 space-y-3">
-            <div class="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-title-sm font-bold">✓</div>
-            <div class="text-base font-semibold text-gray-800 dark:text-gray-100">Đã gửi báo cáo ca bếp thành công!</div>
-            <div class="text-xs text-gray-500 dark:text-gray-400">Site: <b>${escapeHtml(site)}</b> · Ngày: <b>${escapeHtml(ngay)}</b></div>
-            <div class="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-xl border border-gray-200 dark:border-gray-800 inline-block font-mono tabular-nums text-xs space-y-1">
-              <div>Tổng suất ăn đã xuất: <b class="text-emerald-700 text-sm font-semibold">${Math.round(tongXuat).toLocaleString('vi-VN')} suất</b></div>
-              <div>Nhân sự chấm công: <b>${staffCoMat}/${staffStandard} NV</b> · Tổng công: <b>${totalWorkDays}</b> · OT: <b>${totalOtHours} giờ</b></div>
+        openGeneralModal('Gửi Báo Cáo Ca Bếp Thành Công', `
+          <div class="space-y-4">
+            <!-- Banner thành công -->
+            <div class="rounded-2xl border border-emerald-200 dark:border-emerald-800/70 bg-gradient-to-br from-emerald-50 via-white to-teal-50/60 dark:from-emerald-950/40 dark:via-gray-900 dark:to-teal-950/20 p-4 flex flex-col sm:flex-row sm:items-center gap-3.5">
+              <div class="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="text-base font-bold text-gray-900 dark:text-white">Báo cáo suất ăn ca bếp đã được lưu thành công!</div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-xs">
+                  <span class="px-2 py-0.5 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-semibold text-gray-800 dark:text-gray-200">${escapeHtml(site)}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-mono text-gray-700 dark:text-gray-300">${escapeHtml(dateVn)}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300">${escapeHtml(shiftLabel)}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300">NV: <b>${escapeHtml(nguoiBC)}</b></span>
+                </div>
+              </div>
             </div>
-            <div class="text-xs text-gray-500 dark:text-gray-400">Dữ liệu đã được lưu trữ an toàn trên hệ thống.</div>
-            <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
-              <button type="button" onclick="exportCateringTemplateExcel()" class="px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
-                <span>Tải Excel TH suất ăn</span>
+
+            <!-- 4 KPI Cards -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div class="p-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/50">
+                <div class="text-[11px] font-medium text-gray-500 dark:text-gray-400">Kế hoạch</div>
+                <div class="text-lg font-bold num text-gray-900 dark:text-white mt-0.5">${Math.round(keHoach).toLocaleString('vi-VN')}</div>
+                <div class="text-[10px] text-gray-400">suất dự kiến</div>
+              </div>
+              <div class="p-3 rounded-xl border border-brand-200 dark:border-brand-800/70 bg-brand-50/60 dark:bg-brand-950/30">
+                <div class="text-[11px] font-medium text-brand-700 dark:text-brand-300">Thực tế đã xuất</div>
+                <div class="text-lg font-bold num text-brand-700 dark:text-brand-300 mt-0.5">${Math.round(tongXuat).toLocaleString('vi-VN')}</div>
+                <div class="text-[10px] text-brand-600/80 dark:text-brand-400/80">tổng suất ca</div>
+              </div>
+              <div class="p-3 rounded-xl border ${diffCls}">
+                <div class="text-[11px] font-medium opacity-80">Chênh lệch</div>
+                <div class="text-lg font-bold num mt-0.5">${diffText}</div>
+                <div class="text-[10px] opacity-75">so với kế hoạch</div>
+              </div>
+              <div class="p-3 rounded-xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/50 dark:bg-indigo-950/30">
+                <div class="text-[11px] font-medium text-indigo-700 dark:text-indigo-300">Nhân sự &amp; Ăn NV</div>
+                <div class="text-base font-bold num text-indigo-800 dark:text-indigo-200 mt-0.5">${staffCoMat}/${staffStandard} NV</div>
+                <div class="text-[10px] text-indigo-600/90 dark:text-indigo-400">Công: ${totalWorkDays} • Ăn: ${totalStaffMeals} suất</div>
+              </div>
+            </div>
+
+            ${breakdownParts.length ? `
+              <div class="px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200/80 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span class="font-semibold text-gray-800 dark:text-gray-100">Chi tiết suất:</span>
+                ${breakdownParts.join('<span class="text-gray-300 dark:text-gray-700">•</span>')}
+              </div>
+            ` : ''}
+
+            <!-- Khu vực Xuất Excel & Gửi Group Teams -->
+            <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/60 p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wide">Xuất file &amp; Gửi báo cáo</div>
+                  <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">Tự động điền số liệu ngày ${escapeHtml(dateVn)} (và lũy kế tháng) vào biểu mẫu chuẩn 4 sheet TH suất ăn.</div>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button type="button" onclick="exportCateringTemplateExcel(window.__lastBcSubmitSnapshot)" class="w-full px-4 py-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200 text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-xs">
+                  <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                  <span>Tải file Excel TH suất ăn</span>
+                </button>
+                <button type="button" onclick="sendCateringExcelToTeams(window.__lastBcSubmitSnapshot)" class="w-full px-4 py-3 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-sm">
+                  <i data-lucide="share-2" class="w-4 h-4"></i>
+                  <span>Gửi trực tiếp lên Group Teams</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+              <button type="button" onclick="closeGeneralModal(); switchBcSubView('history');" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/40 inline-flex items-center gap-1.5 transition-colors">
+                <i data-lucide="history" class="w-3.5 h-3.5"></i>
+                <span>Xem lịch sử báo cáo suất ăn</span>
               </button>
-              <button type="button" onclick="sendCateringExcelToTeams()" class="px-4 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
-                <span>Gửi file lên Group Teams</span>
-              </button>
-              <button type="button" onclick="closeGeneralModal();" class="px-5 py-2 bg-brand-600 text-white rounded-xl text-xs font-bold shadow-sm">
-                Đã Hiểu
+              <button type="button" onclick="closeGeneralModal();" class="px-5 py-2 rounded-xl bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs font-bold hover:opacity-90 transition-opacity">
+                Đóng
               </button>
             </div>
           </div>
         `);
+        if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+          lucide.createIcons();
+        }
       }
       resetBaoCao();
+      void loadBcHistory(true);
     } else {
       if (typeof showToast === 'function') showToast('Lỗi: ' + (json.error || 'Không thể lưu báo cáo'));
     }
@@ -645,4 +838,443 @@ export async function guiBaoCao(): Promise<void> {
 
 export function submitCateringReport(): Promise<void> {
   return guiBaoCao();
+}
+
+// =========================================================================
+// LỊCH SỬ BÁO CÁO SUẤT ĂN (SUB-TAB HISTORY)
+// =========================================================================
+
+interface BcHistoryRecord {
+  id: number;
+  report_date: string;
+  shift_code: string;
+  branch_code: string;
+  branch_name: string;
+  reporter_name: string;
+  planned_meals: number;
+  actual_meals: number;
+  wasted_meals: number;
+  hub_sample_meals: number;
+  support_team_meals: number;
+  staff_actual: number;
+  staff_standard: number;
+  food_quality_note: string;
+  report_data: Record<string, any>;
+  created_at?: string;
+}
+
+let bcHistoryRows: BcHistoryRecord[] = [];
+let bcHistoryFiltered: BcHistoryRecord[] = [];
+
+function formatBcDateVn(isoDate: string): string {
+  const s = String(isoDate || '').slice(0, 10);
+  const parts = s.split('-');
+  if (parts.length !== 3) return s || '—';
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function parseBcReportJson(raw: any): Record<string, any> {
+  if (!raw) return {};
+  if (typeof raw === 'object') return raw;
+  try {
+    return JSON.parse(String(raw)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function formatShiftLabel(code: string): string {
+  const map: Record<string, string> = {
+    CA_SANG: 'Ca Sáng',
+    CA_CHIEU: 'Ca Chiều',
+    CA_TOI: 'Ca Tối',
+    CA_HC: 'Hành Chính'
+  };
+  return map[String(code || '').toUpperCase()] || code || '—';
+}
+
+function computeRowActualTotal(r: BcHistoryRecord): number {
+  const rd = r.report_data || {};
+  const savedTotal = Number(rd['Tổng suất ăn đã xuất']);
+  if (Number.isFinite(savedTotal) && savedTotal > 0) return Math.round(savedTotal);
+  return Math.round((Number(r.actual_meals) || 0) + (Number(r.wasted_meals) || 0));
+}
+
+function computeRowStaffMealCount(r: BcHistoryRecord): number {
+  const rd = r.report_data || {};
+  const saved = Number(rd['Tổng suất ăn NV (chấm công)']);
+  if (Number.isFinite(saved) && saved >= 0) return saved;
+  const att = Array.isArray(rd['Chấm công nhân sự']) ? rd['Chấm công nhân sự'] : [];
+  let cnt = 0;
+  att.forEach((a: any) => {
+    if (typeof a?.meal_code === 'string') {
+      cnt += a.meal_code.length;
+    } else {
+      if (a?.meal_s) cnt++;
+      if (a?.meal_t) cnt++;
+      if (a?.meal_c) cnt++;
+    }
+  });
+  return cnt;
+}
+
+export async function loadBcHistory(forceReload = false): Promise<void> {
+  const tbody = document.getElementById('bcHistoryTableBody');
+  const mob = document.getElementById('bcHistoryMobileList');
+  const summaryEl = document.getElementById('bcHistorySummaryBadge');
+
+  if (!forceReload && bcHistoryRows.length > 0) {
+    filterBcHistory();
+    return;
+  }
+
+  if (tbody) {
+    tbody.innerHTML = '<tr><td colspan="10" class="p-8 text-center text-xs text-gray-400">Đang tải lịch sử báo cáo suất ăn...</td></tr>';
+  }
+  if (mob) {
+    mob.innerHTML = '<div class="p-6 text-center text-xs text-gray-400">Đang tải lịch sử báo cáo suất ăn...</div>';
+  }
+
+  try {
+    const siteCode = getActiveBcSiteCode();
+    const w = typeof window !== 'undefined' ? (window as any) : {};
+    const curEmail = w.gCurrentUser?.email || '';
+    const headers: Record<string, string> = {};
+    if (curEmail) headers['X-User-Email'] = curEmail;
+
+    const url = siteCode && siteCode !== 'ALL'
+      ? `/api/report?site=${encodeURIComponent(siteCode)}&no-cache=1`
+      : '/api/report?no-cache=1';
+
+    const res = await fetch(url, { headers });
+    const json = await res.json();
+    if (!json.success) {
+      throw new Error(json.error || 'Không tải được lịch sử báo cáo');
+    }
+
+    const list = Array.isArray(json.data) ? json.data : [];
+    bcHistoryRows = list.map((r: any) => ({
+      id: Number(r.id) || 0,
+      report_date: String(r.report_date || '').slice(0, 10),
+      shift_code: String(r.shift_code || 'CA_HC'),
+      branch_code: String(r.branch_code || ''),
+      branch_name: String(r.branch_name || r.branch_code || ''),
+      reporter_name: String(r.reporter_name || ''),
+      planned_meals: Number(r.planned_meals) || 0,
+      actual_meals: Number(r.actual_meals) || 0,
+      wasted_meals: Number(r.wasted_meals) || 0,
+      hub_sample_meals: Number(r.hub_sample_meals) || 0,
+      support_team_meals: Number(r.support_team_meals) || 0,
+      staff_actual: Number(r.staff_actual) || 0,
+      staff_standard: Number(r.staff_standard) || 0,
+      food_quality_note: String(r.food_quality_note || ''),
+      report_data: parseBcReportJson(r.report_data),
+      created_at: r.created_at ? String(r.created_at) : ''
+    }));
+
+    // Populate month dropdown
+    const monthSel = document.getElementById('bcHistoryMonth') as HTMLSelectElement | null;
+    if (monthSel) {
+      const prevVal = monthSel.value;
+      const months = Array.from(new Set(bcHistoryRows.map(r => r.report_date.slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))).sort((a, b) => b.localeCompare(a));
+      monthSel.innerHTML = `<option value="">Tất cả các tháng</option>` + months.map(m => {
+        const [y, mo] = m.split('-');
+        return `<option value="${m}">Tháng ${mo}/${y}</option>`;
+      }).join('');
+      if (prevVal && months.includes(prevVal)) {
+        monthSel.value = prevVal;
+      }
+    }
+
+    const tabBadge = document.getElementById('bcHistoryTabBadge');
+    if (tabBadge) {
+      tabBadge.textContent = String(bcHistoryRows.length);
+      tabBadge.classList.toggle('hidden', bcHistoryRows.length === 0);
+    }
+
+    filterBcHistory();
+  } catch (err: any) {
+    console.error('loadBcHistory error:', err);
+    if (tbody) tbody.innerHTML = `<tr><td colspan="10" class="p-8 text-center text-xs text-rose-500">Lỗi tải lịch sử: ${escapeHtml(err?.message || 'Không xác định')}</td></tr>`;
+    if (mob) mob.innerHTML = `<div class="p-6 text-center text-xs text-rose-500">Lỗi tải lịch sử: ${escapeHtml(err?.message || 'Không xác định')}</div>`;
+    if (summaryEl) summaryEl.textContent = 'Lỗi tải dữ liệu';
+  }
+}
+
+export function filterBcHistory(): void {
+  const q = ((document.getElementById('bcHistorySearch') as HTMLInputElement | null)?.value || '').trim().toLowerCase();
+  const month = (document.getElementById('bcHistoryMonth') as HTMLSelectElement | null)?.value || '';
+
+  bcHistoryFiltered = bcHistoryRows.filter(r => {
+    if (month && !r.report_date.startsWith(month)) return false;
+    if (!q) return true;
+    const hay = [
+      r.report_date,
+      formatBcDateVn(r.report_date),
+      r.branch_code,
+      r.branch_name,
+      r.reporter_name,
+      formatShiftLabel(r.shift_code),
+      r.food_quality_note
+    ].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+
+  renderBcHistory();
+}
+
+export function renderBcHistory(): void {
+  const tbody = document.getElementById('bcHistoryTableBody');
+  const mob = document.getElementById('bcHistoryMobileList');
+  const summaryEl = document.getElementById('bcHistorySummaryBadge');
+
+  const totalActual = bcHistoryFiltered.reduce((s, r) => s + computeRowActualTotal(r), 0);
+  if (summaryEl) {
+    summaryEl.textContent = `${bcHistoryFiltered.length} báo cáo • Tổng suất thực tế: ${totalActual.toLocaleString('vi-VN')}`;
+  }
+
+  if (!bcHistoryFiltered.length) {
+    const emptyMsg = 'Chưa có báo cáo suất ăn nào khớp điều kiện lọc.';
+    if (tbody) tbody.innerHTML = `<tr><td colspan="10" class="p-8 text-center text-xs text-gray-400">${emptyMsg}</td></tr>`;
+    if (mob) mob.innerHTML = `<div class="p-6 text-center text-xs text-gray-400">${emptyMsg}</div>`;
+    return;
+  }
+
+  if (tbody) {
+    tbody.innerHTML = bcHistoryFiltered.map((r, idx) => {
+      const actual = computeRowActualTotal(r);
+      const plan = Math.round(r.planned_meals || 0);
+      const diff = actual - plan;
+      const diffLabel = diff === 0 ? '0' : diff > 0 ? `+${diff.toLocaleString('vi-VN')}` : diff.toLocaleString('vi-VN');
+      const diffCls = diff === 0
+        ? 'text-emerald-600 dark:text-emerald-400'
+        : diff > 0
+          ? 'text-amber-600 dark:text-amber-400'
+          : 'text-rose-600 dark:text-rose-400';
+      const staffMeals = computeRowStaffMealCount(r);
+      const siteLabel = r.branch_code ? `${r.branch_code} - ${r.branch_name}` : r.branch_name;
+
+      return `
+        <tr class="hover:bg-gray-50/70 dark:hover:bg-gray-800/40 transition-colors">
+          <td class="p-2.5 font-mono text-xs font-semibold text-gray-900 dark:text-white whitespace-nowrap">${escapeHtml(formatBcDateVn(r.report_date))}</td>
+          <td class="p-2.5 text-xs font-medium text-gray-800 dark:text-gray-200">${escapeHtml(siteLabel)}</td>
+          <td class="p-2.5 text-xs text-gray-600 dark:text-gray-300 whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-[11px] font-medium">${escapeHtml(formatShiftLabel(r.shift_code))}</span>
+          </td>
+          <td class="p-2.5 text-xs text-gray-700 dark:text-gray-300">${escapeHtml(r.reporter_name || '—')}</td>
+          <td class="p-2.5 text-right font-mono text-xs text-gray-600 dark:text-gray-300">${plan.toLocaleString('vi-VN')}</td>
+          <td class="p-2.5 text-right font-mono text-xs font-bold text-brand-600 dark:text-brand-400">${actual.toLocaleString('vi-VN')}</td>
+          <td class="p-2.5 text-right font-mono text-xs font-bold ${diffCls}">${diffLabel}</td>
+          <td class="p-2.5 text-center text-xs text-gray-600 dark:text-gray-300 whitespace-nowrap">
+            <span class="font-semibold">${r.staff_actual}/${r.staff_standard}</span>
+            <span class="text-gray-400 mx-1">•</span>
+            <span class="text-indigo-600 dark:text-indigo-400 font-semibold">${staffMeals} ăn</span>
+          </td>
+          <td class="p-2.5 text-xs text-gray-500 dark:text-gray-400 max-w-[200px] truncate" title="${escapeHtml(r.food_quality_note || '')}">${escapeHtml(r.food_quality_note || '—')}</td>
+          <td class="p-2.5 text-right whitespace-nowrap">
+            <div class="inline-flex items-center gap-1">
+              <button type="button" onclick="viewBcHistoryDetail(${idx})" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 transition-colors" title="Xem chi tiết báo cáo">
+                Xem
+              </button>
+              <button type="button" onclick="exportBcHistoryExcel(${idx})" class="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 transition-colors" title="Tải file Excel TH suất ăn tháng này">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" onclick="sendBcHistoryTeams(${idx})" class="p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 transition-colors" title="Gửi lên Group Teams">
+                <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  if (mob) {
+    mob.innerHTML = bcHistoryFiltered.map((r, idx) => {
+      const actual = computeRowActualTotal(r);
+      const plan = Math.round(r.planned_meals || 0);
+      const diff = actual - plan;
+      const diffLabel = diff === 0 ? '0' : diff > 0 ? `+${diff.toLocaleString('vi-VN')}` : diff.toLocaleString('vi-VN');
+      const staffMeals = computeRowStaffMealCount(r);
+      const siteLabel = r.branch_code ? `${r.branch_code} - ${r.branch_name}` : r.branch_name;
+
+      return `
+        <div class="p-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/50 space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-mono text-xs font-bold text-gray-900 dark:text-white">${escapeHtml(formatBcDateVn(r.report_date))} · ${escapeHtml(formatShiftLabel(r.shift_code))}</div>
+              <div class="text-xs text-gray-600 dark:text-gray-300 mt-0.5">${escapeHtml(siteLabel)}</div>
+              <div class="text-[11px] text-gray-400">Người BC: ${escapeHtml(r.reporter_name || '—')}</div>
+            </div>
+            <span class="px-2 py-1 rounded-lg bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 font-mono text-xs font-bold">${actual.toLocaleString('vi-VN')} suất</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center text-[11px] bg-gray-50 dark:bg-gray-800/50 rounded-lg p-2">
+            <div><span class="text-gray-400 block">Kế hoạch</span><b class="num text-gray-800 dark:text-gray-200">${plan.toLocaleString('vi-VN')}</b></div>
+            <div><span class="text-gray-400 block">Chênh lệch</span><b class="num">${diffLabel}</b></div>
+            <div><span class="text-gray-400 block">NS / Ăn NV</span><b>${r.staff_actual}/${r.staff_standard} · ${staffMeals}</b></div>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button type="button" onclick="viewBcHistoryDetail(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200">Xem chi tiết</button>
+            <button type="button" onclick="exportBcHistoryExcel(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">Tải Excel</button>
+            <button type="button" onclick="sendBcHistoryTeams(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">Gửi Teams</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+    const root = document.getElementById('bcHistoryView');
+    lucide.createIcons(root ? { root } : undefined);
+  }
+}
+
+function buildHistoryExcelOpts(r: BcHistoryRecord) {
+  return {
+    siteCode: r.branch_code || r.branch_name,
+    siteName: r.branch_name || r.branch_code,
+    reportDate: r.report_date,
+    reporterName: r.reporter_name,
+    preferSaved: true
+  };
+}
+
+export function exportBcHistoryExcel(idx: number): void {
+  const r = bcHistoryFiltered[idx];
+  if (!r) return;
+  const w = window as any;
+  if (typeof w.exportCateringTemplateExcel === 'function') {
+    void w.exportCateringTemplateExcel(buildHistoryExcelOpts(r));
+  }
+}
+
+export function sendBcHistoryTeams(idx: number): void {
+  const r = bcHistoryFiltered[idx];
+  if (!r) return;
+  const w = window as any;
+  if (typeof w.sendCateringExcelToTeams === 'function') {
+    void w.sendCateringExcelToTeams(buildHistoryExcelOpts(r));
+  }
+}
+
+export function viewBcHistoryDetail(idx: number): void {
+  const r = bcHistoryFiltered[idx];
+  if (!r || typeof openGeneralModal !== 'function') return;
+
+  const rd = r.report_data || {};
+  const actual = computeRowActualTotal(r);
+  const plan = Math.round(r.planned_meals || 0);
+  const diff = actual - plan;
+  const att: any[] = Array.isArray(rd['Chấm công nhân sự']) ? rd['Chấm công nhân sự'] : [];
+  const staffMeals = computeRowStaffMealCount(r);
+
+  if (typeof window !== 'undefined') {
+    (window as any).__lastBcHistorySnapshot = buildHistoryExcelOpts(r);
+  }
+
+  const mealItems = [
+    ['Sáng (HS/KH)', rd['Số suất ăn khách hàng - Sáng']],
+    ['Trưa (HS/KH)', rd['Số suất ăn khách hàng - Trưa']],
+    ['Chiều (HS/KH)', rd['Số suất ăn khách hàng - Chiều']],
+    ['Giáo viên', rd['Số suất ăn giáo viên (Cả ngày)']],
+    ['Nhân viên', rd['Số suất ăn nhân viên']],
+    ['Lưu mẫu', rd['Số suất ăn lưu mẫu']],
+    ['Lưu mẫu HUB', r.hub_sample_meals || rd['Suất lưu mẫu tại HUB']],
+    ['Team hỗ trợ', r.support_team_meals || rd['Suất team hỗ trợ']],
+    ['Suất dư', rd['Số suất dư']],
+    ['Suất hủy', r.wasted_meals || rd['Số suất ăn hủy']]
+  ];
+
+  const mealGridHtml = mealItems.map(([label, val]) => {
+    const n = Number(val) || 0;
+    return `
+      <div class="p-2.5 rounded-lg border border-gray-200/80 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/50 flex items-center justify-between text-xs">
+        <span class="text-gray-500 dark:text-gray-400">${label}</span>
+        <span class="font-mono font-bold ${n > 0 ? 'text-gray-900 dark:text-white' : 'text-gray-400'}">${n.toLocaleString('vi-VN')}</span>
+      </div>
+    `;
+  }).join('');
+
+  const staffRowsHtml = att.length
+    ? att.map((a, i) => {
+        const mc = typeof a.meal_code === 'string'
+          ? a.meal_code
+          : `${a.meal_s ? 'S' : ''}${a.meal_t ? 'T' : ''}${a.meal_c ? 'C' : ''}`;
+        return `
+          <tr class="border-t border-gray-100 dark:border-gray-800">
+            <td class="p-2 text-center font-mono text-xs text-gray-400">${i + 1}</td>
+            <td class="p-2 font-mono text-xs font-semibold text-brand-600 dark:text-brand-400">${escapeHtml(String(a.emp_code || ''))}</td>
+            <td class="p-2 text-xs font-medium text-gray-900 dark:text-white">${escapeHtml(String(a.full_name || ''))}</td>
+            <td class="p-2 text-xs text-gray-500">${escapeHtml(String(a.job_title || '—'))}</td>
+            <td class="p-2 text-center font-mono text-xs">${Number(a.work_days) || 0}</td>
+            <td class="p-2 text-center font-mono text-xs">${Number(a.ot_hours) || 0}</td>
+            <td class="p-2 text-center font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400">${escapeHtml(mc || '—')}</td>
+          </tr>
+        `;
+      }).join('')
+    : '<tr><td colspan="7" class="p-4 text-center text-xs text-gray-400">Không có dữ liệu chấm công nhân sự trong báo cáo này.</td></tr>';
+
+  openGeneralModal(`Chi Tiết Báo Cáo Suất Ăn · ${formatBcDateVn(r.report_date)}`, `
+    <div class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-800 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 font-bold">${escapeHtml(r.branch_code ? `${r.branch_code} - ${r.branch_name}` : r.branch_name)}</span>
+          <span class="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-mono font-semibold">${escapeHtml(formatBcDateVn(r.report_date))}</span>
+          <span class="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">${escapeHtml(formatShiftLabel(r.shift_code))}</span>
+          <span class="text-gray-600 dark:text-gray-300">Người BC: <b>${escapeHtml(r.reporter_name || '—')}</b></span>
+        </div>
+        <div class="font-mono text-xs">
+          KH: <b>${plan.toLocaleString('vi-VN')}</b> · Thực tế: <b class="text-brand-600 dark:text-brand-400">${actual.toLocaleString('vi-VN')}</b> · CL: <b>${diff >= 0 ? '+' + diff.toLocaleString('vi-VN') : diff.toLocaleString('vi-VN')}</b>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-xs font-bold text-gray-800 dark:text-gray-200 mb-2">1. Chi tiết sản lượng suất ăn</div>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">${mealGridHtml}</div>
+      </div>
+
+      <div>
+        <div class="text-xs font-bold text-gray-800 dark:text-gray-200 mb-2">2. Nhân sự ca bếp (${r.staff_actual}/${r.staff_standard} NV có mặt · ${staffMeals} suất ăn NV)</div>
+        <div class="overflow-x-auto border border-gray-200 dark:border-gray-800 rounded-xl max-h-64">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-gray-50 dark:bg-gray-800/70 text-[11px] text-gray-500 uppercase">
+              <tr>
+                <th class="p-2 text-center w-10">#</th>
+                <th class="p-2">Mã NV</th>
+                <th class="p-2">Họ tên</th>
+                <th class="p-2">Chức danh</th>
+                <th class="p-2 text-center">Công</th>
+                <th class="p-2 text-center">OT</th>
+                <th class="p-2 text-center">Ăn (S/T/C)</th>
+              </tr>
+            </thead>
+            <tbody>${staffRowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+
+      ${r.food_quality_note ? `
+        <div class="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200">
+          <b>Ghi chú / Tình trạng NVL:</b> ${escapeHtml(r.food_quality_note)}
+        </div>
+      ` : ''}
+
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+        <button type="button" onclick="exportCateringTemplateExcel(window.__lastBcHistorySnapshot)" class="px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>Tải Excel TH suất ăn</span>
+        </button>
+        <button type="button" onclick="sendCateringExcelToTeams(window.__lastBcHistorySnapshot)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
+          <i data-lucide="share-2" class="w-4 h-4"></i>
+          <span>Gửi lên Group Teams</span>
+        </button>
+        <button type="button" onclick="closeGeneralModal();" class="px-4 py-2 rounded-xl bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs font-bold">
+          Đóng
+        </button>
+      </div>
+    </div>
+  `);
+  if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+    lucide.createIcons();
+  }
 }
