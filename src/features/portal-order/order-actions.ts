@@ -208,8 +208,33 @@ export function reviewOrder(): void {
   const totalQty = orderItems.reduce((s, it) => s + (it.soLuongDat || 0), 0);
   const totalAmount = orderItems.reduce((s, it) => s + ((it.soLuongDat || 0) * (it.donGia || 0)), 0);
 
+  const elNganSach = document.getElementById('kpiNganSach') as HTMLElement | null;
+  const elDaDat = document.getElementById('kpiDaDat') as HTMLElement | null;
+  const nganSach = Number(elNganSach?.dataset?.raw) || Number((elNganSach?.textContent || '').replace(/[^\d]/g, '')) || 0;
+  const daDat = Number(elDaDat?.dataset?.raw) || Number((elDaDat?.textContent || '').replace(/[^\d]/g, '')) || 0;
+  const projectedTotal = daDat + totalAmount;
+  const overBudgetAmount = nganSach > 0 ? Math.max(0, projectedTotal - nganSach) : 0;
+  const overBudgetPct = nganSach > 0 ? Math.round((projectedTotal / nganSach) * 100) : 0;
+
+  const overBudgetBannerHtml = overBudgetAmount > 0
+    ? `
+      <div class="rounded-xl border border-rose-300 dark:border-rose-800/70 bg-rose-50/80 dark:bg-rose-950/30 p-3.5 flex items-start gap-2.5 text-sm text-rose-800 dark:text-rose-200">
+        <span class="text-base leading-none shrink-0 mt-0.5">⚠️</span>
+        <div class="space-y-0.5">
+          <div class="font-bold">Cảnh báo vượt ngân sách định mức (${overBudgetPct}% hạn mức tháng)</div>
+          <div class="text-xs leading-relaxed">
+            Ngân sách tháng: <b>${fmtVND(nganSach)}</b> • Đã đặt lũy kế: <b>${fmtVND(daDat)}</b> • Đơn hiện tại: <b>${fmtVND(totalAmount)}</b> →
+            Vượt định mức <b class="text-rose-700 dark:text-rose-300">+${fmtVND(overBudgetAmount)}</b>.
+            <span class="font-semibold">Bạn vẫn có thể gửi đơn bình thường</span>, vui lòng ghi rõ lý do giải trình bên dưới.
+          </div>
+        </div>
+      </div>
+    `
+    : '';
+
   const html = `
     <div class="space-y-4">
+      ${overBudgetBannerHtml}
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="p-3.5 bg-gray-50 dark:bg-gray-800/60 rounded-xl border border-gray-200 dark:border-gray-700/70">
           <div class="text-xs font-medium text-gray-500 dark:text-gray-400">Điểm bán (Site)</div>

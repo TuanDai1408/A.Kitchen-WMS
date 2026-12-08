@@ -190,6 +190,11 @@ export async function downloadOrderImportTemplate(): Promise<void> {
   const monthSlug = monthInput.replace(/[^0-9-]/g, '') || 'template';
   const fileName = `Mau_Dat_Hang_${siteCode}_${monthSlug}.xlsx`;
 
+  const elNganSach = document.getElementById('kpiNganSach') as HTMLElement | null;
+  const elDaDat = document.getElementById('kpiDaDat') as HTMLElement | null;
+  const nganSachSite = Number(elNganSach?.dataset?.raw) || Number((elNganSach?.textContent || '').replace(/[^\d]/g, '')) || 0;
+  const tienDaDatSite = Number(elDaDat?.dataset?.raw) || Number((elDaDat?.textContent || '').replace(/[^\d]/g, '')) || 0;
+
   // Ưu tiên dùng ExcelJS để format chuẩn đẹp (màu sắc, viền, freeze pane, công thức, data validation)
   if (typeof ExcelJS !== 'undefined' && ExcelJS?.Workbook) {
     try {
@@ -201,7 +206,7 @@ export async function downloadOrderImportTemplate(): Promise<void> {
       // SHEET 1: DAT_HANG_VAT_TU
       // ====================================================================
       const ws = wb.addWorksheet('Dat_Hang_Vat_Tu', {
-        views: [{ state: 'frozen', ySplit: 6, showGridLines: true }]
+        views: [{ state: 'frozen', ySplit: 7, showGridLines: true }]
       });
 
       ws.columns = [
@@ -247,13 +252,82 @@ export async function downloadOrderImportTemplate(): Promise<void> {
       metaCell.alignment = { vertical: 'middle', horizontal: 'center' };
       ws.getRow(2).height = 22;
 
-      // Row 3-4: Hướng dẫn điền nổi bật
-      ws.mergeCells('A3:H4');
-      const guideCell = ws.getCell('A3');
+      // Row 3: Dòng Ngân sách định mức & Cảnh báo vượt hạn mức tự động bằng công thức Excel
+      const startRow = 8;
+      const endRow = startRow + exportItems.length - 1;
+      ws.getRow(3).height = 26;
+      ws.getCell('A3').value = 'Ngân sách định mức:';
+      ws.getCell('A3').font = { name: 'Aptos', size: 10, bold: true, color: { argb: 'FF334155' } };
+      ws.getCell('A3').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+      ws.getCell('A3').alignment = { vertical: 'middle', horizontal: 'right' };
+      ws.getCell('A3').border = thinBorder;
+
+      ws.getCell('B3').value = nganSachSite;
+      ws.getCell('B3').numFmt = '#,##0';
+      ws.getCell('B3').font = { name: 'Aptos', size: 11, bold: true, color: { argb: 'FF1E40AF' } };
+      ws.getCell('B3').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
+      ws.getCell('B3').alignment = { vertical: 'middle', horizontal: 'right' };
+      ws.getCell('B3').border = thinBorder;
+
+      ws.getCell('C3').value = 'Đã đặt lũy kế:';
+      ws.getCell('C3').font = { name: 'Aptos', size: 10, bold: true, color: { argb: 'FF334155' } };
+      ws.getCell('C3').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+      ws.getCell('C3').alignment = { vertical: 'middle', horizontal: 'right' };
+      ws.getCell('C3').border = thinBorder;
+
+      ws.getCell('D3').value = tienDaDatSite;
+      ws.getCell('D3').numFmt = '#,##0';
+      ws.getCell('D3').font = { name: 'Aptos', size: 10.5, bold: true, color: { argb: 'FF475569' } };
+      ws.getCell('D3').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
+      ws.getCell('D3').alignment = { vertical: 'middle', horizontal: 'right' };
+      ws.getCell('D3').border = thinBorder;
+
+      ws.getCell('E3').value = 'Đang nhập file:';
+      ws.getCell('E3').font = { name: 'Aptos', size: 10, bold: true, color: { argb: 'FF334155' } };
+      ws.getCell('E3').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+      ws.getCell('E3').alignment = { vertical: 'middle', horizontal: 'right' };
+      ws.getCell('E3').border = thinBorder;
+
+      ws.getCell('F3').value = { formula: `SUM(H${startRow}:H${endRow})` };
+      ws.getCell('F3').numFmt = '#,##0';
+      ws.getCell('F3').font = { name: 'Aptos', size: 10.5, bold: true, color: { argb: 'FF047857' } };
+      ws.getCell('F3').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } };
+      ws.getCell('F3').alignment = { vertical: 'middle', horizontal: 'right' };
+      ws.getCell('F3').border = thinBorder;
+
+      ws.mergeCells('G3:H3');
+      const statusBudgetCell = ws.getCell('G3');
+      statusBudgetCell.value = {
+        formula: `IF(B3<=0,"Chưa thiết lập hạn mức",IF(D3+F3>B3,"⚠ VƯỢT NGÂN SÁCH "&TEXT(D3+F3-B3,"#,##0")&" đ (Vẫn được đặt)","✓ Trong hạn mức (Còn "&TEXT(B3-D3-F3,"#,##0")&" đ)"))`
+      };
+      statusBudgetCell.font = { name: 'Aptos', size: 10, bold: true, color: { argb: 'FF047857' } };
+      statusBudgetCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } };
+      statusBudgetCell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+      statusBudgetCell.border = thinBorder;
+
+      if (typeof ws.addConditionalFormatting === 'function') {
+        ws.addConditionalFormatting({
+          ref: 'G3:H3',
+          rules: [
+            {
+              type: 'expression',
+              formulae: ['AND(B3>0,D3+F3>B3)'],
+              style: {
+                font: { name: 'Aptos', size: 10, bold: true, color: { argb: 'FFB91C1C' } },
+                fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFEE2E2' } }
+              }
+            }
+          ]
+        });
+      }
+
+      // Row 4-5: Hướng dẫn điền nổi bật
+      ws.mergeCells('A4:H5');
+      const guideCell = ws.getCell('A4');
       guideCell.value =
         'HƯỚNG DẪN NHANH:  ① Chỉ cần nhập số lượng cần đặt vào CỘT G ("SL đặt (Điền vào đây)" — nền vàng nhạt).  ' +
         '② Không sửa đổi Mã hàng ở Cột A.  ③ Bỏ trống hoặc để 0 với mã không đặt.  ' +
-        '④ Cột H tự động tính Thành tiền. Sau khi nhập xong, Lưu file và bấm nút "Import File" trên phần mềm.';
+        '④ Dòng 3 tự kiểm tra Ngân sách định mức (nếu vượt sẽ cảnh báo đỏ nhưng vẫn được đặt). Sau khi nhập xong, Lưu file và bấm "Import File".';
       guideCell.font = { name: 'Aptos', size: 10.5, bold: true, color: { argb: 'FF92400E' } };
       guideCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
       guideCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
@@ -263,13 +337,13 @@ export async function downloadOrderImportTemplate(): Promise<void> {
         bottom: { style: 'medium', color: { argb: 'FFF59E0B' } },
         right: { style: 'medium', color: { argb: 'FFF59E0B' } }
       };
-      ws.getRow(3).height = 19;
       ws.getRow(4).height = 19;
+      ws.getRow(5).height = 19;
 
-      // Row 5: Blank spacer
-      ws.getRow(5).height = 8;
+      // Row 6: Blank spacer
+      ws.getRow(6).height = 8;
 
-      // Row 6: Table Header Row
+      // Row 7: Table Header Row
       const headers = [
         'Mã hàng',
         'Tên sản phẩm',
@@ -280,7 +354,7 @@ export async function downloadOrderImportTemplate(): Promise<void> {
         'SL đặt (Điền vào đây)',
         'Thành tiền dự kiến'
       ];
-      const headerRow = ws.getRow(6);
+      const headerRow = ws.getRow(7);
       headerRow.values = headers;
       headerRow.height = 28;
       headerRow.eachCell((cell: any, colNum: number) => {
@@ -299,11 +373,10 @@ export async function downloadOrderImportTemplate(): Promise<void> {
         cell.border = thinBorder;
       });
 
-      // Enable AutoFilter on Row 6
-      ws.autoFilter = { from: 'A6', to: 'H6' };
+      // Enable AutoFilter on Row 7
+      ws.autoFilter = { from: 'A7', to: 'H7' };
 
-      // Data Rows starting at Row 7
-      const startRow = 7;
+      // Data Rows starting at Row 8
       exportItems.forEach((it, idx) => {
         const rowNum = startRow + idx;
         const row = ws.getRow(rowNum);
@@ -380,7 +453,6 @@ export async function downloadOrderImportTemplate(): Promise<void> {
       });
 
       // Summary Footer Row (Column A left empty so importer skips cleanly)
-      const endRow = startRow + exportItems.length - 1;
       const sumRowNum = endRow + 1;
       const sumRow = ws.getRow(sumRowNum);
       sumRow.values = [
@@ -603,6 +675,30 @@ function renderOrderImportPreviewModal(): void {
   const totalAmount = matched.reduce((s, m) => s + m.qty * (m.item.donGia || 0), 0);
   const hasExistingCart = getAppItems().some(it => (it.soLuongDat || 0) > 0);
 
+  const elNganSach = document.getElementById('kpiNganSach') as HTMLElement | null;
+  const elDaDat = document.getElementById('kpiDaDat') as HTMLElement | null;
+  const nganSach = Number(elNganSach?.dataset?.raw) || Number((elNganSach?.textContent || '').replace(/[^\d]/g, '')) || 0;
+  const daDat = Number(elDaDat?.dataset?.raw) || Number((elDaDat?.textContent || '').replace(/[^\d]/g, '')) || 0;
+  const projectedTotal = daDat + totalAmount;
+  const overBudgetAmount = nganSach > 0 ? Math.max(0, projectedTotal - nganSach) : 0;
+  const overBudgetPct = nganSach > 0 ? Math.round((projectedTotal / nganSach) * 100) : 0;
+
+  const overBudgetBannerHtml = overBudgetAmount > 0
+    ? `
+      <div class="rounded-xl border border-rose-300 dark:border-rose-800/70 bg-rose-50/80 dark:bg-rose-950/30 p-3.5 flex items-start gap-2.5 text-xs text-rose-800 dark:text-rose-200">
+        <span class="text-base leading-none shrink-0">⚠️</span>
+        <div class="space-y-0.5">
+          <div class="font-bold">Cảnh báo vượt ngân sách định mức (${overBudgetPct}% hạn mức tháng)</div>
+          <div>
+            Ngân sách tháng: <b>${fmtVND(nganSach)}</b> • Đã đặt lũy kế: <b>${fmtVND(daDat)}</b> • File import: <b>${fmtVND(totalAmount)}</b> →
+            Vượt định mức <b class="text-rose-700 dark:text-rose-300">+${fmtVND(overBudgetAmount)}</b>.
+            <span class="font-semibold">Bạn vẫn có thể tiếp tục đặt hàng</span>, vui lòng nhập ghi chú giải trình bên dưới.
+          </div>
+        </div>
+      </div>
+    `
+    : '';
+
   const matchedRowsHtml = matched.length
     ? matched.map((m, idx) => `
         <tr class="hover:bg-gray-50/70 dark:hover:bg-gray-800/40">
@@ -679,6 +775,7 @@ function renderOrderImportPreviewModal(): void {
         </div>
       </div>
 
+      ${overBudgetBannerHtml}
       ${modeSelectorHtml}
       ${unmatchedHtml}
 
