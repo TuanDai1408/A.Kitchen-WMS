@@ -2187,6 +2187,10 @@
             <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
             <span>Tham số &amp; quy tắc vận hành</span>
           </button>
+          <button id="btnSubTabSysCfgLabels" type="button" onclick="switchSysConfigSubView('labels')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
+            <i data-lucide="tag" class="w-4 h-4"></i>
+            <span>Tên Tab &amp; Mục con</span>
+          </button>
           <button id="btnSubTabSysCfgTeams" type="button" onclick="switchSysConfigSubView('teams')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
             <i data-lucide="users" class="w-4 h-4"></i>
             <span>Group Microsoft Teams</span>
@@ -2561,6 +2565,39 @@
 
             <div id="sysConfigTeamsRows" class="space-y-3"></div>
           </div>
+        </div>
+
+        <!-- Sub-view: Tùy chỉnh Tên Tab & Mục con đồng bộ toàn hệ thống -->
+        <div id="sysConfigLabelsContainer" class="hidden space-y-4">
+          <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-white/3 p-4 shadow-theme-xs space-y-3">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-sm font-bold text-gray-900 dark:text-white">Tùy chỉnh Tên Tab &amp; Mục con</h3>
+                  <span id="sysTabLabelsModifiedBadge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300 border border-brand-200 dark:border-brand-800">0 mục đã đổi</span>
+                </div>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  Đổi tên hiển thị cho bất kỳ tab hoặc mục con nào. Sau khi lưu, tên mới tự động đồng bộ ngay trên <b>Sidebar</b>, <b>Tiêu đề trang</b>, <b>Menu Mobile</b>, <b>Modal Ẩn/Hiện Tab</b> và <b>Phân quyền tài khoản</b>.
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button" onclick="resetAllCustomTabLabels()" class="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                  <span>Khôi phục mặc định</span>
+                </button>
+                <button type="button" id="btnSaveCustomTabLabels" onclick="saveCustomTabLabels()" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-colors">
+                  <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                  <span>Lưu &amp; Đồng bộ toàn hệ thống</span>
+                </button>
+              </div>
+            </div>
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input type="text" id="sysTabLabelsSearchInput" oninput="filterTabLabelsEditor()" placeholder="Tìm theo tên tab, mục con hoặc mã tab (vd: Nhập kho, Tồn kho, fnb-receipts)..." class="input pl-9 w-full font-sans text-xs">
+            </div>
+          </div>
+
+          <div id="sysTabLabelsEditorList" class="space-y-4"></div>
         </div>
 
         <!-- Sub-view 3: Khôi phục dữ liệu đã xóa (Audit Logs Trash) -->

@@ -1,6 +1,6 @@
 import { gCurrentUser, saveAccountToList } from './accounts';
 import { canUserViewPrices } from './action-guards';
-import { APP_SYSTEM_ROLES, TAB_SUB_VIEWS, repairAtobMojibake, loadPersistedUser, isMasterAccount } from './constants';
+import { APP_SYSTEM_ROLES, ALL_TAB_GROUPS, FEATURE_TITLES, TAB_SUB_VIEWS, repairAtobMojibake, loadPersistedUser, isMasterAccount } from './constants';
 import { checkAndPromptUserSite, renderSitesOptions } from './sites-modal';
 import { checkPendingAccessRequests } from './access-requests';
 import { getCleanInitials } from '@/ts/utils/formatters';
@@ -20,6 +20,229 @@ export interface CustomTabGroupOrder {
 
 export let gSystemTabVisibility: Record<string, boolean> = {};
 export let gSystemTabOrder: CustomTabGroupOrder[] | null = null;
+export let gCustomTabLabels: Record<string, string> = {};
+const gDefaultTabLabels: Record<string, string> = {};
+let gDefaultTabLabelsCaptured = false;
+
+export function getDefaultTabLabels(): Record<string, string> {
+  if (!gDefaultTabLabelsCaptured) {
+    gDefaultTabLabelsCaptured = true;
+    ALL_TAB_GROUPS.forEach(group => {
+      group.tabs.forEach(tab => {
+        if (!gDefaultTabLabels[tab.id]) gDefaultTabLabels[tab.id] = tab.name;
+      });
+    });
+    Object.entries(FEATURE_TITLES).forEach(([tabId, info]) => {
+      if (!gDefaultTabLabels[tabId] && info?.name) gDefaultTabLabels[tabId] = info.name;
+    });
+    Object.values(TAB_SUB_VIEWS).forEach(list => {
+      list.forEach(sv => {
+        if (!gDefaultTabLabels[sv.id]) gDefaultTabLabels[sv.id] = sv.label;
+      });
+    });
+    if (!gDefaultTabLabels['sys-config']) gDefaultTabLabels['sys-config'] = 'Cấu hình hệ thống';
+  }
+  return gDefaultTabLabels;
+}
+
+export function loadPersistedCustomTabLabels(): Record<string, string> {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem('orbit_custom_tab_labels');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          gCustomTabLabels = parsed;
+          return gCustomTabLabels;
+        }
+      }
+    }
+  } catch (e) {}
+  gCustomTabLabels = {};
+  return gCustomTabLabels;
+}
+
+export function setCustomTabLabels(labels: Record<string, string>): void {
+  const clean: Record<string, string> = {};
+  if (labels && typeof labels === 'object') {
+    Object.entries(labels).forEach(([k, v]) => {
+      if (typeof v === 'string' && v.trim()) {
+        clean[k] = v.trim();
+      }
+    });
+  }
+  gCustomTabLabels = clean;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('orbit_custom_tab_labels', JSON.stringify(gCustomTabLabels));
+    }
+  } catch (e) {}
+  applyCustomTabLabelsToUI(gCustomTabLabels);
+}
+
+function updateElementLabelText(el: HTMLElement, newText: string): void {
+  if (!el) return;
+  if (el.children.length === 0) {
+    el.textContent = newText;
+    return;
+  }
+  // Prefer a dedicated label span (not a count badge or icon)
+  const spans = Array.from(el.querySelectorAll(':scope > span'));
+  const labelSpan = spans.find(s => !s.id && !s.classList.contains('rounded-full') && !s.classList.contains('lock-icon'));
+  if (labelSpan) {
+    labelSpan.textContent = newText;
+    return;
+  }
+  // Otherwise update the first meaningful direct text node
+  for (let i = 0; i < el.childNodes.length; i++) {
+    const node = el.childNodes[i];
+    if (node.nodeType === Node.TEXT_NODE && (node.textContent || '').trim().length > 0) {
+      node.textContent = ' ' + newText + ' ';
+      return;
+    }
+  }
+}
+
+/**
+ * Đồng bộ Tên Tab & Mục con tùy chỉnh trên toàn bộ ứng dụng:
+ * Sidebar, Mobile Hub, Header tiêu đề trang, Tiêu đề H2 trong từng Tab,
+ * Modal Ẩn/Hiện Tab, Modal Xin Quyền, và Ma trận Phân quyền tài khoản.
+ */
+export function applyCustomTabLabelsToUI(labelsMap?: Record<string, string>): void {
+  const defaults = getDefaultTabLabels();
+  const labels = labelsMap || gCustomTabLabels || {};
+  const w = typeof window !== 'undefined' ? (window as any) : {};
+
+  const getEff = (id: string): string => {
+    const custom = labels[id];
+    if (typeof custom === 'string' && custom.trim()) return custom.trim();
+    return defaults[id] || '';
+  };
+
+  // 1. Cập nhật cấu trúc ALL_TAB_GROUPS & FEATURE_TITLES & TAB_META
+  ALL_TAB_GROUPS.forEach(group => {
+    group.tabs.forEach(tab => {
+      const eff = getEff(tab.id);
+      if (eff) tab.name = eff;
+    });
+  });
+
+  Object.keys(FEATURE_TITLES).forEach(tabId => {
+    const eff = getEff(tabId);
+    if (eff && FEATURE_TITLES[tabId]) {
+      FEATURE_TITLES[tabId].name = eff;
+    }
+  });
+
+  const tabMetaObj = w.TAB_META || (typeof TAB_META !== 'undefined' ? TAB_META : null);
+  if (tabMetaObj && typeof tabMetaObj === 'object') {
+    Object.keys(defaults).forEach(id => {
+      if (id.startsWith('subtab:')) return;
+      const eff = getEff(id);
+      if (eff && tabMetaObj[id]) {
+        tabMetaObj[id].title = eff;
+      }
+    });
+  }
+
+  if (typeof document === 'undefined') return;
+
+  // 2. Đồng bộ Desktop Sidebar
+  document.querySelectorAll('#sidebar .nav-btn[data-tab]').forEach(btn => {
+    const tabId = btn.getAttribute('data-tab');
+    if (!tabId) return;
+    const eff = getEff(tabId);
+    if (!eff) return;
+    const labelSpan = btn.querySelector('div > span') || btn.querySelector('span:not(.lock-icon)');
+    if (labelSpan) labelSpan.textContent = eff;
+  });
+
+  // 3. Đồng bộ Mobile Menu Hub
+  document.querySelectorAll('#mobileHubScrollArea .hub-item[data-tab]').forEach(item => {
+    const tabId = item.getAttribute('data-tab');
+    if (!tabId) return;
+    const eff = getEff(tabId);
+    if (!eff) return;
+    const titleDiv = item.querySelector('.font-bold');
+    if (titleDiv) titleDiv.textContent = eff;
+  });
+
+  // 4. Đồng bộ tiêu đề H2 chính bên trong mỗi tab-panel
+  Object.keys(defaults).forEach(tabId => {
+    if (tabId.startsWith('subtab:')) return;
+    const section = document.getElementById(tabId);
+    if (!section) return;
+    const h2 = section.querySelector('h2') as HTMLElement | null;
+    if (!h2) return;
+    if (!h2.dataset.defaultTitle) {
+      // Lưu bản gốc lần đầu
+      if (h2.children.length === 0) {
+        h2.dataset.defaultTitle = (h2.textContent || '').trim();
+      } else {
+        const spans = Array.from(h2.querySelectorAll(':scope > span'));
+        const ls = spans.find(s => !s.id && !s.classList.contains('rounded-full'));
+        if (ls) h2.dataset.defaultTitle = (ls.textContent || '').trim();
+        else {
+          for (let i = 0; i < h2.childNodes.length; i++) {
+            if (h2.childNodes[i].nodeType === Node.TEXT_NODE && (h2.childNodes[i].textContent || '').trim()) {
+              h2.dataset.defaultTitle = (h2.childNodes[i].textContent || '').trim();
+              break;
+            }
+          }
+        }
+      }
+    }
+    const hasCustom = typeof labels[tabId] === 'string' && labels[tabId].trim().length > 0;
+    if (hasCustom) {
+      updateElementLabelText(h2, labels[tabId].trim());
+      h2.dataset.customApplied = '1';
+    } else if (h2.dataset.customApplied === '1' && h2.dataset.defaultTitle) {
+      updateElementLabelText(h2, h2.dataset.defaultTitle);
+      delete h2.dataset.customApplied;
+    }
+  });
+
+  // 5. Đồng bộ Mobile Header Title nếu tab hiện tại đang mở
+  const activePanel = document.querySelector('.tab-panel.active');
+  const activeTabId = activePanel ? activePanel.getAttribute('id') : null;
+  const mobileTitleEl = document.getElementById('mobilePageTitle');
+  if (activeTabId && mobileTitleEl) {
+    const eff = getEff(activeTabId);
+    if (eff) mobileTitleEl.textContent = eff;
+  }
+
+  // 6. Đồng bộ nhãn các Mục con (sub-tabs)
+  Object.values(TAB_SUB_VIEWS).forEach(subViews => {
+    subViews.forEach(sv => {
+      const eff = getEff(sv.id);
+      if (eff) sv.label = eff;
+      const btn = document.getElementById(sv.btnId) as HTMLElement | null;
+      if (btn && eff) {
+        updateElementLabelText(btn, eff);
+      }
+    });
+  });
+
+  // 7. Đồng bộ dữ liệu Ma trận phân quyền (nếu đã tải trong phiên)
+  if (w.gUserMatrixData && Array.isArray(w.gUserMatrixData.features)) {
+    w.gUserMatrixData.features.forEach((f: any) => {
+      const eff = getEff(f.code);
+      if (eff) f.name = eff;
+    });
+    if (typeof w.renderUserMatrixTable === 'function') {
+      try { w.renderUserMatrixTable(w.gUserMatrixData); } catch (e) {}
+    }
+    if (typeof w.renderUserMatrixMobile === 'function') {
+      try { w.renderUserMatrixMobile(w.gUserMatrixData); } catch (e) {}
+    }
+  }
+
+  // 8. Cập nhật Modal Ẩn/Hiện Tab nếu đang mở
+  const tabVisModal = document.getElementById('tabVisibilityModal');
+  if (tabVisModal && !tabVisModal.classList.contains('hidden') && typeof w.renderTabVisibilityList === 'function') {
+    try { w.renderTabVisibilityList(); } catch (e) {}
+  }
+}
 
 export function loadPersistedTabVisibility(): Record<string, boolean> {
   try {
@@ -191,6 +414,8 @@ export function applyCustomTabOrderToUI(customStructure?: CustomTabGroupOrder[])
 export function initRbacAuth(): void {
   loadPersistedTabVisibility();
   loadPersistedTabOrder();
+  loadPersistedCustomTabLabels();
+  applyCustomTabLabelsToUI();
   applyCustomTabOrderToUI();
 
   const w = typeof window !== 'undefined' ? (window as any) : {};
@@ -210,6 +435,9 @@ export function initRbacAuth(): void {
         if (json && json.success) {
           if (json.data) {
             setSystemTabVisibility(json.data);
+          }
+          if (json.customTabLabels && typeof json.customTabLabels === 'object') {
+            setCustomTabLabels(json.customTabLabels);
           }
           if (json.tabOrder && Array.isArray(json.tabOrder)) {
             setSystemTabOrder(json.tabOrder);

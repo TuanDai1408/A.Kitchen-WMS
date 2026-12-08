@@ -471,7 +471,9 @@ const DEFAULT_SYSTEM_CONFIG = {
   history_src_sap_mb51: true,
   voucher_forward_teams_default: true,
   // 6. Quy tắc riêng theo Nhóm hàng
-  category_rules_json: JSON.stringify(DEFAULT_CATEGORY_RULES)
+  category_rules_json: JSON.stringify(DEFAULT_CATEGORY_RULES),
+  // 7. Tùy chỉnh Tên Tab & Mục con đồng bộ toàn hệ thống
+  custom_tab_labels_json: '{}'
 };
 
 function getCategoryRules(cfg) {
@@ -7192,6 +7194,21 @@ export default {
           { code: 'view-prices', name: 'Xem Giá & Thành Tiền', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'dollar-sign', color: 'purple' }
         ];
 
+        // Đồng bộ tên Tab tùy chỉnh từ Cấu hình hệ thống (nếu có)
+        try {
+          const lblRow = await db.queryOne(env, `SELECT setting_value FROM system_settings WHERE setting_key = 'custom_tab_labels_json' LIMIT 1`).catch(() => null);
+          if (lblRow && lblRow.setting_value) {
+            const customLabels = JSON.parse(lblRow.setting_value);
+            if (customLabels && typeof customLabels === 'object') {
+              features.forEach(f => {
+                if (typeof customLabels[f.code] === 'string' && customLabels[f.code].trim()) {
+                  f.name = customLabels[f.code].trim();
+                }
+              });
+            }
+          }
+        } catch (_) {}
+
         return new Response(JSON.stringify({
           success: true,
           data: {
@@ -7428,10 +7445,22 @@ export default {
           } catch (e) {}
         }
 
+        // Lấy tên Tab tùy chỉnh (nếu có) từ system_settings
+        let customTabLabels = {};
+        try {
+          await ensureSystemSettingsTable(env);
+          const lblRow = await db.queryOne(env, `SELECT setting_value FROM system_settings WHERE setting_key = 'custom_tab_labels_json' LIMIT 1`).catch(() => null);
+          if (lblRow && lblRow.setting_value) {
+            const parsed = JSON.parse(lblRow.setting_value);
+            if (parsed && typeof parsed === 'object') customTabLabels = parsed;
+          }
+        } catch (e) {}
+
         return new Response(JSON.stringify({
           success: true,
           data: visibilityMap,
           tabOrder,
+          customTabLabels,
           masterEmail: 'trantuandai2508@gmail.com'
         }), { headers: corsHeaders });
       }

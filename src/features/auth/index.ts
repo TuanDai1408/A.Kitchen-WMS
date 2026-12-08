@@ -67,6 +67,11 @@ import {
   setSystemTabVisibility,
   loadPersistedTabVisibility,
   applySubTabVisibilityToUI,
+  gCustomTabLabels,
+  getDefaultTabLabels,
+  loadPersistedCustomTabLabels,
+  setCustomTabLabels,
+  applyCustomTabLabelsToUI,
   gSystemTabOrder,
   setSystemTabOrder,
   loadPersistedTabOrder,
@@ -208,6 +213,11 @@ if (typeof window !== 'undefined') {
   w.setSystemTabVisibility = setSystemTabVisibility;
   w.loadPersistedTabVisibility = loadPersistedTabVisibility;
   w.applySubTabVisibilityToUI = applySubTabVisibilityToUI;
+  w.gCustomTabLabels = gCustomTabLabels;
+  w.getDefaultTabLabels = getDefaultTabLabels;
+  w.loadPersistedCustomTabLabels = loadPersistedCustomTabLabels;
+  w.setCustomTabLabels = setCustomTabLabels;
+  w.applyCustomTabLabelsToUI = applyCustomTabLabelsToUI;
   w.gSystemTabOrder = gSystemTabOrder;
   w.setSystemTabOrder = setSystemTabOrder;
   w.loadPersistedTabOrder = loadPersistedTabOrder;

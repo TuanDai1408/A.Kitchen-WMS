@@ -1,5 +1,6 @@
-import { isMasterAccount } from '@/features/auth/constants';
+import { isMasterAccount, ALL_TAB_GROUPS, TAB_SUB_VIEWS } from '@/features/auth/constants';
 import { getCurrentAppUser } from '@/features/auth/action-guards';
+import { getDefaultTabLabels, gCustomTabLabels, setCustomTabLabels } from '@/features/auth/rbac-session';
 
 declare const showToast: (msg: string, type?: string) => void;
 declare const lucide: any;
@@ -45,6 +46,7 @@ export interface SystemConfigData {
   history_src_sap_mb51: boolean;
   voucher_forward_teams_default: boolean;
   category_rules_json: string;
+  custom_tab_labels_json: string;
 }
 
 export const DEFAULT_CATEGORY_RULES_UI: CategoryRule[] = [
@@ -82,7 +84,8 @@ export const DEFAULT_SYSTEM_CONFIG_UI: SystemConfigData = {
   history_src_kitchen_issues: true,
   history_src_sap_mb51: true,
   voucher_forward_teams_default: true,
-  category_rules_json: JSON.stringify(DEFAULT_CATEGORY_RULES_UI)
+  category_rules_json: JSON.stringify(DEFAULT_CATEGORY_RULES_UI),
+  custom_tab_labels_json: '{}'
 };
 
 let gSystemConfigCache: SystemConfigData = { ...DEFAULT_SYSTEM_CONFIG_UI };
@@ -133,6 +136,12 @@ export async function preloadSystemConfig(force = false): Promise<SystemConfigDa
             (window as any).applyTeamsDefaultToggle(false);
           }
         }
+        try {
+          const parsedLbl = JSON.parse(gSystemConfigCache.custom_tab_labels_json || '{}');
+          if (parsedLbl && typeof parsedLbl === 'object') {
+            setCustomTabLabels(parsedLbl);
+          }
+        } catch (_) {}
       }
     }
   } catch (err) {
@@ -279,21 +288,27 @@ export async function loadSystemConfig(): Promise<void> {
   const user = getCurrentAppUser();
   const lockBanner = document.getElementById('sysConfigLockBanner');
   const formWrap = document.getElementById('sysConfigFormContainer');
+  const labelsWrap = document.getElementById('sysConfigLabelsContainer');
   const teamsWrap = document.getElementById('sysConfigTeamsContainer');
+  const onedriveWrap = document.getElementById('sysConfigOneDriveContainer');
   const restoreWrap = document.getElementById('sysConfigRestoreContainer');
 
   if (!user || !isMasterAccount(user)) {
     if (lockBanner) lockBanner.classList.remove('hidden');
     if (formWrap) formWrap.classList.add('hidden');
+    if (labelsWrap) labelsWrap.classList.add('hidden');
     if (teamsWrap) teamsWrap.classList.add('hidden');
+    if (onedriveWrap) onedriveWrap.classList.add('hidden');
     if (restoreWrap) restoreWrap.classList.add('hidden');
     return;
   }
 
   if (lockBanner) lockBanner.classList.add('hidden');
+  const labelsVisible = labelsWrap && !labelsWrap.classList.contains('hidden');
   const teamsVisible = teamsWrap && !teamsWrap.classList.contains('hidden');
+  const onedriveVisible = onedriveWrap && !onedriveWrap.classList.contains('hidden');
   const restoreVisible = restoreWrap && !restoreWrap.classList.contains('hidden');
-  if (formWrap && !teamsVisible && !restoreVisible) formWrap.classList.remove('hidden');
+  if (formWrap && !labelsVisible && !teamsVisible && !onedriveVisible && !restoreVisible) formWrap.classList.remove('hidden');
 
   try {
     const resp = await fetch('/api/system/config');
@@ -355,6 +370,16 @@ export async function loadSystemConfig(): Promise<void> {
         gEditableCategoryRules = [...DEFAULT_CATEGORY_RULES_UI];
       }
       renderCategoryRulesTable();
+
+      try {
+        const parsedLabels = JSON.parse(cfg.custom_tab_labels_json || '{}');
+        if (parsedLabels && typeof parsedLabels === 'object') {
+          setCustomTabLabels(parsedLabels);
+        }
+      } catch {}
+      if (labelsVisible) {
+        renderTabLabelsEditor(true);
+      }
 
       const metaEl = document.getElementById('sysConfigLastUpdated');
       if (metaEl && json.meta && typeof json.meta === 'object') {
@@ -438,7 +463,8 @@ export async function saveSystemConfig(): Promise<void> {
     history_src_kitchen_issues: getCheckboxVal('cfg_history_src_kitchen_issues', true),
     history_src_sap_mb51: getCheckboxVal('cfg_history_src_sap_mb51', true),
     voucher_forward_teams_default: getCheckboxVal('cfg_voucher_forward_teams_default', true),
-    category_rules_json: JSON.stringify(cleanRules)
+    category_rules_json: JSON.stringify(cleanRules),
+    custom_tab_labels_json: gSystemConfigCache.custom_tab_labels_json || '{}'
   };
 
   const btn = document.getElementById('btnSaveSystemConfig') as HTMLButtonElement | null;
@@ -539,13 +565,15 @@ const ENTITY_LABELS: Record<string, { label: string; badge: string }> = {
   VOUCHER: { label: 'Chứng từ kế toán', badge: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700' }
 };
 
-export function switchSysConfigSubView(mode: 'params' | 'teams' | 'onedrive' | 'restore'): void {
+export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'onedrive' | 'restore'): void {
   const paramsBox = document.getElementById('sysConfigFormContainer');
+  const labelsBox = document.getElementById('sysConfigLabelsContainer');
   const teamsBox = document.getElementById('sysConfigTeamsContainer');
   const onedriveBox = document.getElementById('sysConfigOneDriveContainer');
   const restoreBox = document.getElementById('sysConfigRestoreContainer');
   const headerActions = document.getElementById('sysConfigHeaderActions');
   const btnParams = document.getElementById('btnSubTabSysCfgParams');
+  const btnLabels = document.getElementById('btnSubTabSysCfgLabels');
   const btnTeams = document.getElementById('btnSubTabSysCfgTeams');
   const btnOneDrive = document.getElementById('btnSubTabSysCfgOneDrive');
   const btnRestore = document.getElementById('btnSubTabSysCfgRestore');
@@ -554,17 +582,21 @@ export function switchSysConfigSubView(mode: 'params' | 'teams' | 'onedrive' | '
   const inactiveCls = 'pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all';
 
   paramsBox?.classList.toggle('hidden', mode !== 'params');
+  labelsBox?.classList.toggle('hidden', mode !== 'labels');
   teamsBox?.classList.toggle('hidden', mode !== 'teams');
   onedriveBox?.classList.toggle('hidden', mode !== 'onedrive');
   restoreBox?.classList.toggle('hidden', mode !== 'restore');
   headerActions?.classList.toggle('hidden', mode !== 'params');
 
   if (btnParams) btnParams.className = mode === 'params' ? activeCls : inactiveCls;
+  if (btnLabels) btnLabels.className = mode === 'labels' ? activeCls : inactiveCls;
   if (btnTeams) btnTeams.className = mode === 'teams' ? activeCls : inactiveCls;
   if (btnOneDrive) btnOneDrive.className = mode === 'onedrive' ? activeCls : inactiveCls;
   if (btnRestore) btnRestore.className = mode === 'restore' ? activeCls : inactiveCls;
 
-  if (mode === 'restore') {
+  if (mode === 'labels') {
+    renderTabLabelsEditor(true);
+  } else if (mode === 'restore') {
     loadDeletedRecords();
   } else if (mode === 'teams') {
     const w = typeof window !== 'undefined' ? (window as any) : {};
@@ -575,6 +607,238 @@ export function switchSysConfigSubView(mode: 'params' | 'teams' | 'onedrive' | '
     const root = document.getElementById('sys-config');
     if (root) lucide.createIcons({ root });
   }
+}
+
+// ============================================================================
+// TÙY CHỈNH TÊN TAB & MỤC CON (ĐỒNG BỘ TOÀN HỆ THỐNG)
+// ============================================================================
+let gDraftTabLabels: Record<string, string> = {};
+let gTabLabelsSearchQuery = '';
+
+function updateTabLabelsModifiedCounter(): void {
+  const defaults = getDefaultTabLabels();
+  const modifiedCount = Object.entries(gDraftTabLabels).filter(([k, v]) => {
+    const trimmed = (v || '').trim();
+    return trimmed.length > 0 && trimmed !== (defaults[k] || '').trim();
+  }).length;
+  const badge = document.getElementById('sysTabLabelsModifiedBadge');
+  if (badge) {
+    if (modifiedCount > 0) {
+      badge.textContent = `${modifiedCount} mục đã tùy chỉnh`;
+      badge.classList.remove('hidden');
+    } else {
+      badge.classList.add('hidden');
+    }
+  }
+}
+
+export function renderTabLabelsEditor(syncFromCurrent = false): void {
+  const container = document.getElementById('sysTabLabelsEditorList');
+  if (!container) return;
+
+  const defaults = getDefaultTabLabels();
+  if (syncFromCurrent) {
+    let source: Record<string, string> = { ...gCustomTabLabels };
+    try {
+      const fromCfg = JSON.parse(gSystemConfigCache.custom_tab_labels_json || '{}');
+      if (fromCfg && typeof fromCfg === 'object') {
+        source = { ...source, ...fromCfg };
+      }
+    } catch (_) {}
+    gDraftTabLabels = { ...source };
+  }
+
+  const q = gTabLabelsSearchQuery.trim().toLowerCase();
+  let html = '';
+
+  ALL_TAB_GROUPS.forEach(group => {
+    const matchedTabs = group.tabs.filter(tab => {
+      if (!q) return true;
+      const defName = (defaults[tab.id] || tab.name || '').toLowerCase();
+      const curName = (gDraftTabLabels[tab.id] || '').toLowerCase();
+      const subViews = TAB_SUB_VIEWS[tab.id] || [];
+      const subMatch = subViews.some(sv => {
+        const sDef = (defaults[sv.id] || sv.label || '').toLowerCase();
+        const sCur = (gDraftTabLabels[sv.id] || '').toLowerCase();
+        return sDef.includes(q) || sCur.includes(q) || sv.id.toLowerCase().includes(q);
+      });
+      return tab.id.toLowerCase().includes(q) || defName.includes(q) || curName.includes(q) || subMatch;
+    });
+
+    if (!matchedTabs.length) return;
+
+    html += `
+      <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-white/3 shadow-theme-xs overflow-hidden">
+        <div class="px-4 py-2.5 bg-gray-50/80 dark:bg-gray-900/60 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
+          <span class="text-xs font-bold text-gray-700 dark:text-gray-200">${escapeAttr(group.groupName)}</span>
+          <span class="text-[11px] font-medium text-gray-400">${matchedTabs.length} tab</span>
+        </div>
+        <div class="divide-y divide-gray-100 dark:divide-gray-800/70">
+          ${matchedTabs.map(tab => {
+            const defName = defaults[tab.id] || tab.name;
+            const val = (gDraftTabLabels[tab.id] && gDraftTabLabels[tab.id].trim()) ? gDraftTabLabels[tab.id] : defName;
+            const isModified = val.trim() !== defName.trim();
+            const subViews = TAB_SUB_VIEWS[tab.id] || [];
+
+            const subHtml = subViews.length > 0 ? `
+              <div class="mt-2.5 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-2">
+                <div class="text-[11px] font-semibold text-gray-400 dark:text-gray-500">Mục con trong tab:</div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  ${subViews.map(sv => {
+                    const sDef = defaults[sv.id] || sv.label;
+                    const sVal = (gDraftTabLabels[sv.id] && gDraftTabLabels[sv.id].trim()) ? gDraftTabLabels[sv.id] : sDef;
+                    const sMod = sVal.trim() !== sDef.trim();
+                    return `
+                      <div class="flex items-center gap-2 bg-gray-50/70 dark:bg-gray-900/40 rounded-xl px-2.5 py-1.5 border ${sMod ? 'border-brand-300 dark:border-brand-700' : 'border-gray-200/70 dark:border-gray-800'}">
+                        <div class="min-w-0 flex-1">
+                          <input
+                            type="text"
+                            value="${escapeAttr(sVal)}"
+                            data-label-key="${escapeAttr(sv.id)}"
+                            oninput="onTabLabelDraftInput('${escapeAttr(sv.id)}', this.value)"
+                            placeholder="${escapeAttr(sDef)}"
+                            class="w-full bg-transparent text-xs font-medium text-gray-800 dark:text-gray-200 focus:outline-none"
+                          />
+                          <div class="text-[10px] text-gray-400 truncate">Mặc định: ${escapeAttr(sDef)}</div>
+                        </div>
+                        <button type="button" onclick="resetSingleTabLabel('${escapeAttr(sv.id)}')" title="Khôi phục tên mặc định" class="p-1 rounded-lg text-gray-400 hover:text-brand-600 hover:bg-white dark:hover:bg-gray-800 transition-colors ${sMod ? '' : 'opacity-30 pointer-events-none'}">
+                          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        </button>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            ` : '';
+
+            return `
+              <div class="p-3.5 sm:px-4">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                  <div class="sm:w-64 shrink-0 min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-semibold text-gray-700 dark:text-gray-300 truncate">${escapeAttr(defName)}</span>
+                      ${isModified ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300">Đã sửa</span>' : ''}
+                    </div>
+                    <div class="text-[10px] font-mono text-gray-400 mt-0.5">${escapeAttr(tab.id)}</div>
+                  </div>
+                  <div class="flex-1 flex items-center gap-2">
+                    <input
+                      type="text"
+                      value="${escapeAttr(val)}"
+                      data-label-key="${escapeAttr(tab.id)}"
+                      oninput="onTabLabelDraftInput('${escapeAttr(tab.id)}', this.value)"
+                      placeholder="${escapeAttr(defName)}"
+                      class="input w-full text-xs font-semibold ${isModified ? 'border-brand-400 dark:border-brand-600' : ''}"
+                    />
+                    <button type="button" onclick="resetSingleTabLabel('${escapeAttr(tab.id)}')" title="Khôi phục tên mặc định" class="px-2.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-500 hover:text-brand-600 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors shrink-0 ${isModified ? '' : 'opacity-35 pointer-events-none'}">
+                      <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+                ${subHtml}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  });
+
+  if (!html) {
+    html = `<div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-white/3 p-8 text-center text-xs text-gray-400">Không tìm thấy tab hoặc mục con phù hợp từ khóa "${escapeAttr(gTabLabelsSearchQuery)}".</div>`;
+  }
+
+  container.innerHTML = html;
+  updateTabLabelsModifiedCounter();
+
+  if (typeof lucide !== 'undefined' && lucide.createIcons) {
+    lucide.createIcons({ root: container });
+  }
+}
+
+export function filterTabLabelsEditor(): void {
+  const input = document.getElementById('sysTabLabelsSearchInput') as HTMLInputElement | null;
+  gTabLabelsSearchQuery = input ? input.value : '';
+  renderTabLabelsEditor(false);
+}
+
+export function onTabLabelDraftInput(key: string, val: string): void {
+  const defaults = getDefaultTabLabels();
+  const trimmed = (val || '').trim();
+  if (!trimmed || trimmed === (defaults[key] || '').trim()) {
+    delete gDraftTabLabels[key];
+  } else {
+    gDraftTabLabels[key] = trimmed;
+  }
+  updateTabLabelsModifiedCounter();
+}
+
+export function resetSingleTabLabel(key: string): void {
+  delete gDraftTabLabels[key];
+  renderTabLabelsEditor(false);
+}
+
+export async function saveCustomTabLabels(): Promise<void> {
+  const user = getCurrentAppUser();
+  if (!user || !isMasterAccount(user)) {
+    if (typeof showToast === 'function') showToast('Chỉ tài khoản trantuandai2508 được phép đổi tên Tab!', 'error');
+    return;
+  }
+
+  const defaults = getDefaultTabLabels();
+  const cleanMap: Record<string, string> = {};
+  Object.entries(gDraftTabLabels).forEach(([k, v]) => {
+    const trimmed = (v || '').trim();
+    if (trimmed && trimmed !== (defaults[k] || '').trim()) {
+      cleanMap[k] = trimmed;
+    }
+  });
+
+  const btn = document.getElementById('btnSaveCustomTabLabels') as HTMLButtonElement | null;
+  const origHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Đang lưu...</span>`;
+  }
+
+  try {
+    const jsonStr = JSON.stringify(cleanMap);
+    const resp = await fetch('/api/system/config', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-User-Email': user.email || ''
+      },
+      body: JSON.stringify({
+        requestorEmail: user.email || '',
+        settings: { custom_tab_labels_json: jsonStr }
+      })
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) {
+      if (typeof showToast === 'function') showToast(json.error || 'Lưu tên Tab thất bại!', 'error');
+      return;
+    }
+    gSystemConfigCache.custom_tab_labels_json = jsonStr;
+    gDraftTabLabels = { ...cleanMap };
+    setCustomTabLabels(cleanMap);
+    renderTabLabelsEditor(false);
+    if (typeof showToast === 'function') showToast('Đã lưu tên Tab và đồng bộ toàn hệ thống thành công!', 'success');
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi kết nối khi lưu tên Tab: ' + (err?.message || err), 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+      if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons({ root: btn });
+    }
+  }
+}
+
+export async function resetAllCustomTabLabels(): Promise<void> {
+  if (!confirm('Khôi phục toàn bộ tên Tab & Mục con về mặc định ban đầu?')) return;
+  gDraftTabLabels = {};
+  await saveCustomTabLabels();
 }
 
 export async function loadDeletedRecords(): Promise<void> {
@@ -722,6 +986,12 @@ if (typeof window !== 'undefined') {
   w.removeCategoryRuleRow = removeCategoryRuleRow;
   w.updateCategoryRuleField = updateCategoryRuleField;
   w.switchSysConfigSubView = switchSysConfigSubView;
+  w.renderTabLabelsEditor = renderTabLabelsEditor;
+  w.filterTabLabelsEditor = filterTabLabelsEditor;
+  w.onTabLabelDraftInput = onTabLabelDraftInput;
+  w.resetSingleTabLabel = resetSingleTabLabel;
+  w.saveCustomTabLabels = saveCustomTabLabels;
+  w.resetAllCustomTabLabels = resetAllCustomTabLabels;
   w.loadDeletedRecords = loadDeletedRecords;
   w.filterDeletedRecords = filterDeletedRecords;
   w.restoreDeletedRecord = restoreDeletedRecord;
