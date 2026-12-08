@@ -4,6 +4,7 @@ import { loadQuota } from './order-actions';
 import { fmtVND, fmtNum, safeEscapeHtml } from './helpers';
 
 declare const XLSX: any;
+declare const ExcelJS: any;
 declare const lucide: any;
 declare function showToast(msg: string, type?: string): void;
 declare function openGeneralModal(title: string, html: string): void;
@@ -156,14 +157,14 @@ function detectImportColumns(matrix: any[][]): {
 }
 
 /**
- * Tải file Excel mẫu chứa danh mục vật tư của Site hiện tại để điền nhanh SL đặt
+ * Tải file Excel mẫu được format chuyên nghiệp (ExcelJS):
+ * - Banner tiêu đề + Khung hướng dẫn nổi bật chỉ rõ cột cần điền
+ * - Cột G ("SL đặt (Điền vào đây)") tô nền vàng nhạt, có Data Validation + tooltip nhắc khi click ô
+ * - Cột H ("Thành tiền dự kiến") tự động tính bằng công thức Excel =E*G
+ * - Dòng TỔNG CỘNG cuối bảng dùng công thức =SUM(...)
+ * - Kèm sheet "Huong_Dan" chi tiết từng bước
  */
 export async function downloadOrderImportTemplate(): Promise<void> {
-  if (typeof XLSX === 'undefined') {
-    showToast('Thư viện đọc/xuất Excel (XLSX) chưa sẵn sàng. Vui lòng tải lại trang.', 'error');
-    return;
-  }
-
   let items = getAppItems();
   if (!items.length) {
     await loadQuota();
@@ -177,10 +178,315 @@ export async function downloadOrderImportTemplate(): Promise<void> {
   const fLoai = (document.getElementById('fLoai') as HTMLSelectElement | null)?.value || '';
   const exportItems = fLoai ? items.filter(it => it.tenLoai === fLoai) : items;
 
-  const rows: any[][] = [
-    ['Mã hàng', 'Tên sản phẩm', 'Loại', 'ĐVT', 'Đơn giá', 'Đã đặt lũy kế', 'SL đặt']
-  ];
+  const siteSelectEl = document.getElementById('orderSite') as HTMLSelectElement | null;
+  const siteDisplayName = siteSelectEl?.value || localStorage.getItem('orbit_user_site') || 'SITE';
+  const siteCode = (
+    (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value ||
+    localStorage.getItem('orbit_user_site') ||
+    'SITE'
+  ).replace(/[^a-zA-Z0-9_-]/g, '');
+  const monthInput = (document.getElementById('orderMonth') as HTMLInputElement | null)?.value || '';
+  const monthLabel = monthInput ? monthInput.split('-').reverse().join('/') : 'Hiện tại';
+  const monthSlug = monthInput.replace(/[^0-9-]/g, '') || 'template';
+  const fileName = `Mau_Dat_Hang_${siteCode}_${monthSlug}.xlsx`;
 
+  // Ưu tiên dùng ExcelJS để format chuẩn đẹp (màu sắc, viền, freeze pane, công thức, data validation)
+  if (typeof ExcelJS !== 'undefined' && ExcelJS?.Workbook) {
+    try {
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'A.Kitchen WMS';
+      wb.created = new Date();
+
+      // ====================================================================
+      // SHEET 1: DAT_HANG_VAT_TU
+      // ====================================================================
+      const ws = wb.addWorksheet('Dat_Hang_Vat_Tu', {
+        views: [{ state: 'frozen', ySplit: 6, showGridLines: true }]
+      });
+
+      ws.columns = [
+        { key: 'maHang', width: 16 },
+        { key: 'tenSP', width: 44 },
+        { key: 'tenLoai', width: 22 },
+        { key: 'dvt', width: 11 },
+        { key: 'donGia', width: 15 },
+        { key: 'daDat', width: 15 },
+        { key: 'slDat', width: 22 },
+        { key: 'thanhTien', width: 18 }
+      ];
+
+      const thinBorder = {
+        top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+      };
+      const inputBorder = {
+        top: { style: 'thin', color: { argb: 'FFF59E0B' } },
+        left: { style: 'medium', color: { argb: 'FF059669' } },
+        bottom: { style: 'thin', color: { argb: 'FFF59E0B' } },
+        right: { style: 'medium', color: { argb: 'FF059669' } }
+      };
+
+      // Row 1: Branded Title Banner
+      ws.mergeCells('A1:H1');
+      const titleCell = ws.getCell('A1');
+      titleCell.value = 'BIỂU MẪU ĐẶT HÀNG VẬT TƯ & CÔNG CỤ DỤNG CỤ — A.KITCHEN';
+      titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+      titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E40AF' } };
+      titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+      ws.getRow(1).height = 32;
+
+      // Row 2: Metadata Info Bar
+      ws.mergeCells('A2:H2');
+      const metaCell = ws.getCell('A2');
+      const nowStr = new Date().toLocaleString('vi-VN');
+      metaCell.value = `Điểm bán: ${siteDisplayName}   |   Tháng áp dụng: ${monthLabel}   |   Tổng danh mục: ${exportItems.length} mã   |   Xuất lúc: ${nowStr}`;
+      metaCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF1E3A8A' } };
+      metaCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFF6FF' } };
+      metaCell.alignment = { vertical: 'middle', horizontal: 'center' };
+      ws.getRow(2).height = 22;
+
+      // Row 3-4: Hướng dẫn điền nổi bật
+      ws.mergeCells('A3:H4');
+      const guideCell = ws.getCell('A3');
+      guideCell.value =
+        'HƯỚNG DẪN NHANH:  ① Chỉ cần nhập số lượng cần đặt vào CỘT G ("SL đặt (Điền vào đây)" — nền vàng nhạt).  ' +
+        '② Không sửa đổi Mã hàng ở Cột A.  ③ Bỏ trống hoặc để 0 với mã không đặt.  ' +
+        '④ Cột H tự động tính Thành tiền. Sau khi nhập xong, Lưu file và bấm nút "Import File" trên phần mềm.';
+      guideCell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF92400E' } };
+      guideCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+      guideCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+      guideCell.border = {
+        top: { style: 'medium', color: { argb: 'FFF59E0B' } },
+        left: { style: 'medium', color: { argb: 'FFF59E0B' } },
+        bottom: { style: 'medium', color: { argb: 'FFF59E0B' } },
+        right: { style: 'medium', color: { argb: 'FFF59E0B' } }
+      };
+      ws.getRow(3).height = 19;
+      ws.getRow(4).height = 19;
+
+      // Row 5: Blank spacer
+      ws.getRow(5).height = 8;
+
+      // Row 6: Table Header Row
+      const headers = [
+        'Mã hàng',
+        'Tên sản phẩm',
+        'Loại',
+        'ĐVT',
+        'Đơn giá (VNĐ)',
+        'Đã đặt lũy kế',
+        'SL đặt (Điền vào đây)',
+        'Thành tiền dự kiến'
+      ];
+      const headerRow = ws.getRow(6);
+      headerRow.values = headers;
+      headerRow.height = 28;
+      headerRow.eachCell((cell: any, colNum: number) => {
+        const isInputCol = colNum === 7;
+        cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: isInputCol ? 'FF059669' : 'FF334155' }
+        };
+        cell.alignment = {
+          vertical: 'middle',
+          horizontal: colNum === 2 ? 'left' : (colNum >= 5 ? 'right' : 'center'),
+          wrapText: true
+        };
+        cell.border = thinBorder;
+      });
+
+      // Enable AutoFilter on Row 6
+      ws.autoFilter = { from: 'A6', to: 'H6' };
+
+      // Data Rows starting at Row 7
+      const startRow = 7;
+      exportItems.forEach((it, idx) => {
+        const rowNum = startRow + idx;
+        const row = ws.getRow(rowNum);
+        const existingQty = it.soLuongDat && it.soLuongDat > 0 ? Number(it.soLuongDat) : null;
+        row.values = [
+          String(it.maHang || ''),
+          String(it.tenSP || ''),
+          String(it.tenLoai || ''),
+          String(it.dvt || ''),
+          Number(it.donGia || 0),
+          Number(it.daDat || 0),
+          existingQty,
+          { formula: `IF(ISNUMBER(G${rowNum}),E${rowNum}*G${rowNum},0)` }
+        ];
+        row.height = 22;
+
+        const isAlt = idx % 2 === 1;
+        const baseFill = isAlt ? 'FFF8FAFC' : 'FFFFFFFF';
+
+        row.eachCell({ includeEmpty: true }, (cell: any, colNum: number) => {
+          cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF0F172A' } };
+          if (colNum === 1) {
+            cell.font = { name: 'Consolas', size: 10, bold: true, color: { argb: 'FF1E3A8A' } };
+            cell.alignment = { vertical: 'middle', horizontal: 'center' };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: baseFill } };
+            cell.border = thinBorder;
+          } else if (colNum === 2) {
+            cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: baseFill } };
+            cell.border = thinBorder;
+          } else if (colNum === 3 || colNum === 4) {
+            cell.alignment = { vertical: 'middle', horizontal: 'center' };
+            cell.font = { name: 'Calibri', size: 9.5, color: { argb: 'FF475569' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: baseFill } };
+            cell.border = thinBorder;
+          } else if (colNum === 5) {
+            cell.numFmt = '#,##0';
+            cell.alignment = { vertical: 'middle', horizontal: 'right' };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: baseFill } };
+            cell.border = thinBorder;
+          } else if (colNum === 6) {
+            cell.numFmt = '#,##0.##';
+            cell.alignment = { vertical: 'middle', horizontal: 'right' };
+            cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF64748B' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: baseFill } };
+            cell.border = thinBorder;
+          } else if (colNum === 7) {
+            // Cột người dùng điền SL đặt — nổi bật nền vàng kem + chữ xanh đậm + data validation
+            cell.numFmt = '#,##0.##';
+            cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF047857' } };
+            cell.alignment = { vertical: 'middle', horizontal: 'right' };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFBEB' } };
+            cell.border = inputBorder;
+            cell.dataValidation = {
+              type: 'decimal',
+              operator: 'greaterThanOrEqual',
+              allowBlank: true,
+              formulae: [0],
+              showInputMessage: true,
+              promptTitle: 'Nhập SL đặt',
+              prompt: 'Điền số lượng cần đặt (>= 0). Bỏ trống nếu không đặt mặt hàng này.',
+              showErrorMessage: true,
+              errorTitle: 'Giá trị không hợp lệ',
+              error: 'Vui lòng nhập số lượng >= 0.'
+            };
+          } else if (colNum === 8) {
+            cell.numFmt = '#,##0';
+            cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF1E40AF' } };
+            cell.alignment = { vertical: 'middle', horizontal: 'right' };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+            cell.border = thinBorder;
+          }
+        });
+      });
+
+      // Summary Footer Row (Column A left empty so importer skips cleanly)
+      const endRow = startRow + exportItems.length - 1;
+      const sumRowNum = endRow + 1;
+      const sumRow = ws.getRow(sumRowNum);
+      sumRow.values = [
+        '',
+        'TỔNG CỘNG ĐƠN HÀNG DỰ KIẾN',
+        '',
+        '',
+        '',
+        { formula: `SUM(F${startRow}:F${endRow})` },
+        { formula: `SUM(G${startRow}:G${endRow})` },
+        { formula: `SUM(H${startRow}:H${endRow})` }
+      ];
+      sumRow.height = 26;
+      sumRow.eachCell({ includeEmpty: true }, (cell: any, colNum: number) => {
+        cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF1E3A8A' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
+        cell.border = {
+          top: { style: 'medium', color: { argb: 'FF1E40AF' } },
+          bottom: { style: 'medium', color: { argb: 'FF1E40AF' } },
+          left: { style: 'thin', color: { argb: 'FF93C5FD' } },
+          right: { style: 'thin', color: { argb: 'FF93C5FD' } }
+        };
+        if (colNum === 2) cell.alignment = { vertical: 'middle', horizontal: 'left' };
+        if (colNum >= 6) {
+          cell.alignment = { vertical: 'middle', horizontal: 'right' };
+          cell.numFmt = colNum === 8 ? '#,##0' : '#,##0.##';
+        }
+      });
+
+      // ====================================================================
+      // SHEET 2: HUONG_DAN (Hướng dẫn chi tiết cho người dùng)
+      // ====================================================================
+      const wsGuide = wb.addWorksheet('Huong_Dan');
+      wsGuide.columns = [
+        { width: 10 },
+        { width: 28 },
+        { width: 68 }
+      ];
+      wsGuide.mergeCells('A1:C1');
+      const gTitle = wsGuide.getCell('A1');
+      gTitle.value = 'HƯỚNG DẪN SỬ DỤNG FILE IMPORT ĐẶT HÀNG VẬT TƯ';
+      gTitle.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+      gTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E40AF' } };
+      gTitle.alignment = { vertical: 'middle', horizontal: 'center' };
+      wsGuide.getRow(1).height = 30;
+
+      const guideSteps: [string, string, string][] = [
+        ['Bước 1', 'Chọn Sheet "Dat_Hang_Vat_Tu"', 'Mở tab đầu tiên "Dat_Hang_Vat_Tu" chứa đầy đủ danh mục vật tư của Site.'],
+        ['Bước 2', 'Điền vào CỘT G (nền vàng)', 'Chỉ cần nhập số lượng cần đặt vào cột G ("SL đặt (Điền vào đây)"). Các mặt hàng không đặt thì để trống hoặc nhập 0.'],
+        ['Bước 3', 'Không sửa Cột A (Mã hàng)', 'Hệ thống đối chiếu theo Mã hàng ở Cột A. Không xóa hoặc sửa mã hàng để tránh báo lỗi không khớp.'],
+        ['Bước 4', 'Kiểm tra tổng tiền (Cột H)', 'Cột H và dòng TỔNG CỘNG cuối bảng tự động tính thành tiền dự kiến giúp bạn cân đối ngân sách tháng trước khi gửi.'],
+        ['Bước 5', 'Lưu & Import lên phần mềm', 'Nhấn Ctrl+S lưu file → quay lại tab Đặt Hàng Vật Tư trên web → bấm nút "Import File" → xem trước & bấm "Áp dụng vào đơn hàng".']
+      ];
+
+      const gHeader = wsGuide.getRow(3);
+      gHeader.values = ['Bước', 'Thao tác', 'Chi tiết hướng dẫn'];
+      gHeader.height = 24;
+      gHeader.eachCell((c: any) => {
+        c.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF334155' } };
+        c.alignment = { vertical: 'middle', horizontal: 'center' };
+        c.border = thinBorder;
+      });
+
+      guideSteps.forEach((step, idx) => {
+        const r = wsGuide.getRow(4 + idx);
+        r.values = step;
+        r.height = 30;
+        r.eachCell((c: any, col: number) => {
+          c.font = { name: 'Calibri', size: 10, bold: col <= 2, color: { argb: col === 1 ? 'FF059669' : 'FF0F172A' } };
+          c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: idx % 2 === 1 ? 'FFF8FAFC' : 'FFFFFFFF' } };
+          c.alignment = { vertical: 'middle', horizontal: col === 1 ? 'center' : 'left', wrapText: true };
+          c.border = thinBorder;
+        });
+      });
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      showToast(`Đã tải file mẫu (${exportItems.length} mã hàng). Điền vào Cột G "SL đặt" rồi bấm Import File!`, 'success');
+      return;
+    } catch (err) {
+      console.warn('ExcelJS template export fallback to XLSX:', err);
+    }
+  }
+
+  // Fallback nếu ExcelJS chưa tải được
+  if (typeof XLSX === 'undefined') {
+    showToast('Thư viện đọc/xuất Excel (XLSX) chưa sẵn sàng. Vui lòng tải lại trang.', 'error');
+    return;
+  }
+
+  const rows: any[][] = [
+    ['HƯỚNG DẪN: Chỉ cần điền số lượng cần đặt vào CỘT G ("SL đặt (Điền vào đây)"). Không sửa Mã hàng ở Cột A.'],
+    ['Mã hàng', 'Tên sản phẩm', 'Loại', 'ĐVT', 'Đơn giá', 'Đã đặt lũy kế', 'SL đặt (Điền vào đây)']
+  ];
   exportItems.forEach(it => {
     rows.push([
       it.maHang,
@@ -202,20 +508,11 @@ export async function downloadOrderImportTemplate(): Promise<void> {
     { wch: 10 },
     { wch: 14 },
     { wch: 14 },
-    { wch: 12 }
+    { wch: 22 }
   ];
   XLSX.utils.book_append_sheet(wb, ws, 'Dat_Hang_Vat_Tu');
-
-  const siteCode = (
-    (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value ||
-    localStorage.getItem('orbit_user_site') ||
-    'SITE'
-  ).replace(/[^a-zA-Z0-9_-]/g, '');
-  const monthVal = ((document.getElementById('orderMonth') as HTMLInputElement | null)?.value || '').replace(/[^0-9-]/g, '') || 'template';
-  const fileName = `Mau_Dat_Hang_${siteCode}_${monthVal}.xlsx`;
-
   XLSX.writeFile(wb, fileName);
-  showToast(`Đã tải file mẫu (${exportItems.length} mã hàng). Điền cột "SL đặt" rồi bấm Import File!`, 'success');
+  showToast(`Đã tải file mẫu (${exportItems.length} mã hàng). Điền vào Cột G "SL đặt" rồi bấm Import File!`, 'success');
 }
 
 export async function triggerOrderFileImport(): Promise<void> {
@@ -294,6 +591,8 @@ export async function handleOrderFileImport(input: HTMLInputElement): Promise<vo
       const rawName = cols.nameCol !== -1 ? String(row[cols.nameCol] ?? '').trim() : '';
 
       if (!rawCode || qty <= 0) continue;
+      const normCode = normalizeHeaderText(rawCode);
+      if (normCode === 'tong cong' || normCode === 'tong' || normCode === 'total' || normCode.startsWith('tong cong')) continue;
 
       const key = rawCode.toUpperCase();
       const found = exactMap.get(key) || noZeroMap.get(key.replace(/^0+/, ''));
