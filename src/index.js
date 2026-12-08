@@ -3127,7 +3127,11 @@ export default {
             SUM(dh.order_qty * COALESCE(nvl.unit_price, 0)) as total_tien
           FROM don_hang dh
           LEFT JOIN nvl_items nvl ON dh.item_code = nvl.item_code
-          WHERE dh.status NOT IN ('Đã xóa', 'Đã hủy')
+          WHERE LOWER(COALESCE(dh.status, '')) NOT LIKE '%hủy%'
+            AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%huy%'
+            AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%xóa%'
+            AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%xoa%'
+            AND LOWER(COALESCE(dh.status, '')) NOT IN ('cancelled', 'canceled', 'deleted')
             AND (
               dh.applied_month = ? OR dh.applied_month LIKE ? OR dh.applied_month LIKE ?
             )
@@ -3140,7 +3144,11 @@ export default {
           FROM don_hang dh
           LEFT JOIN nvl_items nvl ON dh.item_code = nvl.item_code
           WHERE (dh.site_name = ? OR dh.site_name LIKE ?)
-            AND dh.status NOT IN ('Đã xóa', 'Đã hủy')
+            AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%hủy%'
+            AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%huy%'
+            AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%xóa%'
+            AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%xoa%'
+            AND LOWER(COALESCE(dh.status, '')) NOT IN ('cancelled', 'canceled', 'deleted')
             AND (
               dh.applied_month = ? OR dh.applied_month LIKE ? OR dh.applied_month LIKE ?
             )
@@ -3373,6 +3381,7 @@ export default {
         if (!existing) {
           return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy đơn hàng trong hệ thống' }), { status: 404, headers: corsHeaders });
         }
+        const { rows: oldRows } = await db.query(env, `SELECT * FROM don_hang WHERE order_code = ?`, [code]).catch(() => ({ rows: [] }));
         const { rows: oldSteps } = await db.query(env, `SELECT * FROM quy_trinh_don WHERE order_code = ?`, [code]).catch(() => ({ rows: [] }));
 
         await db.withTransaction(env, async (tx) => {
@@ -3381,14 +3390,14 @@ export default {
         });
 
         await writeAuditLog(env, request, {
-          userEmail: caller?.user?.email,
+          userEmail: auth.caller?.user?.email || auth.caller?.email || request.headers.get('X-User-Email') || '',
           action: 'DELETE',
           entityType: 'ORDER',
           entityId: code,
           docCode: code,
-          siteCode: existing.site_code || existing.branch_code || null,
-          summary: `Xóa đơn đặt hàng ${code}`,
-          oldData: { header: existing, steps: oldSteps || [] }
+          siteCode: existing.site_code || existing.branch_code || extractSiteCode(existing.site_name) || null,
+          summary: `Xóa đơn đặt hàng ${code} (${(oldRows || []).length} dòng vật tư)`,
+          oldData: { header: existing, items: oldRows || [], steps: oldSteps || [] }
         });
 
         invalidateMemoryCache('/api/orders');

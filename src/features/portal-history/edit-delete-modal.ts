@@ -305,6 +305,9 @@ export async function saveEditOrder(): Promise<void> {
     if (typeof (window as any).loadHistory === 'function') {
       (window as any).loadHistory();
     }
+    if (typeof (window as any).loadQuota === 'function') {
+      (window as any).loadQuota();
+    }
   } catch (err: any) {
     console.error('saveEditOrder error:', err);
     if (typeof showToast === 'function') showToast('Lỗi lưu đơn hàng: ' + (err?.message || err), 'error');
@@ -386,6 +389,9 @@ export async function executeDeleteOrder(): Promise<void> {
     closeDeleteOrderModal();
     if (typeof (window as any).loadHistory === 'function') {
       (window as any).loadHistory();
+    }
+    if (typeof (window as any).loadQuota === 'function') {
+      (window as any).loadQuota();
     }
   } catch (err: any) {
     console.error('executeDeleteOrder error:', err);
