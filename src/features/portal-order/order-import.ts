@@ -1,6 +1,6 @@
 import type { PortalOrderItem } from './types';
 import { getAppItems, renderOrderTable, calcBudget } from './order-table';
-import { loadQuota } from './order-actions';
+import { loadQuota, submitOrder } from './order-actions';
 import { fmtVND, fmtNum, safeEscapeHtml } from './helpers';
 
 declare const XLSX: any;
@@ -701,12 +701,21 @@ function renderOrderImportPreviewModal(): void {
         </table>
       </div>
 
-      <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-gray-100 dark:border-gray-800">
+      <div>
+        <label for="orderImportNoteInput" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Ghi chú đơn hàng (tùy chọn khi gửi ngay):</label>
+        <input type="text" id="orderImportNoteInput" placeholder="VD: Đặt hàng VTTH tháng này (Import từ file Excel)..." class="input w-full text-xs">
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
         <button type="button" onclick="closeGeneralModal()" class="btn btn-secondary text-xs">Hủy bỏ</button>
         ${matched.length > 0 ? `
-          <button type="button" onclick="applyOrderImportPreview()" class="btn btn-primary text-xs">
-            <i data-lucide="check" class="w-4 h-4"></i>
-            <span>Áp dụng vào đơn hàng (${matched.length} mã)</span>
+          <button type="button" onclick="applyOrderImportPreview()" class="px-3.5 py-2 rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50 hover:bg-brand-100 dark:bg-brand-950/40 dark:hover:bg-brand-900/50 text-brand-700 dark:text-brand-300 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors">
+            <i data-lucide="list-checks" class="w-4 h-4"></i>
+            <span>Điền vào bảng để xem lại</span>
+          </button>
+          <button type="button" onclick="applyAndSubmitOrderImport()" class="btn btn-primary text-xs">
+            <i data-lucide="send" class="w-4 h-4"></i>
+            <span>Import &amp; Lưu gửi đơn ngay (${matched.length} mã)</span>
           </button>
         ` : ''}
       </div>
@@ -761,8 +770,55 @@ export function applyOrderImportPreview(): void {
 
   showToast(
     unmatchedCount > 0
-      ? `Đã import ${appliedCount} mã hàng (Tổng SL: ${fmtNum(totalQty)}). Bỏ qua ${unmatchedCount} mã không khớp.`
-      : `Đã import thành công ${appliedCount} mã hàng (Tổng SL: ${fmtNum(totalQty)})!`,
+      ? `Đã điền ${appliedCount} mã hàng (Tổng SL: ${fmtNum(totalQty)}, bỏ qua ${unmatchedCount} mã không khớp). Bấm "Xác nhận gửi đơn hàng" để lưu đơn!`
+      : `Đã điền ${appliedCount} mã hàng (Tổng SL: ${fmtNum(totalQty)}) vào bảng. Bấm "Xác nhận gửi đơn hàng" để lưu đơn!`,
     'success'
   );
+}
+
+/**
+ * Import vào danh sách và gửi lưu đơn hàng trực tiếp lên CSDL chỉ trong 1 click
+ */
+export async function applyAndSubmitOrderImport(): Promise<void> {
+  if (!gPendingOrderImport || !gPendingOrderImport.matched.length) {
+    closeGeneralModal();
+    return;
+  }
+
+  const site = (document.getElementById('orderSite') as HTMLSelectElement)?.value || '';
+  if (!site || site.toUpperCase() === 'ALL' || site.toLowerCase().includes('tất cả')) {
+    showToast('Vui lòng chọn một Điểm bán (Site) cụ thể ở thanh trên cùng trước khi lưu gửi đơn hàng!', 'warning');
+    return;
+  }
+
+  const noteVal = (document.getElementById('orderImportNoteInput') as HTMLInputElement | null)?.value?.trim() || '';
+  const modeEl = document.querySelector('input[name="orderImportMode"]:checked') as HTMLInputElement | null;
+  const mode = modeEl?.value === 'add' ? 'add' : 'replace';
+
+  const items = getAppItems();
+  if (mode === 'replace') {
+    items.forEach(it => {
+      it.soLuongDat = 0;
+    });
+  }
+
+  gPendingOrderImport.matched.forEach(m => {
+    const cur = mode === 'add' ? Number(m.item.soLuongDat || 0) : 0;
+    m.item.soLuongDat = Math.round((cur + m.qty) * 1000) / 1000;
+  });
+
+  // Pass note into a temporary hidden textarea/input or let submitOrder read #orderNote
+  let noteEl = document.getElementById('orderNote') as HTMLTextAreaElement | null;
+  if (!noteEl && noteVal) {
+    const input = document.getElementById('orderImportNoteInput') as HTMLInputElement | null;
+    if (input) input.id = 'orderNote';
+  } else if (noteEl && noteVal) {
+    noteEl.value = noteVal;
+  }
+
+  gPendingOrderImport = null;
+  renderOrderTable();
+  calcBudget();
+
+  await submitOrder();
 }

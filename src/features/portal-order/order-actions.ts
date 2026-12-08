@@ -234,7 +234,9 @@ export async function submitOrder(): Promise<void> {
     const payload: CreateOrderPayload = {
       site,
       thang,
-      nguoiDat: win.App && win.App.user ? win.App.user.email : 'Bếp trưởng Site',
+      nguoiDat:
+        (win.gCurrentUser && (win.gCurrentUser.fullName || win.gCurrentUser.email)) ||
+        (win.App && win.App.user ? win.App.user.email : 'Bếp trưởng Site'),
       ghiChu,
       items: orderItems.map(it => ({
         maHang: it.maHang,

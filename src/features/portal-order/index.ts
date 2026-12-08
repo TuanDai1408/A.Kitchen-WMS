@@ -19,7 +19,8 @@ import {
   downloadOrderImportTemplate,
   triggerOrderFileImport,
   handleOrderFileImport,
-  applyOrderImportPreview
+  applyOrderImportPreview,
+  applyAndSubmitOrderImport
 } from './order-import';
 import {
   checkVtthOrderReminder,
@@ -55,6 +56,7 @@ win.downloadOrderImportTemplate = downloadOrderImportTemplate;
 win.triggerOrderFileImport = triggerOrderFileImport;
 win.handleOrderFileImport = handleOrderFileImport;
 win.applyOrderImportPreview = applyOrderImportPreview;
+win.applyAndSubmitOrderImport = applyAndSubmitOrderImport;
 win.getAppOrderItems = getAppItems;
 win.setAppOrderItems = setAppItems;
 win.checkVtthOrderReminder = checkVtthOrderReminder;
