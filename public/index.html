@@ -5049,9 +5049,48 @@
               <option value="URGENT">Đặt hàng khẩn cấp</option>
             </select>
           </div>
-          <div class="field">
-            <label for="orderMonth" class="field-label">Tháng áp dụng</label>
-            <input type="month" id="orderMonth" onchange="loadQuota()" class="input">
+          <div class="field flex-1 min-w-[290px]">
+            <label for="orderMonthNum" class="field-label">Tháng áp dụng</label>
+            <input type="hidden" id="orderMonth" value="">
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex items-center rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-2xs overflow-hidden">
+                <button type="button" onclick="stepOrderMonth(-1)" title="Lùi 1 tháng" aria-label="Lùi 1 tháng" class="h-10 w-10 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 transition-colors border-r border-gray-200 dark:border-gray-700 shrink-0">
+                  <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                </button>
+                <select id="orderMonthNum" onchange="onOrderMonthSelectChange()" aria-label="Chọn tháng" class="h-10 px-3 bg-transparent text-sm font-bold text-gray-900 dark:text-white focus:outline-none cursor-pointer">
+                  <option value="01">Tháng 01</option>
+                  <option value="02">Tháng 02</option>
+                  <option value="03">Tháng 03</option>
+                  <option value="04">Tháng 04</option>
+                  <option value="05">Tháng 05</option>
+                  <option value="06">Tháng 06</option>
+                  <option value="07">Tháng 07</option>
+                  <option value="08">Tháng 08</option>
+                  <option value="09">Tháng 09</option>
+                  <option value="10">Tháng 10</option>
+                  <option value="11">Tháng 11</option>
+                  <option value="12">Tháng 12</option>
+                </select>
+                <span class="text-gray-300 dark:text-gray-700 select-none">/</span>
+                <select id="orderYearNum" onchange="onOrderMonthSelectChange()" aria-label="Chọn năm" class="h-10 px-3 bg-transparent text-sm font-bold text-gray-900 dark:text-white focus:outline-none cursor-pointer">
+                  <option value="2025">Năm 2025</option>
+                  <option value="2026">Năm 2026</option>
+                  <option value="2027">Năm 2027</option>
+                  <option value="2028">Năm 2028</option>
+                </select>
+                <button type="button" onclick="stepOrderMonth(1)" title="Tiến 1 tháng" aria-label="Tiến 1 tháng" class="h-10 w-10 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 transition-colors border-l border-gray-200 dark:border-gray-700 shrink-0">
+                  <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                </button>
+              </div>
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" id="btnOrderMonthThis" onclick="setOrderMonthPreset(0)" class="h-10 px-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:border-brand-400 hover:text-brand-700 text-xs font-bold transition-colors whitespace-nowrap">
+                  Tháng này
+                </button>
+                <button type="button" id="btnOrderMonthNext" onclick="setOrderMonthPreset(1)" class="h-10 px-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:border-brand-400 hover:text-brand-700 text-xs font-bold transition-colors whitespace-nowrap">
+                  Tháng sau
+                </button>
+              </div>
+            </div>
           </div>
           <div class="flex items-center gap-2">
             <button onclick="loadQuota()" class="btn btn-secondary w-full sm:w-auto">

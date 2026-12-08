@@ -52,6 +52,77 @@ export interface LoadQuotaOptions {
   typeFilterKeyword?: string;
 }
 
+function formatYearMonth(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function syncOrderMonthPickerUI(monthValue?: string): void {
+  const mEl = document.getElementById('orderMonth') as HTMLInputElement | null;
+  const monthSel = document.getElementById('orderMonthNum') as HTMLSelectElement | null;
+  const yearSel = document.getElementById('orderYearNum') as HTMLSelectElement | null;
+
+  const val = (monthValue || mEl?.value || formatYearMonth(new Date())).trim();
+  const parts = val.split('-');
+  if (parts.length !== 2) return;
+  const [yr, mo] = parts;
+
+  if (mEl && mEl.value !== val) mEl.value = val;
+  if (monthSel && monthSel.value !== mo) monthSel.value = mo;
+  if (yearSel) {
+    if (!Array.from(yearSel.options).some(o => o.value === yr)) {
+      const opt = document.createElement('option');
+      opt.value = yr;
+      opt.textContent = `Năm ${yr}`;
+      yearSel.appendChild(opt);
+    }
+    yearSel.value = yr;
+  }
+
+  // Highlight quick preset buttons (Tháng này / Tháng sau)
+  const now = new Date();
+  const thisMonthStr = formatYearMonth(now);
+  const nextMonthStr = formatYearMonth(new Date(now.getFullYear(), now.getMonth() + 1, 1));
+  const activeCls = 'h-10 px-3.5 rounded-xl border border-brand-600 bg-brand-600 text-white text-xs font-bold shadow-xs transition-colors whitespace-nowrap';
+  const inactiveCls = 'h-10 px-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:border-brand-400 hover:text-brand-700 text-xs font-bold transition-colors whitespace-nowrap';
+
+  const btnThis = document.getElementById('btnOrderMonthThis');
+  const btnNext = document.getElementById('btnOrderMonthNext');
+  if (btnThis) btnThis.className = val === thisMonthStr ? activeCls : inactiveCls;
+  if (btnNext) btnNext.className = val === nextMonthStr ? activeCls : inactiveCls;
+}
+
+export function onOrderMonthSelectChange(): void {
+  const monthSel = document.getElementById('orderMonthNum') as HTMLSelectElement | null;
+  const yearSel = document.getElementById('orderYearNum') as HTMLSelectElement | null;
+  const mEl = document.getElementById('orderMonth') as HTMLInputElement | null;
+  if (!monthSel || !yearSel || !mEl) return;
+  const nextVal = `${yearSel.value}-${monthSel.value}`;
+  mEl.value = nextVal;
+  syncOrderMonthPickerUI(nextVal);
+  loadQuota({ monthOverride: nextVal });
+}
+
+export function stepOrderMonth(delta: number): void {
+  const mEl = document.getElementById('orderMonth') as HTMLInputElement | null;
+  const curVal = (mEl?.value || formatYearMonth(new Date())).trim();
+  const [yStr, mStr] = curVal.split('-');
+  const baseDate = new Date(Number(yStr) || new Date().getFullYear(), (Number(mStr) || 1) - 1 + delta, 1);
+  const nextVal = formatYearMonth(baseDate);
+  if (mEl) mEl.value = nextVal;
+  syncOrderMonthPickerUI(nextVal);
+  loadQuota({ monthOverride: nextVal });
+}
+
+export function setOrderMonthPreset(offsetMonths: number): void {
+  const now = new Date();
+  const target = new Date(now.getFullYear(), now.getMonth() + offsetMonths, 1);
+  const nextVal = formatYearMonth(target);
+  const mEl = document.getElementById('orderMonth') as HTMLInputElement | null;
+  if (mEl) mEl.value = nextVal;
+  syncOrderMonthPickerUI(nextVal);
+  loadQuota({ monthOverride: nextVal });
+}
+
 export async function loadQuota(opts?: LoadQuotaOptions): Promise<void> {
   const win = window as any;
 
@@ -84,6 +155,7 @@ export async function loadQuota(opts?: LoadQuotaOptions): Promise<void> {
   if (mEl && mEl.value !== monthInput) {
     mEl.value = monthInput;
   }
+  syncOrderMonthPickerUI(monthInput);
 
   let thang = '';
   if (monthInput) {

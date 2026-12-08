@@ -13,7 +13,11 @@ import {
   loadQuota,
   reviewOrder,
   submitOrder,
-  switchOrderSubView
+  switchOrderSubView,
+  syncOrderMonthPickerUI,
+  onOrderMonthSelectChange,
+  stepOrderMonth,
+  setOrderMonthPreset
 } from './order-actions';
 import {
   downloadOrderImportTemplate,
@@ -52,6 +56,10 @@ win.clearOrderCart = clearOrderCart;
 win.reviewOrder = reviewOrder;
 win.submitOrder = submitOrder;
 win.switchOrderSubView = switchOrderSubView;
+win.syncOrderMonthPickerUI = syncOrderMonthPickerUI;
+win.onOrderMonthSelectChange = onOrderMonthSelectChange;
+win.stepOrderMonth = stepOrderMonth;
+win.setOrderMonthPreset = setOrderMonthPreset;
 win.downloadOrderImportTemplate = downloadOrderImportTemplate;
 win.triggerOrderFileImport = triggerOrderFileImport;
 win.handleOrderFileImport = handleOrderFileImport;
