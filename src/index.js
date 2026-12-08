@@ -6089,12 +6089,37 @@ export default {
           const outboxId = 'OUT-FILE-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
           const docId = `${siteCode}::${folderPath}::${fileName}`.slice(0, 240);
 
+          const CHUNK_SIZE = 48000;
           await db.withClient(env, async (cx) => {
-            await cx.exec(`
-              INSERT INTO site_doc_outbox (
-                id, action, site_code, folder_path, file_name, file_ext, file_size, file_base64, status, created_by, created_at
-              ) VALUES (?, 'upload', ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
-            `, [outboxId, siteCode, folderPath, fileName, fileExt, fileSize, cleanB64, createdBy, nowIso]);
+            if (cleanB64.length <= CHUNK_SIZE) {
+              await cx.exec(`
+                INSERT INTO site_doc_outbox (
+                  id, action, site_code, folder_path, file_name, file_ext, file_size, file_base64, status, created_by, created_at
+                ) VALUES (?, 'upload', ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
+              `, [outboxId, siteCode, folderPath, fileName, fileExt, fileSize, cleanB64, createdBy, nowIso]);
+            } else {
+              const firstChunk = cleanB64.slice(0, CHUNK_SIZE);
+              await cx.exec(`
+                INSERT INTO site_doc_outbox (
+                  id, action, site_code, folder_path, file_name, file_ext, file_size, file_base64, status, created_by, created_at
+                ) VALUES (?, 'upload', ?, ?, ?, ?, ?, ?, 'UPLOADING', ?, ?)
+              `, [outboxId, siteCode, folderPath, fileName, fileExt, fileSize, firstChunk, createdBy, nowIso]);
+
+              for (let offset = CHUNK_SIZE; offset < cleanB64.length; offset += CHUNK_SIZE) {
+                const piece = cleanB64.slice(offset, offset + CHUNK_SIZE);
+                await cx.exec(`
+                  UPDATE site_doc_outbox
+                  SET file_base64 = COALESCE(file_base64, '') || ?
+                  WHERE id = ?
+                `, [piece, outboxId]);
+              }
+
+              await cx.exec(`
+                UPDATE site_doc_outbox
+                SET status = 'PENDING'
+                WHERE id = ?
+              `, [outboxId]);
+            }
 
             await cx.exec(`
               INSERT INTO site_documents (
