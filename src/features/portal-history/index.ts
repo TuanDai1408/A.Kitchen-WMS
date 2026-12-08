@@ -3,7 +3,11 @@ import {
   renderHsOrdersList,
   filterHsOrders,
   loadHistory,
-  viewOrderDetail
+  viewOrderDetail,
+  syncHsMonthPickerUI,
+  onHsMonthSelectChange,
+  stepHsMonth,
+  setHsMonthPreset
 } from './history-list';
 import {
   STANDARD_STEPS,
@@ -45,6 +49,10 @@ win.renderHsOrdersList = renderHsOrdersList;
 win.filterHsOrders = filterHsOrders;
 win.loadHistory = loadHistory;
 win.viewOrderDetail = viewOrderDetail;
+win.syncHsMonthPickerUI = syncHsMonthPickerUI;
+win.onHsMonthSelectChange = onHsMonthSelectChange;
+win.stepHsMonth = stepHsMonth;
+win.setHsMonthPreset = setHsMonthPreset;
 
 win.canEditOrders = canEditOrders;
 win.canDeleteOrders = canDeleteOrders;

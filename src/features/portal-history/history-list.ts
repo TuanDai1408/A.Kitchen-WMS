@@ -228,6 +228,7 @@ export async function loadHistory(): Promise<void> {
   if (hsSiteEl) hsSiteEl.value = site;
 
   const monthInput = (document.getElementById('hsMonth') as HTMLInputElement | null)?.value || '';
+  syncHsMonthPickerUI(monthInput);
   let thang = '';
   if (monthInput) {
     const p = monthInput.split('-');
@@ -273,7 +274,7 @@ export async function viewOrderDetail(orderCode: string): Promise<void> {
             </button>
           </div>
           <!-- Desktop Table -->
-          <div class="hidden sm:block overflow-x-auto max-h-48 rounded-xl border border-gray-200 dark:border-gray-800">
+          <div class="hidden sm:block overflow-x-auto max-h-[44vh] overflow-y-auto custom-scrollbar rounded-xl border border-gray-200 dark:border-gray-800">
             <table class="data-table">
               <thead class="bg-gray-50 dark:bg-gray-900/50"><tr><th class="p-2">Mã</th><th class="p-2">Tên</th><th class="p-2">ĐVT</th><th class="p-2 text-right">SL</th><th class="p-2 text-right price-col">Đơn giá</th><th class="p-2 text-right price-col">Thành tiền</th></tr></thead>
               <tbody>
@@ -349,4 +350,91 @@ export async function viewOrderDetail(orderCode: string): Promise<void> {
   } finally {
     if (typeof hideLoading === 'function') hideLoading();
   }
+}
+
+function formatHsYearMonth(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function syncHsMonthPickerUI(monthValue?: string): void {
+  const mEl = document.getElementById('hsMonth') as HTMLInputElement | null;
+  const monthSel = document.getElementById('hsMonthNum') as HTMLSelectElement | null;
+  const yearSel = document.getElementById('hsYearNum') as HTMLSelectElement | null;
+
+  const val = (monthValue !== undefined ? monthValue : (mEl?.value || '')).trim();
+  if (mEl && mEl.value !== val) mEl.value = val;
+
+  if (!val) {
+    if (monthSel) monthSel.value = '';
+    if (yearSel) yearSel.value = String(new Date().getFullYear());
+  } else {
+    const parts = val.split('-');
+    if (parts.length === 2) {
+      const [yr, mo] = parts;
+      if (monthSel) monthSel.value = mo;
+      if (yearSel) {
+        if (!Array.from(yearSel.options).some(o => o.value === yr)) {
+          const opt = document.createElement('option');
+          opt.value = yr;
+          opt.textContent = `Năm ${yr}`;
+          yearSel.appendChild(opt);
+        }
+        yearSel.value = yr;
+      }
+    }
+  }
+
+  const now = new Date();
+  const thisMonthStr = formatHsYearMonth(now);
+  const nextMonthStr = formatHsYearMonth(new Date(now.getFullYear(), now.getMonth() + 1, 1));
+  const activeCls = 'h-10 px-3.5 rounded-xl border border-brand-600 bg-brand-600 text-white text-xs font-bold shadow-xs transition-colors whitespace-nowrap';
+  const inactiveCls = 'h-10 px-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:border-brand-400 hover:text-brand-700 text-xs font-bold transition-colors whitespace-nowrap';
+
+  const btnAll = document.getElementById('btnHsMonthAll');
+  const btnThis = document.getElementById('btnHsMonthThis');
+  const btnNext = document.getElementById('btnHsMonthNext');
+  if (btnAll) btnAll.className = !val ? activeCls : inactiveCls;
+  if (btnThis) btnThis.className = val === thisMonthStr ? activeCls : inactiveCls;
+  if (btnNext) btnNext.className = val === nextMonthStr ? activeCls : inactiveCls;
+}
+
+export function onHsMonthSelectChange(): void {
+  const monthSel = document.getElementById('hsMonthNum') as HTMLSelectElement | null;
+  const yearSel = document.getElementById('hsYearNum') as HTMLSelectElement | null;
+  const mEl = document.getElementById('hsMonth') as HTMLInputElement | null;
+  if (!monthSel || !yearSel || !mEl) return;
+
+  const nextVal = monthSel.value ? `${yearSel.value}-${monthSel.value}` : '';
+  mEl.value = nextVal;
+  syncHsMonthPickerUI(nextVal);
+  loadHistory();
+}
+
+export function stepHsMonth(delta: number): void {
+  const mEl = document.getElementById('hsMonth') as HTMLInputElement | null;
+  const curVal = (mEl?.value || '').trim();
+  const now = new Date();
+  let baseDate: Date;
+  if (curVal && curVal.includes('-')) {
+    const [yStr, mStr] = curVal.split('-');
+    baseDate = new Date(Number(yStr) || now.getFullYear(), (Number(mStr) || 1) - 1 + delta, 1);
+  } else {
+    baseDate = new Date(now.getFullYear(), now.getMonth() + delta, 1);
+  }
+  const nextVal = formatHsYearMonth(baseDate);
+  if (mEl) mEl.value = nextVal;
+  syncHsMonthPickerUI(nextVal);
+  loadHistory();
+}
+
+export function setHsMonthPreset(preset: 'ALL' | number): void {
+  const mEl = document.getElementById('hsMonth') as HTMLInputElement | null;
+  let nextVal = '';
+  if (preset !== 'ALL') {
+    const now = new Date();
+    nextVal = formatHsYearMonth(new Date(now.getFullYear(), now.getMonth() + preset, 1));
+  }
+  if (mEl) mEl.value = nextVal;
+  syncHsMonthPickerUI(nextVal);
+  loadHistory();
 }
