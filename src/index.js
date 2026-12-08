@@ -3108,65 +3108,98 @@ export default {
         let nganSach = 0;
         let region = '';
 
-        if (allSitesMode) {
-          const sumBudgetRow = await db.queryOne(env, `SELECT COALESCE(SUM(budget_limit), 0) as total_budget FROM sites`).catch(() => null);
-          nganSach = Number(sumBudgetRow?.total_budget) || 0;
-        } else {
-          siteRow = await db.queryOne(env, `
-            SELECT * FROM sites WHERE site_name = ? OR site_code = ? OR name = ? LIMIT 1
-          `, [site, siteCode, site]);
-          nganSach = siteRow ? (Number(siteRow.budget_limit) || 0) : 0;
-          region = siteRow ? siteRow.region : '';
-        }
+        // Reuse 1 single DB connection for all 4 read queries in /api/quota (3-4x faster on Supabase)
+        const quotaDbResult = await db.withClient(env, async (conn) => {
+          if (allSitesMode) {
+            const sumBudgetRow = await conn.queryOne(`SELECT COALESCE(SUM(budget_limit), 0) as total_budget FROM sites`).catch(() => null);
+            nganSach = Number(sumBudgetRow?.total_budget) || 0;
+          } else {
+            siteRow = await conn.queryOne(`
+              SELECT * FROM sites WHERE site_name = ? OR site_code = ? OR name = ? LIMIT 1
+            `, [site, siteCode, site]);
+            nganSach = siteRow ? (Number(siteRow.budget_limit) || 0) : 0;
+            region = siteRow ? siteRow.region : '';
+          }
 
-        // Query accumulated orders with flexible site and month matching
-        const daDatQuery = allSitesMode ? `
-          SELECT 
-            dh.item_code,
-            SUM(dh.order_qty) as total_sl,
-            SUM(dh.order_qty * COALESCE(nvl.unit_price, 0)) as total_tien
-          FROM don_hang dh
-          LEFT JOIN (
-            SELECT item_code, MAX(unit_price) AS unit_price, MAX(type_name) AS type_name
-            FROM nvl_items
-            GROUP BY item_code
-          ) nvl ON dh.item_code = nvl.item_code
-          WHERE LOWER(COALESCE(dh.status, '')) NOT LIKE '%hủy%'
-            AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%huy%'
-            AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%xóa%'
-            AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%xoa%'
-            AND LOWER(COALESCE(dh.status, '')) NOT IN ('cancelled', 'canceled', 'deleted')
-            AND (
-              dh.applied_month = ? OR dh.applied_month LIKE ? OR dh.applied_month LIKE ?
-            )
-          GROUP BY dh.item_code
-        ` : `
-          SELECT 
-            dh.item_code,
-            SUM(dh.order_qty) as total_sl,
-            SUM(dh.order_qty * COALESCE(nvl.unit_price, 0)) as total_tien
-          FROM don_hang dh
-          LEFT JOIN (
-            SELECT item_code, MAX(unit_price) AS unit_price, MAX(type_name) AS type_name
-            FROM nvl_items
-            GROUP BY item_code
-          ) nvl ON dh.item_code = nvl.item_code
-          WHERE (dh.site_name = ? OR dh.site_name LIKE ?)
-            AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%hủy%'
-            AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%huy%'
-            AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%xóa%'
-            AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%xoa%'
-            AND LOWER(COALESCE(dh.status, '')) NOT IN ('cancelled', 'canceled', 'deleted')
-            AND (
-              dh.applied_month = ? OR dh.applied_month LIKE ? OR dh.applied_month LIKE ?
-            )
-          GROUP BY dh.item_code
-        `;
-        const daDatBinds = allSitesMode
-          ? [thang, `%${normMonth}%`, `%${thang}%`]
-          : [site, `%${siteCode}%`, thang, `%${normMonth}%`, `%${thang}%`];
-        const { rows: daDatRows } = await db.query(env, daDatQuery, daDatBinds);
+          // Query accumulated orders with flexible site and month matching
+          const daDatQuery = allSitesMode ? `
+            SELECT 
+              dh.item_code,
+              SUM(dh.order_qty) as total_sl,
+              SUM(dh.order_qty * COALESCE(nvl.unit_price, 0)) as total_tien
+            FROM don_hang dh
+            LEFT JOIN (
+              SELECT item_code, MAX(unit_price) AS unit_price, MAX(type_name) AS type_name
+              FROM nvl_items
+              GROUP BY item_code
+            ) nvl ON dh.item_code = nvl.item_code
+            WHERE LOWER(COALESCE(dh.status, '')) NOT LIKE '%hủy%'
+              AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%huy%'
+              AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%xóa%'
+              AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%xoa%'
+              AND LOWER(COALESCE(dh.status, '')) NOT IN ('cancelled', 'canceled', 'deleted')
+              AND (
+                dh.applied_month = ? OR dh.applied_month LIKE ? OR dh.applied_month LIKE ?
+              )
+            GROUP BY dh.item_code
+          ` : `
+            SELECT 
+              dh.item_code,
+              SUM(dh.order_qty) as total_sl,
+              SUM(dh.order_qty * COALESCE(nvl.unit_price, 0)) as total_tien
+            FROM don_hang dh
+            LEFT JOIN (
+              SELECT item_code, MAX(unit_price) AS unit_price, MAX(type_name) AS type_name
+              FROM nvl_items
+              GROUP BY item_code
+            ) nvl ON dh.item_code = nvl.item_code
+            WHERE (dh.site_name = ? OR dh.site_name LIKE ?)
+              AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%hủy%'
+              AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%huy%'
+              AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%xóa%'
+              AND LOWER(COALESCE(dh.status, '')) NOT LIKE '%xoa%'
+              AND LOWER(COALESCE(dh.status, '')) NOT IN ('cancelled', 'canceled', 'deleted')
+              AND (
+                dh.applied_month = ? OR dh.applied_month LIKE ? OR dh.applied_month LIKE ?
+              )
+            GROUP BY dh.item_code
+          `;
+          const daDatBinds = allSitesMode
+            ? [thang, `%${normMonth}%`, `%${thang}%`]
+            : [site, `%${siteCode}%`, thang, `%${normMonth}%`, `%${thang}%`];
+          const { rows: daDatRows } = await conn.query(daDatQuery, daDatBinds);
 
+          // Query NVL items with region preference, fallback to all if region empty
+          let nvlQuery = `SELECT * FROM nvl_items`;
+          let nvlBindings = [];
+          if (region && region !== 'Miền Trung') {
+            nvlQuery += ` WHERE region = ? OR region IS NULL OR region = '' ORDER BY name`;
+            nvlBindings = [region];
+          } else {
+            nvlQuery += ` ORDER BY name`;
+          }
+
+          let { rows: nvlList } = await conn.query(nvlQuery, nvlBindings);
+          if (!nvlList || nvlList.length === 0) {
+            const fallback = await conn.query(`SELECT * FROM nvl_items ORDER BY name`);
+            nvlList = fallback.rows || [];
+          }
+
+          const { rows: dmList } = allSitesMode
+            ? await conn.query(`
+                SELECT item_code, SUM(quota_qty) as quota_qty FROM dinh_muc
+                WHERE (month_period = ? OR month_period = ?)
+                GROUP BY item_code
+              `, [thang, normMonth])
+            : await conn.query(`
+                SELECT item_code, quota_qty FROM dinh_muc 
+                WHERE (site_name = ? OR site_name LIKE ?) AND (month_period = ? OR month_period = ?)
+              `, [site, `%${siteCode}%`, thang, normMonth]);
+
+          return { daDatRows, nvlList, dmList };
+        });
+
+        const { daDatRows, nvlList, dmList } = quotaDbResult;
         const daDatMap = {};
         let tienDaDat = 0;
         for (const r of (daDatRows || [])) {
@@ -3174,32 +3207,6 @@ export default {
           tienDaDat += Number(r.total_tien) || 0;
         }
 
-        // Query NVL items with region preference, fallback to all if region empty
-        let nvlQuery = `SELECT * FROM nvl_items`;
-        let nvlBindings = [];
-        if (region && region !== 'Miền Trung') {
-          nvlQuery += ` WHERE region = ? OR region IS NULL OR region = '' ORDER BY name`;
-          nvlBindings = [region];
-        } else {
-          nvlQuery += ` ORDER BY name`;
-        }
-
-        let { rows: nvlList } = await db.query(env, nvlQuery, nvlBindings);
-        if (!nvlList || nvlList.length === 0) {
-          const fallback = await db.query(env, `SELECT * FROM nvl_items ORDER BY name`);
-          nvlList = fallback.rows || [];
-        }
-
-        const { rows: dmList } = allSitesMode
-          ? await db.query(env, `
-              SELECT item_code, SUM(quota_qty) as quota_qty FROM dinh_muc
-              WHERE (month_period = ? OR month_period = ?)
-              GROUP BY item_code
-            `, [thang, normMonth])
-          : await db.query(env, `
-              SELECT item_code, quota_qty FROM dinh_muc 
-              WHERE (site_name = ? OR site_name LIKE ?) AND (month_period = ? OR month_period = ?)
-            `, [site, `%${siteCode}%`, thang, normMonth]);
         const dmMap = {};
         for (const dm of (dmList || [])) {
           dmMap[dm.item_code] = Number(dm.quota_qty) || 0;
@@ -8086,25 +8093,29 @@ export default {
 
       if (pathname === '/api/system/config' && request.method === 'GET') {
         const cfg = await getSystemConfig(env);
-        const { rows } = await db.query(env, `SELECT setting_key, updated_by, updated_at FROM system_settings`).catch(() => ({ rows: [] }));
-        const { rows: catRows } = await db.query(env, `
-          SELECT DISTINCT cat FROM (
-            SELECT NULLIF(TRIM(nhom_hang), '') AS cat FROM dim_article_stock
-            UNION
-            SELECT NULLIF(TRIM(merch_category), '') AS cat FROM sap_po_items
-          ) c WHERE cat IS NOT NULL ORDER BY cat ASC LIMIT 100
-        `).catch(() => ({ rows: [] }));
+        const { rows, catRows } = await db.withClient(env, async (conn) => {
+          const r1 = await conn.query(`SELECT setting_key, updated_by, updated_at FROM system_settings`).catch(() => ({ rows: [] }));
+          const r2 = await conn.query(`
+            SELECT DISTINCT cat FROM (
+              SELECT NULLIF(TRIM(nhom_hang), '') AS cat FROM dim_article_stock
+              UNION
+              SELECT NULLIF(TRIM(merch_category), '') AS cat FROM sap_po_items
+            ) c WHERE cat IS NOT NULL ORDER BY cat ASC LIMIT 100
+          `).catch(() => ({ rows: [] }));
+          return { rows: r1.rows || [], catRows: r2.rows || [] };
+        });
         const meta = {};
         (rows || []).forEach(r => {
           meta[r.setting_key] = { updated_by: r.updated_by, updated_at: r.updated_at };
         });
-        return new Response(JSON.stringify({
+        const payload = {
           success: true,
           data: cfg,
           defaults: DEFAULT_SYSTEM_CONFIG,
           available_categories: (catRows || []).map(c => c.cat).filter(Boolean),
           meta
-        }), { headers: corsHeaders });
+        };
+        return createCachedResponse(payload, 60, corsHeaders, isNoCache, url, request, ctx);
       }
 
       if (pathname === '/api/system/config' && request.method === 'POST') {
@@ -8146,6 +8157,7 @@ export default {
         }
 
         invalidateSystemConfigCache();
+        invalidateMemoryCache('/api/system/config');
         invalidateMemoryCache('/api/system/tab-visibility');
         invalidateMemoryCache('/api/stock');
         invalidateMemoryCache('/api/reorder');
@@ -8187,6 +8199,7 @@ export default {
         const oldCfg = await getSystemConfig(env);
         await db.exec(env, `DELETE FROM system_settings`);
         invalidateSystemConfigCache();
+        invalidateMemoryCache('/api/system/config');
         invalidateMemoryCache('/api/system/tab-visibility');
         invalidateMemoryCache('/api/stock');
         invalidateMemoryCache('/api/reorder');

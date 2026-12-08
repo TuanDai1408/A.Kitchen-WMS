@@ -24,18 +24,25 @@ export function registerMonthPicker(cfg: MonthPickerConfig): void {
   gPickerConfigs[cfg.id] = cfg;
   if (!gOutsideListenerBound && typeof document !== 'undefined') {
     gOutsideListenerBound = true;
+    const closeAllPopovers = () => {
+      Object.values(gPickerConfigs).forEach(c => {
+        document.getElementById(c.popoverId)?.classList.add('hidden');
+      });
+    };
     document.addEventListener('click', (e) => {
       const target = e.target as HTMLElement | null;
       if (!target) return;
       Object.values(gPickerConfigs).forEach(c => {
         const pop = document.getElementById(c.popoverId);
         if (!pop || pop.classList.contains('hidden')) return;
-        const wrap = pop.closest('[data-month-picker-wrap]');
-        if (wrap && !wrap.contains(target)) {
+        const wrap = document.querySelector(`[data-month-picker-wrap="${c.id}"]`);
+        if (!pop.contains(target) && (!wrap || !wrap.contains(target))) {
           pop.classList.add('hidden');
         }
       });
     });
+    window.addEventListener('resize', closeAllPopovers);
+    window.addEventListener('scroll', closeAllPopovers, true);
   }
 }
 
@@ -96,7 +103,32 @@ export function toggleMonthPickerPopover(id: 'order' | 'hs', ev?: Event): void {
     const val = (input?.value || '').trim();
     gPickerViewYear[id] = val && val.includes('-') ? (Number(val.split('-')[0]) || new Date().getFullYear()) : new Date().getFullYear();
     renderMonthPickerPopover(id);
+
+    // Move popover to document.body & position via fixed coordinates so it is NEVER clipped by parent overflow or sticky headers
+    if (pop.parentElement !== document.body) {
+      document.body.appendChild(pop);
+    }
+    const triggerWrap = document.querySelector(`[data-month-picker-wrap="${id}"] .relative`) as HTMLElement | null
+      || document.querySelector(`[data-month-picker-wrap="${id}"]`) as HTMLElement | null;
     pop.classList.remove('hidden');
+    pop.style.position = 'fixed';
+    pop.style.zIndex = '100050';
+    if (triggerWrap) {
+      const rect = triggerWrap.getBoundingClientRect();
+      const popWidth = 288;
+      const popHeight = pop.offsetHeight || 310;
+      let left = rect.left;
+      if (left + popWidth > window.innerWidth - 12) {
+        left = Math.max(12, window.innerWidth - popWidth - 12);
+      }
+      let top = rect.bottom + 6;
+      if (top + popHeight > window.innerHeight - 12 && rect.top - popHeight - 6 > 12) {
+        top = rect.top - popHeight - 6;
+      }
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+      pop.style.marginTop = '0px';
+    }
   } else {
     pop.classList.add('hidden');
   }
@@ -186,18 +218,20 @@ function renderMonthPickerPopover(id: 'order' | 'hs'): void {
       ${monthsHtml}
     </div>
 
-    <div class="flex items-center justify-between gap-1.5 pt-3 mt-3 border-t border-gray-100 dark:border-gray-800">
+    <div class="space-y-1.5 pt-3 mt-3 border-t border-gray-100 dark:border-gray-800">
+      <div class="flex items-center gap-1.5">
+        <button type="button" onclick="pickMonthFromPopover('${id}', '${thisMonthVal}', event)" class="flex-1 h-9 rounded-xl text-xs font-bold transition-colors cursor-pointer ${selectedVal === thisMonthVal ? 'bg-brand-600 text-white shadow-xs' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700'}">
+          Tháng này
+        </button>
+        <button type="button" onclick="pickMonthFromPopover('${id}', '${nextMonthVal}', event)" class="flex-1 h-9 rounded-xl text-xs font-bold transition-colors cursor-pointer ${selectedVal === nextMonthVal ? 'bg-brand-600 text-white shadow-xs' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700'}">
+          Tháng sau
+        </button>
+      </div>
       ${cfg.allowAll ? `
-        <button type="button" onclick="pickMonthFromPopover('${id}', '', event)" class="flex-1 h-9 rounded-xl text-xs font-bold transition-colors ${!selectedVal ? 'bg-brand-600 text-white shadow-xs' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700'}">
-          Tất cả
+        <button type="button" onclick="pickMonthFromPopover('${id}', '', event)" class="w-full h-9 rounded-xl text-xs font-bold transition-colors cursor-pointer ${!selectedVal ? 'bg-brand-600 text-white shadow-xs' : 'bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-gray-200 hover:bg-slate-200 dark:hover:bg-gray-700'}">
+          Tất cả các tháng
         </button>
       ` : ''}
-      <button type="button" onclick="pickMonthFromPopover('${id}', '${thisMonthVal}', event)" class="flex-1 h-9 rounded-xl text-xs font-bold transition-colors ${selectedVal === thisMonthVal ? 'bg-brand-600 text-white shadow-xs' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700'}">
-        Tháng này
-      </button>
-      <button type="button" onclick="pickMonthFromPopover('${id}', '${nextMonthVal}', event)" class="flex-1 h-9 rounded-xl text-xs font-bold transition-colors ${selectedVal === nextMonthVal ? 'bg-brand-600 text-white shadow-xs' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700'}">
-        Tháng sau
-      </button>
     </div>
   `;
 }
