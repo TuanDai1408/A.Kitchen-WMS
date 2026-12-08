@@ -632,10 +632,10 @@ export async function sendCateringExcelToTeams(opts?: CateringExcelOptions): Pro
         const fn = String(upJson.fileName || res.fileName);
         fileDownloadUrl = `${publicOrigin}/api/site-docs/pending-file?site=${encodeURIComponent(sc)}&folder=${encodeURIComponent(fp)}&name=${encodeURIComponent(fn)}`;
       } else {
-        console.warn('Site docs upload before Teams forward returned error:', upJson);
+        throw new Error(upJson?.error || `Không lưu được file lên hệ thống để tạo link đính kèm (HTTP ${upResp.status})`);
       }
-    } catch (uploadErr) {
-      console.warn('Site docs upload before Teams forward failed:', uploadErr);
+    } catch (uploadErr: any) {
+      throw new Error('Không thể đính kèm file Excel lên Teams: ' + (uploadErr?.message || 'Lỗi tải file lên server'));
     }
 
     // 2. Gửi thẻ báo cáo + file đính kèm trực tiếp lên Group Teams của Site

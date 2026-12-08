@@ -4499,7 +4499,11 @@ export default {
 
           const cardActions = validFiles.slice(0, 5).map((f, idx) => ({
             type: 'Action.OpenUrl',
-            title: validFiles.length === 1 ? `Mở tệp (${f.name.slice(0, 26)})` : `Mở tệp ${idx + 1}: ${f.name.slice(0, 22)}`,
+            title: docType === 'catering_report' && validFiles.length === 1
+              ? 'Tải file Excel TH suất ăn'
+              : validFiles.length === 1
+                ? `Mở tệp (${f.name.slice(0, 26)})`
+                : `Mở tệp ${idx + 1}: ${f.name.slice(0, 22)}`,
             url: f.url
           }));
 
