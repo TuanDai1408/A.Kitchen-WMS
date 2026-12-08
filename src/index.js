@@ -4523,8 +4523,15 @@ export default {
           }
 
           const rawAttachment = body.fileAttachment && typeof body.fileAttachment === 'object' ? body.fileAttachment : null;
-          const attachFileName = rawAttachment?.fileName
-            ? String(rawAttachment.fileName).trim().replace(/[\\/:*?"<>|]/g, '_').slice(0, 180)
+          const baseAttachFileName = rawAttachment?.fileName
+            ? String(rawAttachment.fileName).trim().replace(/[\\/:*?"<>|]/g, '_').slice(0, 160)
+            : '';
+          // Append VN HHmmss timestamp so OneDrive/SharePoint never throws "file is locked for shared use"
+          // when someone is viewing the previous report in Teams while a new send happens.
+          const vnNow = new Date(Date.now() + 7 * 3600 * 1000);
+          const hhmmss = vnNow.toISOString().slice(11, 19).replace(/:/g, '');
+          const attachFileName = baseAttachFileName
+            ? baseAttachFileName.replace(/(\.[^.]+)$/, `_${hhmmss}$1`)
             : '';
           const attachFileBase64Raw = rawAttachment?.fileBase64 ? String(rawAttachment.fileBase64).trim() : '';
           const attachFileBase64 = attachFileBase64Raw.includes(',') ? attachFileBase64Raw.split(',').pop() : attachFileBase64Raw;
