@@ -14,7 +14,15 @@ export function getAppItems(): PortalOrderItem[] {
 export function setAppItems(items: PortalOrderItem[]): void {
   const win = window as any;
   if (!win.App) win.App = {};
-  win.App.items = items;
+  const seen = new Set<string>();
+  const uniqueItems: PortalOrderItem[] = [];
+  for (const it of (items || [])) {
+    const key = String(it?.maHang || '').trim().toUpperCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    uniqueItems.push({ ...it, maHang: String(it.maHang || '').trim() });
+  }
+  win.App.items = uniqueItems;
 }
 
 export function renderOrderTable(): void {

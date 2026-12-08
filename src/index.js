@@ -3197,16 +3197,36 @@ export default {
           dmMap[dm.item_code] = Number(dm.quota_qty) || 0;
         }
 
-        const items = (nvlList || []).map(item => ({
-          maHang: item.item_code,
-          tenSP: item.name,
-          dvt: item.unit,
-          donGia: Number(item.unit_price) || 0,
-          tenLoai: item.type_name || '',
-          vungMien: item.region || '',
-          daDat: Number(daDatMap[item.item_code]) || 0,
-          dinhMucSL: dmMap[item.item_code] != null ? Number(dmMap[item.item_code]) : null
-        }));
+        // Lọc trùng theo mã hàng (chỉ giữ 1 dòng duy nhất cho mỗi item_code, ưu tiên đúng vùng miền & có đơn giá > 0)
+        const uniqueNvlMap = new Map();
+        for (const item of (nvlList || [])) {
+          const codeKey = String(item.item_code || '').trim().toUpperCase();
+          if (!codeKey) continue;
+          const prev = uniqueNvlMap.get(codeKey);
+          if (!prev) {
+            uniqueNvlMap.set(codeKey, item);
+          } else {
+            const prevScore = (region && prev.region === region ? 2 : 0) + (Number(prev.unit_price) > 0 ? 1 : 0);
+            const currScore = (region && item.region === region ? 2 : 0) + (Number(item.unit_price) > 0 ? 1 : 0);
+            if (currScore > prevScore) {
+              uniqueNvlMap.set(codeKey, item);
+            }
+          }
+        }
+
+        const items = Array.from(uniqueNvlMap.values()).map(item => {
+          const cleanCode = String(item.item_code || '').trim();
+          return {
+            maHang: cleanCode,
+            tenSP: item.name,
+            dvt: item.unit,
+            donGia: Number(item.unit_price) || 0,
+            tenLoai: item.type_name || '',
+            vungMien: item.region || '',
+            daDat: Number(daDatMap[cleanCode] ?? daDatMap[item.item_code]) || 0,
+            dinhMucSL: dmMap[cleanCode] != null ? Number(dmMap[cleanCode]) : (dmMap[item.item_code] != null ? Number(dmMap[item.item_code]) : null)
+          };
+        });
 
         const quotaResponseData = {
           success: true,
