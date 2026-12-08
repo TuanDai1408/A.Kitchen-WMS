@@ -51,17 +51,36 @@ export function initLocalTabGroups(): void {
     });
   }
 
-  // 2. Với mỗi nhóm, sắp xếp các tab theo thứ tự trong gSystemTabOrder (nếu có)
+  // 2. Tạo bản đồ toàn bộ tab hệ thống để hỗ trợ di chuyển tab qua danh mục khác
+  const allTabsById = new Map<string, { tab: EditableTab; defaultGroupId: string }>();
+  ALL_TAB_GROUPS.forEach(g => {
+    g.tabs.forEach(t => {
+      allTabsById.set(t.id, { tab: { ...t }, defaultGroupId: g.groupId });
+    });
+  });
+
+  const hasSavedOrder = Boolean(gSystemTabOrder && Array.isArray(gSystemTabOrder) && gSystemTabOrder.length > 0);
+  const assignedTabIds = new Set<string>();
+
   localTabGroups = orderedGroups.map(g => {
-    const savedGroup = gSystemTabOrder?.find(x => x.groupId === g.groupId);
-    let sortedTabs = [...g.tabs];
-    if (savedGroup && Array.isArray(savedGroup.tabs)) {
-      const tabOrderMap = new Map<string, number>();
-      savedGroup.tabs.forEach((tId, i) => tabOrderMap.set(tId, i));
-      sortedTabs.sort((a, b) => {
-        const ordA = tabOrderMap.has(a.id) ? tabOrderMap.get(a.id)! : 999;
-        const ordB = tabOrderMap.has(b.id) ? tabOrderMap.get(b.id)! : 999;
-        return ordA - ordB;
+    const groupTabs: EditableTab[] = [];
+    if (hasSavedOrder) {
+      const savedGroup = gSystemTabOrder!.find(x => x.groupId === g.groupId);
+      if (savedGroup && Array.isArray(savedGroup.tabs)) {
+        savedGroup.tabs.forEach(tId => {
+          const entry = allTabsById.get(tId);
+          if (entry && !assignedTabIds.has(tId)) {
+            groupTabs.push({ ...entry.tab });
+            assignedTabIds.add(tId);
+          }
+        });
+      }
+    } else {
+      g.tabs.forEach(t => {
+        if (!assignedTabIds.has(t.id)) {
+          groupTabs.push({ ...t });
+          assignedTabIds.add(t.id);
+        }
       });
     }
     return {
@@ -69,9 +88,22 @@ export function initLocalTabGroups(): void {
       groupName: g.groupName,
       icon: g.icon,
       color: g.color,
-      tabs: sortedTabs.map(t => ({ ...t }))
+      tabs: groupTabs
     };
   });
+
+  // 3. Bổ sung các tab mới của hệ thống (chưa có trong cấu hình lưu trước đó) vào nhóm mặc định của chúng
+  if (hasSavedOrder) {
+    allTabsById.forEach(({ tab, defaultGroupId }, tId) => {
+      if (!assignedTabIds.has(tId)) {
+        const targetGroup = localTabGroups.find(g => g.groupId === defaultGroupId) || localTabGroups[0];
+        if (targetGroup) {
+          targetGroup.tabs.push({ ...tab });
+          assignedTabIds.add(tId);
+        }
+      }
+    });
+  }
 }
 
 /**
@@ -186,6 +218,38 @@ export function moveTabItem(tabId: string, direction: -1 | 1): void {
       }
       return;
     }
+  }
+}
+
+/**
+ * Di chuyển một tab sang danh mục (nhóm) khác
+ */
+export function moveTabToGroup(tabId: string, targetGroupId: string): void {
+  if (!tabId || !targetGroupId) return;
+  let sourceGroupIdx = -1;
+  let tabIdx = -1;
+
+  for (let i = 0; i < localTabGroups.length; i++) {
+    const idx = localTabGroups[i].tabs.findIndex(t => t.id === tabId);
+    if (idx !== -1) {
+      sourceGroupIdx = i;
+      tabIdx = idx;
+      break;
+    }
+  }
+
+  if (sourceGroupIdx === -1 || tabIdx === -1) return;
+  if (localTabGroups[sourceGroupIdx].groupId === targetGroupId) return;
+
+  const targetGroup = localTabGroups.find(g => g.groupId === targetGroupId);
+  if (!targetGroup) return;
+
+  const [movedTab] = localTabGroups[sourceGroupIdx].tabs.splice(tabIdx, 1);
+  targetGroup.tabs.push(movedTab);
+  renderTabVisibilityList();
+
+  if (typeof showToast === 'function') {
+    showToast(`Đã chuyển tab "${movedTab.name}" sang danh mục "${targetGroup.groupName}". Nhấn Lưu để áp dụng.`, 'info');
   }
 }
 
@@ -389,9 +453,21 @@ export function renderTabVisibilityList(): void {
                   </div>
                 </div>
 
-                <!-- Toggle Switch Control -->
-                <div class="flex items-center gap-2.5 shrink-0">
-                  <span class="text-xs font-semibold ${isHidden ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'} hidden sm:inline">
+                <!-- Chuyển danh mục + Toggle Switch Control -->
+                <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                  <select
+                    aria-label="Chuyển danh mục"
+                    title="Chuyển tab này sang danh mục khác"
+                    onchange="window.moveTabToGroup('${tab.id}', this.value)"
+                    class="text-[11px] font-medium px-2 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:border-indigo-400 focus:outline-none focus:border-indigo-500 max-w-[140px] sm:max-w-[175px] truncate cursor-pointer"
+                  >
+                    ${localTabGroups.map(gOpt => `
+                      <option value="${gOpt.groupId}" ${gOpt.groupId === group.groupId ? 'selected' : ''}>
+                        ${gOpt.groupId === group.groupId ? gOpt.groupName : '→ ' + gOpt.groupName}
+                      </option>
+                    `).join('')}
+                  </select>
+                  <span class="text-xs font-semibold ${isHidden ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'} hidden md:inline">
                     ${isHidden ? 'Ẩn tab' : 'Hiện tab'}
                   </span>
                   <label class="relative inline-flex items-center cursor-pointer select-none">

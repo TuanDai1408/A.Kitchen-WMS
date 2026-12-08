@@ -91,6 +91,7 @@ import {
   toggleTabVisibilityItem,
   setAllTabsVisible,
   moveTabItem,
+  moveTabToGroup,
   moveTabGroup,
   resetTabOrderToDefault,
   filterTabVisibility,
@@ -228,6 +229,7 @@ if (typeof window !== 'undefined') {
   w.toggleTabVisibilityItem = toggleTabVisibilityItem;
   w.setAllTabsVisible = setAllTabsVisible;
   w.moveTabItem = moveTabItem;
+  w.moveTabToGroup = moveTabToGroup;
   w.moveTabGroup = moveTabGroup;
   w.resetTabOrderToDefault = resetTabOrderToDefault;
   w.filterTabVisibility = filterTabVisibility;
