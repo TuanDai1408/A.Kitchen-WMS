@@ -280,12 +280,17 @@ export function bcNguoiBaoCaoChange(): void {
 
 export function tinhTongSuat(): void {
   const keHoach = Math.max(0, parseFloat((document.getElementById('bcKeHoach') as HTMLInputElement | null)?.value || '0') || 0);
-  const sang = parseFloat((document.getElementById('bcSang') as HTMLInputElement | null)?.value || '0') || 0;
-  const trua = parseFloat((document.getElementById('bcTrua') as HTMLInputElement | null)?.value || '0') || 0;
-  const chieu = parseFloat((document.getElementById('bcChieu') as HTMLInputElement | null)?.value || '0') || 0;
-  const nv = parseFloat((document.getElementById('bcNhanVien') as HTMLInputElement | null)?.value || '0') || 0;
-  const huy = parseFloat((document.getElementById('bcHuy') as HTMLInputElement | null)?.value || '0') || 0;
-  const tong = sang + trua + chieu + nv + huy;
+  const sang = Math.max(0, parseFloat((document.getElementById('bcSang') as HTMLInputElement | null)?.value || '0') || 0);
+  const trua = Math.max(0, parseFloat((document.getElementById('bcTrua') as HTMLInputElement | null)?.value || '0') || 0);
+  const chieu = Math.max(0, parseFloat((document.getElementById('bcChieu') as HTMLInputElement | null)?.value || '0') || 0);
+  const nv = Math.max(0, parseFloat((document.getElementById('bcNhanVien') as HTMLInputElement | null)?.value || '0') || 0);
+  const huy = Math.max(0, parseFloat((document.getElementById('bcHuy') as HTMLInputElement | null)?.value || '0') || 0);
+  const luuMau = Math.max(0, parseFloat((document.getElementById('bcLuuMau') as HTMLInputElement | null)?.value || '0') || 0);
+  const luuMauHub = Math.max(0, parseFloat((document.getElementById('bcLuuMauHub') as HTMLInputElement | null)?.value || '0') || 0);
+  const teamHoTro = Math.max(0, parseFloat((document.getElementById('bcTeamHoTro') as HTMLInputElement | null)?.value || '0') || 0);
+  const giaoVien = Math.max(0, parseFloat((document.getElementById('bcGiaoVien') as HTMLInputElement | null)?.value || '0') || 0);
+  const suatDu = Math.max(0, parseFloat((document.getElementById('bcSuatDu') as HTMLInputElement | null)?.value || '0') || 0);
+  const tong = sang + trua + chieu + nv + huy + luuMau + luuMauHub + teamHoTro + giaoVien + suatDu;
   const tongRound = Math.round(tong);
   const keHoachRound = Math.round(keHoach);
   const chenhLech = tongRound - keHoachRound;
@@ -520,14 +525,17 @@ export async function guiBaoCao(): Promise<void> {
   }
 
   const keHoach = Math.max(0, parseFloat((document.getElementById('bcKeHoach') as HTMLInputElement | null)?.value || '0') || 0);
-  const sang = parseFloat((document.getElementById('bcSang') as HTMLInputElement | null)?.value || '0') || 0;
-  const trua = parseFloat((document.getElementById('bcTrua') as HTMLInputElement | null)?.value || '0') || 0;
-  const chieu = parseFloat((document.getElementById('bcChieu') as HTMLInputElement | null)?.value || '0') || 0;
-  const nv = parseFloat((document.getElementById('bcNhanVien') as HTMLInputElement | null)?.value || '0') || 0;
-  const huy = parseFloat((document.getElementById('bcHuy') as HTMLInputElement | null)?.value || '0') || 0;
+  const sang = Math.max(0, parseFloat((document.getElementById('bcSang') as HTMLInputElement | null)?.value || '0') || 0);
+  const trua = Math.max(0, parseFloat((document.getElementById('bcTrua') as HTMLInputElement | null)?.value || '0') || 0);
+  const chieu = Math.max(0, parseFloat((document.getElementById('bcChieu') as HTMLInputElement | null)?.value || '0') || 0);
+  const nv = Math.max(0, parseFloat((document.getElementById('bcNhanVien') as HTMLInputElement | null)?.value || '0') || 0);
+  const huy = Math.max(0, parseFloat((document.getElementById('bcHuy') as HTMLInputElement | null)?.value || '0') || 0);
+  const luuMau = Math.max(0, parseFloat((document.getElementById('bcLuuMau') as HTMLInputElement | null)?.value || '0') || 0);
   const hubSampleMeals = Math.max(0, parseFloat((document.getElementById('bcLuuMauHub') as HTMLInputElement | null)?.value || '0') || 0);
   const supportTeamMeals = Math.max(0, parseFloat((document.getElementById('bcTeamHoTro') as HTMLInputElement | null)?.value || '0') || 0);
-  const tongXuat = sang + trua + chieu + nv + huy;
+  const giaoVien = Math.max(0, parseFloat((document.getElementById('bcGiaoVien') as HTMLInputElement | null)?.value || '0') || 0);
+  const suatDu = Math.max(0, parseFloat((document.getElementById('bcSuatDu') as HTMLInputElement | null)?.value || '0') || 0);
+  const tongXuat = sang + trua + chieu + nv + huy + luuMau + hubSampleMeals + supportTeamMeals + giaoVien + suatDu;
   const chenhLechKeHoach = Math.round(tongXuat) - Math.round(keHoach);
 
   // Collect form fields
