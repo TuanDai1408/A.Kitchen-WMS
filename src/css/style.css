@@ -1139,11 +1139,26 @@ th[data-sortable-col="1"][data-sort-dir="desc"] .ak-sort-ind::before {
 
 /* --- Sidebar Menu Item Standard --- */
 .nav-btn.menu-item {
-  height: 2.75rem; /* 44px (h-11) */
-  min-height: 44px;
-  font-size: 14px;
+  height: auto;
+  min-height: 42px;
+  padding: 0.5rem 0.625rem 0.5rem 0.75rem !important;
+  font-size: 13.5px !important;
   font-weight: 500;
   border-radius: 0.75rem; /* rounded-xl */
+  gap: 0.5rem !important;
+}
+#sidebar .nav-btn.menu-item > div {
+  gap: 0.625rem !important;
+}
+#sidebar .nav-btn.menu-item .menu-icon {
+  width: 1.125rem !important;
+  height: 1.125rem !important;
+}
+#sidebar .nav-btn.menu-item span.truncate {
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+  line-height: 1.3;
 }
 /* Minimalist Enterprise Sidebar Active Item (Light tint + left accent bar) */
 .nav-btn.menu-item.menu-item-active,
@@ -1752,14 +1767,14 @@ textarea:not(.bg-transparent) {
   cursor: pointer;
 }
 
-/* Sidebar Menu: Cố định 290px, loại bỏ hoàn toàn tính năng tự co giãn khi hover chuột */
+/* Sidebar Menu: Cố định 304px, loại bỏ hoàn toàn tính năng tự co giãn khi hover chuột */
 aside#sidebar,
 aside.sidebar,
 .sidebar,
 .sidebar-static {
-  width: 18.125rem !important; /* 290px */
-  min-width: 18.125rem !important;
-  max-width: 18.125rem !important;
+  width: 19rem !important; /* 304px */
+  min-width: 19rem !important;
+  max-width: 19rem !important;
 }
 
 @media (min-width: 1280px) {
