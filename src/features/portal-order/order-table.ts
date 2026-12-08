@@ -45,8 +45,13 @@ export function renderOrderTable(): void {
   });
 
   if (!filtered.length) {
-    if (body) body.innerHTML = '<tr><td colspan="8" class="p-8 text-center text-gray-400 dark:text-gray-500">Không có mặt hàng nào phù hợp với Site và Vùng đã chọn.</td></tr>';
-    if (mobileContainer) mobileContainer.innerHTML = '<div class="p-8 text-center text-gray-400 dark:text-gray-500 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800">Không có mặt hàng nào phù hợp với Site và Vùng đã chọn.</div>';
+    const emptyMsg = items.length > 0
+      ? (onlyTyped
+          ? 'Chưa có mặt hàng nào đang nhập số lượng. Bỏ chọn "Chỉ hiện dòng đang nhập" để hiển thị toàn bộ danh mục.'
+          : 'Không tìm thấy mặt hàng nào khớp với từ khóa hoặc bộ lọc hiện tại.')
+      : 'Không có mặt hàng nào phù hợp với Site và Vùng đã chọn.';
+    if (body) body.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-gray-400 dark:text-gray-500">${emptyMsg}</td></tr>`;
+    if (mobileContainer) mobileContainer.innerHTML = `<div class="p-8 text-center text-gray-400 dark:text-gray-500 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800">${emptyMsg}</div>`;
     return;
   }
 
@@ -319,6 +324,12 @@ export function removeOrderCartItem(sku: string): void {
 export function clearOrderCart(): void {
   const items = getAppItems();
   items.forEach(it => { it.soLuongDat = 0; });
+  const fChiNhap = document.getElementById('fChiNhap') as HTMLInputElement | null;
+  const searchEl = document.getElementById('orderSearch') as HTMLInputElement | null;
+  const fLoaiEl = document.getElementById('fLoai') as HTMLSelectElement | null;
+  if (fChiNhap) fChiNhap.checked = false;
+  if (searchEl) searchEl.value = '';
+  if (fLoaiEl) fLoaiEl.value = '';
   renderOrderTable();
   calcBudget();
 }

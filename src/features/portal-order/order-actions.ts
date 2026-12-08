@@ -258,6 +258,8 @@ export async function submitOrder(): Promise<void> {
       if (typeof closeGeneralModal === 'function') closeGeneralModal();
       if (typeof showToast === 'function') showToast(`Đã tạo đơn hàng thành công! Mã: ${json.data.maDon}`);
       items.forEach(i => { i.soLuongDat = 0; });
+      const fChiNhap = document.getElementById('fChiNhap') as HTMLInputElement | null;
+      if (fChiNhap) fChiNhap.checked = false;
       await loadQuota();
       if (typeof win.checkVtthOrderReminder === 'function') {
         win.checkVtthOrderReminder({ silentPopup: true, force: true });
