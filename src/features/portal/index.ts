@@ -30,6 +30,12 @@ import {
 } from './catering-report';
 
 import {
+  buildCateringSummaryExcel,
+  exportCateringTemplateExcel,
+  sendCateringExcelToTeams
+} from './catering-excel';
+
+import {
   auditRawItems,
   auditItems,
   switchKkSubView,
@@ -180,6 +186,9 @@ if (typeof window !== 'undefined') {
   w.triggerQuickUploadSignedAcceptance = triggerQuickUploadSignedAcceptance;
   w.onMaQuickUploadFileSelected = onMaQuickUploadFileSelected;
   w.sendMealAcceptanceToTeams = sendMealAcceptanceToTeams;
+  w.buildCateringSummaryExcel = buildCateringSummaryExcel;
+  w.exportCateringTemplateExcel = exportCateringTemplateExcel;
+  w.sendCateringExcelToTeams = sendCateringExcelToTeams;
   w.viewMealAcceptanceDetail = viewMealAcceptanceDetail;
   w.closeMealAcceptanceDetailModal = closeMealAcceptanceDetailModal;
   w.deleteSignedFileFromAcceptance = deleteSignedFileFromAcceptance;

@@ -609,9 +609,17 @@ export async function guiBaoCao(): Promise<void> {
               <div>Nhân sự chấm công: <b>${staffCoMat}/${staffStandard} NV</b> · Tổng công: <b>${totalWorkDays}</b> · OT: <b>${totalOtHours} giờ</b></div>
             </div>
             <div class="text-xs text-gray-500 dark:text-gray-400">Dữ liệu đã được lưu trữ an toàn trên hệ thống.</div>
-            <button onclick="closeGeneralModal();" class="mt-2 px-6 py-2 bg-brand-600 text-white rounded-xl text-xs font-bold shadow-sm">
-              Đã Hiểu
-            </button>
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
+              <button type="button" onclick="exportCateringTemplateExcel()" class="px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
+                <span>Tải Excel TH suất ăn</span>
+              </button>
+              <button type="button" onclick="sendCateringExcelToTeams()" class="px-4 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
+                <span>Gửi file lên Group Teams</span>
+              </button>
+              <button type="button" onclick="closeGeneralModal();" class="px-5 py-2 bg-brand-600 text-white rounded-xl text-xs font-bold shadow-sm">
+                Đã Hiểu
+              </button>
+            </div>
           </div>
         `);
       }
