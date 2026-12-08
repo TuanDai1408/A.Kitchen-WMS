@@ -254,6 +254,63 @@ export async function withTransaction(env, callback) {
   }
 }
 
+/**
+ * Execute multiple read/write statements reusing a single DB connection (no BEGIN/COMMIT overhead)
+ */
+export async function withClient(env, callback) {
+  if (isPg(env)) {
+    return await runWithPgClient(env, async (client) => {
+      const conn = {
+        query: async (sql, params = []) => {
+          const targetSql = resolveSql(sql, true);
+          const res = await client.query(targetSql, params);
+          return { rows: res.rows || [] };
+        },
+        queryOne: async (sql, params = []) => {
+          const targetSql = resolveSql(sql, true);
+          const res = await client.query(targetSql, params);
+          return res.rows[0] || null;
+        },
+        exec: async (sql, params = []) => {
+          const targetSql = resolveSql(sql, true);
+          const res = await client.query(targetSql, params);
+          return {
+            rowCount: res.rowCount || 0,
+            rows: res.rows || [],
+            lastRowId: res.rows?.[0]?.id,
+          };
+        },
+      };
+      return await callback(conn);
+    });
+  } else {
+    const conn = {
+      query: async (sql, params = []) => {
+        if (!env?.DB) return { rows: [] };
+        const targetSql = resolveSql(sql, false);
+        const res = await env.DB.prepare(targetSql).bind(...params).all();
+        return { rows: res.results || [] };
+      },
+      queryOne: async (sql, params = []) => {
+        if (!env?.DB) return null;
+        const targetSql = resolveSql(sql, false);
+        return await env.DB.prepare(targetSql).bind(...params).first();
+      },
+      exec: async (sql, params = []) => {
+        if (!env?.DB) return { rowCount: 0, rows: [], lastRowId: null };
+        const targetSql = resolveSql(sql, false);
+        const res = await env.DB.prepare(targetSql).bind(...params).run();
+        return {
+          rowCount: res.meta?.changes || 0,
+          rows: res.results || [],
+          lastRowId: res.meta?.last_row_id,
+        };
+      },
+    };
+    return await callback(conn);
+  }
+}
+
 export default {
   getBackend,
   isPg,
@@ -263,5 +320,6 @@ export default {
   query,
   queryOne,
   exec,
+  withClient,
   withTransaction,
 };

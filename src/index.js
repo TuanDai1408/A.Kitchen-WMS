@@ -7146,20 +7146,32 @@ export default {
       if (pathname === '/api/auth/users-matrix' && request.method === 'GET') {
         const auth = await requireCallerPermission(env, request, 'user-matrix', 'view', 'Bạn không có quyền xem Ma trận phân quyền');
         if (!auth.ok) return auth.response;
-        const { rows: roles } = await db.query(env, `SELECT * FROM app_roles`);
-        const { rows: perms } = await db.query(env, `SELECT * FROM role_permissions`);
-        const { rows: rawUsers } = await db.query(env, `SELECT id, email, full_name, avatar_url, role_code, status, assigned_site, last_login, created_at FROM app_users ORDER BY id ASC`).catch(async () => {
-          return await db.query(env, `SELECT id, email, full_name, avatar_url, role_code, status, last_login, created_at FROM app_users ORDER BY id ASC`);
+
+        const matrixRaw = await db.withClient(env, async (conn) => {
+          const { rows: roles } = await conn.query(`SELECT * FROM app_roles`);
+          const { rows: perms } = await conn.query(`SELECT * FROM role_permissions`);
+          const { rows: rawUsers } = await conn.query(`SELECT id, email, full_name, avatar_url, role_code, status, assigned_site, last_login, created_at FROM app_users ORDER BY id ASC`);
+          const { rows: userPerms } = await conn.query(`SELECT * FROM user_permissions`);
+          const { rows: settingRows } = await conn.query(`
+            SELECT setting_key, setting_value
+            FROM system_settings
+            WHERE setting_key IN ('new_user_default_permissions', 'custom_tab_labels_json')
+          `).catch(() => ({ rows: [] }));
+          return { roles, perms, rawUsers, userPerms, settingRows };
         });
-        const { rows: userPerms } = await db.query(env, `SELECT * FROM user_permissions`);
+
+        const { roles, perms, rawUsers, userPerms, settingRows } = matrixRaw;
         let newUserDefaultPermissions = null;
-        try {
-          await ensureSystemSettingsTable(env);
-          const defRow = await db.queryOne(env, `SELECT setting_value FROM system_settings WHERE setting_key = 'new_user_default_permissions' LIMIT 1`).catch(() => null);
-          if (defRow && defRow.setting_value) {
-            newUserDefaultPermissions = JSON.parse(defRow.setting_value);
-          }
-        } catch (_) {}
+        let customLabels = null;
+        for (const sr of (settingRows || [])) {
+          try {
+            if (sr.setting_key === 'new_user_default_permissions' && sr.setting_value) {
+              newUserDefaultPermissions = JSON.parse(sr.setting_value);
+            } else if (sr.setting_key === 'custom_tab_labels_json' && sr.setting_value) {
+              customLabels = JSON.parse(sr.setting_value);
+            }
+          } catch (_) {}
+        }
 
         const users = (rawUsers || []).map(u => {
           const repaired = repairAtobMojibake(u.full_name);
@@ -7204,19 +7216,13 @@ export default {
         ];
 
         // Đồng bộ tên Tab tùy chỉnh từ Cấu hình hệ thống (nếu có)
-        try {
-          const lblRow = await db.queryOne(env, `SELECT setting_value FROM system_settings WHERE setting_key = 'custom_tab_labels_json' LIMIT 1`).catch(() => null);
-          if (lblRow && lblRow.setting_value) {
-            const customLabels = JSON.parse(lblRow.setting_value);
-            if (customLabels && typeof customLabels === 'object') {
-              features.forEach(f => {
-                if (typeof customLabels[f.code] === 'string' && customLabels[f.code].trim()) {
-                  f.name = customLabels[f.code].trim();
-                }
-              });
+        if (customLabels && typeof customLabels === 'object') {
+          features.forEach(f => {
+            if (typeof customLabels[f.code] === 'string' && customLabels[f.code].trim()) {
+              f.name = customLabels[f.code].trim();
             }
-          }
-        } catch (_) {}
+          });
+        }
 
         return new Response(JSON.stringify({
           success: true,
@@ -7273,6 +7279,7 @@ export default {
         }, [userEmail, featureCode, canView, canCreate, canEdit, canDelete]);
 
         invalidateMemoryCache('auth_me_');
+        invalidateMemoryCache('/api/system/tab-visibility');
         return new Response(JSON.stringify({
           success: true,
           message: action === 'GRANT' ? `Đã CẤP quyền ${featureCode} cho ${userEmail}` : `Đã CẮT quyền ${featureCode} của ${userEmail}`
@@ -7288,6 +7295,7 @@ export default {
         if (!userEmail) return new Response(JSON.stringify({ success: false, error: 'Thiếu userEmail' }), { status: 400, headers: corsHeaders });
         await db.exec(env, `DELETE FROM user_permissions WHERE user_email = ?`, [userEmail]);
         invalidateMemoryCache('auth_me_');
+        invalidateMemoryCache('/api/system/tab-visibility');
         return new Response(JSON.stringify({ success: true, message: `Đã khôi phục toàn bộ quyền của ${userEmail} về vai trò gốc` }), { headers: corsHeaders });
       }
 
@@ -7329,6 +7337,7 @@ export default {
         }
 
         invalidateMemoryCache('auth_me_');
+        invalidateMemoryCache('/api/system/tab-visibility');
         return new Response(JSON.stringify({
           success: true,
           message: action === 'GRANT_ALL'
@@ -7376,6 +7385,7 @@ export default {
         }
 
         invalidateMemoryCache('auth_me_');
+        invalidateMemoryCache('/api/system/tab-visibility');
         return new Response(JSON.stringify({
           success: true,
           message: `Đã lưu phân quyền chi tiết (Xem/Tạo/Sửa/Xóa) cho ${userEmail}`
@@ -7394,6 +7404,7 @@ export default {
           await db.exec(env, `DELETE FROM user_permissions WHERE user_email = ?`, [userEmail]);
         }
         invalidateMemoryCache('auth_me_');
+        invalidateMemoryCache('/api/system/tab-visibility');
         return new Response(JSON.stringify({ success: true, message: `Đã cập nhật vai trò ${roleCode} cho ${userEmail}` }), { headers: corsHeaders });
       }
 
@@ -7406,6 +7417,7 @@ export default {
         if (!userEmail || !status) return new Response(JSON.stringify({ success: false, error: 'Thiếu thông tin' }), { status: 400, headers: corsHeaders });
         await db.exec(env, `UPDATE app_users SET status = ? WHERE email = ?`, [status, userEmail]);
         invalidateMemoryCache('auth_me_');
+        invalidateMemoryCache('/api/system/tab-visibility');
         return new Response(JSON.stringify({ success: true, message: `Đã ${status === 'ACTIVE' ? 'mở khóa' : 'khóa'} tài khoản ${userEmail}` }), { headers: corsHeaders });
       }
 
@@ -7438,40 +7450,41 @@ export default {
       // 2.11.TV QUẢN LÝ ẨN/HIỆN TAB TOÀN HỆ THỐNG (CHỈ DÀNH RIÊNG trantuandai2508)
       // ======================================================================
       if (pathname === '/api/system/tab-visibility' && request.method === 'GET') {
-        await ensureSystemTabVisibilityTable(env);
-        const { rows } = await db.query(env, `SELECT tab_id, is_hidden, updated_by, updated_at FROM system_tab_visibility`).catch(() => ({ rows: [] }));
+        const result = await db.withClient(env, async (conn) => {
+          const { rows } = await conn.query(`SELECT tab_id, is_hidden, updated_by, updated_at FROM system_tab_visibility`).catch(() => ({ rows: [] }));
+          const orderRow = await conn.queryOne(`SELECT structure_json FROM system_tab_order WHERE id = 'GLOBAL_ORDER' LIMIT 1`).catch(() => null);
+          const lblRow = await conn.queryOne(`SELECT setting_value FROM system_settings WHERE setting_key = 'custom_tab_labels_json' LIMIT 1`).catch(() => null);
+          return { rows, orderRow, lblRow };
+        });
+
         const visibilityMap = {};
-        (rows || []).forEach(r => {
+        (result.rows || []).forEach(r => {
           visibilityMap[r.tab_id] = r.is_hidden === 1 || r.is_hidden === true || r.is_hidden === '1';
         });
 
-        // Lấy thứ tự các tab đã lưu trong CSDL D1
-        const orderRow = await db.queryOne(env, `SELECT structure_json FROM system_tab_order WHERE id = 'GLOBAL_ORDER' LIMIT 1`).catch(() => null);
         let tabOrder = null;
-        if (orderRow && orderRow.structure_json) {
+        if (result.orderRow && result.orderRow.structure_json) {
           try {
-            tabOrder = JSON.parse(orderRow.structure_json);
+            tabOrder = JSON.parse(result.orderRow.structure_json);
           } catch (e) {}
         }
 
-        // Lấy tên Tab tùy chỉnh (nếu có) từ system_settings
         let customTabLabels = {};
-        try {
-          await ensureSystemSettingsTable(env);
-          const lblRow = await db.queryOne(env, `SELECT setting_value FROM system_settings WHERE setting_key = 'custom_tab_labels_json' LIMIT 1`).catch(() => null);
-          if (lblRow && lblRow.setting_value) {
-            const parsed = JSON.parse(lblRow.setting_value);
+        if (result.lblRow && result.lblRow.setting_value) {
+          try {
+            const parsed = JSON.parse(result.lblRow.setting_value);
             if (parsed && typeof parsed === 'object') customTabLabels = parsed;
-          }
-        } catch (e) {}
+          } catch (e) {}
+        }
 
-        return new Response(JSON.stringify({
+        const payload = {
           success: true,
           data: visibilityMap,
           tabOrder,
           customTabLabels,
           masterEmail: 'trantuandai2508@gmail.com'
-        }), { headers: corsHeaders });
+        };
+        return createCachedResponse(payload, 60, corsHeaders, isNoCache, url, request, ctx);
       }
 
       if (pathname === '/api/system/tab-visibility' && request.method === 'POST') {
@@ -7534,6 +7547,7 @@ export default {
         }
 
         invalidateMemoryCache('auth_me_');
+        invalidateMemoryCache('/api/system/tab-visibility');
         return new Response(JSON.stringify({
           success: true,
           message: 'Đã cập nhật trạng thái ẩn/hiện và thứ tự vị trí các tab hệ thống thành công!'
@@ -8092,6 +8106,7 @@ export default {
         }
 
         invalidateSystemConfigCache();
+        invalidateMemoryCache('/api/system/tab-visibility');
         invalidateMemoryCache('/api/stock');
         invalidateMemoryCache('/api/reorder');
         invalidateMemoryCache('/api/leadtime');
@@ -8132,6 +8147,7 @@ export default {
         const oldCfg = await getSystemConfig(env);
         await db.exec(env, `DELETE FROM system_settings`);
         invalidateSystemConfigCache();
+        invalidateMemoryCache('/api/system/tab-visibility');
         invalidateMemoryCache('/api/stock');
         invalidateMemoryCache('/api/reorder');
         invalidateMemoryCache('/api/leadtime');
