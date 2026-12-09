@@ -501,27 +501,113 @@ export async function deleteHrEmployee(empId: number, empName: string): Promise<
   }
 }
 
+async function resolveHrTemplateSites(): Promise<{
+  isAllSitesUser: boolean;
+  assignedSiteLabel: string;
+  assignedSiteCode: string;
+  allSiteLabels: string[];
+}> {
+  const user = getCurrentAppUser();
+  const canSwitch = typeof window.canUserSwitchSite === 'function'
+    ? Boolean(window.canUserSwitchSite(user))
+    : (String(user?.role || '').toUpperCase() === 'ADMIN');
+  const rawAssigned = String(user?.assignedSite || user?.assigned_site || '').trim();
+  const assignedMatch = rawAssigned.match(/\b([KD][0-9]{3}|R[0-9]{3})\b/i);
+  const assignedCode = assignedMatch ? assignedMatch[1].toUpperCase() : rawAssigned.toUpperCase();
+  const isAllSitesUser = canSwitch || !assignedCode || assignedCode === 'ALL';
+
+  const siteLabels: string[] = [];
+  const seenCodes = new Set<string>();
+  const addSite = (codeRaw: string, nameRaw: string) => {
+    const code = String(codeRaw || '').trim().toUpperCase();
+    const name = String(nameRaw || '').trim();
+    if (!code || code === 'ALL' || name.toLowerCase().includes('tất cả')) return;
+    if (seenCodes.has(code)) return;
+    seenCodes.add(code);
+    const label = name && !name.toUpperCase().startsWith(code) ? `${code} - ${name}` : (name || code);
+    siteLabels.push(label);
+  };
+
+  // 1. Read from globalBranchSelect (already loaded in header)
+  const sel = document.getElementById('globalBranchSelect') as HTMLSelectElement | null;
+  if (sel && sel.options.length > 0) {
+    Array.from(sel.options).forEach(opt => {
+      const val = String(opt.value || '').trim();
+      const txt = String(opt.textContent || '').trim();
+      const m = (val + ' ' + txt).match(/\b([KD][0-9]{3}|R[0-9]{3})\b/i);
+      if (m) {
+        addSite(m[1], txt);
+      }
+    });
+  }
+
+  // 2. Fallback: fetch /api/sites if header selector has no sites yet
+  if (siteLabels.length === 0) {
+    try {
+      const res = await fetch('/api/sites', { headers: getHrAuthHeaders() });
+      const json = await res.json().catch(() => ({}));
+      const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json?.sites) ? json.sites : []);
+      list.forEach((s: any) => {
+        const code = s.site_code || s.code || '';
+        const name = s.site_name || s.name || '';
+        if (code) addSite(code, name);
+      });
+    } catch {}
+  }
+
+  let assignedSiteLabel = '';
+  if (!isAllSitesUser && assignedCode) {
+    const found = siteLabels.find(lbl => lbl.toUpperCase().startsWith(assignedCode));
+    assignedSiteLabel = found || rawAssigned || assignedCode;
+  }
+
+  return {
+    isAllSitesUser,
+    assignedSiteLabel,
+    assignedSiteCode: assignedCode,
+    allSiteLabels: siteLabels
+  };
+}
+
+function buildExcelAgeFormula(rowNum: number): string {
+  return `IF(G${rowNum}="","",IF(ISNUMBER(G${rowNum}),YEAR(TODAY())-YEAR(G${rowNum}),IFERROR(YEAR(TODAY())-YEAR(DATEVALUE(G${rowNum})),IFERROR(YEAR(TODAY())-VALUE(RIGHT(TRIM(G${rowNum}),4)),""))))`;
+}
+
 export async function downloadHrTemplateExcel(): Promise<void> {
-  const fileName = 'A.Kitchen_Mau_Import_NhanSu.xlsx';
+  const { isAllSitesUser, assignedSiteLabel, assignedSiteCode, allSiteLabels } = await resolveHrTemplateSites();
+  const fileName = !isAllSitesUser && assignedSiteCode
+    ? `A.Kitchen_Mau_Import_NhanSu_${assignedSiteCode}.xlsx`
+    : 'A.Kitchen_Mau_Import_NhanSu_AllSites.xlsx';
+
   const headers = [
     'STT', 'MÃ NHÂN VIÊN', 'HỌ VÀ TÊN NHÂN VIÊN', 'CHỨC DANH CÔNG VIỆC', 'GIỚI TÍNH',
     'NGÀY VÀO LÀM', 'NGÀY SINH', 'TUỔI', 'TÌNH TRẠNG', 'NƠI LÀM VIỆC',
     'LOẠI NHÂN VIÊN', 'ĐIỆN THOẠI', 'EMAIL CÔNG TY', 'THỜI GIAN NGHỈ VIỆC'
   ];
-  const sampleRows = [
-    [1, '11303999', 'Nguyễn Văn An', 'Nhân viên Bếp chính', 'Nam', '2026-11-01', '15/05/1992', 34, 'Đang làm việc', 'HUB Đa Phúc', 'Fulltime', '0909123456', 'annv@sibafood.hr-mail.vn', ''],
-    [2, '11304000', 'Trần Thị Bình', 'Nhân viên Phụ bếp', 'Nữ', '2026-11-10', '20/08/1995', 31, 'Đang làm việc', 'Site Julie Sandlau', 'Partime', '0912345678', 'binhtt@sibafood.hr-mail.vn', '']
-  ];
+
+  // Build rows based on user's site scope:
+  // - All-sites user: 1 pre-filled row per site (exact site count) so user never mistypes site names
+  // - Single-site user: 1 sample row + 50 ready-to-fill rows locked to their assigned site
+  const targetSites = isAllSitesUser
+    ? (allSiteLabels.length > 0 ? allSiteLabels : ['K505 - Hub Đa Phúc'])
+    : [assignedSiteLabel || assignedSiteCode || 'Site phụ trách'];
+
+  const totalFormulaRows = isAllSitesUser ? Math.max(targetSites.length, 60) : 50;
 
   if (typeof ExcelJS !== 'undefined') {
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('Chi tiet nhan su', {
       views: [{ state: 'frozen', xSplit: 0, ySplit: 2 }]
     });
-    const titleRow = ws.addRow(['MẪU IMPORT DANH SÁCH NHÂN SỰ A.KITCHEN (Giữ nguyên dòng tiêu đề số 2)']);
+
+    const titleText = isAllSitesUser
+      ? `MẪU IMPORT NHÂN SỰ A.KITCHEN — TOÀN HỆ THỐNG (${targetSites.length} SITE) · Cột Tuổi tự tính khi nhập Ngày sinh`
+      : `MẪU IMPORT NHÂN SỰ A.KITCHEN — ${targetSites[0]} · Cột Tuổi tự tính khi nhập Ngày sinh`;
+
+    const titleRow = ws.addRow([titleText]);
     ws.mergeCells('A1:N1');
     titleRow.height = 24;
-    titleRow.getCell(1).font = { name: 'Aptos', size: 12, bold: true, color: { argb: 'FF1F4E79' } };
+    titleRow.getCell(1).font = { name: 'Aptos', size: 11, bold: true, color: { argb: 'FF1F4E79' } };
     titleRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left' };
 
     const hRow = ws.addRow(headers);
@@ -532,9 +618,19 @@ export async function downloadHrTemplateExcel(): Promise<void> {
       cell.alignment = { vertical: 'middle', horizontal: 'center' };
     });
 
-    sampleRows.forEach(rowVals => {
-      const r = ws.addRow(rowVals);
-      r.eachCell((cell: any, col: number) => {
+    // Reference sheet for Excel Data Validation dropdown on Nơi làm việc
+    const refWs = wb.addWorksheet('DanhMuc_Site');
+    refWs.state = 'veryHidden';
+    refWs.getCell('A1').value = 'DANH SÁCH SITE CHUẨN';
+    targetSites.forEach((lbl, i) => {
+      refWs.getCell(`A${i + 2}`).value = lbl;
+    });
+    const siteListFormula = `DanhMuc_Site!$A$2:$A$${targetSites.length + 1}`;
+
+    const styleDataRow = (r: any, rowNum: number) => {
+      r.height = 21;
+      r.eachCell({ includeEmpty: true }, (cell: any, col: number) => {
+        if (col > headers.length) return;
         cell.font = { name: 'Aptos', size: 11 };
         const centerCols = [1, 2, 5, 6, 7, 9, 11, 12, 14];
         const rightCols = [8];
@@ -542,13 +638,129 @@ export async function downloadHrTemplateExcel(): Promise<void> {
           vertical: 'middle',
           horizontal: rightCols.includes(col) ? 'right' : (centerCols.includes(col) ? 'center' : 'left')
         };
+        if (col === 6 || col === 7 || col === 14) {
+          cell.numFmt = 'dd/mm/yyyy';
+        }
+        if (col === 8) {
+          cell.numFmt = '0';
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+        }
       });
-    });
 
-    ws.autoFilter = { from: { row: 2, column: 1 }, to: { row: sampleRows.length + 2, column: headers.length } };
+      // Set Excel Data Validation dropdown on Nơi làm việc (Column J)
+      const siteCell = ws.getCell(`J${rowNum}`);
+      siteCell.dataValidation = {
+        type: 'list',
+        allowBlank: true,
+        formulae: [siteListFormula],
+        showErrorMessage: true,
+        errorStyle: 'stop',
+        errorTitle: 'Tên Site không hợp lệ',
+        error: isAllSitesUser
+          ? 'Vui lòng chọn đúng tên Site từ danh sách xổ xuống để hệ thống mapping chính xác.'
+          : `Bạn chỉ được nhập nhân sự thuộc site phụ trách: ${targetSites[0]}`
+      };
+
+      // Dropdown for Giới tính (E), Tình trạng (I), Loại NV (K)
+      ws.getCell(`E${rowNum}`).dataValidation = {
+        type: 'list',
+        allowBlank: true,
+        formulae: ['"Nam,Nữ"']
+      };
+      ws.getCell(`I${rowNum}`).dataValidation = {
+        type: 'list',
+        allowBlank: true,
+        formulae: ['"Đang làm việc,Thử việc,Tạm nghỉ,Đã nghỉ"']
+      };
+      ws.getCell(`K${rowNum}`).dataValidation = {
+        type: 'list',
+        allowBlank: true,
+        formulae: ['"Fulltime,Partime,Thời vụ"']
+      };
+    };
+
+    const currentYear = new Date().getFullYear();
+
+    if (isAllSitesUser) {
+      // Hiển thị đúng số dòng tương ứng với toàn bộ các site (mỗi site 1 dòng mẫu sẵn tên Site + công thức Tuổi)
+      targetSites.forEach((siteLabel, idx) => {
+        const rowNum = 3 + idx;
+        const r = ws.addRow([
+          idx + 1,
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          { formula: buildExcelAgeFormula(rowNum) },
+          'Đang làm việc',
+          siteLabel,
+          'Fulltime',
+          '',
+          '',
+          ''
+        ]);
+        styleDataRow(r, rowNum);
+      });
+      // Thêm sẵn các dòng dự phòng có công thức Tuổi & dropdown Site để admin có thể điền thêm nhân sự
+      for (let i = targetSites.length; i < totalFormulaRows; i++) {
+        const rowNum = 3 + i;
+        const r = ws.addRow([
+          i + 1, '', '', '', '', '', '',
+          { formula: buildExcelAgeFormula(rowNum) },
+          '', '', '', '', '', ''
+        ]);
+        styleDataRow(r, rowNum);
+      }
+    } else {
+      // User phụ trách 1 site cụ thể: dòng 3 là dòng ví dụ có Ngày sinh mẫu để thấy Tuổi tự tính, các dòng 4..52 điền sẵn Site phụ trách
+      const sampleDob = new Date(Date.UTC(1992, 4, 15));
+      const rSample = ws.addRow([
+        1,
+        '11303999',
+        'Nguyễn Văn An (VD - sửa lại)',
+        'Nhân viên Bếp chính',
+        'Nam',
+        new Date(Date.UTC(currentYear, 0, 1)),
+        sampleDob,
+        { formula: buildExcelAgeFormula(3), result: currentYear - 1992 },
+        'Đang làm việc',
+        targetSites[0],
+        'Fulltime',
+        '0909123456',
+        'annv@sibafood.hr-mail.vn',
+        ''
+      ]);
+      styleDataRow(rSample, 3);
+
+      for (let i = 1; i < totalFormulaRows; i++) {
+        const rowNum = 3 + i;
+        const r = ws.addRow([
+          i + 1,
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          { formula: buildExcelAgeFormula(rowNum) },
+          'Đang làm việc',
+          targetSites[0],
+          'Fulltime',
+          '',
+          '',
+          ''
+        ]);
+        styleDataRow(r, rowNum);
+      }
+    }
+
+    const lastRow = isAllSitesUser ? targetSites.length + 2 : totalFormulaRows + 2;
+    ws.autoFilter = { from: { row: 2, column: 1 }, to: { row: lastRow, column: headers.length } };
     ws.columns = [
-      { width: 7 }, { width: 16 }, { width: 24 }, { width: 28 }, { width: 11 },
-      { width: 15 }, { width: 14 }, { width: 8 }, { width: 16 }, { width: 24 },
+      { width: 7 }, { width: 16 }, { width: 26 }, { width: 28 }, { width: 11 },
+      { width: 15 }, { width: 14 }, { width: 9 }, { width: 16 }, { width: 32 },
       { width: 16 }, { width: 15 }, { width: 30 }, { width: 20 }
     ];
 
@@ -562,13 +774,23 @@ export async function downloadHrTemplateExcel(): Promise<void> {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    if (typeof showToast === 'function') showToast(`Đã tải file mẫu: ${fileName}`, 'success');
+    if (typeof showToast === 'function') {
+      showToast(
+        isAllSitesUser
+          ? `Đã tải file mẫu (${targetSites.length} site chuẩn + tự tính tuổi): ${fileName}`
+          : `Đã tải file mẫu cho ${targetSites[0]} (tự tính tuổi): ${fileName}`,
+        'success'
+      );
+    }
     return;
   }
 
   if (typeof XLSX !== 'undefined') {
     const wb = XLSX.utils.book_new();
-    const aoa = [['MẪU IMPORT DANH SÁCH NHÂN SỰ A.KITCHEN'], headers, ...sampleRows];
+    const fallbackRows = targetSites.map((lbl, idx) => [
+      idx + 1, '', '', '', '', '', '', '', 'Đang làm việc', lbl, 'Fulltime', '', '', ''
+    ]);
+    const aoa = [['MẪU IMPORT DANH SÁCH NHÂN SỰ A.KITCHEN'], headers, ...fallbackRows];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Chi tiet nhan su');
     XLSX.writeFile(wb, fileName);
   }
@@ -686,6 +908,11 @@ export async function importHrEmployeesExcel(input: HTMLInputElement): Promise<v
       const fullName = String(r[2] || '').trim();
       if (!empCode || !fullName) continue;
       const resignDate = toYmd(r[13]);
+      const birthDate = toYmd(r[6]);
+      const rawAge = r[7] !== null && r[7] !== undefined && r[7] !== '' ? Number(r[7]) : NaN;
+      const computedAge = Number.isFinite(rawAge) && rawAge > 0
+        ? Math.round(rawAge)
+        : (birthDate && /^\d{4}-/.test(birthDate) ? Math.max(0, new Date().getFullYear() - Number(birthDate.slice(0, 4))) : null);
       const rawStatus = String(r[8] || '').trim();
       employees.push({
         emp_code: empCode,
@@ -693,8 +920,8 @@ export async function importHrEmployeesExcel(input: HTMLInputElement): Promise<v
         job_title: String(r[3] || '').trim(),
         gender: String(r[4] || '').trim(),
         hire_date: toYmd(r[5]),
-        birth_date: toYmd(r[6]),
-        age: r[7] ? Number(r[7]) : null,
+        birth_date: birthDate,
+        age: computedAge,
         status: rawStatus || (resignDate ? 'Đã nghỉ' : 'Đang làm việc'),
         work_location: String(r[9] || '').trim(),
         emp_type: String(r[10] || 'Fulltime').trim(),
