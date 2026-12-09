@@ -300,6 +300,18 @@ function matchSiteCodeToEmployeeLocation(workLocation: string, siteCode: string)
   return Boolean(stripped && (loc.includes(stripped) || stripped.includes(loc)));
 }
 
+function parseMoneyInputVal(rawValue: string): number {
+  const digits = String(rawValue || '').replace(/[^\d]/g, '');
+  if (!digits) return 0;
+  const n = Number(digits);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
+
+function fmtMoneyInput(val: number): string {
+  const n = Math.round(Number(val) || 0);
+  return n > 0 ? n.toLocaleString('vi-VN') : '0';
+}
+
 export function renderHrSalaryTable(): void {
   const tbody = document.getElementById('hrSalaryTableBody');
   if (!tbody) return;
@@ -309,10 +321,18 @@ export function renderHrSalaryTable(): void {
     return;
   }
 
-  tbody.innerHTML = gHrSalaryFiltered.map((row, displayIdx) => {
+  let totalBaseMonthly = 0;
+  let totalDailyRate = 0;
+  let totalAllowance = 0;
+
+  const rowsHtml = gHrSalaryFiltered.map((row, displayIdx) => {
     const masterIdx = gHrSalaryRows.indexOf(row);
     const isResigned = row.status === 'Đã nghỉ';
     const dirtyRing = row._dirty ? 'ring-1 ring-amber-400 bg-amber-50/30 dark:bg-amber-950/10' : '';
+    totalBaseMonthly += Number(row.base_monthly_salary) || 0;
+    totalDailyRate += Number(row.daily_rate) || 0;
+    totalAllowance += Number(row.allowance_daily) || 0;
+
     return `
       <tr class="hover:bg-gray-50/70 dark:hover:bg-gray-800/40 transition-colors ${isResigned ? 'opacity-65' : ''}">
         <td class="p-2.5 text-center font-mono text-xs text-gray-400">${displayIdx + 1}</td>
@@ -325,14 +345,15 @@ export function renderHrSalaryTable(): void {
         <td class="p-2.5 text-xs text-gray-600 dark:text-gray-400">${escapeHtml(row.work_location || '—')}</td>
         <td class="p-2">
           <input
-            type="number"
-            min="0"
-            step="100000"
-            value="${row.base_monthly_salary}"
+            type="text"
+            inputmode="numeric"
+            value="${fmtMoneyInput(row.base_monthly_salary)}"
             data-sal-idx="${masterIdx}"
             data-sal-field="base_monthly_salary"
+            onfocus="this.value=String(this.value).replace(/[^\\d]/g,''); this.select();"
+            onblur="this.value=(Number(String(this.value).replace(/[^\\d]/g,''))||0).toLocaleString('vi-VN');"
             oninput="onHrSalaryFieldInput(${masterIdx}, 'base_monthly_salary', this.value)"
-            class="input num text-right text-xs w-32 ml-auto py-1 ${dirtyRing}"
+            class="input font-mono tabular-nums text-right text-xs font-semibold text-gray-900 dark:text-white w-36 ml-auto py-1 ${dirtyRing}"
           >
         </td>
         <td class="p-2">
@@ -344,44 +365,48 @@ export function renderHrSalaryTable(): void {
             value="${row.standard_work_days}"
             data-sal-idx="${masterIdx}"
             data-sal-field="standard_work_days"
+            onfocus="this.select()"
             oninput="onHrSalaryFieldInput(${masterIdx}, 'standard_work_days', this.value)"
-            class="input num text-right text-xs w-20 ml-auto py-1 ${dirtyRing}"
+            class="input font-mono tabular-nums text-center text-xs w-18 mx-auto py-1 ${dirtyRing}"
           >
         </td>
         <td class="p-2">
           <input
-            type="number"
-            min="0"
-            step="1000"
-            value="${row.daily_rate}"
+            type="text"
+            inputmode="numeric"
+            value="${fmtMoneyInput(row.daily_rate)}"
             data-sal-idx="${masterIdx}"
             data-sal-field="daily_rate"
+            onfocus="this.value=String(this.value).replace(/[^\\d]/g,''); this.select();"
+            onblur="this.value=(Number(String(this.value).replace(/[^\\d]/g,''))||0).toLocaleString('vi-VN');"
             oninput="onHrSalaryFieldInput(${masterIdx}, 'daily_rate', this.value)"
-            class="input num text-right text-xs font-semibold text-emerald-700 dark:text-emerald-400 w-28 ml-auto py-1 ${dirtyRing}"
+            class="input font-mono tabular-nums text-right text-xs font-semibold text-emerald-700 dark:text-emerald-400 w-32 ml-auto py-1 ${dirtyRing}"
           >
         </td>
         <td class="p-2">
           <input
-            type="number"
-            min="0"
-            step="1000"
-            value="${row.ot_hourly_rate}"
+            type="text"
+            inputmode="numeric"
+            value="${fmtMoneyInput(row.ot_hourly_rate)}"
             data-sal-idx="${masterIdx}"
             data-sal-field="ot_hourly_rate"
+            onfocus="this.value=String(this.value).replace(/[^\\d]/g,''); this.select();"
+            onblur="this.value=(Number(String(this.value).replace(/[^\\d]/g,''))||0).toLocaleString('vi-VN');"
             oninput="onHrSalaryFieldInput(${masterIdx}, 'ot_hourly_rate', this.value)"
-            class="input num text-right text-xs text-amber-700 dark:text-amber-400 w-28 ml-auto py-1 ${dirtyRing}"
+            class="input font-mono tabular-nums text-right text-xs font-medium text-amber-700 dark:text-amber-400 w-28 ml-auto py-1 ${dirtyRing}"
           >
         </td>
         <td class="p-2">
           <input
-            type="number"
-            min="0"
-            step="1000"
-            value="${row.allowance_daily}"
+            type="text"
+            inputmode="numeric"
+            value="${fmtMoneyInput(row.allowance_daily)}"
             data-sal-idx="${masterIdx}"
             data-sal-field="allowance_daily"
+            onfocus="this.value=String(this.value).replace(/[^\\d]/g,''); this.select();"
+            onblur="this.value=(Number(String(this.value).replace(/[^\\d]/g,''))||0).toLocaleString('vi-VN');"
             oninput="onHrSalaryFieldInput(${masterIdx}, 'allowance_daily', this.value)"
-            class="input num text-right text-xs w-24 ml-auto py-1 ${dirtyRing}"
+            class="input font-mono tabular-nums text-right text-xs text-gray-700 dark:text-gray-300 w-28 ml-auto py-1 ${dirtyRing}"
           >
         </td>
         <td class="p-2 text-center whitespace-nowrap">
@@ -407,6 +432,28 @@ export function renderHrSalaryTable(): void {
       </tr>
     `;
   }).join('');
+
+  const summaryRowHtml = `
+    <tr class="bg-slate-50/90 dark:bg-gray-800/70 border-t-2 border-gray-200 dark:border-gray-700 font-bold text-xs">
+      <td colspan="5" class="p-3 text-right text-gray-700 dark:text-gray-200">
+        Tổng cộng (${gHrSalaryFiltered.length} nhân sự đang hiển thị):
+      </td>
+      <td class="p-3 text-right font-mono tabular-nums text-brand-700 dark:text-brand-300 whitespace-nowrap">
+        ${fmtMoney(totalBaseMonthly)} đ
+      </td>
+      <td class="p-3 text-center text-gray-400">—</td>
+      <td class="p-3 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+        ${fmtMoney(totalDailyRate)} đ
+      </td>
+      <td class="p-3 text-center text-gray-400">—</td>
+      <td class="p-3 text-right font-mono tabular-nums text-gray-700 dark:text-gray-300 whitespace-nowrap">
+        ${fmtMoney(totalAllowance)} đ
+      </td>
+      <td class="p-3"></td>
+    </tr>
+  `;
+
+  tbody.innerHTML = rowsHtml + summaryRowHtml;
   if (typeof lucide !== 'undefined' && lucide.createIcons) {
     const root = document.getElementById('hrSalaryPanel');
     lucide.createIcons(root ? { root } : undefined);
@@ -416,7 +463,9 @@ export function renderHrSalaryTable(): void {
 export function onHrSalaryFieldInput(idx: number, field: keyof HrSalaryRow, rawValue: string): void {
   const row = gHrSalaryRows[idx];
   if (!row) return;
-  const num = Math.max(0, Number(rawValue) || 0);
+  const num = field === 'standard_work_days'
+    ? Math.max(0, Number(rawValue) || 0)
+    : parseMoneyInputVal(rawValue);
 
   if (field === 'base_monthly_salary') {
     row.base_monthly_salary = num;
@@ -425,8 +474,8 @@ export function onHrSalaryFieldInput(idx: number, field: keyof HrSalaryRow, rawV
     row.ot_hourly_rate = row.daily_rate > 0 ? Math.round((row.daily_rate / 8) * 1.5) : 0;
     const dEl = document.querySelector<HTMLInputElement>(`input[data-sal-idx="${idx}"][data-sal-field="daily_rate"]`);
     const otEl = document.querySelector<HTMLInputElement>(`input[data-sal-idx="${idx}"][data-sal-field="ot_hourly_rate"]`);
-    if (dEl) dEl.value = String(row.daily_rate);
-    if (otEl) otEl.value = String(row.ot_hourly_rate);
+    if (dEl) dEl.value = fmtMoneyInput(row.daily_rate);
+    if (otEl) otEl.value = fmtMoneyInput(row.ot_hourly_rate);
   } else if (field === 'standard_work_days') {
     row.standard_work_days = Math.max(1, num || 26);
     if (row.base_monthly_salary > 0) {
@@ -434,8 +483,8 @@ export function onHrSalaryFieldInput(idx: number, field: keyof HrSalaryRow, rawV
       row.ot_hourly_rate = row.daily_rate > 0 ? Math.round((row.daily_rate / 8) * 1.5) : 0;
       const dEl = document.querySelector<HTMLInputElement>(`input[data-sal-idx="${idx}"][data-sal-field="daily_rate"]`);
       const otEl = document.querySelector<HTMLInputElement>(`input[data-sal-idx="${idx}"][data-sal-field="ot_hourly_rate"]`);
-      if (dEl) dEl.value = String(row.daily_rate);
-      if (otEl) otEl.value = String(row.ot_hourly_rate);
+      if (dEl) dEl.value = fmtMoneyInput(row.daily_rate);
+      if (otEl) otEl.value = fmtMoneyInput(row.ot_hourly_rate);
     }
   } else if (field === 'daily_rate') {
     row.daily_rate = num;
