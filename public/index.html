@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261209_1145">
+  <link rel="stylesheet" href="/assets/app.css?v=20261209_1200">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261209_1145"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261209_1200"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -1979,16 +1979,32 @@
         <!-- Sub-panel 2: Bảng lương từng nhân sự (Chỉ ADMIN & KẾ TOÁN) -->
         <div id="hrSalaryPanel" class="hidden space-y-5">
           <div class="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50/70 dark:bg-emerald-950/20 flex items-center justify-between gap-3 flex-wrap text-xs text-emerald-800 dark:text-emerald-200">
-            <div class="flex items-center gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
               <i data-lucide="lock" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-              <span><b>Bảo mật nội bộ:</b> Bảng lương chỉ hiển thị với Ban Quản Trị &amp; Kế Toán. Điểm bán (Site) khi báo cáo suất ăn ca chỉ thấy danh sách chấm công và <b>không thấy mức lương</b>.</span>
+              <span><b>Bảo mật nội bộ:</b> Bảng lương quản lý theo <b>Tháng áp dụng</b> và tự động lưu <b>Lịch sử thay đổi</b>. Điểm bán (Site) khi báo cáo suất ăn ca không thấy mức lương.</span>
             </div>
-            <button type="button" onclick="saveAllHrSalaries()" class="btn btn-primary btn-sm shrink-0">
-              <i data-lucide="save" class="w-4 h-4"></i> Lưu toàn bộ bảng lương
-            </button>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button type="button" onclick="downloadHrSalaryTemplateExcel()" class="btn btn-secondary btn-sm bg-white dark:bg-gray-900 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300" title="Tải danh sách nhân sự kèm cột Lương tháng để điền và import lại">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Tải DS mẫu lương
+              </button>
+              <label class="btn btn-secondary btn-sm bg-white dark:bg-gray-900 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 cursor-pointer" title="Import file Excel bảng lương theo tháng">
+                <i data-lucide="upload" class="w-4 h-4"></i> Import Excel lương
+                <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importHrSalaryExcel(this)">
+              </label>
+              <button type="button" onclick="openHrSalaryHistoryModal()" class="btn btn-secondary btn-sm bg-white dark:bg-gray-900" title="Xem lịch sử điều chỉnh lương theo tháng">
+                <i data-lucide="history" class="w-4 h-4"></i> Lịch sử lương
+              </button>
+              <button type="button" onclick="saveAllHrSalaries()" class="btn btn-primary btn-sm">
+                <i data-lucide="save" class="w-4 h-4"></i> Lưu toàn bộ bảng lương
+              </button>
+            </div>
           </div>
 
           <div class="filter-bar">
+            <div class="field w-full sm:w-44">
+              <label class="field-label">Tháng áp dụng</label>
+              <input type="month" id="hrSalaryMonthFilter" onchange="loadHrSalaries()" class="input font-mono w-full">
+            </div>
             <div class="field flex-1 min-w-[200px]">
               <label class="field-label">Tìm nhân sự</label>
               <input type="text" id="hrSalarySearchInput" oninput="filterHrSalaries()" placeholder="Tìm theo mã NV, họ tên, chức danh, nơi làm việc..." class="input w-full">

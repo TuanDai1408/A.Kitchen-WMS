@@ -23,9 +23,24 @@ export interface HrSalaryRow {
   ot_hourly_rate: number;
   allowance_daily: number;
   salary_notes?: string;
+  salary_month?: string;
+  effective_month?: string;
+  salary_source?: string;
   updated_by?: string | null;
   updated_at?: string | null;
   _dirty?: boolean;
+}
+
+function getSelectedHrSalaryMonth(): string {
+  const el = document.getElementById('hrSalaryMonthFilter') as HTMLInputElement | null;
+  const currentVnMonth = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 7);
+  if (el) {
+    if (!el.value || !/^\d{4}-\d{2}$/.test(el.value)) {
+      el.value = currentVnMonth;
+    }
+    return el.value;
+  }
+  return currentVnMonth;
 }
 
 export interface HrDailyLaborSummaryRow {
@@ -369,19 +384,33 @@ export function renderHrSalaryTable(): void {
             class="input num text-right text-xs w-24 ml-auto py-1 ${dirtyRing}"
           >
         </td>
-        <td class="p-2 text-center">
-          <button
-            type="button"
-            onclick="saveHrSalaryRow('${escapeHtml(row.emp_code)}')"
-            class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 text-xs font-bold transition-colors"
-            title="Lưu dòng lương này"
-          >
-            Lưu
-          </button>
+        <td class="p-2 text-center whitespace-nowrap">
+          <div class="inline-flex items-center gap-1">
+            <button
+              type="button"
+              onclick="saveHrSalaryRow('${escapeHtml(row.emp_code)}')"
+              class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 text-xs font-bold transition-colors"
+              title="Lưu dòng lương này cho tháng đang chọn"
+            >
+              Lưu
+            </button>
+            <button
+              type="button"
+              onclick="openHrSalaryHistoryModal('${escapeHtml(row.emp_code)}', '${escapeHtml(row.full_name)}')"
+              class="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 transition-colors"
+              title="Xem lịch sử thay đổi lương của nhân sự này"
+            >
+              <i data-lucide="history" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
         </td>
       </tr>
     `;
   }).join('');
+  if (typeof lucide !== 'undefined' && lucide.createIcons) {
+    const root = document.getElementById('hrSalaryPanel');
+    lucide.createIcons(root ? { root } : undefined);
+  }
 }
 
 export function onHrSalaryFieldInput(idx: number, field: keyof HrSalaryRow, rawValue: string): void {
@@ -453,7 +482,8 @@ export async function loadHrSalaries(): Promise<void> {
   }
 
   try {
-    const res = await fetch('/api/hr/salaries?no-cache=1', { headers: getHrSalaryAuthHeaders() });
+    const selectedMonth = getSelectedHrSalaryMonth();
+    const res = await fetch(`/api/hr/salaries?month=${encodeURIComponent(selectedMonth)}&no-cache=1`, { headers: getHrSalaryAuthHeaders() });
     const json = await res.json();
     if (!res.ok || !json.success) {
       throw new Error(json.error || 'Không tải được bảng lương nhân sự');
@@ -473,6 +503,9 @@ export async function loadHrSalaries(): Promise<void> {
       ot_hourly_rate: Number(r.ot_hourly_rate) || 0,
       allowance_daily: Number(r.allowance_daily) || 0,
       salary_notes: String(r.salary_notes || ''),
+      salary_month: String(r.salary_month || selectedMonth),
+      effective_month: String(r.effective_month || selectedMonth),
+      salary_source: String(r.salary_source || 'base'),
       updated_by: r.updated_by || null,
       updated_at: r.updated_at || null,
       _dirty: false
@@ -497,12 +530,16 @@ export async function saveHrSalaryRow(empCode: string): Promise<void> {
   if (!row) return;
 
   try {
-    if (typeof showLoading === 'function') showLoading(`Đang lưu lương NV ${row.full_name}...`);
+    const selectedMonth = getSelectedHrSalaryMonth();
+    if (typeof showLoading === 'function') showLoading(`Đang lưu lương tháng ${selectedMonth} cho ${row.full_name}...`);
     const res = await fetch('/api/hr/salaries', {
       method: 'POST',
       headers: getHrSalaryAuthHeaders(),
       body: JSON.stringify({
+        salary_month: selectedMonth,
+        change_source: 'MANUAL',
         emp_code: row.emp_code,
+        full_name: row.full_name,
         base_monthly_salary: row.base_monthly_salary,
         standard_work_days: row.standard_work_days,
         daily_rate: row.daily_rate,
@@ -542,13 +579,17 @@ export async function saveAllHrSalaries(): Promise<void> {
   }
 
   try {
-    if (typeof showLoading === 'function') showLoading(`Đang lưu ${targetRows.length} dòng bảng lương...`);
+    const selectedMonth = getSelectedHrSalaryMonth();
+    if (typeof showLoading === 'function') showLoading(`Đang lưu ${targetRows.length} dòng bảng lương tháng ${selectedMonth}...`);
     const res = await fetch('/api/hr/salaries', {
       method: 'POST',
       headers: getHrSalaryAuthHeaders(),
       body: JSON.stringify({
+        salary_month: selectedMonth,
+        change_source: 'MANUAL',
         salaries: targetRows.map(r => ({
           emp_code: r.emp_code,
+          full_name: r.full_name,
           base_monthly_salary: r.base_monthly_salary,
           standard_work_days: r.standard_work_days,
           daily_rate: r.daily_rate,
@@ -778,5 +819,342 @@ export async function exportHrLaborCostExcel(): Promise<void> {
     ];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa1), 'Tong_hop');
     XLSX.writeFile(wb, fileName);
+  }
+}
+
+/**
+ * Tải danh sách nhân sự kèm cột Lương tháng (theo Tháng áp dụng) để điền & Import lại
+ */
+export async function downloadHrSalaryTemplateExcel(): Promise<void> {
+  if (!canViewHrSalary()) {
+    if (typeof showToast === 'function') showToast('Bạn không có quyền tải bảng lương nhân sự!', 'error');
+    return;
+  }
+  if (!gHrSalaryRows.length) {
+    await loadHrSalaries();
+  }
+  const sourceList = gHrSalaryFiltered.length > 0 ? gHrSalaryFiltered : gHrSalaryRows;
+  if (!sourceList.length) {
+    if (typeof showToast === 'function') showToast('Chưa có danh sách nhân sự để tải xuống!', 'warning');
+    return;
+  }
+
+  const selectedMonth = getSelectedHrSalaryMonth(); // YYYY-MM
+  const [yr, mo] = selectedMonth.split('-');
+  const fileName = `A.Kitchen_BangLuong_Thang_${mo}_${yr}.xlsx`;
+  const headers = [
+    'STT', 'MÃ NV', 'HỌ VÀ TÊN', 'CHỨC DANH', 'NƠI LÀM VIỆC',
+    'THÁNG ÁP DỤNG', 'LƯƠNG THÁNG (VNĐ)', 'CÔNG CHUẨN',
+    'ĐƠN GIÁ NGÀY (Tự tính)', 'PHỤ CẤP/NGÀY (VNĐ)', 'ĐƠN GIÁ OT/GIỜ (Tự tính)', 'GHI CHÚ'
+  ];
+
+  if (typeof ExcelJS !== 'undefined') {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Bang_Luong_Thang', {
+      views: [{ state: 'frozen', xSplit: 0, ySplit: 2 }]
+    });
+
+    const titleRow = ws.addRow([`BẢNG LƯƠNG NHÂN SỰ A.KITCHEN — THÁNG ${mo}/${yr} (Chỉ cần nhập cột LƯƠNG THÁNG, các cột đơn giá tự tính)`]);
+    ws.mergeCells('A1:L1');
+    titleRow.height = 24;
+    titleRow.getCell(1).font = { name: 'Aptos', size: 11, bold: true, color: { argb: 'FF1F4E79' } };
+    titleRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left' };
+
+    const hRow = ws.addRow(headers);
+    hRow.height = 24;
+    hRow.eachCell((cell: any) => {
+      cell.font = { name: 'Aptos', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E79' } };
+      cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    });
+
+    sourceList.forEach((emp, idx) => {
+      const rowNum = 3 + idx;
+      const baseSal = Number(emp.base_monthly_salary) || 0;
+      const stdDays = Number(emp.standard_work_days) || 26;
+      const calcDaily = baseSal > 0 ? Math.round(baseSal / stdDays) : (Number(emp.daily_rate) || 0);
+      const calcOt = calcDaily > 0 ? Math.round((calcDaily / 8) * 1.5) : (Number(emp.ot_hourly_rate) || 0);
+
+      const r = ws.addRow([
+        idx + 1,
+        emp.emp_code,
+        emp.full_name,
+        emp.job_title || '',
+        emp.work_location || '',
+        selectedMonth,
+        baseSal,
+        stdDays,
+        { formula: `IF(H${rowNum}>0,ROUND(G${rowNum}/H${rowNum},0),0)`, result: calcDaily },
+        Number(emp.allowance_daily) || 0,
+        { formula: `IF(I${rowNum}>0,ROUND((I${rowNum}/8)*1.5,0),0)`, result: calcOt },
+        emp.salary_notes || ''
+      ]);
+      r.height = 21;
+      r.eachCell({ includeEmpty: true }, (cell: any, col: number) => {
+        if (col > headers.length) return;
+        cell.font = { name: 'Aptos', size: 11 };
+        if ([1, 2, 6, 8].includes(col)) {
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        } else if ([7, 9, 10, 11].includes(col)) {
+          cell.alignment = { vertical: 'middle', horizontal: 'right' };
+          cell.numFmt = '#,##0';
+        } else {
+          cell.alignment = { vertical: 'middle', horizontal: 'left' };
+        }
+        if (col === 7) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF9C3' } };
+          cell.font = { name: 'Aptos', size: 11, bold: true };
+        }
+        if (col === 9 || col === 11) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+        }
+      });
+    });
+
+    ws.autoFilter = { from: { row: 2, column: 1 }, to: { row: sourceList.length + 2, column: headers.length } };
+    ws.columns = [
+      { width: 6 }, { width: 14 }, { width: 24 }, { width: 24 }, { width: 26 },
+      { width: 14 }, { width: 18 }, { width: 12 }, { width: 18 }, { width: 16 }, { width: 18 }, { width: 24 }
+    ];
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    if (typeof showToast === 'function') {
+      showToast(`Đã tải danh sách bảng lương (${sourceList.length} NV · Tháng ${mo}/${yr}): ${fileName}`, 'success');
+    }
+    return;
+  }
+}
+
+function normalizeSalaryMonthCell(raw: any, fallbackMonth: string): string {
+  const s = String(raw || '').trim();
+  if (/^\d{4}-\d{2}$/.test(s)) return s;
+  const mSlash = s.match(/^(\d{1,2})\/(\d{4})$/);
+  if (mSlash) return `${mSlash[2]}-${mSlash[1].padStart(2, '0')}`;
+  if (raw instanceof Date && !isNaN(raw.getTime())) return raw.toISOString().slice(0, 7);
+  return fallbackMonth;
+}
+
+/**
+ * Import file Excel bảng lương theo tháng & tự động ghi lịch sử điều chỉnh lương
+ */
+export async function importHrSalaryExcel(input: HTMLInputElement): Promise<void> {
+  if (!canViewHrSalary()) {
+    if (typeof showToast === 'function') showToast('Bạn không có quyền import bảng lương!', 'error');
+    if (input) input.value = '';
+    return;
+  }
+  const file = input?.files?.[0];
+  if (!file || typeof XLSX === 'undefined') return;
+
+  const selectedMonth = getSelectedHrSalaryMonth();
+  try {
+    if (typeof showLoading === 'function') showLoading('Đang đọc & import bảng lương từ Excel...');
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rawRows: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+
+    const headerIdx = rawRows.findIndex(r =>
+      r.some(c => {
+        const up = String(c || '').toUpperCase();
+        return up.includes('MÃ NV') || up.includes('MÃ NHÂN VIÊN');
+      })
+    );
+    if (headerIdx < 0) {
+      throw new Error('Không tìm thấy dòng tiêu đề "MÃ NV" trong file Excel. Vui lòng dùng nút "Tải DS mẫu lương" để lấy đúng biểu mẫu.');
+    }
+
+    const headerCells = rawRows[headerIdx].map(c => String(c || '').toUpperCase().trim());
+    const findCol = (preds: string[], fallback: number) => {
+      const idx = headerCells.findIndex(h => preds.some(p => h.includes(p)));
+      return idx >= 0 ? idx : fallback;
+    };
+
+    const colEmpCode = findCol(['MÃ NV', 'MÃ NHÂN VIÊN'], 1);
+    const colFullName = findCol(['HỌ VÀ TÊN', 'HỌ TÊN'], 2);
+    const colMonth = findCol(['THÁNG ÁP DỤNG', 'THÁNG'], 5);
+    const colBaseSal = findCol(['LƯƠNG THÁNG', 'LƯƠNG CƠ BẢN'], 6);
+    const colStdDays = findCol(['CÔNG CHUẨN'], 7);
+    const colDaily = findCol(['ĐƠN GIÁ NGÀY'], 8);
+    const colAllow = findCol(['PHỤ CẤP'], 9);
+    const colOt = findCol(['ĐƠN GIÁ OT', 'OT/GIỜ'], 10);
+    const colNote = findCol(['GHI CHÚ'], 11);
+
+    const parseMoney = (v: any): number => {
+      if (v === null || v === undefined || v === '') return 0;
+      if (typeof v === 'number') return Number.isFinite(v) ? Math.max(0, v) : 0;
+      const cleaned = String(v).replace(/[^\d.-]/g, '');
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? Math.max(0, n) : 0;
+    };
+
+    const salaries: any[] = [];
+    for (let i = headerIdx + 1; i < rawRows.length; i++) {
+      const r = rawRows[i];
+      if (!r) continue;
+      const empCode = String(r[colEmpCode] || '').trim();
+      if (!empCode) continue;
+      const baseSal = parseMoney(r[colBaseSal]);
+      const stdDays = parseMoney(r[colStdDays]) || 26;
+      const dailyRate = parseMoney(r[colDaily]);
+      const allowance = parseMoney(r[colAllow]);
+      const otRate = parseMoney(r[colOt]);
+      if (baseSal <= 0 && dailyRate <= 0 && allowance <= 0 && otRate <= 0) continue;
+
+      salaries.push({
+        emp_code: empCode,
+        full_name: String(r[colFullName] || '').trim(),
+        salary_month: normalizeSalaryMonthCell(r[colMonth], selectedMonth),
+        base_monthly_salary: baseSal,
+        standard_work_days: stdDays,
+        daily_rate: dailyRate,
+        allowance_daily: allowance,
+        ot_hourly_rate: otRate,
+        notes: String(r[colNote] || '').trim()
+      });
+    }
+
+    if (!salaries.length) {
+      throw new Error('Không tìm thấy dòng lương hợp lệ nào (cột Lương tháng phải > 0).');
+    }
+
+    const res = await fetch('/api/hr/salaries', {
+      method: 'POST',
+      headers: getHrSalaryAuthHeaders(),
+      body: JSON.stringify({
+        salary_month: selectedMonth,
+        change_source: 'EXCEL_IMPORT',
+        salaries
+      })
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) {
+      throw new Error(json.error || 'Lỗi import bảng lương');
+    }
+
+    await loadHrSalaries();
+    if (typeof showToast === 'function') {
+      showToast(`Đã import bảng lương tháng ${selectedMonth} cho ${json.saved || salaries.length} nhân sự (ghi ${json.historyLogged || 0} bản ghi lịch sử)!`, 'success');
+    }
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi import bảng lương: ' + (err?.message || 'Không xác định'), 'error');
+  } finally {
+    if (input) input.value = '';
+    if (typeof hideLoading === 'function') hideLoading();
+  }
+}
+
+/**
+ * Mở popup Lịch sử thay đổi bảng lương (toàn hệ thống hoặc riêng 1 nhân sự)
+ */
+export async function openHrSalaryHistoryModal(empCode?: string, empName?: string): Promise<void> {
+  if (!canViewHrSalary()) {
+    if (typeof showToast === 'function') showToast('Bạn không có quyền xem lịch sử bảng lương!', 'error');
+    return;
+  }
+
+  const openModalFn = window.openGeneralModal;
+  if (typeof openModalFn !== 'function') return;
+
+  const title = empCode
+    ? `Lịch Sử Điều Chỉnh Lương · ${empName || empCode} (${empCode})`
+    : 'Lịch Sử Điều Chỉnh Bảng Lương Theo Tháng';
+
+  openModalFn(title, '<div class="p-8 text-center text-xs text-gray-400">Đang tải lịch sử thay đổi bảng lương...</div>');
+
+  try {
+    const qs = new URLSearchParams();
+    if (empCode) qs.set('emp_code', empCode);
+    qs.set('_t', String(Date.now()));
+    const res = await fetch(`/api/hr/salaries/history?${qs.toString()}`, {
+      headers: getHrSalaryAuthHeaders(),
+      cache: 'no-store'
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) {
+      throw new Error(json.error || 'Không tải được lịch sử bảng lương');
+    }
+    const rows: any[] = Array.isArray(json.data) ? json.data : [];
+
+    if (!rows.length) {
+      openModalFn(title, '<div class="p-8 text-center text-xs text-gray-400">Chưa có lịch sử điều chỉnh lương nào được ghi nhận.</div>');
+      return;
+    }
+
+    const bodyHtml = `
+      <div class="space-y-3">
+        <div class="text-xs text-gray-500 dark:text-gray-400">
+          Hiển thị <b>${rows.length}</b> lần thay đổi mức lương gần nhất (bao gồm cập nhật trực tiếp và Import Excel).
+        </div>
+        <div class="overflow-x-auto border border-gray-200 dark:border-gray-800 rounded-xl max-h-[60vh]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-gray-50 dark:bg-gray-800/80 text-[11px] text-gray-500 uppercase sticky top-0">
+              <tr>
+                <th class="p-2.5 whitespace-nowrap">Thời gian</th>
+                <th class="p-2.5 whitespace-nowrap">Tháng áp dụng</th>
+                <th class="p-2.5">Nhân sự</th>
+                <th class="p-2.5 text-right whitespace-nowrap">Lương tháng (Cũ → Mới)</th>
+                <th class="p-2.5 text-right whitespace-nowrap">Đơn giá ngày</th>
+                <th class="p-2.5 text-center">Nguồn</th>
+                <th class="p-2.5">Người cập nhật</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+              ${rows.map(r => {
+                const oldB = Number(r.old_base_salary) || 0;
+                const newB = Number(r.new_base_salary) || 0;
+                const delta = newB - oldB;
+                const deltaHtml = delta === 0
+                  ? ''
+                  : delta > 0
+                    ? `<span class="ml-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">(+${fmtMoney(delta)})</span>`
+                    : `<span class="ml-1 text-[10px] font-bold text-rose-600 dark:text-rose-400">(${fmtMoney(delta)})</span>`;
+                const dt = String(r.changed_at || '').replace('T', ' ').slice(0, 16);
+                const moLabel = /^\d{4}-\d{2}$/.test(String(r.salary_month || ''))
+                  ? `${String(r.salary_month).slice(5, 7)}/${String(r.salary_month).slice(0, 4)}`
+                  : String(r.salary_month || '—');
+                const isExcel = String(r.change_source || '').toUpperCase() === 'EXCEL_IMPORT';
+                return `
+                  <tr class="hover:bg-gray-50/70 dark:hover:bg-gray-800/40">
+                    <td class="p-2.5 font-mono text-[11px] text-gray-500 whitespace-nowrap">${escapeHtml(dt)}</td>
+                    <td class="p-2.5 font-mono font-bold text-brand-600 dark:text-brand-400 whitespace-nowrap">T${escapeHtml(moLabel)}</td>
+                    <td class="p-2.5">
+                      <div class="font-semibold text-gray-900 dark:text-white">${escapeHtml(r.emp_full_name || r.emp_code)}</div>
+                      <div class="text-[10px] font-mono text-gray-400">${escapeHtml(r.emp_code)}${r.work_location ? ` · ${escapeHtml(r.work_location)}` : ''}</div>
+                    </td>
+                    <td class="p-2.5 text-right font-mono whitespace-nowrap">
+                      <span class="text-gray-400">${fmtMoney(oldB)}</span>
+                      <span class="mx-1 text-gray-400">→</span>
+                      <b class="text-gray-900 dark:text-white">${fmtMoney(newB)}</b>${deltaHtml}
+                    </td>
+                    <td class="p-2.5 text-right font-mono text-gray-700 dark:text-gray-300 whitespace-nowrap">${fmtMoney(Number(r.new_daily_rate) || 0)}</td>
+                    <td class="p-2.5 text-center whitespace-nowrap">
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                        isExcel
+                          ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300'
+                          : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                      }">${isExcel ? 'Import Excel' : 'Nhập tay'}</span>
+                    </td>
+                    <td class="p-2.5 text-[11px] text-gray-600 dark:text-gray-300">${escapeHtml(r.changed_by || '—')}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    openModalFn(title, bodyHtml);
+  } catch (err: any) {
+    openModalFn(title, `<div class="p-6 text-center text-xs text-rose-500">Lỗi tải lịch sử: ${escapeHtml(err?.message || 'Không xác định')}</div>`);
   }
 }

@@ -10,6 +10,9 @@ import {
   onHrSalaryFieldInput,
   saveHrSalaryRow,
   saveAllHrSalaries,
+  downloadHrSalaryTemplateExcel,
+  importHrSalaryExcel,
+  openHrSalaryHistoryModal,
   loadHrDailyLaborCost,
   exportHrLaborCostExcel
 } from './salary-cost';
@@ -972,6 +975,9 @@ if (typeof window !== 'undefined') {
   w.onHrSalaryFieldInput = onHrSalaryFieldInput;
   w.saveHrSalaryRow = saveHrSalaryRow;
   w.saveAllHrSalaries = saveAllHrSalaries;
+  w.downloadHrSalaryTemplateExcel = downloadHrSalaryTemplateExcel;
+  w.importHrSalaryExcel = importHrSalaryExcel;
+  w.openHrSalaryHistoryModal = openHrSalaryHistoryModal;
   w.loadHrDailyLaborCost = loadHrDailyLaborCost;
   w.exportHrLaborCostExcel = exportHrLaborCostExcel;
 }

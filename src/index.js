@@ -5546,6 +5546,42 @@ export default {
             updated_at ${tsCol}
           )
         `).catch(() => {});
+        await db.exec(envRef, `
+          CREATE TABLE IF NOT EXISTS hr_employee_salary_monthly (
+            emp_code TEXT NOT NULL,
+            salary_month TEXT NOT NULL,
+            base_monthly_salary ${numCol(18, 2)} DEFAULT 0,
+            standard_work_days ${numCol(6, 2)} DEFAULT 26,
+            daily_rate ${numCol(18, 2)} DEFAULT 0,
+            ot_hourly_rate ${numCol(18, 2)} DEFAULT 0,
+            allowance_daily ${numCol(18, 2)} DEFAULT 0,
+            notes TEXT,
+            updated_by TEXT,
+            updated_at ${tsCol},
+            PRIMARY KEY (emp_code, salary_month)
+          )
+        `).catch(() => {});
+        await db.exec(envRef, `
+          CREATE TABLE IF NOT EXISTS hr_employee_salary_history (
+            id ${idCol},
+            emp_code TEXT NOT NULL,
+            full_name TEXT DEFAULT '',
+            salary_month TEXT NOT NULL,
+            old_base_salary ${numCol(18, 2)} DEFAULT 0,
+            new_base_salary ${numCol(18, 2)} DEFAULT 0,
+            old_daily_rate ${numCol(18, 2)} DEFAULT 0,
+            new_daily_rate ${numCol(18, 2)} DEFAULT 0,
+            old_ot_rate ${numCol(18, 2)} DEFAULT 0,
+            new_ot_rate ${numCol(18, 2)} DEFAULT 0,
+            old_allowance ${numCol(18, 2)} DEFAULT 0,
+            new_allowance ${numCol(18, 2)} DEFAULT 0,
+            change_source TEXT DEFAULT 'MANUAL',
+            change_note TEXT DEFAULT '',
+            changed_by TEXT DEFAULT '',
+            changed_at ${tsCol}
+          )
+        `).catch(() => {});
+        await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_hr_sal_hist_emp_month ON hr_employee_salary_history(emp_code, salary_month)`).catch(() => {});
       }
 
       function matchHrWorkLocationToSite(workLocation, targetSiteCode, siteFullName) {
@@ -8292,6 +8328,50 @@ export default {
       }
 
       // 2.11.4b BẢNG LƯƠNG NHÂN SỰ (CHỈ ADMIN & KẾ TOÁN — SITE KHÔNG ĐƯỢC XEM)
+      if (pathname === '/api/hr/salaries/history' && request.method === 'GET') {
+        try {
+          const caller = await getCallerPermissions(env, request);
+          const role = caller?.user?.role_code;
+          const explicitSalaryPerm = caller?.permissions?.['hr-salary'];
+          const canViewSalary = Boolean(
+            caller && caller.user && caller.user.status !== 'LOCKED' && (
+              caller.isMaster ||
+              (explicitSalaryPerm ? Boolean(explicitSalaryPerm.canView && !explicitSalaryPerm.isRevoked) : (role === 'ADMIN' || role === 'KE_TOAN'))
+            )
+          );
+          if (!canViewSalary) {
+            return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền xem lịch sử bảng lương' }), { headers: corsHeaders, status: 403 });
+          }
+
+          await ensureLaborTables(env);
+          const empCode = String(searchParams.get('emp_code') || '').trim();
+          const monthFilter = String(searchParams.get('month') || '').trim();
+
+          let sql = `
+            SELECT h.*, COALESCE(NULLIF(h.full_name, ''), e.full_name, h.emp_code) as emp_full_name,
+                   COALESCE(e.work_location, '') as work_location
+            FROM hr_employee_salary_history h
+            LEFT JOIN hr_employees e ON h.emp_code = e.emp_code
+            WHERE 1=1
+          `;
+          const params = [];
+          if (empCode) {
+            sql += ` AND h.emp_code = ?`;
+            params.push(empCode);
+          }
+          if (monthFilter && /^\d{4}-\d{2}$/.test(monthFilter)) {
+            sql += ` AND h.salary_month = ?`;
+            params.push(monthFilter);
+          }
+          sql += ` ORDER BY h.changed_at DESC, h.id DESC LIMIT 150`;
+
+          const { rows } = await db.query(env, sql, params);
+          return new Response(JSON.stringify({ success: true, data: rows || [] }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { headers: corsHeaders, status: 500 });
+        }
+      }
+
       if (pathname === '/api/hr/salaries') {
         try {
           const caller = await getCallerPermissions(env, request);
@@ -8308,76 +8388,199 @@ export default {
           }
 
           await ensureLaborTables(env);
+          const defaultMonth = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 7);
 
           if (request.method === 'GET') {
             const siteFilter = extractSiteCode(searchParams.get('site') || '');
-            let siteFullName = '';
-            if (siteFilter && siteFilter !== 'ALL') {
-              const siteRow = await db.queryOne(env, `SELECT site_name, name FROM sites WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [siteFilter]).catch(() => null);
-              siteFullName = siteRow?.site_name || siteRow?.name || '';
+            const rawMonth = String(searchParams.get('month') || '').trim();
+            const targetMonth = /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : defaultMonth;
+
+            const { siteFullName, rows, monthlyRows } = await db.withClient(env, async (conn) => {
+              let sName = '';
+              if (siteFilter && siteFilter !== 'ALL') {
+                const siteRow = await conn.queryOne(`SELECT site_name, name FROM sites WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [siteFilter]).catch(() => null);
+                sName = siteRow?.site_name || siteRow?.name || '';
+              }
+              const r1 = await conn.query(`
+                SELECT e.id, e.emp_code, e.full_name, e.job_title, e.work_location, e.emp_type,
+                       COALESCE(NULLIF(e.status, ''), 'Đang làm việc') as status,
+                       COALESCE(s.base_monthly_salary, 0) as base_monthly_salary,
+                       COALESCE(s.standard_work_days, 26) as standard_work_days,
+                       COALESCE(s.daily_rate, 0) as daily_rate,
+                       COALESCE(s.ot_hourly_rate, 0) as ot_hourly_rate,
+                       COALESCE(s.allowance_daily, 0) as allowance_daily,
+                       COALESCE(s.notes, '') as salary_notes,
+                       s.updated_by, s.updated_at
+                FROM hr_employees e
+                LEFT JOIN hr_employee_salaries s ON e.emp_code = s.emp_code
+                ORDER BY CASE WHEN e.status = 'Đã nghỉ' THEN 1 ELSE 0 END ASC, e.work_location ASC, e.full_name ASC
+              `);
+              const r2 = await conn.query(`
+                SELECT emp_code, salary_month, base_monthly_salary, standard_work_days, daily_rate, ot_hourly_rate, allowance_daily, notes, updated_by, updated_at
+                FROM hr_employee_salary_monthly
+                WHERE salary_month <= ?
+                ORDER BY salary_month DESC
+              `, [targetMonth]).catch(() => ({ rows: [] }));
+              return { siteFullName: sName, rows: r1.rows || [], monthlyRows: r2.rows || [] };
+            });
+
+            // Map latest monthly salary <= targetMonth per emp_code
+            const exactMonthMap = new Map();
+            const latestPriorMap = new Map();
+            for (const m of monthlyRows) {
+              const ec = String(m.emp_code || '');
+              if (!ec) continue;
+              if (m.salary_month === targetMonth && !exactMonthMap.has(ec)) {
+                exactMonthMap.set(ec, m);
+              } else if (m.salary_month < targetMonth && !latestPriorMap.has(ec)) {
+                latestPriorMap.set(ec, m);
+              }
             }
-            const { rows } = await db.query(env, `
-              SELECT e.id, e.emp_code, e.full_name, e.job_title, e.work_location, e.emp_type,
-                     COALESCE(NULLIF(e.status, ''), 'Đang làm việc') as status,
-                     COALESCE(s.base_monthly_salary, 0) as base_monthly_salary,
-                     COALESCE(s.standard_work_days, 26) as standard_work_days,
-                     COALESCE(s.daily_rate, 0) as daily_rate,
-                     COALESCE(s.ot_hourly_rate, 0) as ot_hourly_rate,
-                     COALESCE(s.allowance_daily, 0) as allowance_daily,
-                     COALESCE(s.notes, '') as salary_notes,
-                     s.updated_by, s.updated_at
-              FROM hr_employees e
-              LEFT JOIN hr_employee_salaries s ON e.emp_code = s.emp_code
-              ORDER BY CASE WHEN e.status = 'Đã nghỉ' THEN 1 ELSE 0 END ASC, e.work_location ASC, e.full_name ASC
-            `);
+
+            const enriched = rows.map(r => {
+              const exact = exactMonthMap.get(r.emp_code);
+              const prior = latestPriorMap.get(r.emp_code);
+              const chosen = exact || prior;
+              if (chosen) {
+                return {
+                  ...r,
+                  base_monthly_salary: Number(chosen.base_monthly_salary) || 0,
+                  standard_work_days: Number(chosen.standard_work_days) || 26,
+                  daily_rate: Number(chosen.daily_rate) || 0,
+                  ot_hourly_rate: Number(chosen.ot_hourly_rate) || 0,
+                  allowance_daily: Number(chosen.allowance_daily) || 0,
+                  salary_notes: chosen.notes || '',
+                  updated_by: chosen.updated_by || r.updated_by,
+                  updated_at: chosen.updated_at || r.updated_at,
+                  salary_month: targetMonth,
+                  effective_month: chosen.salary_month,
+                  salary_source: exact ? 'monthly' : 'inherited'
+                };
+              }
+              return {
+                ...r,
+                salary_month: targetMonth,
+                effective_month: targetMonth,
+                salary_source: 'base'
+              };
+            });
 
             const filtered = (siteFilter && siteFilter !== 'ALL')
-              ? (rows || []).filter(r => matchHrWorkLocationToSite(r.work_location, siteFilter, siteFullName))
-              : (rows || []);
+              ? enriched.filter(r => matchHrWorkLocationToSite(r.work_location, siteFilter, siteFullName))
+              : enriched;
 
-            return new Response(JSON.stringify({ success: true, data: filtered }), { headers: corsHeaders });
+            return new Response(JSON.stringify({ success: true, month: targetMonth, data: filtered }), { headers: corsHeaders });
           }
 
           if (request.method === 'POST' || request.method === 'PUT') {
             const body = await request.json().catch(() => ({}));
             const list = Array.isArray(body.salaries) ? body.salaries : [body];
+            const rawBodyMonth = String(body.salary_month || body.month || '').trim();
+            const bodyMonth = /^\d{4}-\d{2}$/.test(rawBodyMonth) ? rawBodyMonth : defaultMonth;
+            const changeSource = String(body.change_source || 'MANUAL').trim().toUpperCase().slice(0, 30);
             const updatedBy = caller.user?.email || 'admin';
             let saved = 0;
+            let historyLogged = 0;
 
-            for (const item of list) {
-              const empCode = String(item.emp_code || '').trim();
-              if (!empCode) continue;
-              const baseMonthly = Math.max(0, Number(item.base_monthly_salary) || 0);
-              const stdDays = Math.max(1, Number(item.standard_work_days) || 26);
-              const dailyRateInput = Number(item.daily_rate);
-              const dailyRate = (!Number.isNaN(dailyRateInput) && dailyRateInput > 0)
-                ? dailyRateInput
-                : (baseMonthly > 0 ? Math.round(baseMonthly / stdDays) : 0);
-              const otRateInput = Number(item.ot_hourly_rate);
-              const otRate = (!Number.isNaN(otRateInput) && otRateInput > 0)
-                ? otRateInput
-                : (dailyRate > 0 ? Math.round((dailyRate / 8) * 1.5) : 0);
-              const allowanceDaily = Math.max(0, Number(item.allowance_daily) || 0);
-              const notes = String(item.notes || item.salary_notes || '').trim();
+            await db.withClient(env, async (conn) => {
+              for (const item of list) {
+                const empCode = String(item.emp_code || '').trim();
+                if (!empCode) continue;
+                const rawItemMonth = String(item.salary_month || '').trim();
+                const itemMonth = /^\d{4}-\d{2}$/.test(rawItemMonth) ? rawItemMonth : bodyMonth;
+                const baseMonthly = Math.max(0, Number(item.base_monthly_salary) || 0);
+                const stdDays = Math.max(1, Number(item.standard_work_days) || 26);
+                const dailyRateInput = Number(item.daily_rate);
+                const dailyRate = (!Number.isNaN(dailyRateInput) && dailyRateInput > 0)
+                  ? Math.round(dailyRateInput)
+                  : (baseMonthly > 0 ? Math.round(baseMonthly / stdDays) : 0);
+                const otRateInput = Number(item.ot_hourly_rate);
+                const otRate = (!Number.isNaN(otRateInput) && otRateInput > 0)
+                  ? Math.round(otRateInput)
+                  : (dailyRate > 0 ? Math.round((dailyRate / 8) * 1.5) : 0);
+                const allowanceDaily = Math.max(0, Math.round(Number(item.allowance_daily) || 0));
+                const notes = String(item.notes || item.salary_notes || '').trim();
 
-              await db.exec(env, `
-                INSERT INTO hr_employee_salaries (
-                  emp_code, base_monthly_salary, standard_work_days, daily_rate, ot_hourly_rate, allowance_daily, notes, updated_by, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                ON CONFLICT (emp_code) DO UPDATE SET
-                  base_monthly_salary = EXCLUDED.base_monthly_salary,
-                  standard_work_days = EXCLUDED.standard_work_days,
-                  daily_rate = EXCLUDED.daily_rate,
-                  ot_hourly_rate = EXCLUDED.ot_hourly_rate,
-                  allowance_daily = EXCLUDED.allowance_daily,
-                  notes = EXCLUDED.notes,
-                  updated_by = EXCLUDED.updated_by,
-                  updated_at = CURRENT_TIMESTAMP
-              `, [empCode, baseMonthly, stdDays, dailyRate, otRate, allowanceDaily, notes, updatedBy]);
-              saved++;
-            }
+                // Read previous salary for history comparison
+                const prevMonthRow = await conn.queryOne(
+                  `SELECT base_monthly_salary, daily_rate, ot_hourly_rate, allowance_daily FROM hr_employee_salary_monthly WHERE emp_code = ? AND salary_month <= ? ORDER BY salary_month DESC LIMIT 1`,
+                  [empCode, itemMonth]
+                ).catch(() => null);
+                const prevBaseRow = prevMonthRow ? null : await conn.queryOne(
+                  `SELECT base_monthly_salary, daily_rate, ot_hourly_rate, allowance_daily FROM hr_employee_salaries WHERE emp_code = ? LIMIT 1`,
+                  [empCode]
+                ).catch(() => null);
+                const prev = prevMonthRow || prevBaseRow || { base_monthly_salary: 0, daily_rate: 0, ot_hourly_rate: 0, allowance_daily: 0 };
+                const oldBase = Number(prev.base_monthly_salary) || 0;
+                const oldDaily = Number(prev.daily_rate) || 0;
+                const oldOt = Number(prev.ot_hourly_rate) || 0;
+                const oldAllow = Number(prev.allowance_daily) || 0;
 
-            return new Response(JSON.stringify({ success: true, saved }), { headers: corsHeaders });
+                const empRow = await conn.queryOne(`SELECT full_name FROM hr_employees WHERE emp_code = ? LIMIT 1`, [empCode]).catch(() => null);
+                const empFullName = String(item.full_name || empRow?.full_name || empCode).trim();
+
+                // 1. Upsert monthly salary table
+                await conn.exec(`
+                  INSERT INTO hr_employee_salary_monthly (
+                    emp_code, salary_month, base_monthly_salary, standard_work_days, daily_rate, ot_hourly_rate, allowance_daily, notes, updated_by, updated_at
+                  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                  ON CONFLICT (emp_code, salary_month) DO UPDATE SET
+                    base_monthly_salary = EXCLUDED.base_monthly_salary,
+                    standard_work_days = EXCLUDED.standard_work_days,
+                    daily_rate = EXCLUDED.daily_rate,
+                    ot_hourly_rate = EXCLUDED.ot_hourly_rate,
+                    allowance_daily = EXCLUDED.allowance_daily,
+                    notes = EXCLUDED.notes,
+                    updated_by = EXCLUDED.updated_by,
+                    updated_at = CURRENT_TIMESTAMP
+                `, [empCode, itemMonth, baseMonthly, stdDays, dailyRate, otRate, allowanceDaily, notes, updatedBy]);
+
+                // 2. Keep base hr_employee_salaries synced for current/latest month
+                if (itemMonth >= defaultMonth) {
+                  await conn.exec(`
+                    INSERT INTO hr_employee_salaries (
+                      emp_code, base_monthly_salary, standard_work_days, daily_rate, ot_hourly_rate, allowance_daily, notes, updated_by, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                    ON CONFLICT (emp_code) DO UPDATE SET
+                      base_monthly_salary = EXCLUDED.base_monthly_salary,
+                      standard_work_days = EXCLUDED.standard_work_days,
+                      daily_rate = EXCLUDED.daily_rate,
+                      ot_hourly_rate = EXCLUDED.ot_hourly_rate,
+                      allowance_daily = EXCLUDED.allowance_daily,
+                      notes = EXCLUDED.notes,
+                      updated_by = EXCLUDED.updated_by,
+                      updated_at = CURRENT_TIMESTAMP
+                  `, [empCode, baseMonthly, stdDays, dailyRate, otRate, allowanceDaily, notes, updatedBy]);
+                }
+
+                // 3. Log history if changed or newly set
+                const changed = oldBase !== baseMonthly || oldDaily !== dailyRate || oldOt !== otRate || oldAllow !== allowanceDaily;
+                if (changed) {
+                  await conn.exec(`
+                    INSERT INTO hr_employee_salary_history (
+                      emp_code, full_name, salary_month,
+                      old_base_salary, new_base_salary,
+                      old_daily_rate, new_daily_rate,
+                      old_ot_rate, new_ot_rate,
+                      old_allowance, new_allowance,
+                      change_source, change_note, changed_by, changed_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                  `, [
+                    empCode, empFullName, itemMonth,
+                    oldBase, baseMonthly,
+                    oldDaily, dailyRate,
+                    oldOt, otRate,
+                    oldAllow, allowanceDaily,
+                    changeSource, notes, updatedBy
+                  ]);
+                  historyLogged++;
+                }
+
+                saved++;
+              }
+            });
+
+            return new Response(JSON.stringify({ success: true, saved, historyLogged, month: bodyMonth }), { headers: corsHeaders });
           }
         } catch (err) {
           return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { headers: corsHeaders, status: 500 });
