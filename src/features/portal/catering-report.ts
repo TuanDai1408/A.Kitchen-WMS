@@ -1346,7 +1346,7 @@ export function renderBcHistory(): void {
           ? 'text-amber-600 dark:text-amber-400'
           : 'text-rose-600 dark:text-rose-400';
       const staffMeals = computeRowStaffMealCount(r);
-      const siteLabel = r.branch_code ? `${r.branch_code} - ${r.branch_name}` : r.branch_name;
+      const siteLabel = r.branch_name || r.branch_code;
 
       return `
         <tr class="hover:bg-gray-50/70 dark:hover:bg-gray-800/40 transition-colors">
@@ -1396,7 +1396,7 @@ export function renderBcHistory(): void {
       const diff = actual - plan;
       const diffLabel = diff === 0 ? '0' : diff > 0 ? `+${diff.toLocaleString('vi-VN')}` : diff.toLocaleString('vi-VN');
       const staffMeals = computeRowStaffMealCount(r);
-      const siteLabel = r.branch_code ? `${r.branch_code} - ${r.branch_name}` : r.branch_name;
+      const siteLabel = r.branch_name || r.branch_code;
 
       return `
         <div class="p-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/50 space-y-2.5">
@@ -1523,7 +1523,7 @@ export function viewBcHistoryDetail(idx: number): void {
     <div class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-800 text-xs">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 font-bold">${escapeHtml(r.branch_code ? `${r.branch_code} - ${r.branch_name}` : r.branch_name)}</span>
+          <span class="px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 font-bold">${escapeHtml(r.branch_name || r.branch_code)}</span>
           <span class="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-mono font-semibold">${escapeHtml(formatBcDateVn(r.report_date))}</span>
           <span class="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">${escapeHtml(formatShiftLabel(r.shift_code))}</span>
           <span class="text-gray-600 dark:text-gray-300">Người BC: <b>${escapeHtml(r.reporter_name || '—')}</b></span>
@@ -1703,7 +1703,7 @@ export function deleteBcHistoryRecord(idx: number): void {
   if (!r || !r.id) return;
 
   const actual = computeRowActualTotal(r);
-  const siteLabel = r.branch_code ? `${r.branch_code} - ${r.branch_name}` : r.branch_name;
+  const siteLabel = r.branch_name || r.branch_code;
 
   if (typeof openGeneralModal === 'function') {
     openGeneralModal('Xác Nhận Xóa Báo Cáo Suất Ăn', `
