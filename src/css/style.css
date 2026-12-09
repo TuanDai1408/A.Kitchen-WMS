@@ -503,6 +503,9 @@ body.hide-price-columns [data-price-col] {
   border: 1px solid transparent;
   box-sizing: border-box;
 }
+.btn.hidden {
+  display: none !important;
+}
 .btn:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.22);

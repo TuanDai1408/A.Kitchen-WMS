@@ -253,11 +253,20 @@ export function renderSiteDocumentsView(): void {
   if (elSync) elSync.textContent = fmtSyncTime(sdLastSyncedAt);
 
   if (elOpenRootBtn) {
-    const rootUrl = sdRootFolder?.onedrive_url || '';
+    let rootUrl = (sdRootFolder?.onedrive_url || '').trim();
+    if ((!rootUrl || !/^https?:\/\//i.test(rootUrl)) && sdCurrentSite && sdCurrentSite !== 'ALL') {
+      const folderRec = sdAllFolders.find(f => String(f.site_code || '').toUpperCase() === sdCurrentSite.toUpperCase() && /^https?:\/\//i.test(f.onedrive_url || ''));
+      if (folderRec?.onedrive_url) {
+        rootUrl = folderRec.onedrive_url.trim();
+      }
+    }
     if (rootUrl && /^https?:\/\//i.test(rootUrl)) {
       elOpenRootBtn.href = rootUrl;
+      elOpenRootBtn.style.display = '';
       elOpenRootBtn.classList.remove('hidden');
     } else {
+      elOpenRootBtn.removeAttribute('href');
+      elOpenRootBtn.style.display = 'none';
       elOpenRootBtn.classList.add('hidden');
     }
   }

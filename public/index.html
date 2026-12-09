@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261209_1715">
+  <link rel="stylesheet" href="/assets/app.css?v=20261209_2105">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261209_1715"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261209_2105"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -5485,7 +5485,7 @@
             <p class="page-subtitle">Tra cứu, tạo thư mục và tải tài liệu lên từng điểm bán — file gốc lưu an toàn trên OneDrive công ty</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <a id="btnOpenSiteOneDriveRoot" href="#" target="_blank" rel="noopener noreferrer" class="hidden btn btn-secondary">
+            <a id="btnOpenSiteOneDriveRoot" target="_blank" rel="noopener noreferrer" onclick="if(!this.getAttribute('href')||this.getAttribute('href')==='#'){event.preventDefault();if(typeof showToast==='function')showToast('Site này chưa gắn link thư mục OneDrive gốc!','warning');}" style="display:none" class="hidden btn btn-secondary">
               <i data-lucide="external-link" class="w-4 h-4"></i> Mở OneDrive Site
             </a>
             <button type="button" onclick="loadSiteDocuments(false, true)" class="btn btn-secondary">
