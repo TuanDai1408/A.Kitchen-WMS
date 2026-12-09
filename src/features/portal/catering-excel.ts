@@ -302,62 +302,33 @@ export async function buildCateringSummaryExcel(opts?: CateringExcelOptions): Pr
       const shiftCode = String(r.shift_code || rd['Ca báo cáo'] || 'CA_HC');
       const att = Array.isArray(rd['Chấm công nhân sự']) ? rd['Chấm công nhân sự'] : [];
 
-      const existing = dayMap.get(dStr);
-      if (!existing) {
-        dayMap.set(dStr, {
-          dateStr: dStr,
-          sang,
-          trua,
-          chieu,
-          giaoVien,
-          bgh: 0,
-          nhanVien,
-          luuMau,
-          huy,
-          ghiChu,
-          staff: att.map((a: any) => {
-            const { mealCode, hasMealFlags } = extractMealCode(a);
-            return {
-              full_name: String(a.full_name || ''),
-              job_title: String(a.job_title || ''),
-              work_days: Number(a.work_days) || 0,
-              shift_code: shiftCode,
-              meal_code: mealCode,
-              has_meal_flags: hasMealFlags
-            };
-          })
-        });
-      } else {
-        // Keep latest / sum multiple shifts on the same day if needed
-        existing.sang = Math.max(existing.sang, sang);
-        existing.trua = Math.max(existing.trua, trua);
-        existing.chieu = Math.max(existing.chieu, chieu);
-        existing.giaoVien = Math.max(existing.giaoVien, giaoVien);
-        existing.nhanVien = Math.max(existing.nhanVien, nhanVien);
-        existing.luuMau = Math.max(existing.luuMau, luuMau);
-        existing.huy = Math.max(existing.huy, huy);
-        if (ghiChu && !existing.ghiChu.includes(ghiChu)) {
-          existing.ghiChu = existing.ghiChu ? `${existing.ghiChu}; ${ghiChu}` : ghiChu;
-        }
-        if (att.length) {
-          const mappedAtt = att.map((a: any) => {
-            const { mealCode, hasMealFlags } = extractMealCode(a);
-            return {
-              full_name: String(a.full_name || ''),
-              job_title: String(a.job_title || ''),
-              work_days: Number(a.work_days) || 0,
-              shift_code: shiftCode,
-              meal_code: mealCode,
-              has_meal_flags: hasMealFlags
-            };
-          });
-          if (!existing.staff.length) {
-            existing.staff = mappedAtt;
-          } else {
-            existing.staff = existing.staff.concat(mappedAtt);
-          }
-        }
+      // API trả về theo thứ tự report_date DESC, created_at DESC -> phiếu đầu tiên gặp của ngày dStr chính là phiếu MỚI NHẤT trong ngày (Cách A)
+      if (dayMap.has(dStr)) {
+        continue;
       }
+      dayMap.set(dStr, {
+        dateStr: dStr,
+        sang,
+        trua,
+        chieu,
+        giaoVien,
+        bgh: 0,
+        nhanVien,
+        luuMau,
+        huy,
+        ghiChu,
+        staff: att.map((a: any) => {
+          const { mealCode, hasMealFlags } = extractMealCode(a);
+          return {
+            full_name: String(a.full_name || ''),
+            job_title: String(a.job_title || ''),
+            work_days: Number(a.work_days) || 0,
+            shift_code: shiftCode,
+            meal_code: mealCode,
+            has_meal_flags: hasMealFlags
+          };
+        })
+      });
     }
   }
 
