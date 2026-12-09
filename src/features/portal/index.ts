@@ -29,6 +29,9 @@ import {
   bcUpdateStaffField,
   bcToggleStaffMeal,
   bcSetAllStaffMeal,
+  loadBcSiteDefaults,
+  bcScheduleSaveSiteDefaults,
+  bcSaveSiteDefaultsNow,
   loadBcHistory,
   filterBcHistory,
   viewBcHistoryDetail,
@@ -180,6 +183,9 @@ if (typeof window !== 'undefined') {
   w.bcUpdateStaffField = bcUpdateStaffField;
   w.bcToggleStaffMeal = bcToggleStaffMeal;
   w.bcSetAllStaffMeal = bcSetAllStaffMeal;
+  w.loadBcSiteDefaults = loadBcSiteDefaults;
+  w.bcScheduleSaveSiteDefaults = bcScheduleSaveSiteDefaults;
+  w.bcSaveSiteDefaultsNow = bcSaveSiteDefaultsNow;
   w.loadBcHistory = loadBcHistory;
   w.filterBcHistory = filterBcHistory;
   w.viewBcHistoryDetail = viewBcHistoryDetail;

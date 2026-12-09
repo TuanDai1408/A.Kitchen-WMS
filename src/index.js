@@ -5633,8 +5633,80 @@ export default {
         }
       }
 
+      // 2.10c GET & POST /api/report/site-defaults - Lưu & tự điền Thông tin Khách hàng & Người báo cáo theo từng Site
+      async function readBcSiteDefaultsMap(envRef) {
+        const row = await db.queryOne(envRef, `SELECT setting_value FROM system_settings WHERE setting_key = 'bc_site_defaults_json' LIMIT 1`).catch(() => null);
+        if (!row?.setting_value) return {};
+        try {
+          const parsed = JSON.parse(String(row.setting_value));
+          return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch {
+          return {};
+        }
+      }
+
+      async function saveBcSiteDefaultsEntry(envRef, siteCodeRaw, patch, updatedBy) {
+        const sc = extractSiteCode(siteCodeRaw || '').toUpperCase();
+        if (!sc || sc === 'ALL') return null;
+        const map = await readBcSiteDefaultsMap(envRef);
+        const prev = (map[sc] && typeof map[sc] === 'object') ? map[sc] : {};
+        const nextEntry = {
+          ...prev,
+          customerName: patch.customerName !== undefined ? String(patch.customerName || '').trim().slice(0, 160) : (prev.customerName || ''),
+          customerTitle: patch.customerTitle !== undefined ? String(patch.customerTitle || '').trim().slice(0, 160) : (prev.customerTitle || ''),
+          reporterSel: patch.reporterSel !== undefined ? String(patch.reporterSel || '').trim().slice(0, 120) : (prev.reporterSel || ''),
+          reporterOther: patch.reporterOther !== undefined ? String(patch.reporterOther || '').trim().slice(0, 120) : (prev.reporterOther || ''),
+          reporterName: patch.reporterName !== undefined ? String(patch.reporterName || '').trim().slice(0, 120) : (prev.reporterName || ''),
+          updatedBy: String(updatedBy || '').slice(0, 120),
+          updatedAt: new Date().toISOString()
+        };
+        map[sc] = nextEntry;
+        const nowIso = new Date().toISOString();
+        await db.exec(envRef, `
+          INSERT INTO system_settings (setting_key, setting_value, updated_by, updated_at)
+          VALUES ('bc_site_defaults_json', ?, ?, ?)
+          ON CONFLICT(setting_key) DO UPDATE SET
+            setting_value = excluded.setting_value,
+            updated_by = excluded.updated_by,
+            updated_at = excluded.updated_at
+        `, [JSON.stringify(map), String(updatedBy || 'User').slice(0, 120), nowIso]);
+        return nextEntry;
+      }
+
+      if (pathname === '/api/report/site-defaults' && request.method === 'GET') {
+        try {
+          const siteParam = searchParams.get('site') || searchParams.get('branch') || '';
+          const map = await readBcSiteDefaultsMap(env);
+          if (siteParam && !isAllSites(siteParam)) {
+            const sc = extractSiteCode(siteParam).toUpperCase();
+            return new Response(JSON.stringify({ success: true, siteCode: sc, data: map[sc] || null }), { headers: corsHeaders });
+          }
+          return new Response(JSON.stringify({ success: true, data: map }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      if (pathname === '/api/report/site-defaults' && request.method === 'POST') {
+        try {
+          const caller = await getCallerPermissions(env, request).catch(() => null);
+          const body = await request.json().catch(() => ({}));
+          const sc = extractSiteCode(body.siteCode || body.site || '').toUpperCase();
+          if (!sc || sc === 'ALL') {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu mã Site hợp lệ' }), { status: 400, headers: corsHeaders });
+          }
+          const updatedBy = caller?.user?.email || caller?.user?.full_name || request.headers.get('X-User-Email') || 'User';
+          const saved = await saveBcSiteDefaultsEntry(env, sc, body, updatedBy);
+          return new Response(JSON.stringify({ success: true, siteCode: sc, data: saved }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
       if ((pathname === '/api/report' || pathname === '/api/daily-report') && request.method === 'GET') {
-        await ensureDailyCateringReportColumns(env);
+        if (!db.isPg(env)) {
+          await ensureDailyCateringReportColumns(env);
+        }
         const branch = searchParams.get('branch') || searchParams.get('site') || 'ALL';
         let query = `
           SELECT r.*, b.name as branch_name, b.code as branch_code
@@ -5700,6 +5772,21 @@ export default {
           typeof reportData === 'object' ? JSON.stringify(reportData) : (reportData || '{}'),
           imgLinkStr
         ]);
+
+        // Tự động lưu thông tin Khách hàng & Người báo cáo gần nhất cho Site này để lần sau (và khi Admin mở site) tự điền sẵn
+        const cName = String(parsedReportData?.['Đại diện khách hàng - Họ tên'] || body.customerName || '').trim();
+        const cTitle = String(parsedReportData?.['Đại diện khách hàng - Chức vụ'] || body.customerTitle || '').trim();
+        const repSel = String(body.reporterSel || '').trim();
+        const repOther = String(body.reporterOther || '').trim();
+        if (siteCodeUpper && siteCodeUpper !== 'ALL' && (cName || cTitle || reporterName)) {
+          await saveBcSiteDefaultsEntry(env, siteCodeUpper, {
+            ...(cName ? { customerName: cName } : {}),
+            ...(cTitle ? { customerTitle: cTitle } : {}),
+            ...(repSel ? { reporterSel: repSel } : {}),
+            ...(repOther || repSel ? { reporterOther: repOther } : {}),
+            ...(reporterName ? { reporterName } : {})
+          }, request.headers.get('X-User-Email') || reporterName || 'User').catch(() => {});
+        }
 
         if (attList.length > 0) {
           await ensureLaborTables(env);

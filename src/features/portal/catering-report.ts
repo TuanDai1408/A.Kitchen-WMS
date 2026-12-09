@@ -288,6 +288,7 @@ export function bcFilterStaffList(query: string): void {
 
 export async function loadBcStaffList(forceReload = false): Promise<void> {
   const siteCode = getActiveBcSiteCode();
+  void loadBcSiteDefaults(siteCode);
   const siteBadge = document.getElementById('bcStaffSiteBadge');
   if (siteBadge) {
     siteBadge.textContent = siteCode === 'ALL' ? 'Chưa chọn Site cụ thể' : `Site: ${siteCode}`;
@@ -350,6 +351,184 @@ export async function loadBcStaffList(forceReload = false): Promise<void> {
   }
 }
 
+const BC_DEFAULTS_LS_KEY = 'akitchen_bc_site_defaults_v1';
+let bcDefaultsSaveTimer: any = null;
+let bcLastDefaultsSite = '';
+
+interface BcSiteDefaultsEntry {
+  customerName?: string;
+  customerTitle?: string;
+  reporterSel?: string;
+  reporterOther?: string;
+  reporterName?: string;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
+function readLocalBcDefaultsMap(): Record<string, BcSiteDefaultsEntry> {
+  try {
+    const raw = localStorage.getItem(BC_DEFAULTS_LS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalBcDefaultsEntry(siteCode: string, entry: BcSiteDefaultsEntry): void {
+  if (!siteCode || siteCode === 'ALL') return;
+  try {
+    const map = readLocalBcDefaultsMap();
+    map[siteCode.toUpperCase()] = entry;
+    localStorage.setItem(BC_DEFAULTS_LS_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+function applyBcSiteDefaultsToForm(entry: BcSiteDefaultsEntry | null, siteCode: string): void {
+  const custNameEl = document.getElementById('bcKhachHangTen') as HTMLInputElement | null;
+  const custTitleEl = document.getElementById('bcKhachHangChucVu') as HTMLInputElement | null;
+  const repSelEl = document.getElementById('bcNguoiBaoCao') as HTMLSelectElement | null;
+  const repKhacEl = document.getElementById('bcNguoiBaoCaoKhac') as HTMLInputElement | null;
+  const badge = document.getElementById('bcDefaultsStatusBadge');
+
+  const cName = String(entry?.customerName || '').trim();
+  const cTitle = String(entry?.customerTitle || '').trim();
+  const repSel = String(entry?.reporterSel || '').trim();
+  const repOther = String(entry?.reporterOther || '').trim();
+  const repName = String(entry?.reporterName || '').trim();
+
+  if (custNameEl) custNameEl.value = cName;
+  if (custTitleEl) custTitleEl.value = cTitle;
+
+  if (repSelEl && repKhacEl) {
+    const knownOptions = Array.from(repSelEl.options).map(o => o.value).filter(Boolean);
+    if (repSel && knownOptions.includes(repSel)) {
+      repSelEl.value = repSel;
+      if (repSel === 'Khác') {
+        repKhacEl.classList.remove('hidden');
+        repKhacEl.value = repOther || repName;
+      } else {
+        repKhacEl.classList.add('hidden');
+        repKhacEl.value = '';
+      }
+    } else if (repName) {
+      if (knownOptions.includes(repName) && repName !== 'Khác') {
+        repSelEl.value = repName;
+        repKhacEl.classList.add('hidden');
+        repKhacEl.value = '';
+      } else {
+        repSelEl.value = 'Khác';
+        repKhacEl.classList.remove('hidden');
+        repKhacEl.value = repName;
+      }
+    } else {
+      repSelEl.value = '';
+      repKhacEl.classList.add('hidden');
+      repKhacEl.value = '';
+    }
+  }
+
+  if (badge) {
+    if (cName || cTitle || repName) {
+      badge.textContent = `Đã tự điền thông tin đã lưu (${siteCode})`;
+      badge.classList.remove('hidden');
+    } else {
+      badge.textContent = '';
+      badge.classList.add('hidden');
+    }
+  }
+}
+
+export async function loadBcSiteDefaults(siteCodeOverride?: string): Promise<void> {
+  const siteCode = (siteCodeOverride || getActiveBcSiteCode()).toUpperCase();
+  if (!siteCode || siteCode === 'ALL') {
+    bcLastDefaultsSite = '';
+    const badge = document.getElementById('bcDefaultsStatusBadge');
+    if (badge) badge.classList.add('hidden');
+    return;
+  }
+
+  const switchedSite = bcLastDefaultsSite !== siteCode;
+  bcLastDefaultsSite = siteCode;
+
+  // 1. Instant fill from localStorage cache when switching sites
+  const localMap = readLocalBcDefaultsMap();
+  if (switchedSite) {
+    applyBcSiteDefaultsToForm(localMap[siteCode] || null, siteCode);
+  }
+
+  // 2. Fetch authoritative saved defaults from server DB (so Admin & other devices see latest saved info)
+  try {
+    const w = typeof window !== 'undefined' ? (window as any) : {};
+    const curEmail = w.gCurrentUser?.email || '';
+    const headers: Record<string, string> = {};
+    if (curEmail) headers['X-User-Email'] = curEmail;
+    const res = await fetch(`/api/report/site-defaults?site=${encodeURIComponent(siteCode)}&no-cache=1`, { headers });
+    const json = await res.json().catch(() => ({}));
+    if (bcLastDefaultsSite !== siteCode) return; // User switched site while request was in flight
+    if (res.ok && json?.success && json.data && typeof json.data === 'object') {
+      writeLocalBcDefaultsEntry(siteCode, json.data);
+      applyBcSiteDefaultsToForm(json.data, siteCode);
+    }
+  } catch (err) {
+    console.warn('loadBcSiteDefaults error:', err);
+  }
+}
+
+export function bcScheduleSaveSiteDefaults(): void {
+  if (bcDefaultsSaveTimer) clearTimeout(bcDefaultsSaveTimer);
+  bcDefaultsSaveTimer = setTimeout(() => {
+    void bcSaveSiteDefaultsNow();
+  }, 700);
+}
+
+export async function bcSaveSiteDefaultsNow(): Promise<void> {
+  if (bcDefaultsSaveTimer) {
+    clearTimeout(bcDefaultsSaveTimer);
+    bcDefaultsSaveTimer = null;
+  }
+  const siteCode = getActiveBcSiteCode();
+  if (!siteCode || siteCode === 'ALL') return;
+
+  const customerName = ((document.getElementById('bcKhachHangTen') as HTMLInputElement | null)?.value || '').trim();
+  const customerTitle = ((document.getElementById('bcKhachHangChucVu') as HTMLInputElement | null)?.value || '').trim();
+  const reporterSel = ((document.getElementById('bcNguoiBaoCao') as HTMLSelectElement | null)?.value || '').trim();
+  const reporterOther = ((document.getElementById('bcNguoiBaoCaoKhac') as HTMLInputElement | null)?.value || '').trim();
+  const reporterName = reporterSel === 'Khác' ? reporterOther : reporterSel;
+
+  if (!customerName && !customerTitle && !reporterName) return;
+
+  const entry: BcSiteDefaultsEntry = {
+    customerName,
+    customerTitle,
+    reporterSel,
+    reporterOther,
+    reporterName
+  };
+  writeLocalBcDefaultsEntry(siteCode, entry);
+
+  const badge = document.getElementById('bcDefaultsStatusBadge');
+  if (badge) {
+    badge.textContent = `Đã lưu thông tin mặc định (${siteCode})`;
+    badge.classList.remove('hidden');
+  }
+
+  try {
+    const w = typeof window !== 'undefined' ? (window as any) : {};
+    const curEmail = w.gCurrentUser?.email || '';
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (curEmail) headers['X-User-Email'] = curEmail;
+    await fetch('/api/report/site-defaults', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ siteCode, ...entry })
+    });
+  } catch (err) {
+    console.warn('bcSaveSiteDefaultsNow error:', err);
+  }
+}
+
 export function bcNguoiBaoCaoChange(): void {
   const sel = document.getElementById('bcNguoiBaoCao') as HTMLSelectElement | null;
   const khac = document.getElementById('bcNguoiBaoCaoKhac') as HTMLInputElement | null;
@@ -362,6 +541,7 @@ export function bcNguoiBaoCaoChange(): void {
       khac.value = '';
     }
   }
+  bcScheduleSaveSiteDefaults();
 }
 
 export function tinhTongSuat(): void {
@@ -537,19 +717,38 @@ export function bcXoaAnh(i: number): void {
 }
 
 export function resetBaoCao(): void {
+  // Giữ lại thông tin Khách hàng & Người báo cáo đã lưu của site khi làm mới form
+  const savedCustName = (document.getElementById('bcKhachHangTen') as HTMLInputElement | null)?.value || '';
+  const savedCustTitle = (document.getElementById('bcKhachHangChucVu') as HTMLInputElement | null)?.value || '';
+  const savedRepSel = (document.getElementById('bcNguoiBaoCao') as HTMLSelectElement | null)?.value || '';
+  const savedRepOther = (document.getElementById('bcNguoiBaoCaoKhac') as HTMLInputElement | null)?.value || '';
+
   const f = document.getElementById('bcForm') as HTMLFormElement | null;
   if (f) f.reset();
   const d = new Date();
   const bcNgay = document.getElementById('bcNgay') as HTMLInputElement | null;
   if (bcNgay) bcNgay.value = d.toISOString().split('T')[0];
+
+  const custNameEl = document.getElementById('bcKhachHangTen') as HTMLInputElement | null;
+  const custTitleEl = document.getElementById('bcKhachHangChucVu') as HTMLInputElement | null;
+  const repSelEl = document.getElementById('bcNguoiBaoCao') as HTMLSelectElement | null;
+  const repKhacEl = document.getElementById('bcNguoiBaoCaoKhac') as HTMLInputElement | null;
+  if (custNameEl) custNameEl.value = savedCustName;
+  if (custTitleEl) custTitleEl.value = savedCustTitle;
+  if (repSelEl && savedRepSel) repSelEl.value = savedRepSel;
+  if (repKhacEl) {
+    if (savedRepSel === 'Khác') {
+      repKhacEl.classList.remove('hidden');
+      repKhacEl.value = savedRepOther;
+    } else {
+      repKhacEl.classList.add('hidden');
+      repKhacEl.value = '';
+    }
+  }
+
   const tongEl = document.getElementById('bcTong') as HTMLInputElement | null;
   if (tongEl) tongEl.value = '0';
   tinhTongSuat();
-  const khac = document.getElementById('bcNguoiBaoCaoKhac') as HTMLInputElement | null;
-  if (khac) {
-    khac.classList.add('hidden');
-    khac.value = '';
-  }
   const searchEl = document.getElementById('bcStaffSearch') as HTMLInputElement | null;
   if (searchEl) searchEl.value = '';
   bcStaffSearchQuery = '';
@@ -685,12 +884,19 @@ export async function guiBaoCao(): Promise<void> {
   const btn = document.getElementById('btnGuiBaoCao') as HTMLButtonElement | null;
   if (btn) btn.disabled = true;
 
+  const customerName = ((document.getElementById('bcKhachHangTen') as HTMLInputElement | null)?.value || '').trim();
+  const customerTitle = ((document.getElementById('bcKhachHangChucVu') as HTMLInputElement | null)?.value || '').trim();
+
   try {
-    const payload: CateringReportPayload = {
+    const payload: CateringReportPayload & Record<string, any> = {
       site,
       branchCode: activeCode !== 'ALL' ? activeCode : site,
       reportDate: ngay,
       reporterName: nguoiBC,
+      reporterSel: nguoiSel,
+      reporterOther: nguoiKhac,
+      customerName,
+      customerTitle,
       shiftCode,
       plannedMeals: keHoach,
       actualMeals: tongXuat - huy,
@@ -709,6 +915,8 @@ export async function guiBaoCao(): Promise<void> {
         'Site': site,
         'Ca báo cáo': shiftCode,
         'Người báo cáo': nguoiBC,
+        'Đại diện khách hàng - Họ tên': customerName,
+        'Đại diện khách hàng - Chức vụ': customerTitle,
         'Suất ăn theo kế hoạch': Math.round(keHoach),
         'Tổng số suất ăn (Sáng, Trưa, Chiều)': Math.round(tongKh),
         'Số suất ăn nhân viên - Sáng': Math.round(nvSang),
@@ -738,8 +946,19 @@ export async function guiBaoCao(): Promise<void> {
         siteName: site,
         reportDate: ngay,
         reporterName: nguoiBC,
+        customerName,
+        customerTitle,
         preferSaved: true
       };
+      if (activeCode && activeCode !== 'ALL') {
+        writeLocalBcDefaultsEntry(activeCode, {
+          customerName,
+          customerTitle,
+          reporterSel: nguoiSel,
+          reporterOther: nguoiKhac,
+          reporterName: nguoiBC
+        });
+      }
       if (typeof window !== 'undefined') {
         (window as any).__lastBcSubmitSnapshot = submitSnapshot;
       }
@@ -1161,11 +1380,14 @@ export function renderBcHistory(): void {
 }
 
 function buildHistoryExcelOpts(r: BcHistoryRecord) {
+  const rd = r.report_data || {};
   return {
     siteCode: r.branch_code || r.branch_name,
     siteName: r.branch_name || r.branch_code,
     reportDate: r.report_date,
     reporterName: r.reporter_name,
+    customerName: String(rd['Đại diện khách hàng - Họ tên'] || '').trim() || undefined,
+    customerTitle: String(rd['Đại diện khách hàng - Chức vụ'] || '').trim() || undefined,
     preferSaved: true
   };
 }

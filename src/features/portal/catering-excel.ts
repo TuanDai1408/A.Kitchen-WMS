@@ -31,6 +31,8 @@ export interface CateringExcelOptions {
   siteName?: string;
   reportDate?: string;
   reporterName?: string;
+  customerName?: string;
+  customerTitle?: string;
   preferSaved?: boolean;
 }
 
@@ -250,11 +252,25 @@ export async function buildCateringSummaryExcel(opts?: CateringExcelOptions): Pr
   const monthLabel = `${moStr}/${yrStr}`;
   const reporterName = (opts?.reporterName || '').trim() || getReporterName();
 
-  // 1. Fetch official template + saved reports in parallel
-  const [tplResp, rptResp] = await Promise.all([
+  // 1. Fetch official template + saved reports + per-site customer/reporter defaults in parallel
+  const [tplResp, rptResp, defResp] = await Promise.all([
     fetch('/templates/TH_suat_an_template.xlsx'),
-    fetch(`/api/report?site=${encodeURIComponent(siteCode)}`, { headers: getAuthHeaders() }).catch(() => null)
+    fetch(`/api/report?site=${encodeURIComponent(siteCode)}`, { headers: getAuthHeaders() }).catch(() => null),
+    fetch(`/api/report/site-defaults?site=${encodeURIComponent(siteCode)}`, { headers: getAuthHeaders() }).catch(() => null)
   ]);
+
+  let savedDefaults: { customerName?: string; customerTitle?: string; reporterName?: string } = {};
+  if (defResp && defResp.ok) {
+    const defJson = await defResp.json().catch(() => ({}));
+    if (defJson?.data && typeof defJson.data === 'object') {
+      savedDefaults = defJson.data;
+    }
+  }
+  const formCustomerName = (document.getElementById('bcKhachHangTen') as HTMLInputElement | null)?.value?.trim() || '';
+  const formCustomerTitle = (document.getElementById('bcKhachHangChucVu') as HTMLInputElement | null)?.value?.trim() || '';
+  const finalCustomerName = (opts?.customerName || '').trim() || (!opts?.preferSaved ? formCustomerName : '') || (savedDefaults.customerName || '').trim() || formCustomerName;
+  const finalCustomerTitle = (opts?.customerTitle || '').trim() || (!opts?.preferSaved ? formCustomerTitle : '') || (savedDefaults.customerTitle || '').trim() || formCustomerTitle;
+  const finalReporterName = (opts?.reporterName || '').trim() || (!opts?.preferSaved ? reporterName : '') || (savedDefaults.reporterName || '').trim() || reporterName;
 
   if (!tplResp.ok) {
     throw new Error(`Không tải được file mẫu chuẩn (/templates/TH_suat_an_template.xlsx, HTTP ${tplResp.status}).`);
@@ -379,7 +395,8 @@ export async function buildCateringSummaryExcel(opts?: CateringExcelOptions): Pr
     ws1.getCell('A1').value = `PHIẾU GIAO NHẬN / NGHIỆM THU SUẤT ĂN TỔNG HỢP THÁNG ${monthLabel}`;
     ws1.getCell('B4').value = siteName;
     ws1.getCell('A5').value = `Ngày lập biên bản:\n${formatDateVn(reportDate)}`;
-    ws1.getCell('B5').value = `Đại diện A.Kitchen\n(Bếp Chính / QL Site)\nHọ tên: ${reporterName}\nChức vụ: Quản lý Site`;
+    ws1.getCell('B5').value = `Đại diện A.Kitchen\n(Bếp Chính / QL Site)\nHọ tên: ${finalReporterName}\nChức vụ: Quản lý Site`;
+    ws1.getCell('D5').value = `Đại diện Khách Hàng \n(Ký biên bản nghiệm thu)\nHọ tên: ${finalCustomerName || '........................'}\nChức vụ: ${finalCustomerTitle || '........................'}`;
 
     const maxRows1 = 23; // Rows 10..32
     for (let i = 0; i < maxRows1; i++) {
@@ -415,7 +432,8 @@ export async function buildCateringSummaryExcel(opts?: CateringExcelOptions): Pr
     ws2.getCell('A1').value = `PHIẾU GIAO NHẬN / NGHIỆM THU SUẤT ĂN TỔNG HỢP THÁNG ${monthLabel}`;
     ws2.getCell('B4').value = siteName;
     ws2.getCell('A5').value = `Ngày lập biên bản:\n${formatDateVn(reportDate)}`;
-    ws2.getCell('B5').value = `Đại diện A.Kitchen (Bếp Chính / QL Site)\nHọ tên: ${reporterName}\nChức vụ: Quản lý Site`;
+    ws2.getCell('B5').value = `Đại diện A.Kitchen (Bếp Chính / QL Site)\nHọ tên: ${finalReporterName}\nChức vụ: Quản lý Site`;
+    ws2.getCell('D5').value = `Đại diện Khách Hàng (ký biên bản nghiệm thu)\nHọ tên: ${finalCustomerName || '........................'}\nChức vụ: ${finalCustomerTitle || '........................'}`;
 
     const maxRows2 = 23; // Rows 10..32
     for (let i = 0; i < maxRows2; i++) {
