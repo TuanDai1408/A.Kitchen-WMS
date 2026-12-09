@@ -1694,15 +1694,64 @@ export async function editBcHistoryRecord(idx: number): Promise<void> {
   }
 }
 
-export async function deleteBcHistoryRecord(idx: number): Promise<void> {
+export function deleteBcHistoryRecord(idx: number): void {
   const r = bcHistoryFiltered[idx];
   if (!r || !r.id) return;
 
-  const ok = window.confirm(
-    `Bạn có chắc chắn muốn XÓA báo cáo suất ăn ngày ${formatBcDateVn(r.report_date)} (${r.branch_code || r.branch_name} · ${formatShiftLabel(r.shift_code)})?\nHành động này không thể hoàn tác.`
-  );
-  if (!ok) return;
+  const actual = computeRowActualTotal(r);
+  const siteLabel = r.branch_code ? `${r.branch_code} - ${r.branch_name}` : r.branch_name;
 
+  if (typeof openGeneralModal === 'function') {
+    openGeneralModal('Xác Nhận Xóa Báo Cáo Suất Ăn', `
+      <div class="space-y-4">
+        <div class="rounded-2xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/80 dark:bg-rose-950/30 p-4 flex items-start gap-3.5">
+          <div class="w-11 h-11 rounded-2xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <i data-lucide="trash-2" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-bold text-rose-900 dark:text-rose-200">Bạn có chắc chắn muốn xóa báo cáo suất ăn này?</div>
+            <div class="text-xs text-rose-700/90 dark:text-rose-300/90 mt-1 leading-relaxed">
+              Dữ liệu báo cáo này sẽ bị xóa vĩnh viễn khỏi hệ thống và không thể khôi phục.
+            </div>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-800 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          <div><span class="text-gray-500 dark:text-gray-400">Điểm bán (Site):</span> <b class="text-gray-900 dark:text-white">${escapeHtml(siteLabel)}</b></div>
+          <div><span class="text-gray-500 dark:text-gray-400">Ngày báo cáo:</span> <b class="font-mono text-gray-900 dark:text-white">${escapeHtml(formatBcDateVn(r.report_date))}</b></div>
+          <div><span class="text-gray-500 dark:text-gray-400">Phạm vi / Ca:</span> <b class="text-gray-900 dark:text-white">${escapeHtml(formatShiftLabel(r.shift_code))}</b></div>
+          <div><span class="text-gray-500 dark:text-gray-400">Người báo cáo:</span> <b class="text-gray-900 dark:text-white">${escapeHtml(r.reporter_name || '—')}</b></div>
+          <div class="sm:col-span-2"><span class="text-gray-500 dark:text-gray-400">Tổng suất thực tế:</span> <b class="font-mono text-brand-600 dark:text-brand-400">${actual.toLocaleString('vi-VN')} suất</b></div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+          <button type="button" onclick="closeGeneralModal();" class="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-bold hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+            Hủy bỏ
+          </button>
+          <button type="button" onclick="confirmDeleteBcHistoryRecord(${idx})" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <span>Xác nhận xóa</span>
+          </button>
+        </div>
+      </div>
+    `);
+    if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+      lucide.createIcons();
+    }
+    return;
+  }
+
+  const ok = window.confirm(
+    `Bạn có chắc chắn muốn XÓA báo cáo suất ăn ngày ${formatBcDateVn(r.report_date)} (${siteLabel})?\nHành động này không thể hoàn tác.`
+  );
+  if (ok) void confirmDeleteBcHistoryRecord(idx);
+}
+
+export async function confirmDeleteBcHistoryRecord(idx: number): Promise<void> {
+  const r = bcHistoryFiltered[idx];
+  if (!r || !r.id) return;
+
+  if (typeof closeGeneralModal === 'function') closeGeneralModal();
   if (typeof showLoading === 'function') showLoading('Đang xóa báo cáo suất ăn...');
   try {
     const w = typeof window !== 'undefined' ? (window as any) : {};

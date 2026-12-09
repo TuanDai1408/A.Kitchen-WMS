@@ -39,6 +39,7 @@ import {
   sendBcHistoryTeams,
   editBcHistoryRecord,
   deleteBcHistoryRecord,
+  confirmDeleteBcHistoryRecord,
   cancelBcEdit
 } from './catering-report';
 
@@ -196,6 +197,7 @@ if (typeof window !== 'undefined') {
   w.sendBcHistoryTeams = sendBcHistoryTeams;
   w.editBcHistoryRecord = editBcHistoryRecord;
   w.deleteBcHistoryRecord = deleteBcHistoryRecord;
+  w.confirmDeleteBcHistoryRecord = confirmDeleteBcHistoryRecord;
   w.cancelBcEdit = cancelBcEdit;
 
   // Meal Acceptance (Biên bản nghiệm thu suất ăn)
