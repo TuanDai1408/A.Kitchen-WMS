@@ -5724,6 +5724,139 @@ export default {
         return new Response(JSON.stringify({ success: true, data: results }), { headers: corsHeaders });
       }
 
+      // PUT /api/report/:id - Cập nhật báo cáo suất ăn đã gửi
+      if (
+        (pathname.startsWith('/api/report/') && !pathname.startsWith('/api/report/staff') && !pathname.startsWith('/api/report/site-defaults')) &&
+        request.method === 'PUT'
+      ) {
+        const auth = await requireCallerPermission(env, request, ['portal-baocao'], ['edit'], 'Bạn không có quyền sửa báo cáo suất ăn');
+        if (!auth.ok) return auth.response;
+        try {
+          const reportId = decodeURIComponent(pathname.slice('/api/report/'.length)).trim();
+          if (!reportId) {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu mã báo cáo cần cập nhật' }), { status: 400, headers: corsHeaders });
+          }
+          const existing = await db.queryOne(env, `
+            SELECT r.id, r.branch_id, b.code as branch_code
+            FROM daily_catering_reports r
+            LEFT JOIN branches b ON r.branch_id = b.id
+            WHERE r.id = ? LIMIT 1
+          `, [reportId]);
+          if (!existing) {
+            return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy báo cáo suất ăn cần sửa' }), { status: 404, headers: corsHeaders });
+          }
+          const canAllSites = Boolean(
+            auth.caller?.isMaster ||
+            auth.caller?.user?.role_code === 'ADMIN' ||
+            auth.caller?.permissions?.['all_sites']?.canView ||
+            auth.caller?.permissions?.['switch_site']?.canView
+          );
+          const callerSite = extractSiteCode(auth.caller?.user?.assigned_site || '').toUpperCase();
+          const rowSite = extractSiteCode(existing.branch_code || existing.branch_id || '').toUpperCase();
+          if (!canAllSites && callerSite && callerSite !== 'ALL' && rowSite && callerSite !== rowSite) {
+            return new Response(JSON.stringify({ success: false, error: `Bạn chỉ có quyền sửa báo cáo của site ${callerSite}` }), { status: 403, headers: corsHeaders });
+          }
+
+          const body = await request.json();
+          const {
+            reportDate, reporterName,
+            plannedMeals, actualMeals, wastedMeals, hubSampleMeals, supportTeamMeals,
+            staffActual, staffStandard,
+            foodQualityNote, feedback, extraCost,
+            staffAttendance, reportData
+          } = body;
+          const parsedReportData = typeof reportData === 'object' && reportData !== null
+            ? reportData
+            : (() => { try { return JSON.parse(reportData || '{}'); } catch { return {}; } })();
+          const cleanHubSampleMeals = Math.max(0, Number(hubSampleMeals ?? parsedReportData?.['Suất lưu mẫu tại HUB'] ?? 0) || 0);
+          const cleanSupportTeamMeals = Math.max(0, Number(supportTeamMeals ?? parsedReportData?.['Suất ăn team hỗ trợ'] ?? 0) || 0);
+          const attList = Array.isArray(staffAttendance) ? staffAttendance : [];
+          const computedStaffActual = attList.length > 0
+            ? attList.filter(a => (Number(a.work_days) || 0) > 0).length
+            : (Number(staffActual) || 0);
+          const computedStaffStandard = attList.length > 0
+            ? attList.length
+            : (Number(staffStandard) || 0);
+
+          await db.exec(env, `
+            UPDATE daily_catering_reports
+            SET report_date = ?,
+                planned_meals = ?,
+                actual_meals = ?,
+                wasted_meals = ?,
+                hub_sample_meals = ?,
+                support_team_meals = ?,
+                staff_actual = ?,
+                staff_standard = ?,
+                food_quality_note = ?,
+                customer_feedback = ?,
+                extra_cost = ?,
+                reporter_name = ?,
+                report_data = ?
+            WHERE id = ?
+          `, [
+            reportDate || formatDate(new Date()).slice(0, 10),
+            Number(plannedMeals) || 0,
+            Number(actualMeals) || 0,
+            Number(wastedMeals) || 0,
+            cleanHubSampleMeals,
+            cleanSupportTeamMeals,
+            computedStaffActual,
+            computedStaffStandard,
+            foodQualityNote || '',
+            feedback || '',
+            Number(extraCost) || 0,
+            reporterName || 'Quản lý Site',
+            JSON.stringify(parsedReportData),
+            reportId
+          ]);
+
+          return new Response(JSON.stringify({ success: true, id: reportId, message: 'Đã cập nhật báo cáo suất ăn thành công!' }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      // DELETE /api/report/:id - Xóa báo cáo suất ăn
+      if (
+        (pathname.startsWith('/api/report/') && !pathname.startsWith('/api/report/staff') && !pathname.startsWith('/api/report/site-defaults')) &&
+        request.method === 'DELETE'
+      ) {
+        const auth = await requireCallerPermission(env, request, ['portal-baocao'], ['delete', 'edit'], 'Bạn không có quyền xóa báo cáo suất ăn');
+        if (!auth.ok) return auth.response;
+        try {
+          const reportId = decodeURIComponent(pathname.slice('/api/report/'.length)).trim();
+          if (!reportId) {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu mã báo cáo cần xóa' }), { status: 400, headers: corsHeaders });
+          }
+          const existing = await db.queryOne(env, `
+            SELECT r.id, r.branch_id, b.code as branch_code
+            FROM daily_catering_reports r
+            LEFT JOIN branches b ON r.branch_id = b.id
+            WHERE r.id = ? LIMIT 1
+          `, [reportId]);
+          if (!existing) {
+            return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy báo cáo suất ăn cần xóa' }), { status: 404, headers: corsHeaders });
+          }
+          const canAllSites = Boolean(
+            auth.caller?.isMaster ||
+            auth.caller?.user?.role_code === 'ADMIN' ||
+            auth.caller?.permissions?.['all_sites']?.canView ||
+            auth.caller?.permissions?.['switch_site']?.canView
+          );
+          const callerSite = extractSiteCode(auth.caller?.user?.assigned_site || '').toUpperCase();
+          const rowSite = extractSiteCode(existing.branch_code || existing.branch_id || '').toUpperCase();
+          if (!canAllSites && callerSite && callerSite !== 'ALL' && rowSite && callerSite !== rowSite) {
+            return new Response(JSON.stringify({ success: false, error: `Bạn chỉ có quyền xóa báo cáo của site ${callerSite}` }), { status: 403, headers: corsHeaders });
+          }
+
+          await db.exec(env, `DELETE FROM daily_catering_reports WHERE id = ?`, [reportId]);
+          return new Response(JSON.stringify({ success: true, id: reportId, message: 'Đã xóa báo cáo suất ăn thành công!' }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
       if ((pathname === '/api/report' || pathname === '/api/daily-report') && request.method === 'POST') {
         await ensureDailyCateringReportColumns(env);
         const body = await request.json();

@@ -5,6 +5,7 @@ export let bcAnhFiles: CateringReportImage[] = [];
 let bcStaffRows: CateringStaffRow[] = [];
 let bcStaffSearchQuery = '';
 let bcLastLoadedSite = '';
+let bcEditingReportId: string | null = null;
 
 declare const showLoading: (msg?: string) => void;
 declare const hideLoading: () => void;
@@ -934,13 +935,26 @@ export async function guiBaoCao(): Promise<void> {
       }
     };
 
-    const res = await fetch('/api/report', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+    const isEditing = Boolean(bcEditingReportId);
+    const w = typeof window !== 'undefined' ? (window as any) : {};
+    const curEmail = w.gCurrentUser?.email || '';
+    const curRole = w.gCurrentUser?.role || '';
+    const reqHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (curEmail) reqHeaders['X-User-Email'] = curEmail;
+    if (curRole) reqHeaders['X-User-Role'] = curRole;
+
+    const endpoint = isEditing ? `/api/report/${encodeURIComponent(bcEditingReportId!)}` : '/api/report';
+    const res = await fetch(endpoint, {
+      method: isEditing ? 'PUT' : 'POST',
+      headers: reqHeaders,
       body: JSON.stringify(payload)
     });
     const json = await res.json();
     if (json.success) {
+      if (isEditing) {
+        bcEditingReportId = null;
+        updateBcEditModeUI();
+      }
       const submitSnapshot = {
         siteCode: activeCode !== 'ALL' ? activeCode : site,
         siteName: site,
@@ -1086,8 +1100,34 @@ export async function guiBaoCao(): Promise<void> {
   }
 }
 
-export function submitCateringReport(): Promise<void> {
-  return guiBaoCao();
+function updateBcEditModeUI(reportDate?: string): void {
+  const banner = document.getElementById('bcEditModeBanner');
+  const bannerText = document.getElementById('bcEditModeText');
+  const submitBtn = document.getElementById('btnGuiBaoCao');
+  if (bcEditingReportId) {
+    if (banner) banner.classList.remove('hidden');
+    if (bannerText) {
+      bannerText.textContent = `Đang chỉnh sửa báo cáo suất ăn${reportDate ? ` ngày ${formatBcDateVn(reportDate)}` : ''} (${bcEditingReportId})`;
+    }
+    if (submitBtn) {
+      submitBtn.innerHTML = '<i data-lucide="save" class="w-4 h-4"></i> Cập nhật báo cáo';
+    }
+  } else {
+    if (banner) banner.classList.add('hidden');
+    if (submitBtn) {
+      submitBtn.innerHTML = '<i data-lucide="send" class="w-4 h-4"></i> Gửi báo cáo ca bếp';
+    }
+  }
+  if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+    const root = document.getElementById('portal-baocao');
+    lucide.createIcons(root ? { root } : undefined);
+  }
+}
+
+export function cancelBcEdit(): void {
+  bcEditingReportId = null;
+  updateBcEditModeUI();
+  resetBaoCao();
 }
 
 // =========================================================================
@@ -1095,7 +1135,7 @@ export function submitCateringReport(): Promise<void> {
 // =========================================================================
 
 interface BcHistoryRecord {
-  id: number;
+  id: string;
   report_date: string;
   shift_code: string;
   branch_code: string;
@@ -1204,7 +1244,7 @@ export async function loadBcHistory(forceReload = false): Promise<void> {
 
     const list = Array.isArray(json.data) ? json.data : [];
     bcHistoryRows = list.map((r: any) => ({
-      id: Number(r.id) || 0,
+      id: String(r.id || ''),
       report_date: String(r.report_date || '').slice(0, 10),
       shift_code: String(r.shift_code || 'CA_HC'),
       branch_code: String(r.branch_code || ''),
@@ -1326,11 +1366,17 @@ export function renderBcHistory(): void {
               <button type="button" onclick="viewBcHistoryDetail(${idx})" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 transition-colors" title="Xem chi tiết báo cáo">
                 Xem
               </button>
+              <button type="button" onclick="editBcHistoryRecord(${idx})" class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 transition-colors" title="Chỉnh sửa báo cáo này">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
               <button type="button" onclick="exportBcHistoryExcel(${idx})" class="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 transition-colors" title="Tải file Excel TH suất ăn tháng này">
                 <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
               </button>
               <button type="button" onclick="sendBcHistoryTeams(${idx})" class="p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 transition-colors" title="Gửi lên Group Teams">
                 <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" onclick="deleteBcHistoryRecord(${idx})" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 transition-colors" title="Xóa báo cáo này">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
             </div>
           </td>
@@ -1363,10 +1409,12 @@ export function renderBcHistory(): void {
             <div><span class="text-gray-400 block">Chênh lệch</span><b class="num">${diffLabel}</b></div>
             <div><span class="text-gray-400 block">NS / Ăn NV</span><b>${r.staff_actual}/${r.staff_standard} · ${staffMeals}</b></div>
           </div>
-          <div class="flex items-center justify-end gap-2 pt-1">
-            <button type="button" onclick="viewBcHistoryDetail(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200">Xem chi tiết</button>
-            <button type="button" onclick="exportBcHistoryExcel(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">Tải Excel</button>
-            <button type="button" onclick="sendBcHistoryTeams(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">Gửi Teams</button>
+          <div class="flex flex-wrap items-center justify-end gap-1.5 pt-1">
+            <button type="button" onclick="viewBcHistoryDetail(${idx})" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200">Xem</button>
+            <button type="button" onclick="editBcHistoryRecord(${idx})" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">Sửa</button>
+            <button type="button" onclick="exportBcHistoryExcel(${idx})" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">Excel</button>
+            <button type="button" onclick="sendBcHistoryTeams(${idx})" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">Teams</button>
+            <button type="button" onclick="deleteBcHistoryRecord(${idx})" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400">Xóa</button>
           </div>
         </div>
       `;
@@ -1512,19 +1560,179 @@ export function viewBcHistoryDetail(idx: number): void {
         </div>
       ` : ''}
 
-      <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
-        <button type="button" onclick="exportCateringTemplateExcel(window.__lastBcHistorySnapshot)" class="px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
-          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-          <span>Tải Excel TH suất ăn</span>
-        </button>
-        <button type="button" onclick="sendCateringExcelToTeams(window.__lastBcHistorySnapshot)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
-          <i data-lucide="share-2" class="w-4 h-4"></i>
-          <span>Gửi lên Group Teams</span>
-        </button>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeGeneralModal(); editBcHistoryRecord(${idx});" class="px-3.5 py-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            <span>Sửa báo cáo</span>
+          </button>
+          <button type="button" onclick="closeGeneralModal(); deleteBcHistoryRecord(${idx});" class="px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Xóa</span>
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="exportCateringTemplateExcel(window.__lastBcHistorySnapshot)" class="px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span>Tải Excel TH suất ăn</span>
+          </button>
+          <button type="button" onclick="sendCateringExcelToTeams(window.__lastBcHistorySnapshot)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
+            <i data-lucide="share-2" class="w-4 h-4"></i>
+            <span>Gửi lên Group Teams</span>
+          </button>
+        </div>
       </div>
     </div>
   `);
   if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
     lucide.createIcons();
+  }
+}
+
+export function submitCateringReport(): Promise<void> {
+  return guiBaoCao();
+}
+
+export async function editBcHistoryRecord(idx: number): Promise<void> {
+  const r = bcHistoryFiltered[idx];
+  if (!r || !r.id) return;
+
+  const w = window as any;
+  if (typeof w.switchBcSubView === 'function') {
+    w.switchBcSubView('report');
+  }
+
+  bcEditingReportId = r.id;
+  updateBcEditModeUI(r.report_date);
+
+  const rd = r.report_data || {};
+  const setVal = (id: string, val: any) => {
+    const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
+    if (el) el.value = val === undefined || val === null ? '' : String(val);
+  };
+
+  setVal('bcNgay', r.report_date);
+  setVal('bcShiftSelect', r.shift_code || rd['Ca báo cáo'] || 'CA_HC');
+
+  // Người báo cáo
+  const repSelEl = document.getElementById('bcNguoiBaoCao') as HTMLSelectElement | null;
+  const repKhacEl = document.getElementById('bcNguoiBaoCaoKhac') as HTMLInputElement | null;
+  if (repSelEl && repKhacEl) {
+    const repName = String(r.reporter_name || rd['Người báo cáo'] || '').trim();
+    const known = Array.from(repSelEl.options).map(o => o.value).filter(Boolean);
+    if (repName && known.includes(repName) && repName !== 'Khác') {
+      repSelEl.value = repName;
+      repKhacEl.classList.add('hidden');
+      repKhacEl.value = '';
+    } else if (repName) {
+      repSelEl.value = 'Khác';
+      repKhacEl.classList.remove('hidden');
+      repKhacEl.value = repName;
+    }
+  }
+
+  setVal('bcKhachHangTen', rd['Đại diện khách hàng - Họ tên'] || '');
+  setVal('bcKhachHangChucVu', rd['Đại diện khách hàng - Chức vụ'] || '');
+
+  setVal('bcKeHoach', Number(r.planned_meals ?? rd['Suất ăn theo kế hoạch'] ?? 0) || 0);
+  setVal('bcSang', Number(rd['Số suất ăn khách hàng - Sáng'] ?? 0) || 0);
+  setVal('bcTrua', Number(rd['Số suất ăn khách hàng - Trưa'] ?? 0) || 0);
+  setVal('bcChieu', Number(rd['Số suất ăn khách hàng - Chiều'] ?? 0) || 0);
+
+  const nvS = Number(rd['Số suất ăn nhân viên - Sáng'] ?? 0) || 0;
+  const nvT = Number(rd['Số suất ăn nhân viên - Trưa'] ?? 0) || 0;
+  const nvC = Number(rd['Số suất ăn nhân viên - Chiều'] ?? 0) || 0;
+  const legacyNv = Number(rd['Số suất ăn nhân viên'] ?? 0) || 0;
+  setVal('bcNvSang', nvS);
+  setVal('bcNvTrua', nvS + nvT + nvC > 0 ? nvT : legacyNv);
+  setVal('bcNvChieu', nvC);
+
+  setVal('bcGiaoVien', Number(rd['Số suất ăn giáo viên (Cả ngày)'] ?? 0) || 0);
+  setVal('bcLuuMau', Number(rd['Số suất ăn lưu mẫu'] ?? 0) || 0);
+  setVal('bcLuuMauHub', Number(r.hub_sample_meals ?? rd['Suất lưu mẫu tại HUB'] ?? 0) || 0);
+  setVal('bcTeamHoTro', Number(r.support_team_meals ?? rd['Suất ăn team hỗ trợ'] ?? 0) || 0);
+  setVal('bcHuy', Number(r.wasted_meals ?? rd['Số suất ăn hủy'] ?? 0) || 0);
+  setVal('bcSuatDu', Number(rd['Số suất ăn dư'] ?? 0) || 0);
+  setVal('bcNguyenNhanDu', rd['Nguyên nhân suất ăn dư'] || '');
+
+  setVal('bcGioGiao', rd['Giờ giao suất ăn so với kế hoạch'] || '');
+  setVal('bcLyDoTre', rd['Lý do nếu giao trễ'] || '');
+  setVal('bcTinhTrangNVL', r.food_quality_note || rd['Tình trạng nguyên vật liệu (thiếu hụt/đổi trả nếu có)'] || '');
+  setVal('bcSuCoThietBi', rd['Sự cố thiết bị/máy móc (nếu có)'] || '');
+  setVal('bcSuCoNhanSu', rd['Sự cố nhân sự (nếu có)'] || '');
+  setVal('bcDeXuat', rd['Đề xuất / kiến nghị từ site (nếu có)'] || '');
+
+  // Khôi phục bảng nhân sự chấm công & suất ăn NV (S/T/C)
+  const att: any[] = Array.isArray(rd['Chấm công nhân sự']) ? rd['Chấm công nhân sự'] : [];
+  if (att.length > 0) {
+    bcStaffRows = att.map((a: any) => {
+      const mc = String(a.meal_code || '').toUpperCase();
+      const meal_s = typeof a.meal_s === 'boolean' ? a.meal_s : mc.includes('S');
+      const meal_t = typeof a.meal_t === 'boolean' ? a.meal_t : mc.includes('T');
+      const meal_c = typeof a.meal_c === 'boolean' ? a.meal_c : mc.includes('C');
+      return {
+        emp_code: String(a.emp_code || ''),
+        full_name: String(a.full_name || ''),
+        job_title: String(a.job_title || ''),
+        work_days: Number(a.work_days) || 0,
+        ot_hours: Number(a.ot_hours) || 0,
+        meal_s,
+        meal_t,
+        meal_c,
+        meal_code: `${meal_s ? 'S' : ''}${meal_t ? 'T' : ''}${meal_c ? 'C' : ''}`
+      };
+    });
+    bcRenderStaffList();
+  }
+
+  tinhTongSuat();
+
+  const banner = document.getElementById('bcEditModeBanner');
+  if (banner) banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (typeof showToast === 'function') {
+    showToast(`Đang mở báo cáo ngày ${formatBcDateVn(r.report_date)} để chỉnh sửa`, 'info');
+  }
+}
+
+export async function deleteBcHistoryRecord(idx: number): Promise<void> {
+  const r = bcHistoryFiltered[idx];
+  if (!r || !r.id) return;
+
+  const ok = window.confirm(
+    `Bạn có chắc chắn muốn XÓA báo cáo suất ăn ngày ${formatBcDateVn(r.report_date)} (${r.branch_code || r.branch_name} · ${formatShiftLabel(r.shift_code)})?\nHành động này không thể hoàn tác.`
+  );
+  if (!ok) return;
+
+  if (typeof showLoading === 'function') showLoading('Đang xóa báo cáo suất ăn...');
+  try {
+    const w = typeof window !== 'undefined' ? (window as any) : {};
+    const curEmail = w.gCurrentUser?.email || '';
+    const curRole = w.gCurrentUser?.role || '';
+    const headers: Record<string, string> = {};
+    if (curEmail) headers['X-User-Email'] = curEmail;
+    if (curRole) headers['X-User-Role'] = curRole;
+
+    const res = await fetch(`/api/report/${encodeURIComponent(r.id)}`, {
+      method: 'DELETE',
+      headers
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) {
+      throw new Error(json.error || `Không thể xóa báo cáo (HTTP ${res.status})`);
+    }
+    if (bcEditingReportId === r.id) {
+      bcEditingReportId = null;
+      updateBcEditModeUI();
+    }
+    if (typeof showToast === 'function') {
+      showToast(`Đã xóa báo cáo suất ăn ngày ${formatBcDateVn(r.report_date)}!`, 'success');
+    }
+    await loadBcHistory(true);
+  } catch (err: any) {
+    if (typeof showToast === 'function') {
+      showToast('Lỗi xóa báo cáo: ' + (err?.message || 'Không xác định'), 'error');
+    }
+  } finally {
+    if (typeof hideLoading === 'function') hideLoading();
   }
 }

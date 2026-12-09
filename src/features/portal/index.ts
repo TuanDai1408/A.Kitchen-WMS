@@ -36,7 +36,10 @@ import {
   filterBcHistory,
   viewBcHistoryDetail,
   exportBcHistoryExcel,
-  sendBcHistoryTeams
+  sendBcHistoryTeams,
+  editBcHistoryRecord,
+  deleteBcHistoryRecord,
+  cancelBcEdit
 } from './catering-report';
 
 import {
@@ -191,6 +194,9 @@ if (typeof window !== 'undefined') {
   w.viewBcHistoryDetail = viewBcHistoryDetail;
   w.exportBcHistoryExcel = exportBcHistoryExcel;
   w.sendBcHistoryTeams = sendBcHistoryTeams;
+  w.editBcHistoryRecord = editBcHistoryRecord;
+  w.deleteBcHistoryRecord = deleteBcHistoryRecord;
+  w.cancelBcEdit = cancelBcEdit;
 
   // Meal Acceptance (Biên bản nghiệm thu suất ăn)
   w.switchBcSubView = switchBcSubView;
