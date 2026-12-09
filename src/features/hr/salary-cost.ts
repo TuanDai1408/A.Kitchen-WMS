@@ -697,11 +697,12 @@ function renderHrLaborCostTables(data: HrDailyLaborResponse): void {
   const detBody = document.getElementById('hrCostDetailBody');
   if (detBody) {
     if (!data.details.length) {
-      detBody.innerHTML = '<tr><td colspan="12" class="p-6 text-center text-xs text-gray-400">Chưa có dữ liệu chi tiết theo nhân sự.</td></tr>';
+      detBody.innerHTML = '<tr><td colspan="13" class="p-6 text-center text-xs text-gray-400">Chưa có dữ liệu chi tiết theo nhân sự.</td></tr>';
     } else {
       detBody.innerHTML = data.details.map((r, idx) => {
         const missingRate = (r.work_days > 0 || r.ot_hours > 0) && r.daily_rate <= 0;
         const unitDayTotal = (Number(r.daily_rate) || 0) + (Number(r.allowance_daily) || 0);
+        const otCostVal = Number(r.ot_cost) || Math.round((Number(r.ot_hours) || 0) * (Number(r.ot_hourly_rate) || 0));
         return `
           <tr class="hover:bg-gray-50/70 dark:hover:bg-gray-800/40 transition-colors ${missingRate ? 'bg-rose-50/40 dark:bg-rose-950/15' : ''}">
             <td class="p-2.5 text-center font-mono text-xs text-gray-400">${idx + 1}</td>
@@ -717,6 +718,7 @@ function renderHrLaborCostTables(data: HrDailyLaborResponse): void {
               ${missingRate ? 'Chưa cài lương' : `${fmtMoney(unitDayTotal)} ₫`}
             </td>
             <td class="p-2.5 text-right font-mono text-xs price-col">${fmtMoney(r.ot_hourly_rate)} ₫</td>
+            <td class="p-2.5 text-right font-mono text-xs font-semibold text-amber-700 dark:text-amber-400 price-col">${fmtMoney(otCostVal)} ₫</td>
             <td class="p-2.5 text-right font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400 price-col">${fmtMoney(r.total_cost)} ₫</td>
           </tr>
         `;
@@ -739,7 +741,7 @@ export async function loadHrDailyLaborCost(): Promise<void> {
   const sumBody = document.getElementById('hrCostDailySummaryBody');
   const detBody = document.getElementById('hrCostDetailBody');
   if (sumBody) sumBody.innerHTML = '<tr><td colspan="9" class="p-6 text-center text-xs text-gray-400">Đang tính chi phí nhân sự theo ngày...</td></tr>';
-  if (detBody) detBody.innerHTML = '<tr><td colspan="12" class="p-6 text-center text-xs text-gray-400">Đang tải chi tiết chấm công...</td></tr>';
+  if (detBody) detBody.innerHTML = '<tr><td colspan="13" class="p-6 text-center text-xs text-gray-400">Đang tải chi tiết chấm công...</td></tr>';
 
   try {
     const qs = new URLSearchParams({
@@ -758,7 +760,7 @@ export async function loadHrDailyLaborCost(): Promise<void> {
   } catch (err: any) {
     console.error('loadHrDailyLaborCost error:', err);
     if (sumBody) sumBody.innerHTML = `<tr><td colspan="9" class="p-6 text-center text-xs text-rose-500">Lỗi: ${escapeHtml(err.message)}</td></tr>`;
-    if (detBody) detBody.innerHTML = '<tr><td colspan="12" class="p-6 text-center text-xs text-gray-400">—</td></tr>';
+    if (detBody) detBody.innerHTML = '<tr><td colspan="13" class="p-6 text-center text-xs text-gray-400">—</td></tr>';
     if (typeof showToast === 'function') showToast('Lỗi tính chi phí nhân sự: ' + err.message, 'error');
   }
 }
@@ -811,7 +813,7 @@ export async function exportHrLaborCostExcel(): Promise<void> {
     const ws2 = wb.addWorksheet('Chi_tiet_nhan_su', {
       views: [{ state: 'frozen', xSplit: 0, ySplit: 1 }]
     });
-    const h2 = ['STT', 'Ngày', 'Site', 'Ca', 'Mã NV', 'Họ tên', 'Chức danh', 'Ngày công', 'Giờ OT', 'Đơn giá ngày + PC (đ)', 'Đơn giá OT (đ)', 'Thành tiền (đ)'];
+    const h2 = ['STT', 'Ngày', 'Site', 'Ca', 'Mã NV', 'Họ tên', 'Chức danh', 'Ngày công', 'Giờ OT', 'Đơn giá ngày + PC (đ)', 'Đơn giá OT (đ)', 'Thành tiền OT (đ)', 'Thành tiền (đ)'];
     const r2 = ws2.addRow(h2);
     r2.height = 24;
     r2.eachCell((cell: any) => {
@@ -820,6 +822,7 @@ export async function exportHrLaborCostExcel(): Promise<void> {
       cell.alignment = { vertical: 'middle', horizontal: 'center' };
     });
     gHrLaborCostData.details.forEach((d, idx) => {
+      const otCostVal = Number(d.ot_cost) || Math.round((Number(d.ot_hours) || 0) * (Number(d.ot_hourly_rate) || 0));
       const r = ws2.addRow([
         idx + 1,
         fmtDateDisplay(d.report_date),
@@ -832,6 +835,7 @@ export async function exportHrLaborCostExcel(): Promise<void> {
         d.ot_hours,
         (Number(d.daily_rate) || 0) + (Number(d.allowance_daily) || 0),
         d.ot_hourly_rate,
+        otCostVal,
         d.total_cost
       ]);
       r.eachCell((c: any, col: number) => {
@@ -841,7 +845,7 @@ export async function exportHrLaborCostExcel(): Promise<void> {
     });
     ws2.columns = [
       { width: 7 }, { width: 14 }, { width: 10 }, { width: 14 }, { width: 13 }, { width: 24 },
-      { width: 24 }, { width: 12 }, { width: 10 }, { width: 22 }, { width: 16 }, { width: 18 }
+      { width: 24 }, { width: 12 }, { width: 10 }, { width: 22 }, { width: 16 }, { width: 18 }, { width: 18 }
     ];
 
     const buf = await wb.xlsx.writeBuffer();
