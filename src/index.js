@@ -7530,6 +7530,79 @@ export default {
         }), { headers: corsHeaders });
       }
 
+      // GET & POST /api/auth/role-permissions - Đọc & lưu ma trận phân quyền mặc định theo từng Vai trò (Role)
+      if (pathname === '/api/auth/role-permissions' && request.method === 'GET') {
+        const auth = await requireCallerPermission(env, request, 'user-matrix', 'view', 'Bạn không có quyền xem phân quyền theo vai trò');
+        if (!auth.ok) return auth.response;
+        const { rows: perms } = await db.query(env, `SELECT role_code, feature_code, can_view, can_create, can_edit, can_delete FROM role_permissions`);
+        const map = {};
+        (perms || []).forEach(p => {
+          const rc = String(p.role_code || '').toUpperCase();
+          const fc = String(p.feature_code || '').trim();
+          if (!rc || !fc) return;
+          if (!map[rc]) map[rc] = {};
+          map[rc][fc] = {
+            can_view: Number(p.can_view) === 1,
+            can_create: Number(p.can_create) === 1,
+            can_edit: Number(p.can_edit) === 1,
+            can_delete: Number(p.can_delete) === 1
+          };
+        });
+        return new Response(JSON.stringify({ success: true, data: map }), { headers: corsHeaders });
+      }
+
+      if (pathname === '/api/auth/role-permissions' && request.method === 'POST') {
+        const auth = await requireCallerPermission(env, request, 'user-matrix', 'edit', 'Bạn không có quyền cấu hình phân quyền theo vai trò');
+        if (!auth.ok) return auth.response;
+        try {
+          const body = await request.json().catch(() => ({}));
+          const roleCode = String(body.roleCode || body.role_code || '').trim().toUpperCase();
+          const permissions = body.permissions && typeof body.permissions === 'object' ? body.permissions : null;
+          if (!roleCode || !permissions) {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu roleCode hoặc danh sách permissions' }), { status: 400, headers: corsHeaders });
+          }
+
+          await db.withClient(env, async (conn) => {
+            for (const [featureCodeRaw, flags] of Object.entries(permissions)) {
+              const featureCode = String(featureCodeRaw || '').trim();
+              if (!featureCode || !flags || typeof flags !== 'object') continue;
+              const v = flags.can_view ? 1 : 0;
+              const c = v && flags.can_create ? 1 : 0;
+              const e = v && flags.can_edit ? 1 : 0;
+              const d = v && flags.can_delete ? 1 : 0;
+              const existing = await conn.queryOne(
+                `SELECT id FROM role_permissions WHERE UPPER(role_code) = UPPER(?) AND feature_code = ? LIMIT 1`,
+                [roleCode, featureCode]
+              );
+              if (existing?.id) {
+                await conn.exec(
+                  `UPDATE role_permissions SET can_view = ?, can_create = ?, can_edit = ?, can_delete = ? WHERE id = ?`,
+                  [v, c, e, d, existing.id]
+                );
+              } else {
+                await conn.exec(
+                  `INSERT INTO role_permissions (role_code, feature_code, can_view, can_create, can_edit, can_delete) VALUES (?, ?, ?, ?, ?, ?)`,
+                  [roleCode, featureCode, v, c, e, d]
+                );
+              }
+            }
+          });
+
+          // Clear RAM caches so updated role permissions apply immediately
+          if (typeof RAM_CACHE !== 'undefined' && RAM_CACHE?.clear) {
+            RAM_CACHE.clear();
+          }
+
+          return new Response(JSON.stringify({
+            success: true,
+            roleCode,
+            message: `Đã lưu phân quyền cho vai trò ${roleCode} thành công!`
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
       if (pathname === '/api/auth/users-matrix' && request.method === 'GET') {
         const auth = await requireCallerPermission(env, request, 'user-matrix', 'view', 'Bạn không có quyền xem Ma trận phân quyền');
         if (!auth.ok) return auth.response;
@@ -8216,7 +8289,13 @@ export default {
         try {
           const caller = await getCallerPermissions(env, request);
           const role = caller?.user?.role_code;
-          const canViewSalary = Boolean(caller && caller.user && caller.user.status !== 'LOCKED' && (caller.isMaster || role === 'ADMIN' || role === 'KE_TOAN'));
+          const explicitSalaryPerm = caller?.permissions?.['hr-salary'];
+          const canViewSalary = Boolean(
+            caller && caller.user && caller.user.status !== 'LOCKED' && (
+              caller.isMaster ||
+              (explicitSalaryPerm ? Boolean(explicitSalaryPerm.canView && !explicitSalaryPerm.isRevoked) : (role === 'ADMIN' || role === 'KE_TOAN'))
+            )
+          );
           if (!canViewSalary) {
             return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền truy cập bảng lương nhân sự' }), { headers: corsHeaders, status: 403 });
           }
@@ -8298,12 +8377,18 @@ export default {
         }
       }
 
-      // 2.11.4c CHI PHÍ NHÂN SỰ THEO NGÀY DỰA TRÊN DỮ LIỆU SITE BÁO CÁO (CHỈ ADMIN & KẾ TOÁN)
+      // 2.11.4c CHI PHÍ NHÂN SỰ THEO NGÀY DỰA TRÊN DỮ LIỆU SITE BÁO CÁO (THEO PHÂN QUYỀN ROLE)
       if (pathname === '/api/hr/daily-labor-cost' && request.method === 'GET') {
         try {
           const caller = await getCallerPermissions(env, request);
           const role = caller?.user?.role_code;
-          const canViewLaborCost = Boolean(caller && caller.user && caller.user.status !== 'LOCKED' && (caller.isMaster || role === 'ADMIN' || role === 'KE_TOAN'));
+          const explicitCostPerm = caller?.permissions?.['hr-labor-cost'];
+          const canViewLaborCost = Boolean(
+            caller && caller.user && caller.user.status !== 'LOCKED' && (
+              caller.isMaster ||
+              (explicitCostPerm ? Boolean(explicitCostPerm.canView && !explicitCostPerm.isRevoked) : (role === 'ADMIN' || role === 'KE_TOAN'))
+            )
+          );
           if (!canViewLaborCost) {
             return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền xem chi phí nhân sự' }), { headers: corsHeaders, status: 403 });
           }

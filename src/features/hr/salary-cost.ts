@@ -108,12 +108,32 @@ function getShiftLabel(code?: string): string {
   return code || 'Hành chính';
 }
 
-export function canManageHrSalaries(): boolean {
+export function canViewHrSalary(): boolean {
   const user = getCurrentAppUser() || (typeof window !== 'undefined' ? window.gCurrentUser : null);
   if (!user || user.status === 'LOCKED') return false;
   if (isMasterAccount(user)) return true;
+  const explicit = user.permissions?.['hr-salary'];
+  if (explicit && typeof explicit === 'object') {
+    return Boolean(explicit.canView && !explicit.isRevoked);
+  }
   const role = String(user.role || '').toUpperCase();
   return role === 'ADMIN' || role === 'KE_TOAN';
+}
+
+export function canViewHrLaborCost(): boolean {
+  const user = getCurrentAppUser() || (typeof window !== 'undefined' ? window.gCurrentUser : null);
+  if (!user || user.status === 'LOCKED') return false;
+  if (isMasterAccount(user)) return true;
+  const explicit = user.permissions?.['hr-labor-cost'];
+  if (explicit && typeof explicit === 'object') {
+    return Boolean(explicit.canView && !explicit.isRevoked);
+  }
+  const role = String(user.role || '').toUpperCase();
+  return role === 'ADMIN' || role === 'KE_TOAN';
+}
+
+export function canManageHrSalaries(): boolean {
+  return canViewHrSalary() || canViewHrLaborCost();
 }
 
 function populateHrSiteSelectors(): void {
@@ -163,7 +183,9 @@ function ensureDefaultCostDateRange(): void {
 }
 
 export function syncHrSalarySubTabVisibility(): void {
-  const allowed = canManageHrSalaries();
+  const allowSalary = canViewHrSalary();
+  const allowCost = canViewHrLaborCost();
+  const allowAny = allowSalary || allowCost;
   const bar = document.getElementById('hrSubTabsBar');
   const btnSalary = document.getElementById('hrSubTabBtnSalary');
   const btnCost = document.getElementById('hrSubTabBtnLaborCost');
@@ -171,22 +193,29 @@ export function syncHrSalarySubTabVisibility(): void {
   const salaryPanel = document.getElementById('hrSalaryPanel');
   const costPanel = document.getElementById('hrLaborCostPanel');
 
-  if (bar) bar.classList.toggle('hidden', !allowed);
-  if (btnSalary) btnSalary.classList.toggle('hidden', !allowed);
-  if (btnCost) btnCost.classList.toggle('hidden', !allowed);
+  if (bar) bar.classList.toggle('hidden', !allowAny);
+  if (btnSalary) btnSalary.classList.toggle('hidden', !allowSalary);
+  if (btnCost) btnCost.classList.toggle('hidden', !allowCost);
 
-  if (!allowed) {
+  if (!allowSalary) {
     gHrSalaryRows = [];
     gHrSalaryFiltered = [];
-    gHrLaborCostData = null;
-    if (gCurrentHrSubTab !== 'list') {
+    if (gCurrentHrSubTab === 'salary') {
       gCurrentHrSubTab = 'list';
+      listPanel?.classList.remove('hidden');
     }
-    listPanel?.classList.remove('hidden');
     salaryPanel?.classList.add('hidden');
-    costPanel?.classList.add('hidden');
     const sBody = document.getElementById('hrSalaryTableBody');
     if (sBody) sBody.innerHTML = '';
+  }
+
+  if (!allowCost) {
+    gHrLaborCostData = null;
+    if (gCurrentHrSubTab === 'cost') {
+      gCurrentHrSubTab = 'list';
+      listPanel?.classList.remove('hidden');
+    }
+    costPanel?.classList.add('hidden');
     const dBody = document.getElementById('hrCostDailySummaryBody');
     if (dBody) dBody.innerHTML = '';
     const detBody = document.getElementById('hrCostDetailBody');
@@ -195,11 +224,13 @@ export function syncHrSalarySubTabVisibility(): void {
 }
 
 export function switchHrSubTab(tab: 'list' | 'salary' | 'cost'): void {
-  const allowed = canManageHrSalaries();
-  const target: 'list' | 'salary' | 'cost' = (!allowed && tab !== 'list') ? 'list' : tab;
-  if (!allowed && tab !== 'list') {
+  const allowSalary = canViewHrSalary();
+  const allowCost = canViewHrLaborCost();
+  const blocked = (tab === 'salary' && !allowSalary) || (tab === 'cost' && !allowCost);
+  const target: 'list' | 'salary' | 'cost' = blocked ? 'list' : tab;
+  if (blocked) {
     if (typeof showToast === 'function') {
-      showToast('Chỉ Quản trị viên (ADMIN) và Kế toán được xem bảng lương & chi phí nhân sự.', 'warning');
+      showToast('Vai trò của bạn chưa được cấp quyền xem Bảng lương / Chi phí nhân sự.', 'warning');
     }
   }
   gCurrentHrSubTab = target;
@@ -219,8 +250,8 @@ export function switchHrSubTab(tab: 'list' | 'salary' | 'cost'): void {
   const btnCost = document.getElementById('hrSubTabBtnLaborCost');
 
   if (btnList) btnList.className = target === 'list' ? activeCls : idleCls;
-  if (btnSalary) btnSalary.className = `${allowed ? '' : 'hidden '}${target === 'salary' ? activeCls : idleCls}`;
-  if (btnCost) btnCost.className = `${allowed ? '' : 'hidden '}${target === 'cost' ? activeCls : idleCls}`;
+  if (btnSalary) btnSalary.className = `${allowSalary ? '' : 'hidden '}${target === 'salary' ? activeCls : idleCls}`;
+  if (btnCost) btnCost.className = `${allowCost ? '' : 'hidden '}${target === 'cost' ? activeCls : idleCls}`;
 
   if (target === 'salary') {
     populateHrSiteSelectors();

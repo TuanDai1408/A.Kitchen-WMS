@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261209_1120">
+  <link rel="stylesheet" href="/assets/app.css?v=20261209_1130">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261209_1120"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261209_1130"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -1355,6 +1355,20 @@
           </div>
         </div>
 
+        <!-- Sub-view Navigation Switcher (Phân quyền từng user / Phân quyền theo Role) -->
+        <div class="flex items-center gap-5 border-b border-gray-200 dark:border-gray-800 overflow-x-auto">
+          <button type="button" id="btnSubTabRbacUsers" onclick="switchRbacSubView('users')" class="pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all">
+            <i data-lucide="users" class="w-4 h-4"></i>
+            <span>Phân quyền từng tài khoản</span>
+          </button>
+          <button type="button" id="btnSubTabRbacRoles" onclick="switchRbacSubView('roles')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            <span>Phân quyền theo Vai trò (Role)</span>
+          </button>
+        </div>
+
+        <!-- ==================== VIEW 1: MA TRẬN TỪNG TÀI KHOẢN ==================== -->
+        <div id="rbacUsersView" class="space-y-4">
         <!-- KPI Grid -->
         <div class="kpi-grid">
           <div class="kpi-card">
@@ -1496,6 +1510,62 @@
           </div>
           <!-- Native Mobile Card View -->
           <div id="userMatrixMobileCards" class="block lg:hidden space-y-3 p-3.5"></div>
+        </div>
+        </div>
+
+        <!-- ==================== VIEW 2: PHÂN QUYỀN THEO VAI TRÒ (ROLE) ==================== -->
+        <div id="rbacRolesView" class="hidden space-y-4 pb-8">
+          <div class="p-3.5 rounded-xl border border-brand-200/80 dark:border-brand-800/50 bg-brand-50/60 dark:bg-brand-950/25 flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200">
+            <i data-lucide="shield-check" class="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0 mt-0.5"></i>
+            <div class="leading-relaxed">
+              <b>Phân quyền theo Vai trò (Role):</b> Cấu hình tập trung quyền <b>Xem / Tạo / Sửa / Xóa</b> cho từng nhóm vai trò (bao gồm các mục nhạy cảm như <b>Bảng lương nhân sự</b> và <b>Chi phí nhân sự theo ngày</b> — mặc định tắt với Nhân viên, Bếp trưởng, Kho trưởng). Thay đổi sẽ áp dụng ngay cho toàn bộ tài khoản thuộc vai trò đó.
+            </div>
+          </div>
+
+          <!-- 5 Role Selector Cards -->
+          <div id="rbacRoleSelectorCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
+
+          <!-- Role Permissions Table Card -->
+          <div class="table-card overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div id="rbacActiveRoleTitle" class="text-sm font-semibold text-gray-900 dark:text-white">
+                Cấu hình quyền cho vai trò
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="relative w-full sm:w-56">
+                  <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                  <input type="text" oninput="filterRbacRoleFeatures(this.value)" placeholder="Lọc chức năng..." class="input pl-8 py-1.5 text-xs w-full">
+                </div>
+                <button type="button" onclick="bulkSetRbacRolePerms('view_all')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 transition-colors">
+                  Bật tất cả Xem
+                </button>
+                <button type="button" onclick="bulkSetRbacRolePerms('clear_all')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-800 dark:text-gray-300 border border-gray-200 dark:border-gray-700 transition-colors">
+                  Tắt tất cả
+                </button>
+                <button type="button" id="btnSaveRbacRolePerms" onclick="saveActiveRolePermissions()" class="btn btn-primary py-1.5 px-4 text-xs">
+                  <i data-lucide="save" class="w-4 h-4"></i>
+                  <span>Lưu phân quyền Vai trò</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th class="min-w-[280px]">Chức năng / Phân hệ</th>
+                    <th class="text-center w-24">Xem</th>
+                    <th class="text-center w-24">Tạo</th>
+                    <th class="text-center w-24">Sửa</th>
+                    <th class="text-center w-24">Xóa</th>
+                  </tr>
+                </thead>
+                <tbody id="rbacRolePermTableBody">
+                  <tr><td colspan="5" class="p-8 text-center text-xs text-gray-400">Chọn mục này để tải ma trận phân quyền theo vai trò...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
       </section>

@@ -134,6 +134,10 @@ export const TAB_SUB_VIEWS: Record<string, SubTabConfigItem[]> = {
   'portal-kiemke': [
     { id: 'subtab:portal-kiemke:create', label: 'Lập phiếu kiểm kê', btnId: 'btnSubTabKkCreate', switchFn: 'switchKkSubView', switchArg: 'create' },
     { id: 'subtab:portal-kiemke:history', label: 'Lịch sử các phiếu kiểm kê', btnId: 'btnSubTabKkHistory', switchFn: 'switchKkSubView', switchArg: 'history' }
+  ],
+  'user-matrix': [
+    { id: 'subtab:user-matrix:users', label: 'Phân quyền từng tài khoản', btnId: 'btnSubTabRbacUsers', switchFn: 'switchRbacSubView', switchArg: 'users' },
+    { id: 'subtab:user-matrix:roles', label: 'Phân quyền theo Vai trò (Role)', btnId: 'btnSubTabRbacRoles', switchFn: 'switchRbacSubView', switchArg: 'roles' }
   ]
 };
 

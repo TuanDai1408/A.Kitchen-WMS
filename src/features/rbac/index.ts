@@ -57,12 +57,23 @@ import {
 } from './vouchers-rbac';
 
 import { exportUserMatrixExcel } from './export';
+import {
+  switchRbacSubView,
+  loadRolePermissionsMatrix,
+  selectRbacRole,
+  filterRbacRoleFeatures,
+  toggleRbacRolePerm,
+  bulkSetRbacRolePerms,
+  saveActiveRolePermissions,
+  renderRolePermissionsMatrix
+} from './role-permissions';
 
 export * from './types';
 export * from './user-matrix';
 export * from './user-modals';
 export * from './vouchers-rbac';
 export * from './export';
+export * from './role-permissions';
 
 // Bind globals to window for HTML inline event handlers & backwards compatibility
 if (typeof window !== 'undefined') {
@@ -121,4 +132,14 @@ if (typeof window !== 'undefined') {
 
   // Export
   w.exportUserMatrixExcel = exportUserMatrixExcel;
+
+  // Role-based Permissions
+  w.switchRbacSubView = switchRbacSubView;
+  w.loadRolePermissionsMatrix = loadRolePermissionsMatrix;
+  w.selectRbacRole = selectRbacRole;
+  w.filterRbacRoleFeatures = filterRbacRoleFeatures;
+  w.toggleRbacRolePerm = toggleRbacRolePerm;
+  w.bulkSetRbacRolePerms = bulkSetRbacRolePerms;
+  w.saveActiveRolePermissions = saveActiveRolePermissions;
+  w.renderRolePermissionsMatrix = renderRolePermissionsMatrix;
 }
