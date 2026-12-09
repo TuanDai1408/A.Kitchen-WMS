@@ -774,22 +774,50 @@ export function toggleHeaderTaskNotifDropdown(): void {
 export async function openTaskFromNotification(taskId: number, notificationId?: number): Promise<void> {
   document.getElementById('headerTaskNotifDropdown')?.classList.add('hidden');
   if (notificationId) {
-    markTaskNotifications({ action: 'read', notification_id: notificationId }).catch(() => {});
+    // Optimistically mark single notification read immediately
+    gCachedNotifications = gCachedNotifications.map(n =>
+      Number(n.id) === Number(notificationId) ? { ...n, is_read: 1 } : n
+    );
+    const nextUnread = gCachedNotifications.filter(n => Number(n.is_read) === 0).length;
+    updateHeaderTaskBell(nextUnread, gCachedNotifications);
+    await markTaskNotifications({ action: 'read', notification_id: notificationId }).catch(() => {});
   }
   const w = typeof window !== 'undefined' ? (window as any) : {};
   if (typeof w.switchTab === 'function') {
     w.switchTab('ops-tasks');
   }
   await openTaskDetailModal(taskId);
-  checkTaskNotificationsAndPopup({ silentPopup: true, force: true });
+  void checkTaskNotificationsAndPopup({ silentPopup: true, force: true });
 }
 
 export async function markAllTaskNotifsRead(): Promise<void> {
+  const w = typeof window !== 'undefined' ? (window as any) : {};
+  const hadVtthUnread = typeof w.getVtthReminderUnreadCount === 'function' && Number(w.getVtthReminderUnreadCount()) > 0;
+  const hadTaskUnread = gCachedNotifications.some(n => Number(n.is_read) === 0);
+
+  // 1. Always clear VTTH reminder unread badge for today
+  if (typeof w.markVtthReminderRead === 'function') {
+    w.markVtthReminderRead();
+  }
+
+  // 2. Optimistic UI update so badge & unread dots clear immediately
+  gCachedNotifications = gCachedNotifications.map(n => ({ ...n, is_read: 1 }));
+  updateHeaderTaskBell(0, gCachedNotifications);
+
+  // 3. Persist read state for ops-tasks notifications on server (ignore 403 if user has no ops-tasks permission)
   try {
-    await markTaskNotifications({ action: 'read' });
+    if (hadTaskUnread || gCachedNotifications.length > 0) {
+      await markTaskNotifications({ action: 'read' });
+    }
     await checkTaskNotificationsAndPopup({ silentPopup: true, force: true });
     showToast('Đã đánh dấu đã đọc tất cả thông báo');
-  } catch {}
+  } catch (err: any) {
+    if (hadVtthUnread && !hadTaskUnread) {
+      showToast('Đã đánh dấu đã đọc tất cả thông báo');
+    } else {
+      showToast('Lỗi đánh dấu đã đọc: ' + (err?.message || 'Không xác định'));
+    }
+  }
 }
 
 export function openTaskArrivalPopup(tasks: TaskRecord[]): void {

@@ -39,6 +39,7 @@ import {
   openVtthOrderFromReminder,
   getVtthReminderState,
   getVtthReminderUnreadCount,
+  markVtthReminderRead,
   tryFlushQueuedVtthPopup
 } from './vtth-reminder';
 
@@ -84,5 +85,6 @@ win.closeVtthReminderPopup = closeVtthReminderPopup;
 win.openVtthOrderFromReminder = openVtthOrderFromReminder;
 win.getVtthReminderState = getVtthReminderState;
 win.getVtthReminderUnreadCount = getVtthReminderUnreadCount;
+win.markVtthReminderRead = markVtthReminderRead;
 win.tryFlushQueuedVtthPopup = tryFlushQueuedVtthPopup;
 

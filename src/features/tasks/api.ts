@@ -157,7 +157,10 @@ export async function fetchTaskNotifications(): Promise<{
   notifications: TaskNotification[];
   popupTasks: TaskRecord[];
 }> {
-  const res = await fetch('/api/tasks/notifications', { headers: getAuthHeaders() });
+  const res = await fetch(`/api/tasks/notifications?_t=${Date.now()}`, {
+    headers: getAuthHeaders(),
+    cache: 'no-store'
+  });
   const json = await res.json();
   if (!res.ok || !json.success) throw new Error(json.error || 'Không tải được thông báo');
   return json.data || { unreadCount: 0, notifications: [], popupTasks: [] };

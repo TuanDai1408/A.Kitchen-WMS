@@ -78,9 +78,34 @@ export function getVtthReminderState(): VtthReminderData | null {
   return gVtthReminderState;
 }
 
+function getVtthBellReadKey(): string {
+  const w = typeof window !== 'undefined' ? (window as any) : {};
+  const email = String(w.gCurrentUser?.email || 'guest').toLowerCase().trim();
+  const today = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+  return `akitchen_vtth_bell_read_${email}_${today}`;
+}
+
+export function isVtthReminderMarkedRead(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(getVtthBellReadKey()) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markVtthReminderRead(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(getVtthBellReadKey(), '1');
+    }
+  } catch {}
+  syncHeaderBellTotalBadge();
+}
+
 export function getVtthReminderUnreadCount(): number {
   if (!gVtthReminderState) return 0;
   if (!gVtthReminderState.canOrderVtth || !gVtthReminderState.inReminderWindow) return 0;
+  if (isVtthReminderMarkedRead()) return 0;
   if (gVtthReminderState.isAllMode) {
     return gVtthReminderState.missingSites.length > 0 ? 1 : 0;
   }
@@ -155,7 +180,8 @@ export function tryFlushQueuedVtthPopup(): void {
 function syncHeaderBellTotalBadge(): void {
   const badge = document.getElementById('headerTaskBellCount');
   if (!badge) return;
-  const rawTaskCount = Number(badge.dataset.taskUnread || badge.textContent?.replace(/[^\d]/g, '') || 0) || 0;
+  // Never fall back to badge.textContent (which already includes vtthUnread and would double-count)
+  const rawTaskCount = badge.dataset.taskUnread !== undefined ? (Number(badge.dataset.taskUnread) || 0) : 0;
   const vtthUnread = getVtthReminderUnreadCount();
   const total = rawTaskCount + vtthUnread;
   badge.textContent = total > 99 ? '99+' : String(total);
