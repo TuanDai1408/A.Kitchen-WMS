@@ -292,6 +292,7 @@ export async function loadSystemConfig(): Promise<void> {
   const teamsWrap = document.getElementById('sysConfigTeamsContainer');
   const onedriveWrap = document.getElementById('sysConfigOneDriveContainer');
   const restoreWrap = document.getElementById('sysConfigRestoreContainer');
+  const trackingWrap = document.getElementById('sysConfigTrackingContainer');
 
   if (!user || !isMasterAccount(user)) {
     if (lockBanner) lockBanner.classList.remove('hidden');
@@ -300,6 +301,7 @@ export async function loadSystemConfig(): Promise<void> {
     if (teamsWrap) teamsWrap.classList.add('hidden');
     if (onedriveWrap) onedriveWrap.classList.add('hidden');
     if (restoreWrap) restoreWrap.classList.add('hidden');
+    if (trackingWrap) trackingWrap.classList.add('hidden');
     return;
   }
 
@@ -308,7 +310,8 @@ export async function loadSystemConfig(): Promise<void> {
   const teamsVisible = teamsWrap && !teamsWrap.classList.contains('hidden');
   const onedriveVisible = onedriveWrap && !onedriveWrap.classList.contains('hidden');
   const restoreVisible = restoreWrap && !restoreWrap.classList.contains('hidden');
-  if (formWrap && !labelsVisible && !teamsVisible && !onedriveVisible && !restoreVisible) formWrap.classList.remove('hidden');
+  const trackingVisible = trackingWrap && !trackingWrap.classList.contains('hidden');
+  if (formWrap && !labelsVisible && !teamsVisible && !onedriveVisible && !restoreVisible && !trackingVisible) formWrap.classList.remove('hidden');
 
   try {
     const resp = await fetch('/api/system/config');
@@ -565,18 +568,20 @@ const ENTITY_LABELS: Record<string, { label: string; badge: string }> = {
   VOUCHER: { label: 'Chứng từ kế toán', badge: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700' }
 };
 
-export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'onedrive' | 'restore'): void {
+export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'onedrive' | 'restore' | 'tracking'): void {
   const paramsBox = document.getElementById('sysConfigFormContainer');
   const labelsBox = document.getElementById('sysConfigLabelsContainer');
   const teamsBox = document.getElementById('sysConfigTeamsContainer');
   const onedriveBox = document.getElementById('sysConfigOneDriveContainer');
   const restoreBox = document.getElementById('sysConfigRestoreContainer');
+  const trackingBox = document.getElementById('sysConfigTrackingContainer');
   const headerActions = document.getElementById('sysConfigHeaderActions');
   const btnParams = document.getElementById('btnSubTabSysCfgParams');
   const btnLabels = document.getElementById('btnSubTabSysCfgLabels');
   const btnTeams = document.getElementById('btnSubTabSysCfgTeams');
   const btnOneDrive = document.getElementById('btnSubTabSysCfgOneDrive');
   const btnRestore = document.getElementById('btnSubTabSysCfgRestore');
+  const btnTracking = document.getElementById('btnSubTabSysCfgTracking');
 
   const activeCls = 'pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all';
   const inactiveCls = 'pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all';
@@ -586,6 +591,7 @@ export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'on
   teamsBox?.classList.toggle('hidden', mode !== 'teams');
   onedriveBox?.classList.toggle('hidden', mode !== 'onedrive');
   restoreBox?.classList.toggle('hidden', mode !== 'restore');
+  trackingBox?.classList.toggle('hidden', mode !== 'tracking');
   headerActions?.classList.toggle('hidden', mode !== 'params');
 
   if (btnParams) btnParams.className = mode === 'params' ? activeCls : inactiveCls;
@@ -593,6 +599,7 @@ export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'on
   if (btnTeams) btnTeams.className = mode === 'teams' ? activeCls : inactiveCls;
   if (btnOneDrive) btnOneDrive.className = mode === 'onedrive' ? activeCls : inactiveCls;
   if (btnRestore) btnRestore.className = mode === 'restore' ? activeCls : inactiveCls;
+  if (btnTracking) btnTracking.className = mode === 'tracking' ? activeCls : inactiveCls;
 
   if (mode === 'labels') {
     renderTabLabelsEditor(true);
@@ -601,6 +608,8 @@ export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'on
   } else if (mode === 'teams') {
     const w = typeof window !== 'undefined' ? (window as any) : {};
     if (typeof w.loadSiteTeamsChannels === 'function') w.loadSiteTeamsChannels();
+  } else if (mode === 'tracking') {
+    loadSysActivityLogs();
   }
 
   if (typeof lucide !== 'undefined' && lucide.createIcons) {
@@ -973,6 +982,178 @@ export async function restoreDeletedRecord(auditLogId: number): Promise<void> {
   }
 }
 
+// ============================================================================
+// NHẬT KÝ THAO TÁC USER (CHỈ GHI NHẬN THAO TÁC CHÍNH - TỐI ƯU BỘ NHỚ)
+// ============================================================================
+interface SysActivityLogRow {
+  id: number;
+  user_email: string;
+  user_role: string;
+  site_code: string;
+  module_name: string;
+  action_type: string;
+  summary: string;
+  method: string;
+  endpoint: string;
+  created_at: string;
+}
+
+let gSysActivityLogsCache: SysActivityLogRow[] = [];
+
+const ACTION_BADGE_MAP: Record<string, { label: string; cls: string }> = {
+  LOGIN: { label: 'Đăng nhập', cls: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800' },
+  CREATE: { label: 'Tạo mới', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800' },
+  UPDATE: { label: 'Cập nhật', cls: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800' },
+  DELETE: { label: 'Xóa', cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800' },
+  SEND: { label: 'Gửi', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800' }
+};
+
+function formatActivityTimeVn(iso: string): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso);
+  return d.toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false
+  });
+}
+
+function renderSysActivityLogs(rows: SysActivityLogRow[]): void {
+  const tbody = document.getElementById('sysTrackTableBody');
+  if (!tbody) return;
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-gray-400 text-xs">Chưa có nhật ký thao tác nào khớp bộ lọc.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.map(r => {
+    const act = ACTION_BADGE_MAP[String(r.action_type || '').toUpperCase()] || {
+      label: r.action_type || 'Thao tác',
+      cls: 'bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700'
+    };
+    const siteBadge = r.site_code
+      ? `<span class="inline-flex px-2 py-0.5 rounded-md font-mono text-[11px] font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">${escapeAttr(r.site_code)}</span>`
+      : `<span class="text-gray-400">—</span>`;
+    const roleBadge = r.user_role
+      ? `<span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeAttr(r.user_role)}</span>`
+      : `<span class="text-gray-400">—</span>`;
+
+    return `
+      <tr class="hover:bg-gray-50/80 dark:hover:bg-gray-800/40 transition-colors">
+        <td class="whitespace-nowrap font-mono text-[11px] text-gray-600 dark:text-gray-400">${escapeAttr(formatActivityTimeVn(r.created_at))}</td>
+        <td class="font-medium text-gray-900 dark:text-gray-100 break-all">${escapeAttr(r.user_email)}</td>
+        <td class="text-center whitespace-nowrap">${roleBadge}</td>
+        <td class="text-center whitespace-nowrap">${siteBadge}</td>
+        <td class="whitespace-nowrap font-semibold text-gray-700 dark:text-gray-300">${escapeAttr(r.module_name)}</td>
+        <td class="text-center whitespace-nowrap">
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${act.cls}">${escapeAttr(act.label)}</span>
+        </td>
+        <td class="text-gray-700 dark:text-gray-300">${escapeAttr(r.summary)}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+export function filterSysActivityLogs(): void {
+  const q = ((document.getElementById('sysTrackSearch') as HTMLInputElement | null)?.value || '').trim().toLowerCase();
+  if (!q) {
+    renderSysActivityLogs(gSysActivityLogsCache);
+    return;
+  }
+  const filtered = gSysActivityLogsCache.filter(r =>
+    String(r.user_email || '').toLowerCase().includes(q) ||
+    String(r.site_code || '').toLowerCase().includes(q) ||
+    String(r.module_name || '').toLowerCase().includes(q) ||
+    String(r.summary || '').toLowerCase().includes(q) ||
+    String(r.user_role || '').toLowerCase().includes(q)
+  );
+  renderSysActivityLogs(filtered);
+}
+
+export async function loadSysActivityLogs(): Promise<void> {
+  const user = getCurrentAppUser();
+  if (!user || !isMasterAccount(user)) return;
+
+  const tbody = document.getElementById('sysTrackTableBody');
+  if (tbody) {
+    tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-gray-400 text-xs">Đang tải nhật ký thao tác...</td></tr>`;
+  }
+
+  const modVal = (document.getElementById('sysTrackModule') as HTMLSelectElement | null)?.value || '';
+  const actVal = (document.getElementById('sysTrackAction') as HTMLSelectElement | null)?.value || '';
+  const qs = new URLSearchParams({ limit: '200' });
+  if (modVal) qs.set('module', modVal);
+  if (actVal) qs.set('action', actVal);
+
+  try {
+    const resp = await fetch(`/api/system/activity-logs?${qs.toString()}`, {
+      cache: 'no-store',
+      headers: {
+        'X-User-Email': user.email || '',
+        'X-User-Role': (user as any).role_code || ''
+      }
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) {
+      throw new Error(json.error || 'Không thể tải nhật ký thao tác');
+    }
+
+    gSysActivityLogsCache = Array.isArray(json.data) ? json.data : [];
+    const stats = json.stats || {};
+    const setTxt = (id: string, txt: string) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = txt;
+    };
+    setTxt('sysTrackKpiTotal', `${Number(stats.totalLogs || 0).toLocaleString('vi-VN')} / ${Number(stats.maxRetained || 3000).toLocaleString('vi-VN')}`);
+    setTxt('sysTrackKpiToday', Number(stats.todayLogs || 0).toLocaleString('vi-VN'));
+    setTxt('sysTrackKpiUsers', Number(stats.activeUsersToday || 0).toLocaleString('vi-VN'));
+    setTxt('sysTrackKpiTopModule', String(stats.topModule || '—'));
+
+    filterSysActivityLogs();
+  } catch (err: any) {
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-rose-500 text-xs">${escapeAttr(err?.message || 'Lỗi tải dữ liệu')}</td></tr>`;
+    }
+  }
+}
+
+export async function pruneSysActivityLogs(keepDays = 30): Promise<void> {
+  const user = getCurrentAppUser();
+  if (!user || !isMasterAccount(user)) {
+    if (typeof showToast === 'function') showToast('Chỉ Master Owner được dọn nhật ký!', 'error');
+    return;
+  }
+  if (!confirm(`Xóa toàn bộ nhật ký thao tác cũ hơn ${keepDays} ngày để giải phóng bộ nhớ DB?`)) return;
+
+  try {
+    const resp = await fetch('/api/system/activity-logs/prune', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-User-Email': user.email || ''
+      },
+      body: JSON.stringify({ keepDays })
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) {
+      if (typeof showToast === 'function') showToast(json.error || 'Dọn nhật ký thất bại!', 'error');
+      return;
+    }
+    if (typeof showToast === 'function') {
+      showToast(`Đã dọn ${Number(json.deletedCount || 0).toLocaleString('vi-VN')} dòng log cũ hơn ${keepDays} ngày (còn lại ${Number(json.remainingCount || 0).toLocaleString('vi-VN')} dòng).`, 'success');
+    }
+    await loadSysActivityLogs();
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi kết nối khi dọn nhật ký: ' + (err?.message || err), 'error');
+  }
+}
+
 if (typeof window !== 'undefined') {
   const w = window as any;
   w.loadSystemConfig = loadSystemConfig;
@@ -995,4 +1176,7 @@ if (typeof window !== 'undefined') {
   w.loadDeletedRecords = loadDeletedRecords;
   w.filterDeletedRecords = filterDeletedRecords;
   w.restoreDeletedRecord = restoreDeletedRecord;
+  w.loadSysActivityLogs = loadSysActivityLogs;
+  w.filterSysActivityLogs = filterSysActivityLogs;
+  w.pruneSysActivityLogs = pruneSysActivityLogs;
 }

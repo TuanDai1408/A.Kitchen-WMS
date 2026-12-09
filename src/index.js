@@ -1095,6 +1095,106 @@ export default {
       ctx.waitUntil(ensureDatabaseIndexes(env));
     }
 
+    // Lightweight Major User Activity Tracking (chỉ lưu thao tác chính POST/PUT/DELETE, chạy nền ctx.waitUntil = 0ms latency)
+    const MAJOR_ACTIVITY_RULES = [
+      { test: (p) => p === '/api/order' || p === '/api/orders', module: 'Đặt hàng vật tư', create: 'Tạo đơn đặt hàng mới', update: 'Chỉnh sửa đơn đặt hàng', del: 'Xóa đơn đặt hàng' },
+      { test: (p) => p === '/api/order-journey' || p === '/api/order-step', module: 'Đặt hàng vật tư', create: 'Cập nhật tiến độ đơn hàng', update: 'Cập nhật tiến độ đơn hàng', del: 'Cập nhật tiến độ đơn hàng' },
+      { test: (p) => p === '/api/report' || p === '/api/daily-report' || (p.startsWith('/api/report/') && !p.startsWith('/api/report/site-defaults') && !p.startsWith('/api/report/staff')), module: 'Báo cáo suất ăn', create: 'Gửi báo cáo suất ăn ca', update: 'Chỉnh sửa báo cáo suất ăn', del: 'Xóa báo cáo suất ăn' },
+      { test: (p) => p.startsWith('/api/meal-acceptance'), module: 'Biên bản nghiệm thu', create: 'Lưu biên bản nghiệm thu', update: 'Cập nhật biên bản nghiệm thu', del: 'Xóa biên bản nghiệm thu' },
+      { test: (p) => p === '/api/voucher' || p === '/api/vouchers' || p.startsWith('/api/voucher/'), module: 'Chứng từ', create: 'Tải lên chứng từ mới', update: 'Chỉnh sửa chứng từ', del: 'Xóa chứng từ' },
+      { test: (p) => p === '/api/inventory-audit', module: 'Kiểm kê tồn kho', create: 'Lưu phiếu kiểm kê kỳ', update: 'Cập nhật phiếu kiểm kê', del: 'Xóa phiếu kiểm kê' },
+      { test: (p) => p === '/api/site-docs/upload', module: 'Kho tài liệu', create: 'Tải tài liệu lên OneDrive', update: 'Tải tài liệu lên OneDrive', del: 'Tải tài liệu lên OneDrive' },
+      { test: (p) => p === '/api/site-docs/folder', module: 'Kho tài liệu', create: 'Tạo thư mục tài liệu mới', update: 'Tạo thư mục tài liệu mới', del: 'Xóa thư mục tài liệu' },
+      { test: (p) => p === '/api/site-docs/delete', module: 'Kho tài liệu', create: 'Xóa tệp trong Kho tài liệu', update: 'Xóa tệp trong Kho tài liệu', del: 'Xóa tệp trong Kho tài liệu' },
+      { test: (p) => p === '/api/teams-channels/forward', module: 'Microsoft Teams', create: 'Gửi báo cáo / chứng từ lên Group Teams', update: 'Gửi lên Group Teams', del: 'Gửi lên Group Teams' },
+      { test: (p) => p === '/api/hr/employees', module: 'Quản lý nhân sự', create: 'Thêm / Import nhân sự', update: 'Cập nhật hồ sơ nhân sự', del: 'Xóa nhân sự' },
+      { test: (p) => p === '/api/hr/salaries', module: 'Bảng lương nhân sự', create: 'Cập nhật bảng lương theo tháng', update: 'Cập nhật bảng lương theo tháng', del: 'Xóa bảng lương' },
+      { test: (p) => p === '/api/auth/role-permissions', module: 'Phân quyền', create: 'Cập nhật phân quyền theo Vai trò', update: 'Cập nhật phân quyền theo Vai trò', del: 'Cập nhật phân quyền theo Vai trò' },
+      { test: (p) => p.startsWith('/api/auth/users') || p.startsWith('/api/auth/user-permissions'), module: 'Phân quyền', create: 'Cập nhật tài khoản / phân quyền user', update: 'Cập nhật tài khoản / phân quyền user', del: 'Xóa / khóa tài khoản user' },
+      { test: (p) => p === '/api/system/config' || p === '/api/system/tab-visibility', module: 'Cấu hình hệ thống', create: 'Cập nhật cấu hình hệ thống', update: 'Cập nhật cấu hình hệ thống', del: 'Cập nhật cấu hình hệ thống' },
+      { test: (p) => p.startsWith('/api/tasks') && !p.includes('/notifications/read'), module: 'Điều phối Site', create: 'Giao việc / Cập nhật công việc', update: 'Cập nhật công việc', del: 'Xóa công việc' },
+      { test: (p) => p.startsWith('/api/fnb/receipts') || p.startsWith('/api/fnb/kitchen-issue') || p.startsWith('/api/fnb/waste') || p.startsWith('/api/fnb/counts'), module: 'Kho bếp Site', create: 'Ghi nhận nhập / xuất / hủy / kiểm kê bếp', update: 'Cập nhật phiếu kho bếp', del: 'Xóa phiếu kho bếp' }
+    ];
+
+    async function ensureUserActivityLogsTable(envRef) {
+      const isPgBackend = db.isPg(envRef);
+      const idCol = isPgBackend ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+      const tsCol = isPgBackend ? 'TIMESTAMPTZ DEFAULT NOW()' : 'DATETIME DEFAULT CURRENT_TIMESTAMP';
+      await db.exec(envRef, `
+        CREATE TABLE IF NOT EXISTS user_activity_logs (
+          id ${idCol},
+          user_email TEXT NOT NULL,
+          user_role TEXT DEFAULT '',
+          site_code TEXT DEFAULT '',
+          module_name TEXT NOT NULL,
+          action_type TEXT NOT NULL,
+          summary TEXT NOT NULL,
+          method TEXT DEFAULT '',
+          endpoint TEXT DEFAULT '',
+          created_at ${tsCol}
+        )
+      `).catch(() => {});
+      await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_user_act_created ON user_activity_logs(created_at DESC)`).catch(() => {});
+    }
+
+    async function writeUserActivityLog(envRef, entry) {
+      try {
+        if (!entry?.user_email) return;
+        await ensureUserActivityLogsTable(envRef);
+        await db.exec(envRef, `
+          INSERT INTO user_activity_logs (user_email, user_role, site_code, module_name, action_type, summary, method, endpoint)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `, [
+          String(entry.user_email).toLowerCase().trim().slice(0, 120),
+          String(entry.user_role || '').toUpperCase().slice(0, 40),
+          String(entry.site_code || '').toUpperCase().slice(0, 30),
+          String(entry.module_name || 'Hệ thống').slice(0, 80),
+          String(entry.action_type || 'ACTION').slice(0, 30),
+          String(entry.summary || '').slice(0, 220),
+          String(entry.method || '').slice(0, 12),
+          String(entry.endpoint || '').slice(0, 120)
+        ]);
+
+        // Auto-prune nhẹ (~3% số lần ghi) giữ tối đa 3.000 dòng gần nhất để không phình bộ nhớ DB
+        if (Math.random() < 0.03) {
+          await db.exec(envRef, `
+            DELETE FROM user_activity_logs
+            WHERE id NOT IN (SELECT id FROM user_activity_logs ORDER BY id DESC LIMIT 3000)
+          `).catch(() => {});
+        }
+      } catch (_) {}
+    }
+
+    if (
+      ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method) &&
+      pathname.startsWith('/api/') &&
+      pathname !== '/api/auth/google' &&
+      !pathname.startsWith('/api/system/activity-logs')
+    ) {
+      const rule = MAJOR_ACTIVITY_RULES.find(r => r.test(pathname));
+      const actorEmail = (request.headers.get('X-User-Email') || request.headers.get('x-user-email') || '').trim();
+      if (rule && actorEmail && ctx && typeof ctx.waitUntil === 'function') {
+        const method = request.method;
+        const actionType = method === 'DELETE' || pathname.endsWith('/delete')
+          ? 'DELETE'
+          : (method === 'PUT' || method === 'PATCH')
+            ? 'UPDATE'
+            : (pathname.includes('/forward') ? 'SEND' : 'CREATE');
+        const summary = actionType === 'DELETE' ? rule.del : (actionType === 'UPDATE' ? rule.update : rule.create);
+        const siteHint = extractSiteCode(searchParams.get('site') || searchParams.get('branch') || '').toUpperCase();
+        ctx.waitUntil(writeUserActivityLog(env, {
+          user_email: actorEmail,
+          user_role: request.headers.get('X-User-Role') || request.headers.get('x-user-role') || '',
+          site_code: siteHint === 'ALL' ? '' : siteHint,
+          module_name: rule.module,
+          action_type: actionType,
+          summary,
+          method,
+          endpoint: pathname
+        }));
+      }
+    }
+
     // 0. High-Performance Multi-tier Caching Layer (RAM Cache + Edge Cache)
     const CACHEABLE_GET_ROUTES = [
       '/api/init',
@@ -7327,6 +7427,19 @@ export default {
             });
           }
 
+          if (ctx && typeof ctx.waitUntil === 'function') {
+            ctx.waitUntil(writeUserActivityLog(env, {
+              user_email: user.email,
+              user_role: user.role_code || '',
+              site_code: user.assigned_site || '',
+              module_name: 'Xác thực',
+              action_type: 'LOGIN',
+              summary: `Đăng nhập hệ thống (${user.full_name || user.email})`,
+              method: 'POST',
+              endpoint: '/api/auth/google'
+            }));
+          }
+
           return new Response(JSON.stringify({
             success: true,
             message: 'Đăng nhập bằng Google thành công!',
@@ -8725,6 +8838,105 @@ export default {
           }), { headers: corsHeaders });
         } catch (err) {
           return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { headers: corsHeaders, status: 500 });
+        }
+      }
+
+      // GET /api/system/activity-logs - Tracking các thao tác chính của toàn bộ user (Master Owner / ADMIN)
+      if (pathname === '/api/system/activity-logs' && request.method === 'GET') {
+        const caller = await getCallerPermissions(env, request);
+        const isAllowed = Boolean(caller && caller.user && caller.user.status !== 'LOCKED' && (caller.isMaster || caller.user.role_code === 'ADMIN'));
+        if (!isAllowed) {
+          return new Response(JSON.stringify({ success: false, error: 'Chỉ Ban Quản Trị / Master Owner được xem nhật ký thao tác user' }), { status: 403, headers: corsHeaders });
+        }
+        try {
+          await ensureUserActivityLogsTable(env);
+          const qSearch = String(searchParams.get('search') || '').trim().toLowerCase();
+          const qModule = String(searchParams.get('module') || '').trim();
+          const qAction = String(searchParams.get('action') || '').trim().toUpperCase();
+          const limit = Math.min(300, Math.max(20, Number(searchParams.get('limit')) || 150));
+
+          const todayPrefix = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+          const { rows, statsRow, todayRows } = await db.withClient(env, async (conn) => {
+            let sql = `SELECT id, user_email, user_role, site_code, module_name, action_type, summary, method, endpoint, created_at FROM user_activity_logs WHERE 1=1`;
+            const params = [];
+            if (qModule) {
+              sql += ` AND module_name = ?`;
+              params.push(qModule);
+            }
+            if (qAction) {
+              sql += ` AND action_type = ?`;
+              params.push(qAction);
+            }
+            if (qSearch) {
+              sql += ` AND (LOWER(user_email) LIKE ? OR LOWER(summary) LIKE ? OR LOWER(module_name) LIKE ? OR LOWER(site_code) LIKE ?)`;
+              const like = `%${qSearch}%`;
+              params.push(like, like, like, like);
+            }
+            sql += ` ORDER BY id DESC LIMIT ?`;
+            params.push(limit);
+
+            const r1 = await conn.query(sql, params);
+            const r2 = await conn.queryOne(`SELECT COUNT(*) as total FROM user_activity_logs`).catch(() => ({ total: 0 }));
+            const r3 = await conn.query(`
+              SELECT user_email, module_name, created_at
+              FROM user_activity_logs
+              ORDER BY id DESC
+              LIMIT 500
+            `).catch(() => ({ rows: [] }));
+            return { rows: r1.rows || [], statsRow: r2, todayRows: r3.rows || [] };
+          });
+
+          const todayItems = todayRows.filter(r => {
+            const d = new Date(r.created_at);
+            if (isNaN(d.getTime())) return String(r.created_at || '').startsWith(todayPrefix);
+            return new Date(d.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10) === todayPrefix;
+          });
+          const activeUsersToday = new Set(todayItems.map(r => String(r.user_email || '').toLowerCase()).filter(Boolean)).size;
+          const modCounts = {};
+          todayRows.forEach(r => {
+            const m = String(r.module_name || '');
+            if (m) modCounts[m] = (modCounts[m] || 0) + 1;
+          });
+          const topModule = Object.entries(modCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
+
+          return new Response(JSON.stringify({
+            success: true,
+            data: rows,
+            stats: {
+              totalLogs: Number(statsRow?.total) || rows.length,
+              todayLogs: todayItems.length,
+              activeUsersToday,
+              topModule,
+              maxRetained: 3000
+            }
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      // POST /api/system/activity-logs/prune - Dọn bớt log cũ để giảm tải bộ nhớ DB
+      if (pathname === '/api/system/activity-logs/prune' && request.method === 'POST') {
+        const caller = await getCallerPermissions(env, request);
+        const isMaster = Boolean(caller && (caller.isMaster || isMasterEmail(caller?.user?.email)));
+        if (!isMaster) {
+          return new Response(JSON.stringify({ success: false, error: 'Chỉ Master Owner được dọn nhật ký hoạt động' }), { status: 403, headers: corsHeaders });
+        }
+        try {
+          await ensureUserActivityLogsTable(env);
+          const body = await request.json().catch(() => ({}));
+          const keepDays = Math.max(1, Math.min(365, Number(body.keepDays) || 30));
+          const cutoffIso = new Date(Date.now() - keepDays * 86400000).toISOString();
+          const delRes = await db.exec(env, `DELETE FROM user_activity_logs WHERE created_at < ?`, [cutoffIso]);
+          const remRow = await db.queryOne(env, `SELECT COUNT(*) as total FROM user_activity_logs`).catch(() => ({ total: 0 }));
+          return new Response(JSON.stringify({
+            success: true,
+            deletedCount: Number(delRes?.rowCount) || 0,
+            remainingCount: Number(remRow?.total) || 0,
+            keepDays
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
         }
       }
 
