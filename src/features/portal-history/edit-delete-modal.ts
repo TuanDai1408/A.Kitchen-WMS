@@ -17,7 +17,9 @@ export async function openEditOrderModal(orderCode: string): Promise<void> {
   }
   if (typeof showLoading === 'function') showLoading('Đang tải thông tin đơn hàng...');
   try {
-    const res = await fetch(`/api/order-detail?orderCode=${encodeURIComponent(orderCode)}&_t=${Date.now()}`);
+    const res = await fetch(`/api/order-detail?orderCode=${encodeURIComponent(orderCode)}&no-cache=1&_t=${Date.now()}`, {
+      cache: 'no-store'
+    });
     const json = await res.json();
     if (!json.success || !json.data) {
       throw new Error(json.error || 'Không tải được chi tiết đơn hàng');
@@ -334,7 +336,9 @@ export async function confirmDeleteOrder(orderCode: string): Promise<void> {
   if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
 
   try {
-    const res = await fetch(`/api/order-detail?orderCode=${encodeURIComponent(orderCode)}&_t=${Date.now()}`);
+    const res = await fetch(`/api/order-detail?orderCode=${encodeURIComponent(orderCode)}&no-cache=1&_t=${Date.now()}`, {
+      cache: 'no-store'
+    });
     const json = await res.json();
     if (json.success && json.data && infoEl) {
       const { info, items } = json.data;

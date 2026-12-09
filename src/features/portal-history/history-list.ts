@@ -279,7 +279,9 @@ export async function loadHistory(): Promise<void> {
 export async function viewOrderDetail(orderCode: string): Promise<void> {
   if (typeof showLoading === 'function') showLoading('Tải chi tiết đơn...');
   try {
-    const res = await fetch(`/api/order-detail?orderCode=${encodeURIComponent(orderCode)}`);
+    const res = await fetch(`/api/order-detail?orderCode=${encodeURIComponent(orderCode)}&no-cache=1&_t=${Date.now()}`, {
+      cache: 'no-store'
+    });
     const json = await res.json();
     if (json.success) {
       const { info, items, timeline } = json.data;

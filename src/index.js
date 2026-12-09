@@ -1115,7 +1115,6 @@ export default {
       '/api/po-sap',
       '/api/quota',
       '/api/orders',
-      '/api/order-detail',
       '/api/vouchers',
       '/api/inventory-audit',
       '/api/system/tab-visibility',
@@ -3814,30 +3813,41 @@ export default {
         return createCachedResponse({ success: true, data: results }, 60, corsHeaders, isNoCache, url, request, ctx);
       }
 
-      // 2.5 GET /api/order-detail
+      // 2.5 GET /api/order-detail (luôn trả dữ liệu mới nhất, không cache Edge/Browser để tránh lệch sau khi sửa đơn)
       if (pathname === '/api/order-detail' && request.method === 'GET') {
         const orderCode = searchParams.get('orderCode') || '';
-        const { rows: rawItems } = await db.query(env, `
-          SELECT 
-            dh.item_code as maHang,
-            dh.item_name as tenSP,
-            dh.unit as dvt,
-            dh.order_qty as soLuong,
-            dh.accumulated_qty as luyKe,
-            dh.over_quota_note as ghiChu,
-            COALESCE(nvl.unit_price, 0) as donGia,
-            (dh.order_qty * COALESCE(nvl.unit_price, 0)) as thanhTien
-          FROM don_hang dh
-          LEFT JOIN (
-            SELECT item_code, MAX(unit_price) AS unit_price, MAX(type_name) AS type_name
-            FROM nvl_items
-            GROUP BY item_code
-          ) nvl ON dh.item_code = nvl.item_code
-          WHERE dh.order_code = ?
-          ORDER BY dh.id
-        `, [orderCode]);
+        const { rawItems, rawTimeline, summary } = await db.withClient(env, async (conn) => {
+          const r1 = await conn.query(`
+            SELECT 
+              dh.item_code as maHang,
+              dh.item_name as tenSP,
+              dh.unit as dvt,
+              dh.order_qty as soLuong,
+              dh.accumulated_qty as luyKe,
+              dh.over_quota_note as ghiChu,
+              COALESCE(nvl.unit_price, 0) as donGia,
+              (dh.order_qty * COALESCE(nvl.unit_price, 0)) as thanhTien
+            FROM don_hang dh
+            LEFT JOIN (
+              SELECT item_code, MAX(unit_price) AS unit_price, MAX(type_name) AS type_name
+              FROM nvl_items
+              GROUP BY item_code
+            ) nvl ON dh.item_code = nvl.item_code
+            WHERE dh.order_code = ?
+            ORDER BY dh.id
+          `, [orderCode]);
+          const r2 = await conn.query(`
+            SELECT step as buoc, step_name as tenBuoc, status as trangThai, action_time as thoiGian, actor as nguoiXuLy, note as ghiChu
+            FROM quy_trinh_don WHERE order_code = ? ORDER BY step ASC, action_time ASC
+          `, [orderCode]);
+          const r3 = await conn.queryOne(`
+            SELECT order_code, order_date, site_name, ordered_by, applied_month, status
+            FROM don_hang WHERE order_code = ? LIMIT 1
+          `, [orderCode]);
+          return { rawItems: r1.rows || [], rawTimeline: r2.rows || [], summary: r3 };
+        });
 
-        const items = (rawItems || []).map(i => ({
+        const items = rawItems.map(i => ({
           maHang: i.maHang ?? i.mahang,
           tenSP: i.tenSP ?? i.tensp,
           dvt: i.dvt,
@@ -3848,12 +3858,7 @@ export default {
           thanhTien: Number(i.thanhTien ?? i.thanhtien ?? 0)
         }));
 
-        const { rows: rawTimeline } = await db.query(env, `
-          SELECT step as buoc, step_name as tenBuoc, status as trangThai, action_time as thoiGian, actor as nguoiXuLy, note as ghiChu
-          FROM quy_trinh_don WHERE order_code = ? ORDER BY step ASC, action_time ASC
-        `, [orderCode]);
-
-        const timeline = (rawTimeline || []).map(t => ({
+        const timeline = rawTimeline.map(t => ({
           buoc: t.buoc,
           tenBuoc: t.tenBuoc ?? t.tenbuoc,
           trangThai: t.trangThai ?? t.trangthai,
@@ -3862,12 +3867,9 @@ export default {
           ghiChu: t.ghiChu ?? t.ghichu
         }));
 
-        const summary = await db.queryOne(env, `
-          SELECT order_code, order_date, site_name, ordered_by, applied_month, status
-          FROM don_hang WHERE order_code = ? LIMIT 1
-        `, [orderCode]);
-
-        return createCachedResponse({ success: true, data: { info: summary, items: items, timeline: timeline } }, 120, corsHeaders, isNoCache, url, request, ctx);
+        return new Response(JSON.stringify({ success: true, data: { info: summary, items, timeline } }), {
+          headers: { ...corsHeaders, 'Cache-Control': 'no-store, no-cache, must-revalidate' }
+        });
       }
 
       // 2.6 GET /api/vouchers
