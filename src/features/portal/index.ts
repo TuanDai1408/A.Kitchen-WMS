@@ -46,7 +46,8 @@ import {
 import {
   buildCateringSummaryExcel,
   exportCateringTemplateExcel,
-  sendCateringExcelToTeams
+  sendCateringExcelToTeams,
+  autoSyncMonthlyCateringExcel
 } from './catering-excel';
 
 import {
@@ -217,6 +218,7 @@ if (typeof window !== 'undefined') {
   w.buildCateringSummaryExcel = buildCateringSummaryExcel;
   w.exportCateringTemplateExcel = exportCateringTemplateExcel;
   w.sendCateringExcelToTeams = sendCateringExcelToTeams;
+  w.autoSyncMonthlyCateringExcel = autoSyncMonthlyCateringExcel;
   w.viewMealAcceptanceDetail = viewMealAcceptanceDetail;
   w.closeMealAcceptanceDetailModal = closeMealAcceptanceDetailModal;
   w.deleteSignedFileFromAcceptance = deleteSignedFileFromAcceptance;

@@ -1089,6 +1089,10 @@ export async function guiBaoCao(): Promise<void> {
       }
       resetBaoCao();
       void loadBcHistory(true);
+      // Tự động cập nhật file Excel tháng duy nhất (TH_suat_an_<Site>_T<MM>.<YYYY>.xlsx) vào thư mục "Suất ăn" của Site
+      if (typeof window !== 'undefined' && typeof (window as any).autoSyncMonthlyCateringExcel === 'function') {
+        void (window as any).autoSyncMonthlyCateringExcel(submitSnapshot);
+      }
     } else {
       if (typeof showToast === 'function') showToast('Lỗi: ' + (json.error || 'Không thể lưu báo cáo'));
     }

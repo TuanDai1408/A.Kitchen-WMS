@@ -248,7 +248,7 @@ export async function buildCateringSummaryExcel(opts?: CateringExcelOptions): Pr
   const ngayInput = (opts?.reportDate || (document.getElementById('bcNgay') as HTMLInputElement | null)?.value || '').trim();
   const reportDate = /^\d{4}-\d{2}-\d{2}$/.test(ngayInput) ? ngayInput : new Date().toISOString().slice(0, 10);
   const activeMonth = reportDate.slice(0, 7); // YYYY-MM
-  const [yrStr, moStr, ddStr] = reportDate.split('-');
+  const [yrStr, moStr] = reportDate.split('-');
   const monthLabel = `${moStr}/${yrStr}`;
   const reporterName = (opts?.reporterName || '').trim() || getReporterName();
 
@@ -522,7 +522,8 @@ export async function buildCateringSummaryExcel(opts?: CateringExcelOptions): Pr
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   });
 
-  const fileName = `TH_suat_an_${siteCode}_${ddStr}.${moStr}.xlsx`;
+  // Mỗi Site mỗi Tháng chỉ lưu 1 file duy nhất (các ngày trong tháng tự động tổng hợp vào file này)
+  const fileName = `TH_suat_an_${siteCode}_T${moStr}.${yrStr}.xlsx`;
   const monthTotals = {
     hsTotal: sortedDays.reduce((s, d) => s + d.sang + d.trua + d.chieu, 0),
     gvTotal: sortedDays.reduce((s, d) => s + d.giaoVien + d.bgh, 0),
@@ -545,11 +546,53 @@ export async function buildCateringSummaryExcel(opts?: CateringExcelOptions): Pr
   };
 }
 
+async function uploadMonthlyExcelToSiteDocs(res: CateringExcelBuildResult, precomputedBase64?: string): Promise<{ fileDownloadUrl: string; fileBase64: string }> {
+  const fileBase64 = precomputedBase64 || await blobToBase64(res.blob);
+  const upResp = await fetch('/api/site-docs/upload', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders()
+    },
+    body: JSON.stringify({
+      site_code: res.siteCode,
+      folder_path: 'Suất ăn',
+      file_name: res.fileName,
+      file_size: res.blob.size,
+      file_base64: fileBase64
+    })
+  });
+  const upJson = await upResp.json().catch(() => ({}));
+  const rawOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://ops.akitchen.site';
+  const publicOrigin = rawOrigin.startsWith('https://') ? rawOrigin : 'https://ops.akitchen.site';
+  if (!upResp.ok || !upJson?.success) {
+    throw new Error(upJson?.error || `Không lưu được file lên thư mục Suất ăn (HTTP ${upResp.status})`);
+  }
+  const sc = String(upJson.siteCode || res.siteCode);
+  const fp = String(upJson.folderPath || 'Suất ăn');
+  const fn = String(upJson.fileName || res.fileName);
+  const fileDownloadUrl = `${publicOrigin}/api/site-docs/pending-file?site=${encodeURIComponent(sc)}&folder=${encodeURIComponent(fp)}&name=${encodeURIComponent(fn)}`;
+  return { fileDownloadUrl, fileBase64 };
+}
+
 /**
- * Tải trực tiếp file Excel Tổng hợp suất ăn (đã fill tự động theo ngày từ mẫu chuẩn 4 sheet)
+ * Tự động tạo/cập nhật file Excel tháng (1 file/site/tháng) vào thư mục "Suất ăn" của site ở chế độ nền
+ */
+export async function autoSyncMonthlyCateringExcel(opts?: CateringExcelOptions): Promise<void> {
+  try {
+    const res = await buildCateringSummaryExcel({ ...opts, preferSaved: true });
+    await uploadMonthlyExcelToSiteDocs(res);
+  } catch (err) {
+    console.warn('autoSyncMonthlyCateringExcel background sync notice:', err);
+  }
+}
+
+/**
+ * Tải trực tiếp file Excel Tổng hợp suất ăn (1 file/site/tháng, tự fill toàn bộ các ngày trong tháng)
+ * đồng thời tự động lưu/cập nhật vào thư mục "Suất ăn" của Site
  */
 export async function exportCateringTemplateExcel(opts?: CateringExcelOptions): Promise<void> {
-  if (typeof showLoading === 'function') showLoading('Đang điền dữ liệu vào mẫu TH suất ăn...');
+  if (typeof showLoading === 'function') showLoading('Đang điền dữ liệu tháng vào mẫu TH suất ăn...');
   try {
     const res = await buildCateringSummaryExcel(opts);
     const url = URL.createObjectURL(res.blob);
@@ -561,8 +604,11 @@ export async function exportCateringTemplateExcel(opts?: CateringExcelOptions): 
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1500);
 
+    // Tự động lưu/cập nhật file tháng này vào thư mục "Suất ăn" của site
+    uploadMonthlyExcelToSiteDocs(res).catch(err => console.warn('Sync to Suất ăn folder failed:', err));
+
     if (typeof showToast === 'function') {
-      showToast(`Đã xuất file ${res.fileName} (${res.dayCount} ngày trong tháng ${res.monthLabel})!`, 'success');
+      showToast(`Đã xuất & cập nhật ${res.fileName} (${res.dayCount} ngày tháng ${res.monthLabel}) vào thư mục Suất ăn!`, 'success');
     }
   } catch (err: any) {
     console.error('exportCateringTemplateExcel error:', err);
@@ -573,8 +619,8 @@ export async function exportCateringTemplateExcel(opts?: CateringExcelOptions): 
 }
 
 /**
- * Tạo file Excel TH suất ăn -> Lưu lên Kho Tài Liệu Site (lấy link tải + đồng bộ OneDrive)
- * -> Gửi trực tiếp thẻ báo cáo + link file lên Group Microsoft Teams của Site
+ * Tạo file Excel TH suất ăn -> Lưu lên Kho Tài Liệu Site (thư mục "Suất ăn", 1 file/site/tháng)
+ * -> Gửi trực tiếp thẻ báo cáo + file lên Group Microsoft Teams của Site
  */
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -594,35 +640,13 @@ export async function sendCateringExcelToTeams(opts?: CateringExcelOptions): Pro
   try {
     const res = await buildCateringSummaryExcel(opts);
 
-    // 1. Upload file (JSON + base64) vào Kho Tài Liệu Site (thư mục "Suất ăn") để có URL HTTPS tải trực tiếp + đồng bộ OneDrive
+    // 1. Lưu/cập nhật file tháng (1 file/site/tháng) vào thư mục "Suất ăn" của Site
     let fileDownloadUrl = '';
-    const fileBase64 = await blobToBase64(res.blob);
+    let fileBase64 = '';
     try {
-      const upResp = await fetch('/api/site-docs/upload', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAuthHeaders()
-        },
-        body: JSON.stringify({
-          site_code: res.siteCode,
-          folder_path: 'Suất ăn',
-          file_name: res.fileName,
-          file_size: res.blob.size,
-          file_base64: fileBase64
-        })
-      });
-      const upJson = await upResp.json().catch(() => ({}));
-      const rawOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://ops.akitchen.site';
-      const publicOrigin = rawOrigin.startsWith('https://') ? rawOrigin : 'https://ops.akitchen.site';
-      if (upResp.ok && upJson?.success) {
-        const sc = String(upJson.siteCode || res.siteCode);
-        const fp = String(upJson.folderPath || 'Suất ăn');
-        const fn = String(upJson.fileName || res.fileName);
-        fileDownloadUrl = `${publicOrigin}/api/site-docs/pending-file?site=${encodeURIComponent(sc)}&folder=${encodeURIComponent(fp)}&name=${encodeURIComponent(fn)}`;
-      } else {
-        throw new Error(upJson?.error || `Không lưu được file lên hệ thống để tạo link đính kèm (HTTP ${upResp.status})`);
-      }
+      const uploaded = await uploadMonthlyExcelToSiteDocs(res);
+      fileDownloadUrl = uploaded.fileDownloadUrl;
+      fileBase64 = uploaded.fileBase64;
     } catch (uploadErr: any) {
       throw new Error('Không thể đính kèm file Excel lên Teams: ' + (uploadErr?.message || 'Lỗi tải file lên server'));
     }
