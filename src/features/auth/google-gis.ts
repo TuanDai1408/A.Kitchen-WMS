@@ -1,5 +1,12 @@
 import { GOOGLE_CLIENT_ID } from './constants';
-import { gCurrentUser, saveAccountToList, renderSavedAccountsInLoginModal } from './accounts';
+import {
+  gCurrentUser,
+  setCurrentUser,
+  setSavedSiteForEmail,
+  resolvePreferredSiteForUser,
+  saveAccountToList,
+  renderSavedAccountsInLoginModal
+} from './accounts';
 import { applyUserSessionToUI, updateUIForUnauthenticated, syncCurrentUserPermissions } from './rbac-session';
 import { checkAndPromptUserSite } from './sites-modal';
 import { checkPendingAccessRequests } from './access-requests';
@@ -52,19 +59,33 @@ export function initGoogleGIS(): void {
 export async function handleGoogleLoginResponse(response: any): Promise<void> {
   const w = typeof window !== 'undefined' ? (window as any) : {};
   try {
+    if (!response || !response.credential) {
+      throw new Error('Không nhận được mã xác thực từ Google. Vui lòng thử bấm đăng nhập lại.');
+    }
     if (typeof showLoading === 'function') showLoading('Đang xác thực thông tin tài khoản Google...');
     const res = await fetch('/api/auth/google', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ credential: response.credential })
     });
-    const json = await res.json();
-    if (!json.success) throw new Error(json.error || 'Đăng nhập Google thất bại');
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success || !json.data) {
+      throw new Error(json.error || `Đăng nhập Google thất bại (HTTP ${res.status})`);
+    }
 
     const curUser = json.data;
-    w.gCurrentUser = curUser;
+    setCurrentUser(curUser);
     localStorage.setItem('orbit_user', JSON.stringify(curUser));
     try { sessionStorage.removeItem('orbit_explicit_logout'); } catch (e) {}
+
+    // Khôi phục đúng site của tài khoản này TRƯỚC khi render UI & gọi API
+    const preferredSite = resolvePreferredSiteForUser(curUser);
+    if (preferredSite) {
+      localStorage.setItem('orbit_user_site', preferredSite);
+      setSavedSiteForEmail(curUser.email, preferredSite);
+    } else {
+      localStorage.removeItem('orbit_user_site');
+    }
     saveAccountToList(curUser);
 
     w.isForceAuthModal = false;
@@ -83,7 +104,7 @@ export async function handleGoogleLoginResponse(response: any): Promise<void> {
     }
   } catch (err: any) {
     console.error('handleGoogleLoginResponse error:', err);
-    if (typeof showToast === 'function') showToast('Lỗi xác thực Google: ' + err.message);
+    if (typeof showToast === 'function') showToast('Lỗi xác thực Google: ' + (err?.message || 'Không xác định'), 'error');
   } finally {
     if (typeof hideLoading === 'function') hideLoading();
   }
@@ -136,11 +157,26 @@ export function loginWithGoogle(): void {
 
 export function dangXuatAdmin(): void {
   const w = typeof window !== 'undefined' ? (window as any) : {};
+  const outgoingUser = w.gCurrentUser || gCurrentUser;
+  const currentSite = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value || localStorage.getItem('orbit_user_site') || '';
+  // Lưu lại site gần nhất của tài khoản sắp đăng xuất để khi đăng nhập lại tự chọn đúng site đó
+  if (outgoingUser?.email && currentSite) {
+    setSavedSiteForEmail(outgoingUser.email, currentSite);
+  }
+
   localStorage.removeItem('orbit_user');
   localStorage.removeItem('orbit_user_site');
   localStorage.removeItem('orbit_pending_site_request');
   try { sessionStorage.setItem('orbit_explicit_logout', 'true'); } catch (e) {}
-  w.gCurrentUser = null;
+  setCurrentUser(null);
+
+  try {
+    if (typeof google !== 'undefined' && google.accounts && google.accounts.id) {
+      if (typeof google.accounts.id.disableAutoSelect === 'function') google.accounts.id.disableAutoSelect();
+      if (typeof google.accounts.id.cancel === 'function') google.accounts.id.cancel();
+    }
+  } catch {}
+
   updateUIForUnauthenticated();
   openGoogleAuthModal(true);
   if (typeof showToast === 'function') showToast('Đã đăng xuất tài khoản! Vui lòng đăng nhập để tiếp tục.');

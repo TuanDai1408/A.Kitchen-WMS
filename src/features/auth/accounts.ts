@@ -5,6 +5,58 @@ import { getCleanInitials } from '@/ts/utils/formatters';
 export let gCurrentUser: UserAccount | null = loadPersistedUser();
 export let isForceAuthModal: boolean = false;
 
+const SITE_BY_EMAIL_KEY = 'orbit_user_site_by_email';
+
+export function setCurrentUser(user: UserAccount | null): void {
+  gCurrentUser = user;
+  if (typeof window !== 'undefined') {
+    (window as any).gCurrentUser = user;
+  }
+}
+
+export function getSavedSiteForEmail(email?: string | null): string {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!clean) return '';
+  try {
+    const raw = localStorage.getItem(SITE_BY_EMAIL_KEY);
+    if (!raw) return '';
+    const map = JSON.parse(raw);
+    if (map && typeof map === 'object' && typeof map[clean] === 'string') {
+      return map[clean].trim();
+    }
+  } catch {}
+  return '';
+}
+
+export function setSavedSiteForEmail(email?: string | null, site?: string | null): void {
+  const clean = String(email || '').trim().toLowerCase();
+  const cleanSite = String(site || '').trim();
+  if (!clean || !cleanSite) return;
+  try {
+    const raw = localStorage.getItem(SITE_BY_EMAIL_KEY);
+    const map = raw ? (JSON.parse(raw) || {}) : {};
+    map[clean] = cleanSite;
+    localStorage.setItem(SITE_BY_EMAIL_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+export function resolvePreferredSiteForUser(user: UserAccount | null): string {
+  if (!user) return '';
+  const w = typeof window !== 'undefined' ? (window as any) : {};
+  const canSwitch = typeof w.canUserSwitchSite === 'function'
+    ? Boolean(w.canUserSwitchSite(user))
+    : (String(user.role || '').toUpperCase() === 'ADMIN');
+  const dbSite = String(user.assignedSite || '').trim();
+  const perEmailSite = getSavedSiteForEmail(user.email);
+
+  if (!canSwitch) {
+    // User cố định 1 site: luôn ưu tiên site được gán trong DB, tuyệt đối không lấy nhầm site của tài khoản trước
+    return dbSite || '';
+  }
+  // Admin / user có quyền chuyển site: khôi phục đúng site họ đã chọn trước đó
+  return perEmailSite || dbSite || 'ALL';
+}
+
 declare const showLoading: (msg?: string) => void;
 declare const hideLoading: () => void;
 declare const showToast: (msg: string, type?: string) => void;
@@ -47,7 +99,7 @@ export function saveAccountToList(user: UserAccount | null): void {
     badgeColor: user.badgeColor || 'gray',
     status: user.status || 'ACTIVE',
     permissions: user.permissions || null,
-    assignedSite: user.assignedSite || localStorage.getItem('orbit_user_site') || 'K001',
+    assignedSite: user.assignedSite || getSavedSiteForEmail(user.email) || '',
     lastLogin: Date.now()
   };
 
@@ -91,6 +143,14 @@ export async function switchToSavedAccount(email: string): Promise<void> {
 
   try {
     if (typeof showLoading === 'function') showLoading(`Đang chuyển sang ${acc.fullName}...`);
+
+    // Lưu lại site đang chọn của tài khoản hiện tại trước khi chuyển sang tài khoản khác
+    const prevUser = (typeof window !== 'undefined' ? (window as any).gCurrentUser : null) || gCurrentUser;
+    const prevSelectedSite = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value || localStorage.getItem('orbit_user_site') || '';
+    if (prevUser?.email && prevSelectedSite) {
+      setSavedSiteForEmail(prevUser.email, prevSelectedSite);
+    }
+
     const res = await fetch('/api/auth/google', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -108,12 +168,22 @@ export async function switchToSavedAccount(email: string): Promise<void> {
       return;
     }
 
-    if (!json.success) throw new Error(json.error || 'Lỗi đăng nhập');
+    if (!res.ok || !json.success || !json.data) {
+      throw new Error(json.error || `Lỗi xác thực tài khoản (HTTP ${res.status})`);
+    }
 
-    gCurrentUser = json.data;
-    if (typeof window !== 'undefined') (window as any).gCurrentUser = gCurrentUser;
+    setCurrentUser(json.data);
     localStorage.setItem('orbit_user', JSON.stringify(gCurrentUser));
     try { sessionStorage.removeItem('orbit_explicit_logout'); } catch (e) {}
+
+    // Khôi phục đúng site của tài khoản mới TRƯỚC khi render UI & gọi API
+    const preferredSite = resolvePreferredSiteForUser(gCurrentUser);
+    if (preferredSite) {
+      localStorage.setItem('orbit_user_site', preferredSite);
+      setSavedSiteForEmail(gCurrentUser?.email, preferredSite);
+    } else {
+      localStorage.removeItem('orbit_user_site');
+    }
     saveAccountToList(gCurrentUser);
 
     isForceAuthModal = false;
@@ -121,11 +191,16 @@ export async function switchToSavedAccount(email: string): Promise<void> {
     closeUserProfileModal();
     if (typeof (window as any).applyUserSessionToUI === 'function') (window as any).applyUserSessionToUI();
 
-    if (acc.assignedSite) {
-      localStorage.setItem('orbit_user_site', acc.assignedSite);
+    if (preferredSite) {
       const branchSel = document.getElementById('globalBranchSelect') as HTMLSelectElement | null;
-      if (branchSel) branchSel.value = acc.assignedSite;
-      if (typeof onGlobalBranchChange === 'function') onGlobalBranchChange(acc.assignedSite);
+      if (branchSel) branchSel.value = preferredSite;
+      if (typeof onGlobalBranchChange === 'function') onGlobalBranchChange(preferredSite);
+    } else if (typeof (window as any).checkAndPromptUserSite === 'function') {
+      (window as any).checkAndPromptUserSite();
+    }
+
+    if (typeof (window as any).syncCurrentUserPermissions === 'function') {
+      void (window as any).syncCurrentUserPermissions();
     }
 
     if (typeof showToast === 'function') {
@@ -139,23 +214,9 @@ export async function switchToSavedAccount(email: string): Promise<void> {
     }
   } catch (err: any) {
     console.error('switchToSavedAccount error:', err);
-    if (err.message && (err.message.includes('khóa') || err.message.includes('LOCKED') || err.message.includes('403'))) {
-      if (typeof showToast === 'function') showToast(err.message, 'error');
-      return;
+    if (typeof showToast === 'function') {
+      showToast('Lỗi chuyển tài khoản: ' + (err?.message || 'Không thể xác thực tài khoản'), 'error');
     }
-    // Chỉ fallback offline nếu acc không bị khóa
-    if (acc.status === 'LOCKED') {
-      if (typeof showToast === 'function') showToast(`Tài khoản ${acc.email} đã bị khóa.`, 'error');
-      return;
-    }
-    gCurrentUser = acc;
-    if (typeof window !== 'undefined') (window as any).gCurrentUser = gCurrentUser;
-    localStorage.setItem('orbit_user', JSON.stringify(gCurrentUser));
-    isForceAuthModal = false;
-    if (typeof (window as any).closeGoogleAuthModal === 'function') (window as any).closeGoogleAuthModal();
-    closeUserProfileModal();
-    if (typeof (window as any).applyUserSessionToUI === 'function') (window as any).applyUserSessionToUI();
-    if (typeof showToast === 'function') showToast(`Đã chuyển sang tài khoản: ${gCurrentUser.fullName}`);
   } finally {
     if (typeof hideLoading === 'function') hideLoading();
   }

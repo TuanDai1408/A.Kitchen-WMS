@@ -7192,6 +7192,13 @@ export default {
           }
           email = String(email).trim().toLowerCase();
 
+          // Xóa cache phân quyền cũ của email này để tránh trả trạng thái cũ khi vừa chuyển tài khoản
+          try {
+            if (typeof RAM_CACHE !== 'undefined' && RAM_CACHE?.delete) {
+              RAM_CACHE.delete(`auth_me_caller_${email}`);
+            }
+          } catch (_) {}
+
           // 1. Tìm kiếm user trong app_users
           let user = await db.queryOne(env, `SELECT * FROM app_users WHERE LOWER(email) = LOWER(?) LIMIT 1`, [email]);
 

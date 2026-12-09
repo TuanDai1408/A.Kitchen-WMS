@@ -226,17 +226,21 @@ export function setupAuthFetchInterceptor(): void {
   const originalFetch = window.fetch.bind(window);
   const wrappedFetch = async function(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     try {
-      const user = getCurrentAppUser();
-      if (user && user.email) {
-        init = init || {};
-        const headers = new Headers(init.headers || {});
-        if (!headers.has('x-user-email')) {
-          headers.set('x-user-email', user.email);
+      const reqUrl = typeof input === 'string' ? input : (input instanceof URL ? input.href : (input as Request)?.url || '');
+      // Không tự gắn x-user-email cũ lên endpoint đăng nhập Google khi đang chuyển tài khoản
+      if (!reqUrl.includes('/api/auth/google')) {
+        const user = getCurrentAppUser();
+        if (user && user.email) {
+          init = init || {};
+          const headers = new Headers(init.headers || {});
+          if (!headers.has('x-user-email')) {
+            headers.set('x-user-email', user.email);
+          }
+          if (!headers.has('x-user-role') && (user.role || user.role_code || user.roleCode)) {
+            headers.set('x-user-role', user.role || user.role_code || user.roleCode);
+          }
+          init.headers = headers;
         }
-        if (!headers.has('x-user-role') && (user.role || user.role_code || user.roleCode)) {
-          headers.set('x-user-role', user.role || user.role_code || user.roleCode);
-        }
-        init.headers = headers;
       }
     } catch {}
     return originalFetch(input, init);

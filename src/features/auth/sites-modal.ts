@@ -1,6 +1,6 @@
 import { AuthSiteOption } from './types';
 import { DEFAULT_SITES_LIST, isMasterAccount } from './constants';
-import { gCurrentUser, saveAccountToList } from './accounts';
+import { gCurrentUser, saveAccountToList, getSavedSiteForEmail, setSavedSiteForEmail } from './accounts';
 
 export let selectedModalRegion: string = 'ALL';
 export let tempSelectedSite: string = 'K001';
@@ -193,13 +193,13 @@ export function checkAndPromptUserSite(forceOpen: boolean = false): void {
     return;
   }
 
-  let savedSite = (curUser && curUser.assignedSite) || localStorage.getItem('orbit_user_site');
-  if (!savedSite) {
-    savedSite = 'K001';
-  }
+  let savedSite = canSwitch
+    ? (getSavedSiteForEmail(curUser?.email) || (curUser && curUser.assignedSite) || localStorage.getItem('orbit_user_site') || 'ALL')
+    : ((curUser && curUser.assignedSite) || 'K001');
   try {
     localStorage.setItem('orbit_user_site', savedSite);
-    if (curUser) curUser.assignedSite = savedSite;
+    if (curUser?.email) setSavedSiteForEmail(curUser.email, savedSite);
+    if (curUser && !canSwitch) curUser.assignedSite = savedSite;
   } catch (e) {}
 
   if (forceOpen && canSwitch) {
@@ -316,6 +316,8 @@ export async function saveSiteSelection(): Promise<void> {
         curUser.assignedSite = site;
         try {
           localStorage.setItem('orbit_user_site', site);
+  const activeUsr = (typeof window !== 'undefined' ? (window as any).gCurrentUser : null) || gCurrentUser;
+  if (activeUsr?.email) setSavedSiteForEmail(activeUsr.email, site);
           localStorage.setItem('orbit_user', JSON.stringify(curUser));
           if (typeof window !== 'undefined') (window as any).gCurrentUser = curUser;
         } catch (e) {}
@@ -386,6 +388,8 @@ export async function saveSiteSelection(): Promise<void> {
   }
 
   localStorage.setItem('orbit_user_site', site);
+  const activeUsr = (typeof window !== 'undefined' ? (window as any).gCurrentUser : null) || gCurrentUser;
+  if (activeUsr?.email) setSavedSiteForEmail(activeUsr.email, site);
   if (gCurrentUser) {
     gCurrentUser.assignedSite = site;
     saveAccountToList(gCurrentUser);
