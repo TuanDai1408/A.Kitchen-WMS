@@ -61,11 +61,16 @@ export function createPgClient(env) {
     throw new Error('Thiếu cấu hình chuỗi kết nối Supabase PostgreSQL (HYPERDRIVE hoặc DATABASE_URL)');
   }
 
-  return new Client({
+  const client = new Client({
     connectionString: connString,
     options: '-c search_path=wms,public',
     connectionTimeoutMillis: 10000,
   });
+  // Bắt sự kiện 'error' trên EventEmitter của pg.Client để tránh crash Cloudflare Worker (Error 1101 HTML)
+  client.on('error', (err) => {
+    console.warn('[PG Client Error]', err?.message || err);
+  });
+  return client;
 }
 
 function isTransientPgError(err) {
@@ -200,6 +205,7 @@ export async function exec(env, sql, params = []) {
 export async function withTransaction(env, callback) {
   if (isPg(env)) {
     return await runWithPgClient(env, async (client) => {
+      let spSeq = 0;
       const tx = {
         query: async (sql, params = []) => {
           const targetSql = resolveSql(sql, true);
@@ -219,6 +225,21 @@ export async function withTransaction(env, callback) {
             rows: res.rows || [],
             lastRowId: res.rows?.[0]?.id,
           };
+        },
+        /**
+         * Run an optional block inside a PostgreSQL SAVEPOINT so errors never poison the outer transaction (25P02)
+         */
+        trySavepoint: async (fn) => {
+          const spName = `sp_${++spSeq}`;
+          try {
+            await client.query(`SAVEPOINT ${spName}`);
+            const out = await fn();
+            await client.query(`RELEASE SAVEPOINT ${spName}`);
+            return out;
+          } catch (spErr) {
+            await client.query(`ROLLBACK TO SAVEPOINT ${spName}`).catch(() => {});
+            return null;
+          }
         },
       };
 
@@ -255,6 +276,13 @@ export async function withTransaction(env, callback) {
           rows: res.results || [],
           lastRowId: res.meta?.last_row_id,
         };
+      },
+      trySavepoint: async (fn) => {
+        try {
+          return await fn();
+        } catch (_) {
+          return null;
+        }
       },
       batch: async (statements) => {
         if (!env?.DB) return [];
@@ -317,6 +345,13 @@ export async function withClient(env, callback) {
           rows: res.results || [],
           lastRowId: res.meta?.last_row_id,
         };
+      },
+      trySavepoint: async (fn) => {
+        try {
+          return await fn();
+        } catch (_) {
+          return null;
+        }
       },
     };
     return await callback(conn);

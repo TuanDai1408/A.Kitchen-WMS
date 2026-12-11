@@ -880,29 +880,32 @@ const MASTER_14_SITES_FALLBACK = [
 // AUDIT LOGS: LƯU VẾT TOÀN BỘ THAO TÁC TẠO / SỬA / HỦY PHIẾU TRONG DATABASE
 // ============================================================================
 let _auditLogsEnsured = false;
+let _activityLogsEnsured = false;
 async function ensureAuditLogsTable(env) {
   if (_auditLogsEnsured) return;
   try {
     const isPg = db.isPg(env);
     const idType = isPg ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
     const timeType = isPg ? 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP' : 'DATETIME DEFAULT CURRENT_TIMESTAMP';
-    await db.exec(env, `
-      CREATE TABLE IF NOT EXISTS audit_logs (
-        id ${idType},
-        user_email TEXT,
-        action TEXT NOT NULL,
-        entity_type TEXT NOT NULL,
-        entity_id TEXT,
-        doc_code TEXT,
-        site_code TEXT,
-        summary TEXT,
-        old_data TEXT,
-        new_data TEXT,
-        created_at ${timeType}
-      )
-    `);
-    await db.exec(env, `CREATE INDEX IF NOT EXISTS idx_audit_logs_entity ON audit_logs(entity_type, created_at)`).catch(() => {});
-    await db.exec(env, `CREATE INDEX IF NOT EXISTS idx_audit_logs_doc ON audit_logs(doc_code)`).catch(() => {});
+    await db.withClient(env, async (conn) => {
+      await conn.exec(`
+        CREATE TABLE IF NOT EXISTS audit_logs (
+          id ${idType},
+          user_email TEXT,
+          action TEXT NOT NULL,
+          entity_type TEXT NOT NULL,
+          entity_id TEXT,
+          doc_code TEXT,
+          site_code TEXT,
+          summary TEXT,
+          old_data TEXT,
+          new_data TEXT,
+          created_at ${timeType}
+        )
+      `);
+      await conn.exec(`CREATE INDEX IF NOT EXISTS idx_audit_logs_entity ON audit_logs(entity_type, created_at)`).catch(() => {});
+      await conn.exec(`CREATE INDEX IF NOT EXISTS idx_audit_logs_doc ON audit_logs(doc_code)`).catch(() => {});
+    });
     _auditLogsEnsured = true;
   } catch (e) {
     console.warn('ensureAuditLogsTable warning:', e?.message || e);
@@ -1116,52 +1119,63 @@ export default {
       { test: (p) => p.startsWith('/api/fnb/receipts') || p.startsWith('/api/fnb/kitchen-issue') || p.startsWith('/api/fnb/waste') || p.startsWith('/api/fnb/counts'), module: 'Kho bếp Site', create: 'Ghi nhận nhập / xuất / hủy / kiểm kê bếp', update: 'Cập nhật phiếu kho bếp', del: 'Xóa phiếu kho bếp' }
     ];
 
-    async function ensureUserActivityLogsTable(envRef) {
+    async function ensureUserActivityLogsTable(envRef, existingConn = null) {
+      if (_activityLogsEnsured) return;
       const isPgBackend = db.isPg(envRef);
       const idCol = isPgBackend ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
       const tsCol = isPgBackend ? 'TIMESTAMPTZ DEFAULT NOW()' : 'DATETIME DEFAULT CURRENT_TIMESTAMP';
-      await db.exec(envRef, `
-        CREATE TABLE IF NOT EXISTS user_activity_logs (
-          id ${idCol},
-          user_email TEXT NOT NULL,
-          user_role TEXT DEFAULT '',
-          site_code TEXT DEFAULT '',
-          module_name TEXT NOT NULL,
-          action_type TEXT NOT NULL,
-          summary TEXT NOT NULL,
-          method TEXT DEFAULT '',
-          endpoint TEXT DEFAULT '',
-          created_at ${tsCol}
-        )
-      `).catch(() => {});
-      await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_user_act_created ON user_activity_logs(created_at DESC)`).catch(() => {});
+      const runDdl = async (conn) => {
+        await conn.exec(`
+          CREATE TABLE IF NOT EXISTS user_activity_logs (
+            id ${idCol},
+            user_email TEXT NOT NULL,
+            user_role TEXT DEFAULT '',
+            site_code TEXT DEFAULT '',
+            module_name TEXT NOT NULL,
+            action_type TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            method TEXT DEFAULT '',
+            endpoint TEXT DEFAULT '',
+            created_at ${tsCol}
+          )
+        `).catch(() => {});
+        await conn.exec(`CREATE INDEX IF NOT EXISTS idx_user_act_created ON user_activity_logs(created_at DESC)`).catch(() => {});
+      };
+      if (existingConn) {
+        await runDdl(existingConn);
+      } else {
+        await db.withClient(envRef, runDdl).catch(() => {});
+      }
+      _activityLogsEnsured = true;
     }
 
     async function writeUserActivityLog(envRef, entry) {
       try {
         if (!entry?.user_email) return;
-        await ensureUserActivityLogsTable(envRef);
-        await db.exec(envRef, `
-          INSERT INTO user_activity_logs (user_email, user_role, site_code, module_name, action_type, summary, method, endpoint)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        `, [
-          String(entry.user_email).toLowerCase().trim().slice(0, 120),
-          String(entry.user_role || '').toUpperCase().slice(0, 40),
-          String(entry.site_code || '').toUpperCase().slice(0, 30),
-          String(entry.module_name || 'Hệ thống').slice(0, 80),
-          String(entry.action_type || 'ACTION').slice(0, 30),
-          String(entry.summary || '').slice(0, 220),
-          String(entry.method || '').slice(0, 12),
-          String(entry.endpoint || '').slice(0, 120)
-        ]);
+        await db.withClient(envRef, async (conn) => {
+          await ensureUserActivityLogsTable(envRef, conn);
+          await conn.exec(`
+            INSERT INTO user_activity_logs (user_email, user_role, site_code, module_name, action_type, summary, method, endpoint)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          `, [
+            String(entry.user_email).toLowerCase().trim().slice(0, 120),
+            String(entry.user_role || '').toUpperCase().slice(0, 40),
+            String(entry.site_code || '').toUpperCase().slice(0, 30),
+            String(entry.module_name || 'Hệ thống').slice(0, 80),
+            String(entry.action_type || 'ACTION').slice(0, 30),
+            String(entry.summary || '').slice(0, 220),
+            String(entry.method || '').slice(0, 12),
+            String(entry.endpoint || '').slice(0, 120)
+          ]);
 
-        // Auto-prune nhẹ (~3% số lần ghi) giữ tối đa 3.000 dòng gần nhất để không phình bộ nhớ DB
-        if (Math.random() < 0.03) {
-          await db.exec(envRef, `
-            DELETE FROM user_activity_logs
-            WHERE id NOT IN (SELECT id FROM user_activity_logs ORDER BY id DESC LIMIT 3000)
-          `).catch(() => {});
-        }
+          // Auto-prune nhẹ (~3% số lần ghi) giữ tối đa 3.000 dòng gần nhất để không phình bộ nhớ DB
+          if (Math.random() < 0.03) {
+            await conn.exec(`
+              DELETE FROM user_activity_logs
+              WHERE id NOT IN (SELECT id FROM user_activity_logs ORDER BY id DESC LIMIT 3000)
+            `).catch(() => {});
+          }
+        });
       } catch (_) {}
     }
 
@@ -12124,8 +12138,8 @@ export default {
                   WHERE item_code = ? AND UPPER(site_code) = UPPER(?)
                 `, [qty, qty, qty, unitPrice, item.item_code, site_code]);
 
-                // Đồng bộ trừ lô theo chuẩn FEFO trong inventory_batches khi Hủy hàng
-                try {
+                // Đồng bộ trừ lô theo chuẩn FEFO trong inventory_batches khi Hủy hàng (dùng SAVEPOINT để không làm hỏng transaction)
+                await tx.trySavepoint(async () => {
                   const br = await tx.queryOne(`SELECT id FROM branches WHERE UPPER(code) = UPPER(?) LIMIT 1`, [site_code]);
                   if (br && br.id) {
                     const { rows: batches } = await tx.query(`
@@ -12145,7 +12159,7 @@ export default {
                       }
                     }
                   }
-                } catch (eWasteFefo) {}
+                });
 
                 await tx.exec(`
                   INSERT INTO fnb_stock_transactions (trans_code, trans_type, item_code, site_code, qty, unit_price, total_amount, note, created_by)
@@ -12183,10 +12197,10 @@ export default {
           const siteCode = existingWaste.site_code;
           const wasteCode = existingWaste.waste_code;
           let brId = null;
-          try {
+          await tx.trySavepoint(async () => {
             const br = await tx.queryOne(`SELECT id FROM branches WHERE UPPER(code) = UPPER(?) LIMIT 1`, [siteCode]);
             if (br && br.id) brId = br.id;
-          } catch (e) {}
+          });
 
           for (const oldLine of (oldLines || [])) {
             const oldQty = Number(oldLine.qty) || 0;
@@ -12203,7 +12217,7 @@ export default {
             `, [oldQty, oldQty, oldPrice, oldQty, oldPrice, oldLine.item_code, siteCode]);
 
             if (brId) {
-              try {
+              await tx.trySavepoint(async () => {
                 const { rows: txs } = await tx.query(`
                   SELECT id, batch_id, qty FROM stock_transactions
                   WHERE branch_id = ? AND sku = ? AND trans_type = 'HUY_HANG' AND note LIKE ?
@@ -12227,14 +12241,16 @@ export default {
                     await tx.exec(`UPDATE inventory_batches SET qty = qty + ? WHERE id = ?`, [oldQty, latestBatch.id]);
                   }
                 }
-              } catch (eFefo) {}
+              });
             }
           }
 
-          await tx.exec(`
-            DELETE FROM fnb_stock_transactions
-            WHERE trans_code = ? AND UPPER(site_code) = UPPER(?) AND trans_type = 'HUY_HANG'
-          `, [wasteCode, siteCode]).catch(() => {});
+          await tx.trySavepoint(async () => {
+            await tx.exec(`
+              DELETE FROM fnb_stock_transactions
+              WHERE trans_code = ? AND UPPER(site_code) = UPPER(?) AND trans_type = 'HUY_HANG'
+            `, [wasteCode, siteCode]);
+          });
         };
 
         if (request.method === 'PUT') {
@@ -12313,7 +12329,7 @@ export default {
                   WHERE item_code = ? AND UPPER(site_code) = UPPER(?)
                 `, [qty, qty, qty, unitPrice, item.item_code, siteCode]);
 
-                try {
+                await tx.trySavepoint(async () => {
                   const br = await tx.queryOne(`SELECT id FROM branches WHERE UPPER(code) = UPPER(?) LIMIT 1`, [siteCode]);
                   if (br && br.id) {
                     const { rows: batches } = await tx.query(`
@@ -12333,7 +12349,7 @@ export default {
                       }
                     }
                   }
-                } catch (eWasteFefo) {}
+                });
 
                 await tx.exec(`
                   INSERT INTO fnb_stock_transactions (trans_code, trans_type, item_code, site_code, qty, unit_price, total_amount, note, created_by)
@@ -12390,18 +12406,21 @@ export default {
               return new Response(JSON.stringify({ success: false, error: 'Thiếu ID biên bản hủy cần xóa' }), { headers: corsHeaders, status: 400 });
             }
 
-            const existingWaste = await db.queryOne(env, `SELECT * FROM fnb_stock_wastes WHERE id = ?`, [wasteId]);
-            if (!existingWaste) {
-              return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy biên bản hủy' }), { headers: corsHeaders, status: 404 });
-            }
+            const txRes = await db.withTransaction(env, async (tx) => {
+              const existingWaste = await tx.queryOne(`SELECT * FROM fnb_stock_wastes WHERE id = ?`, [wasteId]);
+              if (!existingWaste) return { notFound: true };
 
-            const { rows: oldLines } = await db.query(env, `SELECT * FROM fnb_stock_waste_lines WHERE waste_id = ?`, [wasteId]);
-
-            await db.withTransaction(env, async (tx) => {
+              const { rows: oldLines } = await tx.query(`SELECT * FROM fnb_stock_waste_lines WHERE waste_id = ?`, [wasteId]);
               await revertWasteEffects(tx, existingWaste, oldLines);
               await tx.exec(`DELETE FROM fnb_stock_waste_lines WHERE waste_id = ?`, [wasteId]);
               await tx.exec(`DELETE FROM fnb_stock_wastes WHERE id = ?`, [wasteId]);
+              return { existingWaste, oldLines };
             });
+
+            if (txRes.notFound) {
+              return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy biên bản hủy' }), { headers: corsHeaders, status: 404 });
+            }
+            const { existingWaste, oldLines } = txRes;
 
             invalidateMemoryCache('/api/fnb');
             invalidateMemoryCache('/api/stock');
@@ -12598,8 +12617,8 @@ export default {
                   `, [qty, qty, unitPrice, item.item_code, site_code]);
                 }
 
-                // Đồng bộ trừ lô theo chuẩn FEFO trong inventory_batches
-                try {
+                // Đồng bộ trừ lô theo chuẩn FEFO trong inventory_batches (dùng SAVEPOINT để không làm hỏng transaction)
+                await tx.trySavepoint(async () => {
                   const br = await tx.queryOne(`SELECT id FROM branches WHERE UPPER(code) = UPPER(?) LIMIT 1`, [site_code]);
                   if (br && br.id) {
                     const { rows: batches } = await tx.query(`
@@ -12619,7 +12638,7 @@ export default {
                       }
                     }
                   }
-                } catch (eFefo) {}
+                });
 
                 // Ghi nhận lịch sử giao dịch biến động kho
                 await tx.exec(`
@@ -12665,10 +12684,10 @@ export default {
           const siteCode = issue.site_code;
           const issueCode = issue.issue_code;
           let brId = null;
-          try {
+          await tx.trySavepoint(async () => {
             const br = await tx.queryOne(`SELECT id FROM branches WHERE UPPER(code) = UPPER(?) LIMIT 1`, [siteCode]);
             if (br && br.id) brId = br.id;
-          } catch (e) {}
+          });
 
           for (const oldLine of (oldLines || [])) {
             const oldQty = Number(oldLine.qty) || 0;
@@ -12684,7 +12703,7 @@ export default {
             `, [oldQty, oldQty, oldPrice, oldLine.item_code, siteCode]);
 
             if (brId) {
-              try {
+              await tx.trySavepoint(async () => {
                 const { rows: txs } = await tx.query(`
                   SELECT id, batch_id, qty FROM stock_transactions
                   WHERE branch_id = ? AND sku = ? AND trans_type = 'XUAT_BEP' AND note LIKE ?
@@ -12708,14 +12727,16 @@ export default {
                     await tx.exec(`UPDATE inventory_batches SET qty = qty + ? WHERE id = ?`, [oldQty, latestBatch.id]);
                   }
                 }
-              } catch (eFefo) {}
+              });
             }
           }
 
-          await tx.exec(`
-            DELETE FROM fnb_stock_transactions
-            WHERE trans_code = ? AND UPPER(site_code) = UPPER(?) AND trans_type = 'XUAT_BEP'
-          `, [issueCode, siteCode]);
+          await tx.trySavepoint(async () => {
+            await tx.exec(`
+              DELETE FROM fnb_stock_transactions
+              WHERE trans_code = ? AND UPPER(site_code) = UPPER(?) AND trans_type = 'XUAT_BEP'
+            `, [issueCode, siteCode]);
+          });
         };
 
         if (request.method === 'PUT') {
@@ -12793,7 +12814,7 @@ export default {
                   WHERE item_code = ? AND UPPER(site_code) = UPPER(?)
                 `, [qty, qty, unitPrice, item.item_code, siteCode]);
 
-                try {
+                await tx.trySavepoint(async () => {
                   const br = await tx.queryOne(`SELECT id FROM branches WHERE UPPER(code) = UPPER(?) LIMIT 1`, [siteCode]);
                   if (br && br.id) {
                     const { rows: batches } = await tx.query(`
@@ -12813,7 +12834,7 @@ export default {
                       }
                     }
                   }
-                } catch (eFefo) {}
+                });
 
                 await tx.exec(`
                   INSERT INTO fnb_stock_transactions (trans_code, trans_type, item_code, site_code, qty, unit_price, total_amount, note, created_by)
@@ -12867,19 +12888,21 @@ export default {
               return new Response(JSON.stringify({ success: false, error: 'Thiếu ID phiếu xuất kho cần xóa' }), { headers: corsHeaders, status: 400 });
             }
 
-            const { rows: existingIssues } = await db.query(env, `SELECT * FROM fnb_kitchen_issues WHERE id = ?`, [issueId]);
-            const existingIssue = existingIssues && existingIssues[0] ? existingIssues[0] : null;
-            if (!existingIssue) {
-              return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy phiếu xuất kho' }), { headers: corsHeaders, status: 404 });
-            }
+            const txRes = await db.withTransaction(env, async (tx) => {
+              const existingIssue = await tx.queryOne(`SELECT * FROM fnb_kitchen_issues WHERE id = ?`, [issueId]);
+              if (!existingIssue) return { notFound: true };
 
-            const { rows: oldLines } = await db.query(env, `SELECT * FROM fnb_kitchen_issue_lines WHERE issue_id = ?`, [issueId]);
-
-            await db.withTransaction(env, async (tx) => {
+              const { rows: oldLines } = await tx.query(`SELECT * FROM fnb_kitchen_issue_lines WHERE issue_id = ?`, [issueId]);
               await revertKitchenIssueEffects(tx, existingIssue, oldLines);
               await tx.exec(`DELETE FROM fnb_kitchen_issue_lines WHERE issue_id = ?`, [issueId]);
               await tx.exec(`DELETE FROM fnb_kitchen_issues WHERE id = ?`, [issueId]);
+              return { existingIssue, oldLines };
             });
+
+            if (txRes.notFound) {
+              return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy phiếu xuất kho' }), { headers: corsHeaders, status: 404 });
+            }
+            const { existingIssue, oldLines } = txRes;
 
             invalidateMemoryCache('/api/fnb');
             invalidateMemoryCache('/api/stock');

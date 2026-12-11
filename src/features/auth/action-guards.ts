@@ -243,7 +243,34 @@ export function setupAuthFetchInterceptor(): void {
         }
       }
     } catch {}
-    return originalFetch(input, init);
+    const resp = await originalFetch(input, init);
+    try {
+      const reqUrl = typeof input === 'string' ? input : (input instanceof URL ? input.href : (input as Request)?.url || '');
+      const isInternalApi = reqUrl.startsWith('/api/') || (typeof window !== 'undefined' && reqUrl.startsWith(window.location.origin + '/api/'));
+      if (isInternalApi) {
+        const ct = (resp.headers.get('content-type') || '').toLowerCase();
+        const isJson = ct.includes('application/json');
+        const isHtml = ct.includes('text/html');
+        // Nếu Cloudflare/Proxy/Worker trả về lỗi non-JSON (500/502/503/504/524/1101 HTML hoặc text)
+        // hoặc trả về HTML thay vì JSON trên /api/*, chuẩn hóa về JSON để không bao giờ vỡ SyntaxError: Unexpected token
+        if ((!resp.ok && !isJson) || (resp.ok && isHtml)) {
+          const rawText = await resp.text().catch(() => '');
+          const isCfEdgeError = resp.status >= 500 || /error code:\s*\d+|cloudflare|worker threw exception/i.test(rawText);
+          const friendlyError = isCfEdgeError
+            ? `Máy chủ tạm thời bận hoặc gián đoạn kết nối (HTTP ${resp.status}). Vui lòng thử lại sau vài giây!`
+            : `Phản hồi không hợp lệ từ máy chủ (HTTP ${resp.status}). Vui lòng tải lại trang và thử lại!`;
+          return new Response(
+            JSON.stringify({ success: false, error: friendlyError, httpStatus: resp.status }),
+            {
+              status: resp.ok ? 502 : resp.status,
+              statusText: resp.statusText,
+              headers: { 'Content-Type': 'application/json; charset=utf-8' }
+            }
+          );
+        }
+      }
+    } catch {}
+    return resp;
   };
 
   try {

@@ -449,9 +449,7 @@ export async function executeDeleteKitchenIssue(): Promise<void> {
   try {
     if (typeof showLoading === 'function') showLoading('Đang hủy phiếu xuất & hoàn trả tồn kho...');
     const res = await fetch(`/api/fnb/kitchen-issues?id=${encodeURIComponent(String(id))}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id })
+      method: 'DELETE'
     });
     const json = await res.json();
     if (!json.success) throw new Error(json.error || 'Hủy phiếu thất bại');

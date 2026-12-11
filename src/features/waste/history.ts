@@ -440,9 +440,7 @@ export async function executeDeleteWaste(): Promise<void> {
   try {
     if (typeof window.showLoading === 'function') window.showLoading('Đang hủy phiếu & hoàn trả tồn kho...');
     const res = await fetch(`/api/fnb/wastes?id=${encodeURIComponent(String(id))}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id })
+      method: 'DELETE'
     });
     const json = await res.json();
     if (!json.success) throw new Error(json.error || 'Hủy phiếu thất bại');

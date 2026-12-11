@@ -521,8 +521,7 @@ export async function executeDeleteCount(): Promise<void> {
     if (typeof window.showLoading === 'function') window.showLoading('Đang xóa phiếu và hoàn tác tồn kiểm kê...');
     const res = await fetch(`/api/fnb/counts?id=${encodeURIComponent(String(id))}`, {
       method: 'DELETE',
-      headers: buildCountMutationHeaders(),
-      body: JSON.stringify({ id })
+      headers: buildCountMutationHeaders()
     });
     const json = await res.json();
     if (!json.success) throw new Error(json.error || 'Xóa thất bại');

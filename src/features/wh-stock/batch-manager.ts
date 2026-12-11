@@ -561,9 +561,7 @@ export async function executeDeleteBatch(): Promise<void> {
   try {
     if (typeof showLoading === 'function') showLoading('Đang xóa lô hàng & đồng bộ tồn kho...');
     const res = await fetch(`/api/wh/batches?id=${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id })
+      method: 'DELETE'
     });
     const json = await res.json();
     if (!json.success) throw new Error(json.error || 'Xóa lô thất bại');

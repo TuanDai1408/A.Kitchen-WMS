@@ -380,9 +380,7 @@ export async function executeDeleteOrder(): Promise<void> {
   if (typeof showLoading === 'function') showLoading('Đang xóa đơn hàng khỏi CSDL...');
   try {
     const res = await fetch(`/api/order?orderCode=${encodeURIComponent(orderCode)}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ orderCode })
+      method: 'DELETE'
     });
     const json = await res.json();
     if (!json.success) {

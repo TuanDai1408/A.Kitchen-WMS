@@ -516,9 +516,7 @@ export async function executeDeleteReceipt(): Promise<void> {
   try {
     if (typeof window.showLoading === 'function') window.showLoading('Đang xóa phiếu nhập & hoàn tác tồn kho...');
     const res = await fetch(`/api/fnb/receipts?id=${encodeURIComponent(String(id))}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id })
+      method: 'DELETE'
     });
     const json = await res.json();
     if (!json.success) throw new Error(json.error || 'Xóa thất bại');
