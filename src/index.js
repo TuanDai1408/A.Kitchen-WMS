@@ -881,6 +881,7 @@ const MASTER_14_SITES_FALLBACK = [
 // ============================================================================
 let _auditLogsEnsured = false;
 let _activityLogsEnsured = false;
+let _teamsSentMsgsEnsured = false;
 async function ensureAuditLogsTable(env) {
   if (_auditLogsEnsured) return;
   try {
@@ -4721,6 +4722,65 @@ export default {
             }), { status: 200, headers: corsHeaders });
           }
 
+          // Lưu lại lịch sử tin đã gửi lên Group Teams (chạy nền ctx.waitUntil, 1 connection, tự xoay vòng tối đa 2.000 dòng)
+          const logTeamsSent = async () => {
+            try {
+              await db.withClient(env, async (conn) => {
+                if (!_teamsSentMsgsEnsured) {
+                  const isPgBackend = db.isPg(env);
+                  const idCol = isPgBackend ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+                  const tsCol = isPgBackend ? 'TIMESTAMPTZ DEFAULT NOW()' : 'DATETIME DEFAULT CURRENT_TIMESTAMP';
+                  await conn.exec(`
+                    CREATE TABLE IF NOT EXISTS teams_sent_messages (
+                      id ${idCol},
+                      site_code TEXT NOT NULL,
+                      site_label TEXT DEFAULT '',
+                      channel_name TEXT DEFAULT '',
+                      doc_type TEXT DEFAULT 'voucher',
+                      doc_code TEXT DEFAULT '',
+                      title TEXT NOT NULL,
+                      sender_email TEXT DEFAULT '',
+                      sender_name TEXT DEFAULT '',
+                      file_name TEXT DEFAULT '',
+                      status TEXT DEFAULT 'SENT',
+                      recalled_at TEXT DEFAULT '',
+                      recalled_by TEXT DEFAULT '',
+                      recall_reason TEXT DEFAULT '',
+                      created_at ${tsCol}
+                    )
+                  `).catch(() => {});
+                  await conn.exec(`CREATE INDEX IF NOT EXISTS idx_teams_sent_created ON teams_sent_messages(created_at DESC)`).catch(() => {});
+                  _teamsSentMsgsEnsured = true;
+                }
+                await conn.exec(`
+                  INSERT INTO teams_sent_messages (site_code, site_label, channel_name, doc_type, doc_code, title, sender_email, sender_name, file_name, status)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'SENT')
+                `, [
+                  siteCode,
+                  String(channel.site_label || siteCode).slice(0, 160),
+                  String(channel.channel_name || '').slice(0, 160),
+                  String(docType || 'voucher').slice(0, 40),
+                  String(maCT || '').slice(0, 80),
+                  String(cardHeading || 'Tin nhắn Teams').slice(0, 240),
+                  String(callerEmail || '').toLowerCase().slice(0, 120),
+                  String(callerFullName || nguoiNhap || '').slice(0, 120),
+                  String(attachFileName || validFiles[0]?.name || '').slice(0, 180)
+                ]);
+                if (Math.random() < 0.03) {
+                  await conn.exec(`
+                    DELETE FROM teams_sent_messages
+                    WHERE id NOT IN (SELECT id FROM teams_sent_messages ORDER BY id DESC LIMIT 2000)
+                  `).catch(() => {});
+                }
+              });
+            } catch (_) {}
+          };
+          if (ctx && typeof ctx.waitUntil === 'function') {
+            ctx.waitUntil(logTeamsSent());
+          } else {
+            await logTeamsSent();
+          }
+
           return new Response(JSON.stringify({
             success: true,
             mode: 'webhook',
@@ -4734,6 +4794,227 @@ export default {
             mode: 'webhook_error',
             error: err?.name === 'AbortError' ? 'Hết thời gian kết nối tới Microsoft Teams.' : (err?.message || String(err))
           }), { status: 200, headers: corsHeaders });
+        }
+      }
+
+      // 2.7.6 QUẢN LÝ, THU HỒI & XÓA LỊCH SỬ TIN NHẮN ĐÃ GỬI LÊN GROUP TEAMS (CHỈ MASTER OWNER)
+      if (pathname === '/api/system/teams-messages' || pathname === '/api/system/teams-messages/recall') {
+        const caller = await getCallerPermissions(env, request);
+        const isMaster = Boolean(caller && (caller.isMaster || isMasterEmail(caller?.user?.email)));
+        if (!isMaster) {
+          return new Response(JSON.stringify({ success: false, error: 'Chức năng này chỉ dành riêng cho tài khoản Master Owner.' }), { status: 403, headers: corsHeaders });
+        }
+
+        const ensureTeamsSentTableOnce = async (conn) => {
+          if (_teamsSentMsgsEnsured) return;
+          const isPgBackend = db.isPg(env);
+          const idCol = isPgBackend ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+          const tsCol = isPgBackend ? 'TIMESTAMPTZ DEFAULT NOW()' : 'DATETIME DEFAULT CURRENT_TIMESTAMP';
+          await conn.exec(`
+            CREATE TABLE IF NOT EXISTS teams_sent_messages (
+              id ${idCol},
+              site_code TEXT NOT NULL,
+              site_label TEXT DEFAULT '',
+              channel_name TEXT DEFAULT '',
+              doc_type TEXT DEFAULT 'voucher',
+              doc_code TEXT DEFAULT '',
+              title TEXT NOT NULL,
+              sender_email TEXT DEFAULT '',
+              sender_name TEXT DEFAULT '',
+              file_name TEXT DEFAULT '',
+              status TEXT DEFAULT 'SENT',
+              recalled_at TEXT DEFAULT '',
+              recalled_by TEXT DEFAULT '',
+              recall_reason TEXT DEFAULT '',
+              created_at ${tsCol}
+            )
+          `).catch(() => {});
+          await conn.exec(`CREATE INDEX IF NOT EXISTS idx_teams_sent_created ON teams_sent_messages(created_at DESC)`).catch(() => {});
+          _teamsSentMsgsEnsured = true;
+        };
+
+        if (pathname === '/api/system/teams-messages' && request.method === 'GET') {
+          try {
+            const qSite = extractSiteCode(searchParams.get('site_code') || '').toUpperCase();
+            const qStatus = String(searchParams.get('status') || '').trim().toUpperCase();
+            const qSearch = String(searchParams.get('search') || '').trim().toLowerCase();
+            const limit = Math.min(300, Math.max(20, Number(searchParams.get('limit')) || 150));
+
+            const { rows, stats } = await db.withClient(env, async (conn) => {
+              await ensureTeamsSentTableOnce(conn);
+              let sql = `SELECT * FROM teams_sent_messages WHERE 1=1`;
+              const params = [];
+              if (qSite && qSite !== 'ALL') {
+                sql += ` AND UPPER(site_code) = UPPER(?)`;
+                params.push(qSite);
+              }
+              if (qStatus === 'SENT' || qStatus === 'RECALLED') {
+                sql += ` AND UPPER(status) = ?`;
+                params.push(qStatus);
+              }
+              if (qSearch) {
+                sql += ` AND (LOWER(title) LIKE ? OR LOWER(doc_code) LIKE ? OR LOWER(sender_email) LIKE ? OR LOWER(file_name) LIKE ? OR LOWER(site_code) LIKE ?)`;
+                const like = `%${qSearch}%`;
+                params.push(like, like, like, like, like);
+              }
+              sql += ` ORDER BY id DESC LIMIT ?`;
+              params.push(limit);
+
+              const r1 = await conn.query(sql, params);
+              const r2 = await conn.queryOne(`
+                SELECT
+                  COUNT(*) AS total,
+                  SUM(CASE WHEN UPPER(status) = 'RECALLED' THEN 1 ELSE 0 END) AS recalled_count
+                FROM teams_sent_messages
+              `).catch(() => ({ total: 0, recalled_count: 0 }));
+              const total = Number(r2?.total) || 0;
+              const recalledCount = Number(r2?.recalled_count) || 0;
+              return {
+                rows: r1.rows || [],
+                stats: { total, sentCount: Math.max(0, total - recalledCount), recalledCount }
+              };
+            });
+
+            return new Response(JSON.stringify({ success: true, data: rows, stats }), { headers: corsHeaders });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+          }
+        }
+
+        if (pathname === '/api/system/teams-messages/recall' && request.method === 'POST') {
+          try {
+            const body = await request.json().catch(() => ({}));
+            const msgId = Number(body.id);
+            const reason = String(body.reason || 'Thu hồi / Hủy hiệu lực tin nhắn trước đó theo yêu cầu Quản trị').trim().slice(0, 300);
+            if (!msgId) {
+              return new Response(JSON.stringify({ success: false, error: 'Thiếu ID tin nhắn cần thu hồi.' }), { status: 400, headers: corsHeaders });
+            }
+
+            const { msg, channel } = await db.withClient(env, async (conn) => {
+              await ensureTeamsSentTableOnce(conn);
+              const m = await conn.queryOne(`SELECT * FROM teams_sent_messages WHERE id = ?`, [msgId]);
+              if (!m) return { msg: null, channel: null };
+              const ch = await conn.queryOne(`SELECT * FROM site_teams_channels WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [m.site_code]);
+              return { msg: m, channel: ch };
+            });
+
+            if (!msg) {
+              return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy bản ghi tin nhắn.' }), { status: 404, headers: corsHeaders });
+            }
+            const webhookUrl = String(channel?.webhook_url || '').trim();
+            if (!webhookUrl || !isValidTeamsWebhookUrl(webhookUrl)) {
+              return new Response(JSON.stringify({ success: false, error: `Site ${msg.site_code} chưa có Webhook Teams hợp lệ để gửi thông báo thu hồi.` }), { status: 400, headers: corsHeaders });
+            }
+
+            const recallActor = String(caller?.user?.full_name || caller?.user?.email || 'Master Owner').trim();
+            const recallEmail = String(caller?.user?.email || '').trim();
+            const sentDate = msg.created_at ? new Date(msg.created_at) : null;
+            const sentTimeVn = sentDate && !isNaN(sentDate.getTime())
+              ? sentDate.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false })
+              : String(msg.created_at || '—');
+
+            const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const recallHeading = `⚠️ THU HỒI / HỦY HIỆU LỰC TIN NHẮN — ${msg.site_label || msg.site_code}`;
+            const recallFacts = [
+              { title: 'Tin nhắn bị hủy:', value: msg.title },
+              { title: 'Thời gian gửi gốc:', value: sentTimeVn },
+              ...(msg.doc_code ? [{ title: 'Mã chứng từ / phiếu:', value: msg.doc_code }] : []),
+              ...(msg.file_name ? [{ title: 'Tệp đính kèm gốc:', value: msg.file_name }] : []),
+              ...(msg.sender_email ? [{ title: 'Người gửi gốc:', value: msg.sender_email }] : []),
+              { title: 'Người thu hồi:', value: recallEmail ? `${recallActor} (${recallEmail})` : recallActor },
+              { title: 'Lý do:', value: reason }
+            ];
+
+            const recallCard = {
+              $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+              type: 'AdaptiveCard',
+              version: '1.4',
+              msteams: { width: 'Full' },
+              body: [
+                { type: 'TextBlock', size: 'Medium', weight: 'Bolder', color: 'Attention', text: recallHeading, wrap: true },
+                { type: 'TextBlock', text: 'Tin nhắn nêu dưới đây đã được Quản trị hệ thống **thu hồi / hủy hiệu lực**. Vui lòng bỏ qua nội dung tin nhắn trước đó.', wrap: true },
+                { type: 'FactSet', facts: recallFacts }
+              ]
+            };
+            const recallHtml = `<p><b style="color:#dc2626;">${escHtml(recallHeading)}</b></p><p>Tin nhắn nêu dưới đây đã được Quản trị hệ thống <b>thu hồi / hủy hiệu lực</b>. Vui lòng bỏ qua nội dung tin nhắn trước đó.</p><ul>${recallFacts.map(f => `<li><b>${escHtml(f.title)}</b> ${escHtml(f.value)}</li>`).join('')}</ul>`;
+
+            const payload = {
+              type: 'message',
+              attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', contentUrl: null, content: recallCard }],
+              hasFile: false,
+              fileName: '',
+              fileBase64: '',
+              fileUrl: '',
+              messageTitle: recallHeading,
+              messageHtml: recallHtml
+            };
+
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 15000);
+            let tResp;
+            try {
+              tResp = await fetch(webhookUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                redirect: 'manual',
+                signal: ctrl.signal,
+                body: JSON.stringify(payload)
+              });
+            } finally {
+              clearTimeout(t);
+            }
+
+            if (!tResp.ok) {
+              const txt = await tResp.text().catch(() => '');
+              return new Response(JSON.stringify({ success: false, error: `Teams từ chối lệnh thu hồi (${tResp.status})${txt ? ': ' + txt.slice(0, 120) : ''}` }), { status: 502, headers: corsHeaders });
+            }
+
+            const nowIso = new Date().toISOString();
+            await db.exec(env, `
+              UPDATE teams_sent_messages
+              SET status = 'RECALLED', recalled_at = ?, recalled_by = ?, recall_reason = ?
+              WHERE id = ?
+            `, [nowIso, recallEmail || recallActor, reason, msgId]);
+
+            return new Response(JSON.stringify({
+              success: true,
+              message: `Đã gửi thông báo thu hồi/hủy hiệu lực lên Group Teams của site ${msg.site_code}!`
+            }), { headers: corsHeaders });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+          }
+        }
+
+        if (pathname === '/api/system/teams-messages' && request.method === 'DELETE') {
+          try {
+            const idParam = searchParams.get('id');
+            const mode = String(searchParams.get('mode') || '').trim().toLowerCase();
+            const result = await db.withClient(env, async (conn) => {
+              await ensureTeamsSentTableOnce(conn);
+              if (mode === 'all') {
+                return await conn.exec(`DELETE FROM teams_sent_messages`);
+              }
+              if (mode === 'recalled') {
+                return await conn.exec(`DELETE FROM teams_sent_messages WHERE UPPER(status) = 'RECALLED'`);
+              }
+              if (!idParam) return null;
+              return await conn.exec(`DELETE FROM teams_sent_messages WHERE id = ?`, [Number(idParam)]);
+            });
+            if (!result) {
+              return new Response(JSON.stringify({ success: false, error: 'Thiếu ID hoặc chế độ xóa.' }), { status: 400, headers: corsHeaders });
+            }
+            return new Response(JSON.stringify({
+              success: true,
+              deletedCount: Number(result.rowCount) || 0,
+              message: mode === 'all'
+                ? 'Đã xóa toàn bộ lịch sử tin nhắn đã gửi Teams khỏi WebApp!'
+                : mode === 'recalled'
+                  ? 'Đã dọn toàn bộ tin nhắn đã thu hồi!'
+                  : 'Đã xóa bản ghi tin nhắn khỏi lịch sử!'
+            }), { headers: corsHeaders });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+          }
         }
       }
 

@@ -608,6 +608,7 @@ export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'on
   } else if (mode === 'teams') {
     const w = typeof window !== 'undefined' ? (window as any) : {};
     if (typeof w.loadSiteTeamsChannels === 'function') w.loadSiteTeamsChannels();
+    loadSysTeamsMessages();
   } else if (mode === 'tracking') {
     loadSysActivityLogs();
   }
@@ -1154,6 +1155,225 @@ export async function pruneSysActivityLogs(keepDays = 30): Promise<void> {
   }
 }
 
+// ============================================================================
+// QUẢN LÝ, THU HỒI & XÓA LỊCH SỬ TIN NHẮN ĐÃ GỬI LÊN GROUP TEAMS (MASTER ONLY)
+// ============================================================================
+interface SysTeamsMessageRow {
+  id: number;
+  site_code: string;
+  site_label: string;
+  channel_name: string;
+  doc_type: string;
+  doc_code: string;
+  title: string;
+  sender_email: string;
+  sender_name: string;
+  file_name: string;
+  status: string;
+  recalled_at: string;
+  recalled_by: string;
+  recall_reason: string;
+  created_at: string;
+}
+
+let gSysTeamsMessagesCache: SysTeamsMessageRow[] = [];
+
+const TEAMS_DOC_TYPE_LABELS: Record<string, { label: string; cls: string }> = {
+  catering_report: { label: 'Báo cáo suất ăn', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800' },
+  meal_acceptance: { label: 'Nghiệm thu', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800' },
+  voucher: { label: 'Chứng từ', cls: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800' }
+};
+
+function renderSysTeamsMessages(rows: SysTeamsMessageRow[]): void {
+  const tbody = document.getElementById('sysTeamsMsgTableBody');
+  if (!tbody) return;
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-gray-400 text-xs">Chưa có tin nhắn Teams nào được ghi nhận (các tin gửi mới từ lúc này trở đi sẽ tự động hiển thị tại đây).</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.map(r => {
+    const isRecalled = String(r.status || '').toUpperCase() === 'RECALLED';
+    const dt = TEAMS_DOC_TYPE_LABELS[r.doc_type] || {
+      label: r.doc_type || 'Thông báo',
+      cls: 'bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700'
+    };
+    const statusBadge = isRecalled
+      ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800">Đã thu hồi</span>`
+      : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800">Đã gửi</span>`;
+
+    const fileMeta = r.file_name
+      ? `<div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 truncate max-w-[320px]" title="${escapeAttr(r.file_name)}">📎 ${escapeAttr(r.file_name)}</div>`
+      : '';
+    const recallMeta = isRecalled && r.recall_reason
+      ? `<div class="text-[10px] text-rose-600 dark:text-rose-400 mt-0.5">Lý do thu hồi: ${escapeAttr(r.recall_reason)}</div>`
+      : '';
+
+    const recallBtn = isRecalled
+      ? `<button type="button" onclick="recallSysTeamsMessage(${Number(r.id)})" class="px-2 py-1 rounded-lg text-[11px] font-semibold border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40" title="Gửi lại thông báo thu hồi lên Group Teams">Gửi lại thu hồi</button>`
+      : `<button type="button" onclick="recallSysTeamsMessage(${Number(r.id)})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-500 hover:bg-rose-600 text-white shadow-xs" title="Gửi thông báo thu hồi / hủy hiệu lực lên Group Teams">Thu hồi Teams</button>`;
+
+    return `
+      <tr class="hover:bg-gray-50/80 dark:hover:bg-gray-800/40 transition-colors ${isRecalled ? 'opacity-75' : ''}">
+        <td class="whitespace-nowrap font-mono text-[11px] text-gray-600 dark:text-gray-400">${escapeAttr(formatActivityTimeVn(r.created_at))}</td>
+        <td class="text-center whitespace-nowrap">
+          <span class="inline-flex px-2 py-0.5 rounded-md font-mono text-[11px] font-bold bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200">${escapeAttr(r.site_code)}</span>
+        </td>
+        <td class="whitespace-nowrap">
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${dt.cls}">${escapeAttr(dt.label)}</span>
+        </td>
+        <td>
+          <div class="font-semibold text-gray-900 dark:text-gray-100 leading-snug">${escapeAttr(r.title)}</div>
+          ${fileMeta}
+          ${recallMeta}
+        </td>
+        <td class="text-[11px] text-gray-600 dark:text-gray-300 break-all">${escapeAttr(r.sender_email || r.sender_name || '—')}</td>
+        <td class="text-center whitespace-nowrap">${statusBadge}</td>
+        <td class="text-right whitespace-nowrap">
+          <div class="inline-flex items-center gap-1.5">
+            ${recallBtn}
+            <button type="button" onclick="deleteSysTeamsMessage(${Number(r.id)})" class="px-2 py-1 rounded-lg text-[11px] font-semibold border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40" title="Xóa bản ghi khỏi lịch sử WebApp">Xóa</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+export function filterSysTeamsMessages(): void {
+  const q = ((document.getElementById('sysTeamsMsgSearch') as HTMLInputElement | null)?.value || '').trim().toLowerCase();
+  if (!q) {
+    renderSysTeamsMessages(gSysTeamsMessagesCache);
+    return;
+  }
+  const filtered = gSysTeamsMessagesCache.filter(r =>
+    String(r.title || '').toLowerCase().includes(q) ||
+    String(r.doc_code || '').toLowerCase().includes(q) ||
+    String(r.file_name || '').toLowerCase().includes(q) ||
+    String(r.sender_email || '').toLowerCase().includes(q) ||
+    String(r.site_code || '').toLowerCase().includes(q)
+  );
+  renderSysTeamsMessages(filtered);
+}
+
+export async function loadSysTeamsMessages(): Promise<void> {
+  const user = getCurrentAppUser();
+  if (!user || !isMasterAccount(user)) return;
+
+  const tbody = document.getElementById('sysTeamsMsgTableBody');
+  if (tbody) {
+    tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-gray-400 text-xs">Đang tải lịch sử tin nhắn đã gửi Teams...</td></tr>`;
+  }
+
+  const statusVal = (document.getElementById('sysTeamsMsgStatus') as HTMLSelectElement | null)?.value || '';
+  const qs = new URLSearchParams({ limit: '150' });
+  if (statusVal) qs.set('status', statusVal);
+
+  try {
+    const resp = await fetch(`/api/system/teams-messages?${qs.toString()}`, {
+      cache: 'no-store',
+      headers: { 'X-User-Email': user.email || '' }
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) {
+      throw new Error(json.error || 'Không thể tải danh sách tin nhắn Teams');
+    }
+    gSysTeamsMessagesCache = Array.isArray(json.data) ? json.data : [];
+    const st = json.stats || { total: gSysTeamsMessagesCache.length, sentCount: 0, recalledCount: 0 };
+    const badge = document.getElementById('sysTeamsMsgSummaryBadge');
+    if (badge) {
+      badge.textContent = `Tổng ${st.total} | Hiệu lực ${st.sentCount} | Thu hồi ${st.recalledCount}`;
+    }
+    filterSysTeamsMessages();
+  } catch (err: any) {
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-rose-500 text-xs">${escapeAttr(err?.message || 'Lỗi tải dữ liệu')}</td></tr>`;
+    }
+  }
+}
+
+export async function recallSysTeamsMessage(id: number): Promise<void> {
+  const user = getCurrentAppUser();
+  if (!user || !isMasterAccount(user)) {
+    if (typeof showToast === 'function') showToast('Chỉ Master Owner được thu hồi tin nhắn Teams!', 'error');
+    return;
+  }
+  const item = gSysTeamsMessagesCache.find(r => Number(r.id) === Number(id));
+  const label = item ? `${item.site_code} — ${item.title}` : `#${id}`;
+  const reason = prompt(
+    `Gửi thông báo THU HỒI / HỦY HIỆU LỰC lên Group Teams cho tin:\n"${label}"\n\nNhập lý do thu hồi (để trống nếu dùng mặc định):`,
+    'Gửi nhầm / cập nhật lại số liệu mới'
+  );
+  if (reason === null) return;
+
+  try {
+    const resp = await fetch('/api/system/teams-messages/recall', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-User-Email': user.email || ''
+      },
+      body: JSON.stringify({ id, reason: reason.trim() })
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) {
+      if (typeof showToast === 'function') showToast(json.error || 'Thu hồi tin nhắn Teams thất bại!', 'error');
+      return;
+    }
+    if (typeof showToast === 'function') showToast(json.message || 'Đã gửi thông báo thu hồi lên Group Teams!', 'success');
+    await loadSysTeamsMessages();
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi kết nối khi thu hồi tin nhắn: ' + (err?.message || err), 'error');
+  }
+}
+
+export async function deleteSysTeamsMessage(id: number): Promise<void> {
+  const user = getCurrentAppUser();
+  if (!user || !isMasterAccount(user)) return;
+  if (!confirm('Xóa bản ghi tin nhắn này khỏi danh sách lịch sử trên WebApp?')) return;
+
+  try {
+    const resp = await fetch(`/api/system/teams-messages?id=${encodeURIComponent(String(id))}`, {
+      method: 'DELETE',
+      headers: { 'X-User-Email': user.email || '' }
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) {
+      if (typeof showToast === 'function') showToast(json.error || 'Xóa bản ghi thất bại!', 'error');
+      return;
+    }
+    if (typeof showToast === 'function') showToast(json.message || 'Đã xóa bản ghi!', 'success');
+    await loadSysTeamsMessages();
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi kết nối: ' + (err?.message || err), 'error');
+  }
+}
+
+export async function deleteSysTeamsMessagesBulk(mode: 'recalled' | 'all'): Promise<void> {
+  const user = getCurrentAppUser();
+  if (!user || !isMasterAccount(user)) return;
+  const msg = mode === 'all'
+    ? 'Xóa TOÀN BỘ lịch sử tin nhắn đã gửi Teams khỏi WebApp?'
+    : 'Dọn toàn bộ các bản ghi tin nhắn đã thu hồi khỏi WebApp?';
+  if (!confirm(msg)) return;
+
+  try {
+    const resp = await fetch(`/api/system/teams-messages?mode=${encodeURIComponent(mode)}`, {
+      method: 'DELETE',
+      headers: { 'X-User-Email': user.email || '' }
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) {
+      if (typeof showToast === 'function') showToast(json.error || 'Dọn lịch sử thất bại!', 'error');
+      return;
+    }
+    if (typeof showToast === 'function') showToast(json.message || 'Đã dọn lịch sử thành công!', 'success');
+    await loadSysTeamsMessages();
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi kết nối: ' + (err?.message || err), 'error');
+  }
+}
+
 if (typeof window !== 'undefined') {
   const w = window as any;
   w.loadSystemConfig = loadSystemConfig;
@@ -1179,4 +1399,9 @@ if (typeof window !== 'undefined') {
   w.loadSysActivityLogs = loadSysActivityLogs;
   w.filterSysActivityLogs = filterSysActivityLogs;
   w.pruneSysActivityLogs = pruneSysActivityLogs;
+  w.loadSysTeamsMessages = loadSysTeamsMessages;
+  w.filterSysTeamsMessages = filterSysTeamsMessages;
+  w.recallSysTeamsMessage = recallSysTeamsMessage;
+  w.deleteSysTeamsMessage = deleteSysTeamsMessage;
+  w.deleteSysTeamsMessagesBulk = deleteSysTeamsMessagesBulk;
 }

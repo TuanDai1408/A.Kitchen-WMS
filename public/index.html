@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261211_0945">
+  <link rel="stylesheet" href="/assets/app.css?v=20261211_1305">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261211_0945"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261211_1305"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -2655,6 +2655,70 @@
             </div>
 
             <div id="sysConfigTeamsRows" class="space-y-3"></div>
+          </div>
+
+          <!-- Card 2: Quản lý, Thu hồi & Xóa lịch sử tin nhắn đã gửi lên Group Teams (Chỉ Master Owner) -->
+          <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-white/3 p-5 shadow-theme-xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-gray-100 dark:border-gray-800">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                  <i data-lucide="message-square-x" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="text-sm font-bold text-gray-900 dark:text-white">Lịch sử &amp; Thu hồi tin nhắn đã gửi lên Group Teams</h3>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800">Riêng Master Owner</span>
+                  </div>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Theo dõi mọi tin nhắn gửi qua luồng Teams (Báo cáo suất ăn, Chứng từ, Nghiệm thu). Bấm <b>Thu hồi</b> để gửi thông báo hủy hiệu lực trực tiếp lên đúng Group Teams, hoặc xóa bản ghi khỏi lịch sử.</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <span id="sysTeamsMsgSummaryBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">0 tin</span>
+                <button type="button" onclick="deleteSysTeamsMessagesBulk('recalled')" class="btn btn-sm bg-white dark:bg-gray-800 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40">
+                  <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
+                  <span>Dọn tin đã thu hồi</span>
+                </button>
+                <button type="button" onclick="deleteSysTeamsMessagesBulk('all')" class="btn btn-sm bg-white dark:bg-gray-800 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  <span>Xóa hết lịch sử</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="relative flex-1 min-w-[200px]">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input id="sysTeamsMsgSearch" type="text" placeholder="Tìm theo tiêu đề, mã chứng từ, tên file, email..." oninput="filterSysTeamsMessages()" class="input-field w-full pl-8 py-1.5 text-xs">
+              </div>
+              <select id="sysTeamsMsgStatus" onchange="loadSysTeamsMessages()" class="input-field py-1.5 text-xs min-w-[145px]">
+                <option value="">Tất cả trạng thái</option>
+                <option value="SENT">Đang hiệu lực</option>
+                <option value="RECALLED">Đã thu hồi</option>
+              </select>
+              <button type="button" onclick="loadSysTeamsMessages()" class="btn btn-sm bg-brand-500 hover:bg-brand-600 text-white shrink-0">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>Tải lại</span>
+              </button>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+              <table class="data-table w-full text-xs">
+                <thead>
+                  <tr>
+                    <th class="col-date">Thời gian gửi</th>
+                    <th class="col-code text-center">Site</th>
+                    <th>Phân loại</th>
+                    <th>Tiêu đề &amp; Tệp đính kèm</th>
+                    <th>Người gửi</th>
+                    <th class="text-center">Trạng thái</th>
+                    <th class="text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="sysTeamsMsgTableBody">
+                  <tr><td colspan="7" class="p-6 text-center text-gray-400 text-xs">Đang tải danh sách tin nhắn đã gửi lên Teams...</td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
 
