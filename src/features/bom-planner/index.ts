@@ -78,13 +78,77 @@ function fmtMoney(n: number): string {
   return Math.round(Number(n) || 0).toLocaleString('vi-VN');
 }
 
+let gSysBomSelectedSite = '';
+
+function getLockedUserSite(): string {
+  try {
+    const w = window as any;
+    const user = typeof w.getCurrentAppUser === 'function' ? w.getCurrentAppUser() : w.currentUser;
+    if (!user) return '';
+    const isMaster = typeof w.isMasterAccount === 'function' ? w.isMasterAccount(user) : false;
+    const role = String(user.role_code || user.role || '').toUpperCase();
+    const canAll = Boolean(
+      isMaster ||
+      role === 'ADMIN' ||
+      user.permissions?.['all_sites']?.canView ||
+      user.permissions?.['switch_site']?.canView ||
+      user.permissions?.['chuyen_site']?.canView
+    );
+    if (canAll) return '';
+    const assigned = String(user.assigned_site || '').trim();
+    const m = assigned.match(/^([A-Z]\d{3}|[A-Z0-9_-]+)/i);
+    const code = (m ? m[1] : assigned).toUpperCase();
+    return code && code !== 'ALL' ? code : '';
+  } catch {
+    return '';
+  }
+}
+
+function populateSysBomSiteSelector(activeSiteCode: string): void {
+  const sel = document.getElementById('sysBomSiteSelect') as HTMLSelectElement | null;
+  if (!sel) return;
+  const globalSel = document.getElementById('globalSiteSelector') as HTMLSelectElement | null;
+  const opts: Array<{ code: string; label: string }> = [];
+  if (globalSel) {
+    Array.from(globalSel.options).forEach(o => {
+      const m = String(o.value || '').match(/^([A-Z]\d{3}|[A-Z0-9_-]+)/i);
+      const c = (m ? m[1] : String(o.value || '')).toUpperCase();
+      if (c && c !== 'ALL' && !opts.some(x => x.code === c)) {
+        opts.push({ code: c, label: o.textContent?.trim() || c });
+      }
+    });
+  }
+  if (!opts.some(x => x.code === 'K007')) {
+    opts.push({ code: 'K007', label: 'K007 - MN A.Kitchen - IaChia' });
+  }
+  if (activeSiteCode && !opts.some(x => x.code === activeSiteCode)) {
+    opts.unshift({ code: activeSiteCode, label: activeSiteCode });
+  }
+  sel.innerHTML = opts.map(o => `<option value="${esc(o.code)}" ${o.code === activeSiteCode ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
+}
+
 function getSelectedSiteCode(): string {
+  const locked = getLockedUserSite();
+  if (locked) return locked;
+
+  // Khi đang thao tác trong Cấu hình hệ thống -> BOM & Rule giao hàng, ưu tiên Site được chọn tại dropdown đó
+  const sysBomBox = document.getElementById('sysConfigBomContainer');
+  if (sysBomBox && !sysBomBox.classList.contains('hidden') && gSysBomSelectedSite) {
+    return gSysBomSelectedSite;
+  }
+
   const sel = document.getElementById('globalSiteSelector') as HTMLSelectElement | null;
   const raw = sel?.value || (window as any).gCurrentSite || '';
   const match = String(raw).match(/^([A-Z]\d{3}|[A-Z0-9_-]+)/i);
   const code = (match ? match[1] : String(raw)).toUpperCase().trim();
-  if (!code || code === 'ALL') return 'K500';
+  if (!code || code === 'ALL') return gSysBomSelectedSite || 'K007';
   return code;
+}
+
+export function onSysBomSiteChange(siteCode: string): void {
+  gSysBomSelectedSite = String(siteCode || '').toUpperCase().trim();
+  gEditingTrips = [];
+  loadBomPlannerState(true);
 }
 
 function getActiveWeek(): BomWeekData | null {
@@ -191,8 +255,7 @@ export async function loadBomPlannerState(force = false): Promise<void> {
 
   const badge = document.getElementById('bomPlannerSiteBadge');
   if (badge) badge.textContent = `Site: ${siteCode}`;
-  const sysBadge = document.getElementById('sysBomSiteBadge');
-  if (sysBadge) sysBadge.textContent = `Site: ${siteCode}`;
+  populateSysBomSiteSelector(siteCode);
 
   try {
     const resp = await fetch(`/api/bom-planner/state?site_code=${encodeURIComponent(siteCode)}`, { cache: 'no-store' });
@@ -1373,6 +1436,7 @@ if (typeof window !== 'undefined') {
   w.exportBomDailyPickFile = exportBomDailyPickFile;
   w.onBomMenuFilterChange = onBomMenuFilterChange;
   w.toggleBomMenuIngredients = toggleBomMenuIngredients;
+  w.onSysBomSiteChange = onSysBomSiteChange;
   w.triggerDownloadBomTemplate = triggerDownloadBomTemplate;
   w.handleBomExcelImport = handleBomExcelImport;
   w.loadIaChiaSampleBom = loadIaChiaSampleBom;

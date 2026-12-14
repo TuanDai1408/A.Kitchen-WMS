@@ -337,6 +337,7 @@ function seedDefaults(sqlite) {
         ['K004', 'K004 - MN A.Kitchen - Thuận An', 'Miền Nam', 7400000, 'Trường học'],
         ['K005', 'K005 - MN A.Kitchen - Hub Thuận An', 'Miền Nam', 1000000, 'Hub'],
         ['K006', 'K006 - MN A.Kitchen - PTNT Quảng Trực', 'Miền Nam', 1000000, 'Trường học'],
+        ['K007', 'K007 - MN A.Kitchen - IaChia', 'Miền Nam', 1000000, 'Trường học'],
         ['K500', 'K500 - MB A Kitchen Hòa Bình', 'Miền Bắc', 1000000, 'Căn tin'],
         ['K501', 'K501 - Site Julie Sandlau', 'Miền Bắc', 3000000, 'SITE'],
         ['K502', 'K502 - A.Kitchen - Miền Bắc', 'Miền Bắc', 1000000, 'Site ảo'],

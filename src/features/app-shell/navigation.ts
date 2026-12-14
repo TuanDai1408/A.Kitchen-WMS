@@ -27,6 +27,7 @@ export const gFnbSitesList: any[] = [
   { id: 'K004', code: 'K004', name: 'K004 - MN A.Kitchen - Thuận An', region: 'Miền Nam' },
   { id: 'K005', code: 'K005', name: 'K005 - MN A.Kitchen - Hub Thuận An', region: 'Miền Nam' },
   { id: 'K006', code: 'K006', name: 'K006 - MN A.Kitchen - PTNT Quảng Trực', region: 'Miền Nam' },
+  { id: 'K007', code: 'K007', name: 'K007 - MN A.Kitchen - IaChia', region: 'Miền Nam' },
   { id: 'R515', code: 'R515', name: 'R515 - MB Bếp ăn canteen G – Group', region: 'Miền Nam' },
   { id: 'K800', code: 'K800', name: 'K800 - A.Kitchen - Miền Trung', region: 'Miền Trung' },
   { id: 'K500', code: 'K500', name: 'K500 - MB A Kitchen Hòa Bình', region: 'Miền Bắc' },

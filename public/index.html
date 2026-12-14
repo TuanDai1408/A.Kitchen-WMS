@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261214_1605">
+  <link rel="stylesheet" href="/assets/app.css?v=20261214_1615">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261214_1605"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261214_1615"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -2911,7 +2911,10 @@
                 <button id="btnSysBomInnerBom" type="button" onclick="switchSysBomInnerPanel('bom')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-brand-500 text-white shadow-xs transition-all">1. Cấu hình BOM &amp; Import tuần</button>
                 <button id="btnSysBomInnerRules" type="button" onclick="switchSysBomInnerPanel('rules')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-200/70 dark:hover:bg-gray-800 transition-all">2. Cấu hình Rule giao hàng</button>
               </div>
-              <span id="sysBomSiteBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">Site</span>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-semibold text-gray-500 whitespace-nowrap">Cấu hình cho Site:</span>
+                <select id="sysBomSiteSelect" onchange="onSysBomSiteChange(this.value)" class="input-field py-1 text-xs font-bold min-w-[210px] border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/30 text-indigo-800 dark:text-indigo-200"></select>
+              </div>
             </div>
             <span class="text-[11px] text-gray-500 dark:text-gray-400">Rule mặc định cài ở đây sẽ tự động áp dụng cho màn hình <b>Đặt hàng theo BOM</b> của site.</span>
           </div>

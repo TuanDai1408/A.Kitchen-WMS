@@ -377,8 +377,56 @@ async function ensureBranchesSynced(env) {
           is_active = excluded.is_active
       `
     }).catch(() => {});
+    // 3. Đảm bảo K007 (MN A.Kitchen - IaChia) luôn có mặt và active trong sites & branches
+    await ensureK007SiteSeeded(env);
   } catch (err) {
     console.error('ensureBranchesSynced notice:', err);
+  }
+}
+
+let _k007SiteEnsured = false;
+async function ensureK007SiteSeeded(env) {
+  if (_k007SiteEnsured) return;
+  try {
+    const k007Name = 'K007 - MN A.Kitchen - IaChia';
+    const k007Address = 'Trường Phổ thông nội trú Tiểu học và Trung học cơ sở Ia Chia, xã Ia Chia, tỉnh Gia Lai';
+    await db.withClient(env, async (conn) => {
+      const existingSite = await conn.queryOne(`SELECT site_code FROM sites WHERE UPPER(site_code) = 'K007' LIMIT 1`).catch(() => null);
+      if (!existingSite) {
+        await conn.exec(`
+          INSERT INTO sites (site_code, site_name, region, budget_limit, site_type)
+          VALUES ('K007', ?, 'Miền Nam', 1000000, 'Trường học')
+        `, [k007Name]).catch(async () => {
+          await conn.exec(`
+            INSERT INTO sites (site_code, site_name, region)
+            VALUES ('K007', ?, 'Miền Nam')
+          `, [k007Name]).catch(() => {});
+        });
+      }
+      await conn.exec({
+        d1: `
+          INSERT INTO branches (id, code, name, address, phone, is_active)
+          VALUES ('k007', 'K007', ?, ?, '0900000000', 1)
+          ON CONFLICT (id) DO UPDATE SET
+            code = excluded.code,
+            name = excluded.name,
+            address = excluded.address,
+            is_active = excluded.is_active
+        `,
+        pg: `
+          INSERT INTO branches (id, code, name, address, phone, is_active)
+          VALUES ('k007', 'K007', ?, ?, '0900000000', true)
+          ON CONFLICT (id) DO UPDATE SET
+            code = excluded.code,
+            name = excluded.name,
+            address = excluded.address,
+            is_active = excluded.is_active
+        `
+      }, [k007Name, k007Address]).catch(() => {});
+    });
+    _k007SiteEnsured = true;
+  } catch (e) {
+    console.warn('ensureK007SiteSeeded notice:', e?.message || e);
   }
 }
 
@@ -867,6 +915,7 @@ const MASTER_14_SITES_FALLBACK = [
   { code: 'K004', name: 'K004 - MN A.Kitchen - Thuận An', region: 'Miền Nam', budget: 7400000, address: 'Site vận hành A.Kitchen', phone: '0900000000', is_active: 1 },
   { code: 'K005', name: 'K005 - MN A.Kitchen - Hub Thuận An', region: 'Miền Nam', budget: 1000000, address: 'Site vận hành A.Kitchen', phone: '0900000000', is_active: 1 },
   { code: 'K006', name: 'K006 - MN A.Kitchen - PTNT Quảng Trực', region: 'Miền Nam', budget: 1000000, address: 'Site vận hành A.Kitchen', phone: '0900000000', is_active: 1 },
+  { code: 'K007', name: 'K007 - MN A.Kitchen - IaChia', region: 'Miền Nam', budget: 1000000, address: 'Trường Phổ thông nội trú Tiểu học và Trung học cơ sở Ia Chia, xã Ia Chia, tỉnh Gia Lai', phone: '0900000000', is_active: 1 },
   { code: 'K500', name: 'K500 - MB A Kitchen Hòa Bình', region: 'Miền Bắc', budget: 1000000, address: 'Site vận hành A.Kitchen', phone: '0900000000', is_active: 1 },
   { code: 'K501', name: 'K501 - Site Julie Sandlau', region: 'Miền Bắc', budget: 3000000, address: 'Site vận hành A.Kitchen', phone: '0900000000', is_active: 1 },
   { code: 'K502', name: 'K502 - A.Kitchen - Miền Bắc', region: 'Miền Bắc', budget: 1000000, address: 'Site vận hành A.Kitchen', phone: '0900000000', is_active: 1 },
@@ -1282,6 +1331,9 @@ export default {
         }
 
         try {
+          if (!_k007SiteEnsured) {
+            await ensureK007SiteSeeded(env);
+          }
           let { rows: results } = await db.query(env, {
             d1: `
               SELECT 
@@ -14835,9 +14887,29 @@ export default {
           try { return JSON.parse(str); } catch { return fallback; }
         };
 
+        // Phân quyền theo Site phụ trách: User phụ trách site nào chỉ thấy & thao tác BOM/Rule của site đó
+        const bomCaller = await getCallerPermissions(env, request);
+        const bomCanAllSites = Boolean(
+          !bomCaller ||
+          bomCaller.isMaster ||
+          bomCaller.user?.role_code === 'ADMIN' ||
+          bomCaller.permissions?.['all_sites']?.canView ||
+          bomCaller.permissions?.['switch_site']?.canView ||
+          bomCaller.permissions?.['chuyen_site']?.canView
+        );
+        const bomAssignedSite = extractSiteCode(bomCaller?.user?.assigned_site || '').toUpperCase();
+        const resolveScopedBomSite = (requestedRaw) => {
+          const reqCode = extractSiteCode(requestedRaw || '').toUpperCase();
+          if (!bomCanAllSites && bomAssignedSite && bomAssignedSite !== 'ALL') {
+            return { siteCode: bomAssignedSite, forbidden: Boolean(reqCode && reqCode !== 'ALL' && reqCode !== bomAssignedSite) };
+          }
+          return { siteCode: reqCode || 'K007', forbidden: false };
+        };
+
         if (pathname === '/api/bom-planner/state' && request.method === 'GET') {
           try {
-            const siteCode = extractSiteCode(searchParams.get('site_code') || '').toUpperCase() || 'ALL';
+            const scoped = resolveScopedBomSite(searchParams.get('site_code') || '');
+            const siteCode = scoped.siteCode;
             const data = await db.withClient(env, async (conn) => {
               await ensureBomPlannerTables(conn);
               const wRes = await conn.query(
@@ -14897,7 +14969,11 @@ export default {
         if (pathname === '/api/bom-planner/weeks' && request.method === 'POST') {
           try {
             const body = await request.json();
-            const siteCode = extractSiteCode(body.site_code || '').toUpperCase();
+            const scoped = resolveScopedBomSite(body.site_code || '');
+            if (scoped.forbidden) {
+              return new Response(JSON.stringify({ success: false, error: `Bạn chỉ có quyền thao tác dữ liệu BOM của site phụ trách (${scoped.siteCode}).` }), { status: 403, headers: corsHeaders });
+            }
+            const siteCode = scoped.siteCode;
             const weekCode = String(body.week_code || '').trim().slice(0, 60);
             const weekLabel = String(body.week_label || weekCode).trim().slice(0, 120);
             const startDate = String(body.start_date || '').trim().slice(0, 20);
@@ -14945,7 +15021,11 @@ export default {
 
         if (pathname === '/api/bom-planner/weeks' && request.method === 'DELETE') {
           try {
-            const siteCode = extractSiteCode(searchParams.get('site_code') || '').toUpperCase();
+            const scoped = resolveScopedBomSite(searchParams.get('site_code') || '');
+            if (scoped.forbidden) {
+              return new Response(JSON.stringify({ success: false, error: `Bạn chỉ có quyền xóa dữ liệu BOM của site phụ trách (${scoped.siteCode}).` }), { status: 403, headers: corsHeaders });
+            }
+            const siteCode = scoped.siteCode;
             const weekCode = String(searchParams.get('week_code') || '').trim();
             if (!siteCode || !weekCode) {
               return new Response(JSON.stringify({ success: false, error: 'Thiếu site_code hoặc week_code.' }), { status: 400, headers: corsHeaders });
@@ -14964,7 +15044,11 @@ export default {
         if (pathname === '/api/bom-planner/plan' && request.method === 'POST') {
           try {
             const body = await request.json();
-            const siteCode = extractSiteCode(body.site_code || '').toUpperCase();
+            const scoped = resolveScopedBomSite(body.site_code || '');
+            if (scoped.forbidden) {
+              return new Response(JSON.stringify({ success: false, error: `Bạn chỉ có quyền lưu kế hoạch của site phụ trách (${scoped.siteCode}).` }), { status: 403, headers: corsHeaders });
+            }
+            const siteCode = scoped.siteCode;
             const weekCode = String(body.week_code || '').trim().slice(0, 60);
             const startDate = String(body.start_date || '').trim().slice(0, 20);
             const bufferPct = Math.max(0, Math.min(100, Number(body.buffer_pct) || 0));
@@ -15006,7 +15090,11 @@ export default {
         if (pathname === '/api/bom-planner/rules' && request.method === 'POST') {
           try {
             const body = await request.json();
-            const siteCode = extractSiteCode(body.site_code || '').toUpperCase();
+            const scoped = resolveScopedBomSite(body.site_code || '');
+            if (scoped.forbidden) {
+              return new Response(JSON.stringify({ success: false, error: `Bạn chỉ có quyền cấu hình Rule giao hàng cho site phụ trách (${scoped.siteCode}).` }), { status: 403, headers: corsHeaders });
+            }
+            const siteCode = scoped.siteCode;
             const ruleName = String(body.rule_name || '').trim().slice(0, 140);
             const isDefault = body.is_default ? 1 : 0;
             const trips = Array.isArray(body.trips) ? body.trips : [];
