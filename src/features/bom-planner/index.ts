@@ -41,8 +41,38 @@ let gBomPlans: SavedPlanRecord[] = [];
 let gBomRules: DeliveryRuleProfile[] = [];
 let gActiveWeekCode = '';
 let gActiveRuleId = '';
-let gActiveSubTab: 'order' | 'daily' | 'menu' = 'order';
+let gActiveSubTab: 'order' | 'daily' | 'menu' | 'history' = 'order';
 let gMenuShowIngredients = true;
+
+interface BomOrderHistoryDishDetail {
+  day: string;
+  shift: string;
+  category: string;
+  dishName: string;
+  portions: number;
+}
+
+interface BomOrderHistoryRecord {
+  id: number;
+  order_code: string;
+  site_code: string;
+  week_code: string;
+  week_label: string;
+  start_date: string;
+  buffer_pct: number;
+  rule_name: string;
+  total_portions: number;
+  total_items: number;
+  total_amount: number;
+  dish_details: BomOrderHistoryDishDetail[];
+  items: AggregatedOrderRow[];
+  trips: TripOrderExport[];
+  created_by: string;
+  created_at: string;
+}
+
+let gBomOrderHistoryCache: BomOrderHistoryRecord[] = [];
+let gViewingBomHistoryRecord: BomOrderHistoryRecord | null = null;
 let gActiveOrderTripFilter = 'ALL'; // 'ALL' or trip.id
 let gActiveOrderGroupFilter = '';
 let gOrderExpandPerDish = false;
@@ -333,13 +363,14 @@ function renderAllSelectors(): void {
 }
 
 // ============================================================================
-// SUB-TAB SWITCHING (BOM PLANNER: 3 TAB TỐI GIẢN)
+// SUB-TAB SWITCHING (BOM PLANNER: 4 TAB TỐI GIẢN)
 // ============================================================================
-export function switchBomPlannerSubTab(tab: 'order' | 'daily' | 'menu'): void {
+export function switchBomPlannerSubTab(tab: 'order' | 'daily' | 'menu' | 'history'): void {
   gActiveSubTab = tab;
   document.getElementById('bomSubViewOrder')?.classList.toggle('hidden', tab !== 'order');
   document.getElementById('bomSubViewDaily')?.classList.toggle('hidden', tab !== 'daily');
   document.getElementById('bomSubViewMenu')?.classList.toggle('hidden', tab !== 'menu');
+  document.getElementById('bomSubViewHistory')?.classList.toggle('hidden', tab !== 'history');
 
   const activeCls = 'pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all';
   const inactiveCls = 'pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all';
@@ -347,9 +378,11 @@ export function switchBomPlannerSubTab(tab: 'order' | 'daily' | 'menu'): void {
   const bOrder = document.getElementById('btnBomSubOrder');
   const bDaily = document.getElementById('btnBomSubDaily');
   const bMenu = document.getElementById('btnBomSubMenu');
+  const bHist = document.getElementById('btnBomSubHistory');
   if (bOrder) bOrder.className = tab === 'order' ? activeCls : inactiveCls;
   if (bDaily) bDaily.className = tab === 'daily' ? activeCls : inactiveCls;
   if (bMenu) bMenu.className = tab === 'menu' ? activeCls : inactiveCls;
+  if (bHist) bHist.className = tab === 'history' ? activeCls : inactiveCls;
 
   renderActiveSubTab();
   if (typeof lucide !== 'undefined' && lucide.createIcons) {
@@ -383,7 +416,237 @@ export function openSysConfigBomSetup(panel: 'bom' | 'rules' = 'bom'): void {
 function renderActiveSubTab(): void {
   if (gActiveSubTab === 'order') renderOrderSubTab();
   else if (gActiveSubTab === 'daily') renderDailySubTab();
-  else renderMenuSubTab();
+  else if (gActiveSubTab === 'menu') renderMenuSubTab();
+  else loadBomOrderHistory();
+}
+
+// ============================================================================
+// SUB-TAB 4: LỊCH SỬ ĐƠN HÀNG ĐÃ ĐẶT THEO BOM + CHI TIẾT TỪNG MÓN TỪNG NGÀY
+// ============================================================================
+function fmtHistoryTimeVn(iso: string): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso);
+  return d.toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+}
+
+function renderBomOrderHistoryTable(rows: BomOrderHistoryRecord[]): void {
+  const tbody = document.getElementById('bomHistoryTableBody');
+  if (!tbody) return;
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-gray-400 text-xs">Chưa có đơn hàng BOM nào được lưu cho site ${esc(gBomSiteCode)}. Khi bấm <b>Xuất File Đặt Hàng (.xlsx)</b>, đơn sẽ tự động lưu tại đây.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.map(r => `
+    <tr class="hover:bg-gray-50/80 dark:hover:bg-gray-800/40 transition-colors">
+      <td class="font-mono font-bold text-brand-600 dark:text-brand-400 whitespace-nowrap">${esc(r.order_code)}</td>
+      <td class="whitespace-nowrap font-mono text-[11px] text-gray-500 dark:text-gray-400">${esc(fmtHistoryTimeVn(r.created_at))}</td>
+      <td class="font-semibold text-gray-900 dark:text-white">${esc(r.week_label || r.week_code)}</td>
+      <td class="text-center font-mono text-[11px] text-gray-600 dark:text-gray-300 whitespace-nowrap">${esc(r.start_date || '—')}</td>
+      <td class="text-right font-mono font-bold text-gray-900 dark:text-white">${fmtMoney(r.total_portions)}</td>
+      <td class="text-center font-mono text-[11px]">${r.total_items}</td>
+      <td class="text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">${fmtMoney(r.total_amount)} đ</td>
+      <td class="text-[11px] text-gray-600 dark:text-gray-300 truncate max-w-[160px]" title="${esc(r.created_by)}">${esc(r.created_by || '—')}</td>
+      <td class="text-right whitespace-nowrap">
+        <div class="inline-flex items-center gap-1.5">
+          <button type="button" onclick="openBomHistoryDetailModal(${Number(r.id)})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 hover:bg-brand-100 cursor-pointer">Xem chi tiết</button>
+          <button type="button" onclick="deleteBomOrderHistory(${Number(r.id)})" class="px-2 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 dark:border-rose-800 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer">Xóa</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+export function filterBomOrderHistory(): void {
+  const q = ((document.getElementById('bomHistorySearchInput') as HTMLInputElement | null)?.value || '').trim().toLowerCase();
+  if (!q) {
+    renderBomOrderHistoryTable(gBomOrderHistoryCache);
+    return;
+  }
+  const filtered = gBomOrderHistoryCache.filter(r =>
+    String(r.order_code || '').toLowerCase().includes(q) ||
+    String(r.week_label || '').toLowerCase().includes(q) ||
+    String(r.created_by || '').toLowerCase().includes(q) ||
+    String(r.start_date || '').toLowerCase().includes(q)
+  );
+  renderBomOrderHistoryTable(filtered);
+}
+
+export async function loadBomOrderHistory(): Promise<void> {
+  const siteCode = gBomSiteCode || getSelectedSiteCode();
+  const tbody = document.getElementById('bomHistoryTableBody');
+  if (tbody) {
+    tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-gray-400 text-xs">Đang tải lịch sử đặt hàng BOM...</td></tr>`;
+  }
+  try {
+    const resp = await fetch(`/api/bom-planner/history?site_code=${encodeURIComponent(siteCode)}`, { cache: 'no-store' });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) throw new Error(json.error || 'Không tải được lịch sử');
+    gBomOrderHistoryCache = Array.isArray(json.data) ? json.data : [];
+    filterBomOrderHistory();
+  } catch (err: any) {
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-rose-500 text-xs">${esc(err?.message || 'Lỗi tải lịch sử')}</td></tr>`;
+    }
+  }
+}
+
+export function openBomHistoryDetailModal(id: number): void {
+  const rec = gBomOrderHistoryCache.find(r => Number(r.id) === Number(id));
+  if (!rec) return;
+  gViewingBomHistoryRecord = rec;
+
+  const titleEl = document.getElementById('bomHistDetailTitle');
+  const codeEl = document.getElementById('bomHistDetailCode');
+  const metaEl = document.getElementById('bomHistDetailMeta');
+  if (titleEl) titleEl.textContent = `${rec.week_label || rec.week_code} — Site ${rec.site_code}`;
+  if (codeEl) codeEl.textContent = rec.order_code;
+  if (metaEl) {
+    metaEl.textContent = `Đặt lúc: ${fmtHistoryTimeVn(rec.created_at)} · Người đặt: ${rec.created_by || '—'} · Dự phòng: ${rec.buffer_pct}% · Tổng suất: ${fmtMoney(rec.total_portions)} · Tổng tiền (-VAT): ${fmtMoney(rec.total_amount)} đ`;
+  }
+
+  // Pane 1: Chi tiết số lượng từng món theo từng ngày
+  const dishesPane = document.getElementById('bomHistDetailDishesPane');
+  if (dishesPane) {
+    const details = Array.isArray(rec.dish_details) ? rec.dish_details : [];
+    if (!details.length) {
+      dishesPane.innerHTML = `<div class="p-6 text-center text-xs text-gray-400">Không có chi tiết món ăn cho đơn này.</div>`;
+    } else {
+      const days = DAYS_OF_WEEK.filter(d => details.some(x => x.day === d));
+      dishesPane.innerHTML = days.map(day => {
+        const dayItems = details.filter(x => x.day === day);
+        const shiftBlocks = SHIFTS_OF_DAY.map(shift => {
+          const sItems = dayItems.filter(x => x.shift === shift);
+          if (!sItems.length) return '';
+          return `
+            <div class="border-t border-gray-100 dark:border-gray-800 pt-2 first:border-t-0 first:pt-0">
+              <div class="text-[11px] font-bold text-gray-500 dark:text-gray-400 mb-1.5">Bữa ${esc(shift)}</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+                ${sItems.map(it => `
+                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-gray-50 dark:bg-gray-800/70 border border-gray-200/70 dark:border-gray-700/70 text-xs">
+                    <div class="min-w-0">
+                      <div class="font-semibold text-gray-900 dark:text-white truncate" title="${esc(it.dishName)}">${esc(it.dishName)}</div>
+                      <div class="text-[10px] text-gray-400">${esc(it.category || 'Món')}</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-md font-mono font-bold text-xs bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 shrink-0">${fmtMoney(it.portions)} phần</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }).filter(Boolean).join('');
+
+        return `
+          <div class="rounded-xl border border-gray-200 dark:border-gray-800 p-3 space-y-2 bg-white dark:bg-gray-900/50">
+            <div class="text-xs font-extrabold text-brand-700 dark:text-brand-300">${esc(day)}</div>
+            ${shiftBlocks}
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  // Pane 2: Danh sách NVL đã đặt
+  const itemsPane = document.getElementById('bomHistDetailItemsPane');
+  if (itemsPane) {
+    const items = Array.isArray(rec.items) ? rec.items : [];
+    itemsPane.innerHTML = `
+      <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+        <table class="data-table w-full text-xs">
+          <thead>
+            <tr>
+              <th class="w-10 text-center">STT</th>
+              <th>Mã NVL</th>
+              <th>Tên nguyên vật liệu</th>
+              <th>Nhóm NVL</th>
+              <th class="text-center">ĐVT</th>
+              <th class="text-right">SL đặt</th>
+              <th class="text-right">Đơn giá (-VAT)</th>
+              <th class="text-right">Thành tiền (đ)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${items.map((r, i) => `
+              <tr>
+                <td class="text-center text-gray-400 font-mono text-[11px]">${i + 1}</td>
+                <td class="font-mono text-[11px] text-gray-500">${esc(r.ingCode || '—')}</td>
+                <td class="font-semibold text-gray-900 dark:text-white">${esc(r.ingName)}</td>
+                <td class="text-[11px] text-gray-500">${esc(r.group)}</td>
+                <td class="text-center">${esc(r.unit)}</td>
+                <td class="text-right font-mono font-bold text-brand-600 dark:text-brand-400">${fmtNum(r.totalQty, 2)}</td>
+                <td class="text-right font-mono">${fmtMoney(r.price)}</td>
+                <td class="text-right font-mono font-bold text-gray-900 dark:text-white">${fmtMoney(r.amount)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  switchBomHistDetailTab('dishes');
+  const modal = document.getElementById('bomHistoryDetailModal');
+  modal?.classList.remove('hidden');
+  if (typeof lucide !== 'undefined' && lucide.createIcons && modal) lucide.createIcons({ root: modal });
+}
+
+export function switchBomHistDetailTab(tab: 'dishes' | 'items'): void {
+  document.getElementById('bomHistDetailDishesPane')?.classList.toggle('hidden', tab !== 'dishes');
+  document.getElementById('bomHistDetailItemsPane')?.classList.toggle('hidden', tab !== 'items');
+  const bD = document.getElementById('btnBomHistTabDishes');
+  const bI = document.getElementById('btnBomHistTabItems');
+  const on = 'px-3 py-1.5 rounded-t-lg text-xs font-bold border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 cursor-pointer';
+  const off = 'px-3 py-1.5 rounded-t-lg text-xs font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 cursor-pointer';
+  if (bD) bD.className = tab === 'dishes' ? on : off;
+  if (bI) bI.className = tab === 'items' ? on : off;
+}
+
+export function closeBomHistoryDetailModal(): void {
+  gViewingBomHistoryRecord = null;
+  document.getElementById('bomHistoryDetailModal')?.classList.add('hidden');
+}
+
+export async function redownloadBomHistoryExcel(): Promise<void> {
+  const rec = gViewingBomHistoryRecord;
+  if (!rec) return;
+  try {
+    await exportBomPurchaseOrderExcel({
+      siteCode: rec.site_code,
+      weekLabel: rec.week_label || rec.week_code,
+      startDate: rec.start_date,
+      bufferPct: rec.buffer_pct,
+      ruleName: rec.rule_name || 'Mặc định',
+      summaryRows: rec.items || [],
+      tripExports: rec.trips || []
+    });
+    if (typeof showToast === 'function') showToast(`Đã tải lại file Excel đơn ${rec.order_code}!`, 'success');
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi xuất lại Excel: ' + (err?.message || err), 'error');
+  }
+}
+
+export async function deleteBomOrderHistory(id: number): Promise<void> {
+  if (!confirm('Xóa đơn đặt hàng BOM này khỏi lịch sử?')) return;
+  try {
+    const resp = await fetch(`/api/bom-planner/history?id=${encodeURIComponent(String(id))}&site_code=${encodeURIComponent(gBomSiteCode || getSelectedSiteCode())}`, {
+      method: 'DELETE'
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) throw new Error(json.error || 'Xóa thất bại');
+    if (typeof showToast === 'function') showToast('Đã xóa đơn khỏi lịch sử!', 'success');
+    await loadBomOrderHistory();
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi xóa lịch sử: ' + (err?.message || err), 'error');
+  }
 }
 
 // ============================================================================
@@ -1216,6 +1479,26 @@ export async function exportBomOrderFile(): Promise<void> {
     return;
   }
   const tripExports = computeTripExports(week, rule);
+  const totalAmount = summaryRows.reduce((s, r) => s + r.amount, 0);
+
+  // Thu thập chi tiết số lượng từng món theo từng ngày & bữa để lưu lịch sử
+  const dishDetails: BomOrderHistoryDishDetail[] = [];
+  const shiftMealTotals = new Map<string, number>();
+  for (const m of week.menu) {
+    const p = getPortionForEntry(m.day, m.shift, m.dishName);
+    if (p <= 0) continue;
+    dishDetails.push({
+      day: m.day,
+      shift: m.shift,
+      category: m.category || 'Món',
+      dishName: m.dishName,
+      portions: p
+    });
+    const sk = `${m.day}|${m.shift}`;
+    shiftMealTotals.set(sk, Math.max(shiftMealTotals.get(sk) || 0, p));
+  }
+  const totalPortions = Array.from(shiftMealTotals.values()).reduce((a, b) => a + b, 0);
+
   try {
     await exportBomPurchaseOrderExcel({
       siteCode: gBomSiteCode,
@@ -1226,7 +1509,28 @@ export async function exportBomOrderFile(): Promise<void> {
       summaryRows,
       tripExports
     });
-    if (typeof showToast === 'function') showToast('Đã xuất file Excel Đặt hàng theo BOM thành công!', 'success');
+
+    // Tự động lưu bản ghi vào Lịch sử đơn hàng BOM (không chặn tải file nếu mạng chập chờn)
+    fetch('/api/bom-planner/history', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        site_code: gBomSiteCode,
+        week_code: week.week_code,
+        week_label: week.week_label || week.week_code,
+        start_date: gStartDate,
+        buffer_pct: gBufferPct,
+        rule_name: rule?.rule_name || 'Mặc định',
+        total_portions: totalPortions,
+        total_items: summaryRows.length,
+        total_amount: totalAmount,
+        dish_details: dishDetails,
+        items: summaryRows,
+        trips: tripExports
+      })
+    }).catch(() => {});
+
+    if (typeof showToast === 'function') showToast('Đã xuất file Excel Đặt hàng & tự động lưu vào Lịch sử!', 'success');
   } catch (err: any) {
     if (typeof showToast === 'function') showToast('Lỗi xuất Excel: ' + (err?.message || err), 'error');
   }
@@ -1659,6 +1963,13 @@ if (typeof window !== 'undefined') {
   w.confirmDeleteSelectedBomWeeks = confirmDeleteSelectedBomWeeks;
   w.closeBomDeleteModal = closeBomDeleteModal;
   w.executeBomDeleteConfirmed = executeBomDeleteConfirmed;
+  w.loadBomOrderHistory = loadBomOrderHistory;
+  w.filterBomOrderHistory = filterBomOrderHistory;
+  w.openBomHistoryDetailModal = openBomHistoryDetailModal;
+  w.switchBomHistDetailTab = switchBomHistDetailTab;
+  w.closeBomHistoryDetailModal = closeBomHistoryDetailModal;
+  w.redownloadBomHistoryExcel = redownloadBomHistoryExcel;
+  w.deleteBomOrderHistory = deleteBomOrderHistory;
   w.editBomDeliveryRule = editBomDeliveryRule;
   w.createNewBomDeliveryRule = createNewBomDeliveryRule;
   w.applyBomRuleQuickPreset = applyBomRuleQuickPreset;

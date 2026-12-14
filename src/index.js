@@ -14857,6 +14857,26 @@ export default {
               updated_at ${tsCol}
             )
           `);
+          await conn.exec(`
+            CREATE TABLE IF NOT EXISTS bom_planner_order_history (
+              id ${idCol},
+              order_code TEXT NOT NULL,
+              site_code TEXT NOT NULL,
+              week_code TEXT DEFAULT '',
+              week_label TEXT DEFAULT '',
+              start_date TEXT DEFAULT '',
+              buffer_pct REAL DEFAULT 0,
+              rule_name TEXT DEFAULT '',
+              total_portions INTEGER DEFAULT 0,
+              total_items INTEGER DEFAULT 0,
+              total_amount REAL DEFAULT 0,
+              dish_details_json TEXT DEFAULT '[]',
+              items_json TEXT DEFAULT '[]',
+              trips_json TEXT DEFAULT '[]',
+              created_by TEXT DEFAULT '',
+              created_at ${tsCol}
+            )
+          `);
           _bomPlannerEnsured = true;
         };
 
@@ -15192,6 +15212,117 @@ export default {
               await conn.exec(`DELETE FROM bom_planner_delivery_rules WHERE id = ?`, [Number(idParam)]);
             });
             return new Response(JSON.stringify({ success: true, message: 'Đã xóa Rule giao hàng!' }), { headers: corsHeaders });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+          }
+        }
+
+        // LỊCH SỬ ĐƠN HÀNG ĐÃ ĐẶT THEO BOM (GET / POST / DELETE /api/bom-planner/history)
+        if (pathname === '/api/bom-planner/history' && request.method === 'GET') {
+          try {
+            const scoped = resolveScopedBomSite(searchParams.get('site_code') || '');
+            const siteCode = scoped.siteCode;
+            const rows = await db.withClient(env, async (conn) => {
+              await ensureBomPlannerTables(conn);
+              const res = await conn.query(
+                `SELECT * FROM bom_planner_order_history WHERE UPPER(site_code) = UPPER(?) ORDER BY id DESC LIMIT 100`,
+                [siteCode]
+              );
+              return (res.rows || []).map(r => ({
+                id: r.id,
+                order_code: r.order_code,
+                site_code: r.site_code,
+                week_code: r.week_code,
+                week_label: r.week_label,
+                start_date: r.start_date,
+                buffer_pct: Number(r.buffer_pct) || 0,
+                rule_name: r.rule_name || '',
+                total_portions: Number(r.total_portions) || 0,
+                total_items: Number(r.total_items) || 0,
+                total_amount: Number(r.total_amount) || 0,
+                dish_details: safeJsonParse(r.dish_details_json, []),
+                items: safeJsonParse(r.items_json, []),
+                trips: safeJsonParse(r.trips_json, []),
+                created_by: r.created_by || '',
+                created_at: r.created_at || ''
+              }));
+            });
+            return new Response(JSON.stringify({ success: true, data: rows }), { headers: corsHeaders });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+          }
+        }
+
+        if (pathname === '/api/bom-planner/history' && request.method === 'POST') {
+          try {
+            const body = await request.json();
+            const scoped = resolveScopedBomSite(body.site_code || '');
+            if (scoped.forbidden) {
+              return new Response(JSON.stringify({ success: false, error: `Bạn chỉ có quyền lưu đơn BOM của site phụ trách (${scoped.siteCode}).` }), { status: 403, headers: corsHeaders });
+            }
+            const siteCode = scoped.siteCode;
+            const nowVn = new Date(Date.now() + 7 * 3600 * 1000);
+            const ymd = nowVn.toISOString().slice(0, 10).replace(/-/g, '');
+            const rand = Math.floor(1000 + Math.random() * 9000);
+            const orderCode = String(body.order_code || `BOM-${siteCode}-${ymd}-${rand}`).slice(0, 60);
+            const actor = String(request.headers.get('X-User-Email') || body.created_by || 'user').trim().slice(0, 120);
+            const dishDetails = Array.isArray(body.dish_details) ? body.dish_details : [];
+            const items = Array.isArray(body.items) ? body.items : [];
+            const trips = Array.isArray(body.trips) ? body.trips : [];
+
+            let savedId = null;
+            await db.withClient(env, async (conn) => {
+              await ensureBomPlannerTables(conn);
+              const ins = await conn.queryOne(`
+                INSERT INTO bom_planner_order_history (
+                  order_code, site_code, week_code, week_label, start_date, buffer_pct, rule_name,
+                  total_portions, total_items, total_amount, dish_details_json, items_json, trips_json, created_by, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+              `, [
+                orderCode,
+                siteCode,
+                String(body.week_code || '').slice(0, 60),
+                String(body.week_label || '').slice(0, 120),
+                String(body.start_date || '').slice(0, 20),
+                Number(body.buffer_pct) || 0,
+                String(body.rule_name || '').slice(0, 140),
+                Math.round(Number(body.total_portions) || 0),
+                Math.round(Number(body.total_items) || items.length),
+                Math.round(Number(body.total_amount) || 0),
+                JSON.stringify(dishDetails),
+                JSON.stringify(items),
+                JSON.stringify(trips),
+                actor,
+                new Date().toISOString()
+              ]);
+              savedId = ins?.id || null;
+            });
+            return new Response(JSON.stringify({
+              success: true,
+              id: savedId,
+              order_code: orderCode,
+              message: `Đã lưu đơn đặt hàng BOM ${orderCode} vào lịch sử!`
+            }), { headers: corsHeaders });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+          }
+        }
+
+        if (pathname === '/api/bom-planner/history' && request.method === 'DELETE') {
+          try {
+            const idParam = searchParams.get('id');
+            const scoped = resolveScopedBomSite(searchParams.get('site_code') || '');
+            if (scoped.forbidden) {
+              return new Response(JSON.stringify({ success: false, error: `Bạn chỉ có quyền xóa lịch sử BOM của site phụ trách (${scoped.siteCode}).` }), { status: 403, headers: corsHeaders });
+            }
+            if (!idParam || !/^\d+$/.test(idParam)) {
+              return new Response(JSON.stringify({ success: false, error: 'Thiếu ID đơn hàng lịch sử.' }), { status: 400, headers: corsHeaders });
+            }
+            await db.withClient(env, async (conn) => {
+              await ensureBomPlannerTables(conn);
+              await conn.exec(`DELETE FROM bom_planner_order_history WHERE id = ? AND UPPER(site_code) = UPPER(?)`, [Number(idParam), scoped.siteCode]);
+            });
+            return new Response(JSON.stringify({ success: true, message: 'Đã xóa đơn hàng khỏi lịch sử!' }), { headers: corsHeaders });
           } catch (err) {
             return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
           }

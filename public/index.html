@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261214_2210">
+  <link rel="stylesheet" href="/assets/app.css?v=20261214_2220">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261214_2210"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261214_2220"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -5901,6 +5901,10 @@
       <i data-lucide="calendar-days" class="w-4 h-4"></i>
       <span>3. Menu theo tuần</span>
     </button>
+    <button id="btnBomSubHistory" type="button" onclick="switchBomPlannerSubTab('history')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
+      <i data-lucide="history" class="w-4 h-4"></i>
+      <span>4. Lịch sử đặt hàng</span>
+    </button>
   </div>
 
   <!-- SUB-VIEW 1: ĐẶT HÀNG THEO BOM -->
@@ -6100,6 +6104,82 @@
       </div>
 
       <div id="bomMenuWeeklyCards" class="space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- SUB-VIEW 4: LỊCH SỬ ĐƠN HÀNG ĐÃ ĐẶT THEO BOM -->
+  <div id="bomSubViewHistory" class="hidden space-y-4">
+    <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-3 shadow-theme-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div>
+          <h3 class="text-sm font-bold text-gray-900 dark:text-white">Lịch sử đơn hàng đã đặt theo BOM</h3>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Mỗi lần bấm <b>Xuất File Đặt Hàng (.xlsx)</b> hệ thống tự động lưu lại lịch sử kèm chi tiết số phần từng món theo từng ngày.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="relative">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="bomHistorySearchInput" type="text" oninput="filterBomOrderHistory()" placeholder="Tìm mã đơn, tuần, người đặt..." class="input-field h-9 pl-8 text-xs w-56">
+          </div>
+          <button type="button" onclick="loadBomOrderHistory()" class="btn btn-secondary text-xs h-9 shrink-0">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Tải lại
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+        <table class="data-table w-full text-xs">
+          <thead>
+            <tr>
+              <th>Mã đơn BOM</th>
+              <th class="col-date">Thời gian đặt</th>
+              <th>Tuần thực đơn</th>
+              <th class="text-center">Ngày T2</th>
+              <th class="text-right">Tổng suất</th>
+              <th class="text-center">Mã NVL</th>
+              <th class="text-right">Tổng tiền (-VAT)</th>
+              <th>Người đặt</th>
+              <th class="text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="bomHistoryTableBody">
+            <tr><td colspan="9" class="p-8 text-center text-gray-400 text-xs">Đang tải lịch sử đặt hàng BOM...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Popup Xem Chi Tiết Đơn Hàng BOM (Số lượng từng món từng ngày + NVL đã đặt) -->
+  <div id="bomHistoryDetailModal" class="hidden fixed inset-0 z-[999] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeBomHistoryDetailModal()">
+    <div class="w-full max-w-4xl max-h-[88vh] flex flex-col rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 id="bomHistDetailTitle" class="text-sm font-extrabold text-gray-900 dark:text-white">Chi tiết đơn đặt hàng BOM</h3>
+            <span id="bomHistDetailCode" class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300"></span>
+          </div>
+          <div id="bomHistDetailMeta" class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5"></div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="redownloadBomHistoryExcel()" class="btn btn-primary text-xs py-1.5">
+            <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Tải lại Excel
+          </button>
+          <button type="button" onclick="closeBomHistoryDetailModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2 tab con trong modal -->
+      <div class="px-5 pt-2.5 border-b border-gray-100 dark:border-gray-800 flex items-center gap-2 shrink-0">
+        <button id="btnBomHistTabDishes" type="button" onclick="switchBomHistDetailTab('dishes')" class="px-3 py-1.5 rounded-t-lg text-xs font-bold border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 cursor-pointer">Chi tiết số lượng từng món từng ngày</button>
+        <button id="btnBomHistTabItems" type="button" onclick="switchBomHistDetailTab('items')" class="px-3 py-1.5 rounded-t-lg text-xs font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 cursor-pointer">Danh sách NVL đã đặt</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto flex-auto custom-scrollbar">
+        <div id="bomHistDetailDishesPane" class="space-y-3"></div>
+        <div id="bomHistDetailItemsPane" class="hidden"></div>
+      </div>
     </div>
   </div>
 
