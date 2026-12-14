@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261214_2135">
+  <link rel="stylesheet" href="/assets/app.css?v=20261214_2142">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261214_2135"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261214_2142"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -2977,9 +2977,6 @@
                   <button type="button" onclick="triggerDownloadBomTemplate()" class="btn btn-secondary text-xs">
                     <i data-lucide="download" class="w-3.5 h-3.5"></i> Tải File Mẫu 1 Sheet
                   </button>
-                  <button type="button" onclick="loadIaChiaSampleBom()" class="btn btn-secondary text-xs">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Nạp mẫu Ia Chia
-                  </button>
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-gray-100 dark:border-gray-800">
@@ -5922,17 +5919,9 @@
 
   <!-- SUB-VIEW 1: ĐẶT HÀNG THEO BOM -->
   <div id="bomSubViewOrder" class="space-y-4">
-    <div id="bomOrderEmptyState" class="hidden rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-8 text-center space-y-3">
+    <div id="bomOrderEmptyState" class="hidden rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-8 text-center space-y-2">
       <div class="text-sm font-bold text-gray-800 dark:text-gray-200">Site này chưa có thực đơn BOM tuần nào</div>
-      <p class="text-xs text-gray-500 dark:text-gray-400 max-w-md mx-auto">Chuyên viên dinh dưỡng import file BOM tuần mới tại <b>Cấu hình hệ thống → BOM &amp; Rule giao hàng</b>, hoặc bấm nạp mẫu Ia Chia để dùng thử ngay.</p>
-      <div class="flex flex-wrap items-center justify-center gap-2">
-        <button type="button" onclick="loadIaChiaSampleBom()" class="btn btn-primary text-xs">
-          <i data-lucide="sparkles" class="w-4 h-4"></i> Nạp mẫu Ia Chia dùng thử
-        </button>
-        <button type="button" onclick="openSysConfigBomSetup('bom')" class="btn btn-secondary text-xs">
-          <i data-lucide="settings" class="w-4 h-4"></i> Mở Cấu hình BOM
-        </button>
-      </div>
+      <p class="text-xs text-gray-500 dark:text-gray-400 max-w-md mx-auto">Vui lòng liên hệ Quản trị hệ thống / Chuyên viên dinh dưỡng để cập nhật thực đơn BOM tuần mới cho site.</p>
     </div>
 
     <div id="bomOrderMainWorkspace" class="space-y-4">
