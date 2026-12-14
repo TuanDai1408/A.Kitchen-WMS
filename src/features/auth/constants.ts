@@ -71,6 +71,7 @@ export const ALL_TAB_GROUPS: TabCategoryGroup[] = [
       { id: 'portal-order', name: 'Đặt Hàng Vật Tư', desc: 'Tạo đơn đặt nguyên vật liệu & theo dõi lịch sử đơn', icon: 'shopping-bag' },
       { id: 'portal-history', name: 'Lịch Sử Đặt Hàng', desc: 'Mục lịch sử đơn trong tab Đặt hàng vật tư', icon: 'history' },
       { id: 'portal-baocao', name: 'Báo Cáo Suất Ăn Ca', desc: 'Báo cáo suất ăn và chi phí phát sinh', icon: 'bar-chart-2' },
+      { id: 'bom-planner', name: 'BOM & Đặt Hàng Bếp', desc: 'Nhập số phần ăn theo BOM, xuất file đặt hàng theo chuyến & KHSX xuất kho ngày', icon: 'chef-hat' },
       { id: 'portal-kiemke', name: 'Kiểm Kê Tồn Kho Kỳ', desc: 'Đối soát và cân chỉnh tồn kho tổng', icon: 'check-square' }
     ]
   },
@@ -131,6 +132,10 @@ export const TAB_SUB_VIEWS: Record<string, SubTabConfigItem[]> = {
     { id: 'subtab:portal-baocao:history', label: 'Lịch sử báo cáo suất ăn', btnId: 'btnSubTabBcHistory', switchFn: 'switchBcSubView', switchArg: 'history' },
     { id: 'subtab:portal-baocao:acceptance', label: 'Biên bản nghiệm thu suất ăn', btnId: 'btnSubTabBcAcceptance', switchFn: 'switchBcSubView', switchArg: 'acceptance' }
   ],
+  'bom-planner': [
+    { id: 'subtab:bom-planner:order', label: '1. Đặt hàng theo BOM', btnId: 'btnBomSubOrder', switchFn: 'switchBomPlannerSubTab', switchArg: 'order' },
+    { id: 'subtab:bom-planner:daily', label: '2. KHSX & Xuất kho ngày', btnId: 'btnBomSubDaily', switchFn: 'switchBomPlannerSubTab', switchArg: 'daily' }
+  ],
   'portal-kiemke': [
     { id: 'subtab:portal-kiemke:create', label: 'Lập phiếu kiểm kê', btnId: 'btnSubTabKkCreate', switchFn: 'switchKkSubView', switchArg: 'create' },
     { id: 'subtab:portal-kiemke:history', label: 'Lịch sử các phiếu kiểm kê', btnId: 'btnSubTabKkHistory', switchFn: 'switchKkSubView', switchArg: 'history' }
@@ -175,6 +180,7 @@ export const FEATURE_TITLES: Record<string, FeatureTitleInfo> = {
   'portal-order': { name: 'Đặt Hàng Vật Tư', role: 'NHAN_VIEN', desc: 'Tạo đơn đặt nguyên vật liệu & theo dõi lịch sử đơn' },
   'portal-history': { name: 'Lịch Sử Đặt Hàng', role: 'KHO_TRUONG', desc: 'Mục lịch sử đơn trong tab Đặt hàng vật tư' },
   'portal-baocao': { name: 'Báo Cáo Suất Ăn Ca', role: 'NHAN_VIEN', desc: 'Báo cáo suất ăn và chi phí phát sinh' },
+  'bom-planner': { name: 'BOM & Đặt Hàng Bếp', role: 'BEP_TRUONG', desc: 'Nhập số phần ăn theo BOM, xuất file đặt hàng theo chuyến & KHSX xuất kho ngày' },
   'portal-kiemke': { name: 'Kiểm Kê Tồn Kho Kỳ', role: 'KHO_TRUONG', desc: 'Đối soát và cân chỉnh tồn kho tổng' },
   'ops-tasks': { name: 'Giao Việc & Điều Phối Site', role: 'BEP_TRUONG', desc: 'Giao task xuống site, thông báo email & popup và theo dõi hoàn thành' },
 

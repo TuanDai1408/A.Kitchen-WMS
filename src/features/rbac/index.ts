@@ -7,6 +7,8 @@ import {
   loadUserMatrix,
   renderUserMatrixKPIs,
   filterUserMatrix,
+  setUserMatrixPage,
+  setUserMatrixPageSize,
   resolveUserFeaturePermission,
   renderUserMatrixTable,
   renderUserMatrixMobile,
@@ -84,6 +86,8 @@ if (typeof window !== 'undefined') {
   w.loadUserMatrix = loadUserMatrix;
   w.renderUserMatrixKPIs = renderUserMatrixKPIs;
   w.filterUserMatrix = filterUserMatrix;
+  w.setUserMatrixPage = setUserMatrixPage;
+  w.setUserMatrixPageSize = setUserMatrixPageSize;
   w.resolveUserFeaturePermission = resolveUserFeaturePermission;
   w.renderUserMatrixTable = renderUserMatrixTable;
   w.renderUserMatrixMobile = renderUserMatrixMobile;

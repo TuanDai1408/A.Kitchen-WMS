@@ -61,7 +61,66 @@ export function renderUserMatrixKPIs(data: UserMatrixData): void {
   if (elAdmins) elAdmins.textContent = admins.toLocaleString('vi-VN');
 }
 
+let gUserMatrixPage = 1;
+let gUserMatrixPageSize = 15; // 0 = Tất cả
+
+export function setUserMatrixPage(page: number): void {
+  gUserMatrixPage = Math.max(1, Number(page) || 1);
+  const data = gUserMatrixData || (typeof window !== 'undefined' ? (window as any).gUserMatrixData : null);
+  if (!data) return;
+  renderUserMatrixTable(data);
+  renderUserMatrixMobile(data);
+}
+
+export function setUserMatrixPageSize(size: number | string): void {
+  const n = Number(size);
+  gUserMatrixPageSize = Number.isFinite(n) && n >= 0 ? n : 15;
+  gUserMatrixPage = 1;
+  const data = gUserMatrixData || (typeof window !== 'undefined' ? (window as any).gUserMatrixData : null);
+  if (!data) return;
+  renderUserMatrixTable(data);
+  renderUserMatrixMobile(data);
+}
+
+function renderUserMatrixPaginationBar(totalFiltered: number, startIdx: number, endIdx: number, totalPages: number): void {
+  const bar = document.getElementById('userMatrixPaginationBar');
+  if (!bar) return;
+  if (totalFiltered === 0) {
+    bar.innerHTML = `<span class="text-xs text-gray-400">0 tài khoản</span>`;
+    return;
+  }
+
+  const pageNums: number[] = [];
+  if (totalPages <= 7) {
+    for (let i = 1; i <= totalPages; i++) pageNums.push(i);
+  } else {
+    pageNums.push(1);
+    const from = Math.max(2, gUserMatrixPage - 1);
+    const to = Math.min(totalPages - 1, gUserMatrixPage + 1);
+    if (from > 2) pageNums.push(-1);
+    for (let i = from; i <= to; i++) pageNums.push(i);
+    if (to < totalPages - 1) pageNums.push(-1);
+    pageNums.push(totalPages);
+  }
+
+  bar.innerHTML = `
+    <div class="text-xs text-gray-500 dark:text-gray-400">
+      Hiển thị <span class="font-mono font-bold text-gray-800 dark:text-gray-200">${startIdx + 1}–${endIdx}</span> / <span class="font-mono font-bold text-gray-800 dark:text-gray-200">${totalFiltered}</span> tài khoản
+    </div>
+    ${totalPages > 1 ? `
+    <div class="flex items-center gap-1">
+      <button type="button" onclick="setUserMatrixPage(${gUserMatrixPage - 1})" ${gUserMatrixPage <= 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed">Trước</button>
+      ${pageNums.map(p => p === -1
+        ? `<span class="px-1.5 text-xs text-gray-400">…</span>`
+        : `<button type="button" onclick="setUserMatrixPage(${p})" class="min-w-[28px] h-7 px-2 rounded-lg text-xs font-mono font-bold border transition-colors ${p === gUserMatrixPage ? 'bg-brand-500 text-white border-brand-500' : 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}">${p}</button>`
+      ).join('')}
+      <button type="button" onclick="setUserMatrixPage(${gUserMatrixPage + 1})" ${gUserMatrixPage >= totalPages ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed">Sau</button>
+    </div>` : ''}
+  `;
+}
+
 export function filterUserMatrix(): void {
+  gUserMatrixPage = 1;
   const data = gUserMatrixData || (typeof window !== 'undefined' ? (window as any).gUserMatrixData : null);
   if (!data) return;
   renderUserMatrixTable(data);
@@ -230,15 +289,26 @@ export function renderUserMatrixTable(data: UserMatrixData): void {
   headHtml += `</tr>`;
   thead.innerHTML = headHtml;
 
-  // Table Body
+  // Table Body + Pagination
   if (filteredUsers.length === 0) {
     tbody.innerHTML = `<tr><td colspan="${visibleFeatures.length + 4}" class="text-center py-12 text-gray-400">Không tìm thấy người dùng nào phù hợp với bộ lọc.</td></tr>`;
+    renderUserMatrixPaginationBar(0, 0, 0, 1);
     return;
   }
 
+  const totalFiltered = filteredUsers.length;
+  const effectivePageSize = gUserMatrixPageSize > 0 ? gUserMatrixPageSize : totalFiltered;
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / effectivePageSize));
+  if (gUserMatrixPage > totalPages) gUserMatrixPage = totalPages;
+  const startIdx = (gUserMatrixPage - 1) * effectivePageSize;
+  const endIdx = Math.min(totalFiltered, startIdx + effectivePageSize);
+  const pageUsers = filteredUsers.slice(startIdx, endIdx);
+  renderUserMatrixPaginationBar(totalFiltered, startIdx, endIdx, totalPages);
+
   const canManage = canUserManageUsers();
 
-  tbody.innerHTML = filteredUsers.map((u, idx) => {
+  tbody.innerHTML = pageUsers.map((u, idx) => {
+    const globalRowNo = startIdx + idx + 1;
     const isLocked = u.status === 'LOCKED';
     const initials = getCleanInitials(u.full_name || u.email);
     const avatarUrl = (u.avatar_url && !u.avatar_url.includes('ui-avatars.com'))
@@ -258,7 +328,7 @@ export function renderUserMatrixTable(data: UserMatrixData): void {
 
     let rowHtml = `
       <tr class="group hover:bg-brand-50/30 dark:hover:bg-white/[0.03] transition-colors ${isLocked ? 'opacity-55 bg-rose-50/20' : (idx % 2 === 1 ? 'bg-gray-50/40 dark:bg-white/[0.015]' : 'bg-white dark:bg-gray-900')}">
-        <td class="py-3 px-3 text-center font-mono tabular-nums text-gray-400 text-xs sticky left-0 z-20 bg-white dark:bg-gray-900 group-hover:bg-gray-50 dark:group-hover:bg-gray-800/80">${idx + 1}</td>
+        <td class="py-3 px-3 text-center font-mono tabular-nums text-gray-400 text-xs sticky left-0 z-20 bg-white dark:bg-gray-900 group-hover:bg-gray-50 dark:group-hover:bg-gray-800/80">${globalRowNo}</td>
         <td class="py-3 px-4 sticky left-12 z-20 bg-white dark:bg-gray-900 group-hover:bg-gray-50 dark:group-hover:bg-gray-800/80">
           <div class="flex items-center gap-3">
             <img src="${avatarUrl}" class="size-9 rounded-full object-cover ring-2 ring-gray-100 dark:ring-gray-800 shrink-0" alt="Avatar">
@@ -391,9 +461,16 @@ export function renderUserMatrixMobile(data: UserMatrixData): void {
     return;
   }
 
+  const totalFiltered = filteredUsers.length;
+  const effectivePageSize = gUserMatrixPageSize > 0 ? gUserMatrixPageSize : totalFiltered;
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / effectivePageSize));
+  if (gUserMatrixPage > totalPages) gUserMatrixPage = totalPages;
+  const startIdx = (gUserMatrixPage - 1) * effectivePageSize;
+  const pageUsers = filteredUsers.slice(startIdx, startIdx + effectivePageSize);
+
   const canManage = canUserManageUsers();
 
-  container.innerHTML = filteredUsers.map((u) => {
+  container.innerHTML = pageUsers.map((u) => {
     const isLocked = u.status === 'LOCKED';
     const initials = getCleanInitials(u.full_name || u.email);
     const avatarUrl = (u.avatar_url && !u.avatar_url.includes('ui-avatars.com'))

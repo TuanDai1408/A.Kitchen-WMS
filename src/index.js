@@ -170,6 +170,8 @@ const FEATURE_NAME_TO_CODE = {
   'portal-history': 'portal-history',
   'Lịch Sử Nhập Xuất Kho Tổng': 'portal-history',
   'portal-baocao': 'portal-baocao',
+  'bom-planner': 'bom-planner',
+  'BOM & Đặt Hàng Bếp': 'bom-planner',
   'Báo Cáo Suất Ăn Hằng Ngày': 'portal-baocao',
   'Báo Cáo Suất Ăn & Vận Hành': 'portal-baocao',
   'portal-kiemke': 'portal-kiemke',
@@ -574,7 +576,7 @@ async function getSystemConfig(env) {
 const ALL_SYSTEM_FEATURES = [
   'fnb-chain', 'fnb-pl', 'fnb-pos', 'fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste',
   'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap',
-  'portal-voucher', 'portal-docs', 'portal-search', 'portal-order', 'portal-history', 'portal-baocao', 'portal-kiemke', 'ops-tasks',
+  'portal-voucher', 'portal-docs', 'portal-search', 'portal-order', 'portal-history', 'portal-baocao', 'bom-planner', 'portal-kiemke', 'ops-tasks',
   'fnb-sites', 'hr-employees', 'user-matrix', 'view-prices'
 ];
 
@@ -617,13 +619,13 @@ async function buildUserPermissions(env, user) {
 
     // Quyền cơ bản nếu chưa có trong role_permissions
     if (user.role_code === 'KHO_TRUONG') {
-      ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-sites', 'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap', 'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao', 'portal-docs', 'ops-tasks', 'view-prices'].forEach(f => {
+      ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-sites', 'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap', 'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao', 'bom-planner', 'portal-docs', 'ops-tasks', 'view-prices'].forEach(f => {
         if (!permissions[f] || !permissions[f].canView) {
           permissions[f] = { canView: true, canCreate: true, canEdit: true, canDelete: false };
         }
       });
     } else if (user.role_code === 'BEP_TRUONG') {
-      ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste', 'fnb-sites', 'portal-baocao', 'portal-docs', 'portal-order', 'portal-kiemke', 'portal-history', 'ops-tasks', 'view-prices'].forEach(f => {
+      ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste', 'fnb-sites', 'portal-baocao', 'bom-planner', 'portal-docs', 'portal-order', 'portal-kiemke', 'portal-history', 'ops-tasks', 'view-prices'].forEach(f => {
         if (!permissions[f] || !permissions[f].canView) {
           permissions[f] = { canView: true, canCreate: true, canEdit: true, canDelete: false };
         }
@@ -8119,6 +8121,7 @@ export default {
           { code: 'portal-order', name: 'Đặt Hàng Vật Tư', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'shopping-bag', color: 'blue' },
           { code: 'portal-history', name: 'Lịch Sử Đặt Hàng', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'history', color: 'blue' },
           { code: 'portal-baocao', name: 'Báo Cáo Suất Ăn Ca', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'utensils', color: 'blue' },
+          { code: 'bom-planner', name: 'BOM & Đặt Hàng Bếp', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'chef-hat', color: 'blue' },
           { code: 'portal-docs', name: 'Kho Tài Liệu Site', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'folder-open', color: 'blue' },
           { code: 'portal-kiemke', name: 'Kiểm Kê Tồn Kho Kỳ', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'check-square', color: 'blue' },
           
