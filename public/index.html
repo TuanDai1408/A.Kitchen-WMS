@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261214_2256">
+  <link rel="stylesheet" href="/assets/app.css?v=20261214_2315">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261214_2256"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261214_2315"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -11155,34 +11155,39 @@
     </div>
   </div>
 
-  <!-- 2) Popup Xem Chi Tiết Đơn Hàng BOM (Số lượng từng món từng ngày + NVL đã đặt) -->
-  <div id="bomHistoryDetailModal" style="z-index: 100020;" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeBomHistoryDetailModal()">
-    <div class="w-full max-w-4xl max-h-[86vh] flex flex-col rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-3 shrink-0">
+  <!-- 2) Popup Xem Chi Tiết Đơn Hàng BOM (To, rộng, trực quan & thân thiện) -->
+  <div id="bomHistoryDetailModal" style="z-index: 100020;" class="hidden fixed inset-0 bg-black/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5" onclick="if(event.target===this) closeBomHistoryDetailModal()">
+    <div class="w-[96vw] max-w-6xl h-[90vh] flex flex-col rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl overflow-hidden">
+      <!-- Header -->
+      <div class="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-between gap-3 bg-gray-50/70 dark:bg-gray-900 shrink-0">
         <div class="min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <h3 id="bomHistDetailTitle" class="text-sm font-extrabold text-gray-900 dark:text-white">Chi tiết đơn đặt hàng BOM</h3>
-            <span id="bomHistDetailCode" class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300"></span>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h3 id="bomHistDetailTitle" class="text-base font-extrabold text-gray-900 dark:text-white">Chi tiết đơn đặt hàng BOM</h3>
+            <span id="bomHistDetailCode" class="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-brand-100 text-brand-800 dark:bg-brand-950/70 dark:text-brand-300 border border-brand-200 dark:border-brand-800"></span>
           </div>
-          <div id="bomHistDetailMeta" class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5"></div>
+          <div id="bomHistDetailMeta" class="text-xs text-gray-500 dark:text-gray-400 mt-1"></div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <button id="btnBomHistRedownload" type="button" onclick="redownloadBomHistoryExcel()" class="btn btn-primary text-xs py-1.5">
-            <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Tải lại Excel
+          <button id="btnBomHistRedownload" type="button" onclick="redownloadBomHistoryExcel()" class="btn btn-primary text-xs h-9 px-4 font-bold">
+            <i data-lucide="file-down" class="w-4 h-4"></i> Tải lại File Excel (.xlsx)
           </button>
-          <button type="button" onclick="closeBomHistoryDetailModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer">
-            <i data-lucide="x" class="w-4 h-4"></i>
+          <button type="button" onclick="closeBomHistoryDetailModal()" class="p-2 rounded-xl text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-200/70 dark:hover:bg-gray-800 cursor-pointer" title="Đóng">
+            <i data-lucide="x" class="w-5 h-5"></i>
           </button>
         </div>
       </div>
 
-      <div class="px-5 pt-2 border-b border-gray-100 dark:border-gray-800 flex items-center gap-2 shrink-0">
-        <button id="btnBomHistTabDishes" type="button" onclick="switchBomHistDetailTab('dishes')" class="px-3 py-2 text-xs font-bold border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 cursor-pointer">Chi tiết số lượng từng món từng ngày</button>
-        <button id="btnBomHistTabItems" type="button" onclick="switchBomHistDetailTab('items')" class="px-3 py-2 text-xs font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 cursor-pointer">Danh sách NVL đã đặt</button>
+      <!-- 4 KPI Cards tóm tắt nhanh -->
+      <div id="bomHistDetailKpis" class="px-6 py-3 border-b border-gray-100 dark:border-gray-800 grid grid-cols-2 lg:grid-cols-4 gap-3 bg-white dark:bg-gray-900 shrink-0"></div>
+
+      <!-- 2 tab con rõ ràng -->
+      <div class="px-6 pt-2 border-b border-gray-100 dark:border-gray-800 flex items-center gap-3 shrink-0 bg-white dark:bg-gray-900">
+        <button id="btnBomHistTabDishes" type="button" onclick="switchBomHistDetailTab('dishes')" class="px-4 py-2.5 text-xs font-bold border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 cursor-pointer">🍽️ Chi tiết số lượng từng món từng ngày</button>
+        <button id="btnBomHistTabItems" type="button" onclick="switchBomHistDetailTab('items')" class="px-4 py-2.5 text-xs font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 cursor-pointer">📦 Danh sách nguyên vật liệu đã đặt</button>
       </div>
 
-      <div class="p-4 overflow-y-auto min-h-0 flex-1 custom-scrollbar">
-        <div id="bomHistDetailDishesPane" class="space-y-3"></div>
+      <div class="p-5 overflow-y-auto min-h-0 flex-1 custom-scrollbar bg-gray-50/40 dark:bg-gray-950/30">
+        <div id="bomHistDetailDishesPane" class="space-y-4"></div>
         <div id="bomHistDetailItemsPane" class="hidden"></div>
       </div>
     </div>
