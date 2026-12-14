@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261214_1615">
+  <link rel="stylesheet" href="/assets/app.css?v=20261214_1625">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261214_1615"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261214_1625"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -2238,63 +2238,109 @@
         </div>
       </div>
 
-      <section id="sys-config" class="tab-panel space-y-5">
-        <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-white/3 p-5 shadow-theme-xs">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section id="sys-config" class="tab-panel space-y-4">
+        <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-white/3 px-4 py-3.5 shadow-theme-xs">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2.5 flex-wrap">
-                <h2 class="text-xl font-bold text-gray-900 dark:text-white tracking-tight">Cấu hình hệ thống</h2>
-                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">Độc quyền Master Owner</span>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-lg font-extrabold text-gray-900 dark:text-white tracking-tight">Cấu hình hệ thống</h2>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">Master Owner</span>
+                <span id="sysConfigLastUpdated" class="text-[11px] text-gray-400 dark:text-gray-500 font-mono">Đang tải thông tin cấu hình...</span>
               </div>
-              <p class="text-sm text-gray-500 dark:text-gray-400 mt-1 whitespace-normal break-words">
-                Điều chỉnh tập trung các ngưỡng mặc định về cảnh báo tồn kho (ROP), Leadtime NCC, hạn dùng FEFO và quy tắc vận hành toàn chuỗi. Mọi thay đổi được ghi nhận vào Audit Logs.
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                Trung tâm thiết lập tham số kho, BOM &amp; lịch giao hàng, kết nối Teams/OneDrive, tên Tab và giám sát hệ thống.
               </p>
-              <div id="sysConfigLastUpdated" class="text-xs text-gray-400 dark:text-gray-500 mt-1.5 font-mono">Đang tải thông tin cấu hình...</div>
             </div>
-            <div id="sysConfigHeaderActions" class="flex flex-wrap items-center gap-2.5 shrink-0">
-              <button type="button" onclick="resetSystemConfigToDefault()" class="px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-semibold flex items-center gap-1.5 transition-colors">
-                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-                <span>Khôi phục mặc định</span>
+            <div id="sysConfigHeaderActions" class="flex flex-wrap items-center gap-2 shrink-0">
+              <button type="button" onclick="resetSystemConfigToDefault()" class="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>Mặc định</span>
               </button>
-              <button type="button" id="btnSaveSystemConfig" onclick="saveSystemConfig()" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-colors">
-                <i data-lucide="save" class="w-4 h-4"></i>
-                <span>Lưu cấu hình hệ thống</span>
+              <button type="button" id="btnSaveSystemConfig" onclick="saveSystemConfig()" class="px-3.5 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-colors">
+                <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                <span>Lưu cấu hình</span>
               </button>
             </div>
           </div>
         </div>
 
-        <!-- Underline Sub-tabs -->
-        <div class="flex items-center gap-5 border-b border-gray-200 dark:border-gray-800 overflow-x-auto select-none">
-          <button id="btnSubTabSysCfgParams" type="button" onclick="switchSysConfigSubView('params')" class="pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all">
-            <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-            <span>Tham số &amp; quy tắc vận hành</span>
-          </button>
-          <button id="btnSubTabSysCfgLabels" type="button" onclick="switchSysConfigSubView('labels')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
-            <i data-lucide="tag" class="w-4 h-4"></i>
-            <span>Tên Tab &amp; Mục con</span>
-          </button>
-          <button id="btnSubTabSysCfgTeams" type="button" onclick="switchSysConfigSubView('teams')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
-            <i data-lucide="users" class="w-4 h-4"></i>
-            <span>Group Microsoft Teams</span>
-          </button>
-          <button id="btnSubTabSysCfgOneDrive" type="button" onclick="switchSysConfigSubView('onedrive')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
-            <i data-lucide="folder-sync" class="w-4 h-4"></i>
-            <span>OneDrive &amp; Kho Tài Liệu</span>
-          </button>
-          <button id="btnSubTabSysCfgRestore" type="button" onclick="switchSysConfigSubView('restore')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
-            <i data-lucide="history" class="w-4 h-4"></i>
-            <span>Khôi phục dữ liệu đã xóa</span>
-          </button>
-          <button id="btnSubTabSysCfgTracking" type="button" onclick="switchSysConfigSubView('tracking')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
-            <i data-lucide="activity" class="w-4 h-4"></i>
-            <span>Nhật ký thao tác User</span>
-          </button>
-          <button id="btnSubTabSysCfgBom" type="button" onclick="switchSysConfigSubView('bom')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
-            <i data-lucide="chef-hat" class="w-4 h-4"></i>
-            <span>BOM &amp; Rule giao hàng</span>
-          </button>
-        </div>
+        <!-- 2-Column Settings Layout (Sidebar Menu Trái + Nội dung Phải) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <!-- Left Settings Navigation -->
+          <aside class="lg:col-span-3 lg:sticky lg:top-4 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-2.5 shadow-theme-xs space-y-3 select-none">
+            <!-- Nhóm 1: Vận hành & Bếp -->
+            <div class="space-y-1">
+              <div class="px-2.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">Vận hành &amp; Bếp</div>
+              <div class="grid grid-cols-2 lg:grid-cols-1 gap-1">
+                <button id="btnSubTabSysCfgParams" type="button" onclick="switchSysConfigSubView('params')" class="w-full px-2.5 py-2 rounded-xl text-left text-xs font-bold bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200/80 dark:border-brand-800 flex items-center gap-2.5 transition-all">
+                  <i data-lucide="sliders-horizontal" class="w-4 h-4 shrink-0"></i>
+                  <div class="min-w-0">
+                    <div class="truncate">Tham số vận hành</div>
+                    <div class="text-[10px] font-normal opacity-75 truncate">ROP, FEFO, Leadtime</div>
+                  </div>
+                </button>
+                <button id="btnSubTabSysCfgBom" type="button" onclick="switchSysConfigSubView('bom')" class="w-full px-2.5 py-2 rounded-xl text-left text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60 border border-transparent flex items-center gap-2.5 transition-all">
+                  <i data-lucide="chef-hat" class="w-4 h-4 shrink-0"></i>
+                  <div class="min-w-0">
+                    <div class="truncate">BOM &amp; Rule giao hàng</div>
+                    <div class="text-[10px] font-normal opacity-75 truncate">Template 1 sheet, lịch giao</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Nhóm 2: Kết nối & Giao diện -->
+            <div class="space-y-1 pt-2 border-t border-gray-100 dark:border-gray-800">
+              <div class="px-2.5 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">Kết nối &amp; Giao diện</div>
+              <div class="grid grid-cols-2 lg:grid-cols-1 gap-1">
+                <button id="btnSubTabSysCfgTeams" type="button" onclick="switchSysConfigSubView('teams')" class="w-full px-2.5 py-2 rounded-xl text-left text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60 border border-transparent flex items-center gap-2.5 transition-all">
+                  <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+                  <div class="min-w-0">
+                    <div class="truncate">Group Microsoft Teams</div>
+                    <div class="text-[10px] font-normal opacity-75 truncate">Webhook &amp; thu hồi tin</div>
+                  </div>
+                </button>
+                <button id="btnSubTabSysCfgOneDrive" type="button" onclick="switchSysConfigSubView('onedrive')" class="w-full px-2.5 py-2 rounded-xl text-left text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60 border border-transparent flex items-center gap-2.5 transition-all">
+                  <i data-lucide="folder-sync" class="w-4 h-4 shrink-0"></i>
+                  <div class="min-w-0">
+                    <div class="truncate">OneDrive &amp; Tài liệu</div>
+                    <div class="text-[10px] font-normal opacity-75 truncate">Đồng bộ 2 chiều site</div>
+                  </div>
+                </button>
+                <button id="btnSubTabSysCfgLabels" type="button" onclick="switchSysConfigSubView('labels')" class="w-full px-2.5 py-2 rounded-xl text-left text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60 border border-transparent flex items-center gap-2.5 transition-all">
+                  <i data-lucide="tag" class="w-4 h-4 shrink-0"></i>
+                  <div class="min-w-0">
+                    <div class="truncate">Tên Tab &amp; Mục con</div>
+                    <div class="text-[10px] font-normal opacity-75 truncate">Đổi tên hiển thị menu</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Nhóm 3: Giám sát & An toàn -->
+            <div class="space-y-1 pt-2 border-t border-gray-100 dark:border-gray-800">
+              <div class="px-2.5 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">Giám sát &amp; An toàn</div>
+              <div class="grid grid-cols-2 lg:grid-cols-1 gap-1">
+                <button id="btnSubTabSysCfgTracking" type="button" onclick="switchSysConfigSubView('tracking')" class="w-full px-2.5 py-2 rounded-xl text-left text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60 border border-transparent flex items-center gap-2.5 transition-all">
+                  <i data-lucide="activity" class="w-4 h-4 shrink-0"></i>
+                  <div class="min-w-0">
+                    <div class="truncate">Nhật ký thao tác User</div>
+                    <div class="text-[10px] font-normal opacity-75 truncate">Tracking thao tác chính</div>
+                  </div>
+                </button>
+                <button id="btnSubTabSysCfgRestore" type="button" onclick="switchSysConfigSubView('restore')" class="w-full px-2.5 py-2 rounded-xl text-left text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60 border border-transparent flex items-center gap-2.5 transition-all">
+                  <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
+                  <div class="min-w-0">
+                    <div class="truncate">Khôi phục đã xóa</div>
+                    <div class="text-[10px] font-normal opacity-75 truncate">Audit &amp; Restore dữ liệu</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Right Content Pane -->
+          <div class="lg:col-span-9 min-w-0 space-y-4">
 
         <div id="sysConfigLockBanner" class="hidden rounded-2xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 p-6 text-center space-y-2">
           <div class="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
@@ -3015,6 +3061,8 @@
                 </div>
               </div>
             </div>
+          </div>
+        </div>
           </div>
         </div>
       </section>
