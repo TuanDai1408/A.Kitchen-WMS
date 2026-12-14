@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261214_2232">
+  <link rel="stylesheet" href="/assets/app.css?v=20261214_2256">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261214_2232"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261214_2256"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -3025,28 +3025,6 @@
             </div>
           </div>
         </div>
-        </div>
-
-        <!-- Popup Xác nhận Xóa BOM / Rule giao hàng -->
-        <div id="bomDeleteConfirmModal" class="hidden fixed inset-0 z-[999] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeBomDeleteModal()">
-          <div class="w-full max-w-md rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl overflow-hidden">
-            <div class="p-5 space-y-3">
-              <div class="flex items-start gap-3">
-                <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                  <i data-lucide="alert-triangle" class="w-5 h-5"></i>
-                </div>
-                <div class="min-w-0 flex-1">
-                  <h3 id="bomDeleteModalTitle" class="text-sm font-extrabold text-gray-900 dark:text-white">Xác nhận xóa dữ liệu</h3>
-                  <p id="bomDeleteModalDesc" class="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed"></p>
-                </div>
-              </div>
-              <div id="bomDeleteModalList" class="hidden max-h-40 overflow-y-auto rounded-xl bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-900/50 p-2.5 text-xs text-rose-800 dark:text-rose-200 space-y-1"></div>
-            </div>
-            <div class="px-5 py-3 bg-gray-50 dark:bg-gray-800/60 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-2">
-              <button type="button" onclick="closeBomDeleteModal()" class="px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50">Hủy</button>
-              <button id="btnBomConfirmDeleteExecute" type="button" onclick="executeBomDeleteConfirmed()" class="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs">Xác nhận xóa</button>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -6145,75 +6123,6 @@
             <tr><td colspan="9" class="p-8 text-center text-gray-400 text-xs">Đang tải lịch sử đặt hàng BOM...</td></tr>
           </tbody>
         </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- Popup Xem Chi Tiết Đơn Hàng BOM (Số lượng từng món từng ngày + NVL đã đặt) -->
-  <div id="bomHistoryDetailModal" class="hidden fixed inset-0 z-[999] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeBomHistoryDetailModal()">
-    <div class="w-full max-w-4xl max-h-[88vh] flex flex-col rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-3 shrink-0">
-        <div class="min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <h3 id="bomHistDetailTitle" class="text-sm font-extrabold text-gray-900 dark:text-white">Chi tiết đơn đặt hàng BOM</h3>
-            <span id="bomHistDetailCode" class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300"></span>
-          </div>
-          <div id="bomHistDetailMeta" class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5"></div>
-        </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <button id="btnBomHistRedownload" type="button" onclick="redownloadBomHistoryExcel()" class="btn btn-primary text-xs py-1.5">
-            <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Tải lại Excel
-          </button>
-          <button type="button" onclick="closeBomHistoryDetailModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800">
-            <i data-lucide="x" class="w-4 h-4"></i>
-          </button>
-        </div>
-      </div>
-
-      <!-- 2 tab con trong modal -->
-      <div class="px-5 pt-2.5 border-b border-gray-100 dark:border-gray-800 flex items-center gap-2 shrink-0">
-        <button id="btnBomHistTabDishes" type="button" onclick="switchBomHistDetailTab('dishes')" class="px-3 py-1.5 rounded-t-lg text-xs font-bold border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 cursor-pointer">Chi tiết số lượng từng món từng ngày</button>
-        <button id="btnBomHistTabItems" type="button" onclick="switchBomHistDetailTab('items')" class="px-3 py-1.5 rounded-t-lg text-xs font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 cursor-pointer">Danh sách NVL đã đặt</button>
-      </div>
-
-      <div class="p-4 overflow-y-auto flex-auto custom-scrollbar">
-        <div id="bomHistDetailDishesPane" class="space-y-3"></div>
-        <div id="bomHistDetailItemsPane" class="hidden"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Popup Điền nhanh số phần ăn cả tuần (thân thiện cho người mới) -->
-  <div id="bomQuickFillModal" class="hidden fixed inset-0 z-[999] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeBomQuickFillModal()">
-    <div class="w-full max-w-sm rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl overflow-hidden">
-      <div class="p-5 space-y-4">
-        <div class="flex items-start gap-3">
-          <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-            <i data-lucide="wand-2" class="w-5 h-5"></i>
-          </div>
-          <div>
-            <h3 id="bomQuickFillTitle" class="text-sm font-extrabold text-gray-900 dark:text-white">Điền nhanh số phần cả tuần</h3>
-            <p id="bomQuickFillDesc" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Nhập 1 lần để tự động điền cho tất cả các ngày có phục vụ bữa này.</p>
-          </div>
-        </div>
-
-        <div class="space-y-2">
-          <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300">Số phần ăn mỗi ngày:</label>
-          <input id="bomQuickFillInput" type="number" min="0" step="1" placeholder="VD: 300"
-            onkeydown="if(event.key==='Enter'){ event.preventDefault(); applyBomQuickFillModal(); }"
-            class="w-full h-12 text-center text-2xl font-mono font-extrabold rounded-xl border-2 border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/30 text-gray-900 dark:text-white focus:outline-none focus:border-brand-500">
-          <div class="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-            <button type="button" onclick="setBomQuickFillValue(100)" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 hover:text-brand-600 cursor-pointer">100</button>
-            <button type="button" onclick="setBomQuickFillValue(300)" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 hover:text-brand-600 cursor-pointer">300</button>
-            <button type="button" onclick="setBomQuickFillValue(500)" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 hover:text-brand-600 cursor-pointer">500</button>
-            <button type="button" onclick="setBomQuickFillValue(1000)" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 hover:text-brand-600 cursor-pointer">1.000</button>
-            <button type="button" onclick="setBomQuickFillValue(0)" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-600 hover:bg-rose-100 cursor-pointer">Xóa (0)</button>
-          </div>
-        </div>
-      </div>
-      <div class="px-5 py-3 bg-gray-50 dark:bg-gray-800/60 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-2">
-        <button type="button" onclick="closeBomQuickFillModal()" class="px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50">Hủy</button>
-        <button type="button" onclick="applyBomQuickFillModal()" class="px-4 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-xs">Áp dụng cả tuần</button>
       </div>
     </div>
   </div>
@@ -11219,6 +11128,97 @@
       <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-gray-100 dark:border-gray-800">
         <button type="button" id="globalConfirmCancelBtn" class="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">Hủy</button>
         <button type="button" id="globalConfirmOkBtn" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-xs transition-colors">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOM Planner Top-Level Modals (outside .tab-panel to avoid CSS contain:layout paint clipping) -->
+  <!-- 1) Popup Xác nhận Xóa BOM / Rule giao hàng -->
+  <div id="bomDeleteConfirmModal" style="z-index: 100020;" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeBomDeleteModal()">
+    <div class="w-full max-w-md rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl overflow-hidden">
+      <div class="p-5 space-y-3">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+            <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <h3 id="bomDeleteModalTitle" class="text-sm font-extrabold text-gray-900 dark:text-white">Xác nhận xóa dữ liệu</h3>
+            <p id="bomDeleteModalDesc" class="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed"></p>
+          </div>
+        </div>
+        <div id="bomDeleteModalList" class="hidden max-h-40 overflow-y-auto rounded-xl bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-900/50 p-2.5 text-xs text-rose-800 dark:text-rose-200 space-y-1"></div>
+      </div>
+      <div class="px-5 py-3 bg-gray-50 dark:bg-gray-800/60 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeBomDeleteModal()" class="px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50">Hủy</button>
+        <button id="btnBomConfirmDeleteExecute" type="button" onclick="executeBomDeleteConfirmed()" class="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs">Xác nhận xóa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2) Popup Xem Chi Tiết Đơn Hàng BOM (Số lượng từng món từng ngày + NVL đã đặt) -->
+  <div id="bomHistoryDetailModal" style="z-index: 100020;" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeBomHistoryDetailModal()">
+    <div class="w-full max-w-4xl max-h-[86vh] flex flex-col rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 id="bomHistDetailTitle" class="text-sm font-extrabold text-gray-900 dark:text-white">Chi tiết đơn đặt hàng BOM</h3>
+            <span id="bomHistDetailCode" class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300"></span>
+          </div>
+          <div id="bomHistDetailMeta" class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5"></div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btnBomHistRedownload" type="button" onclick="redownloadBomHistoryExcel()" class="btn btn-primary text-xs py-1.5">
+            <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Tải lại Excel
+          </button>
+          <button type="button" onclick="closeBomHistoryDetailModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="px-5 pt-2 border-b border-gray-100 dark:border-gray-800 flex items-center gap-2 shrink-0">
+        <button id="btnBomHistTabDishes" type="button" onclick="switchBomHistDetailTab('dishes')" class="px-3 py-2 text-xs font-bold border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 cursor-pointer">Chi tiết số lượng từng món từng ngày</button>
+        <button id="btnBomHistTabItems" type="button" onclick="switchBomHistDetailTab('items')" class="px-3 py-2 text-xs font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 cursor-pointer">Danh sách NVL đã đặt</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto min-h-0 flex-1 custom-scrollbar">
+        <div id="bomHistDetailDishesPane" class="space-y-3"></div>
+        <div id="bomHistDetailItemsPane" class="hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3) Popup Điền nhanh số phần ăn cả tuần -->
+  <div id="bomQuickFillModal" style="z-index: 100020;" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeBomQuickFillModal()">
+    <div class="w-full max-w-sm rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl overflow-hidden">
+      <div class="p-5 space-y-4">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <i data-lucide="wand-2" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 id="bomQuickFillTitle" class="text-sm font-extrabold text-gray-900 dark:text-white">Điền nhanh số phần cả tuần</h3>
+            <p id="bomQuickFillDesc" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Nhập 1 lần để tự động điền cho tất cả các ngày có phục vụ bữa này.</p>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300">Số phần ăn mỗi ngày:</label>
+          <input id="bomQuickFillInput" type="number" min="0" step="1" placeholder="VD: 300"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); applyBomQuickFillModal(); }"
+            class="w-full h-12 text-center text-2xl font-mono font-extrabold rounded-xl border-2 border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/30 text-gray-900 dark:text-white focus:outline-none focus:border-brand-500">
+          <div class="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+            <button type="button" onclick="setBomQuickFillValue(100)" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 hover:text-brand-600 cursor-pointer">100</button>
+            <button type="button" onclick="setBomQuickFillValue(300)" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 hover:text-brand-600 cursor-pointer">300</button>
+            <button type="button" onclick="setBomQuickFillValue(500)" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 hover:text-brand-600 cursor-pointer">500</button>
+            <button type="button" onclick="setBomQuickFillValue(1000)" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 hover:text-brand-600 cursor-pointer">1.000</button>
+            <button type="button" onclick="setBomQuickFillValue(0)" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-600 hover:bg-rose-100 cursor-pointer">Xóa (0)</button>
+          </div>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-gray-50 dark:bg-gray-800/60 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeBomQuickFillModal()" class="px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50">Hủy</button>
+        <button type="button" onclick="applyBomQuickFillModal()" class="px-4 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-xs">Áp dụng cả tuần</button>
       </div>
     </div>
   </div>

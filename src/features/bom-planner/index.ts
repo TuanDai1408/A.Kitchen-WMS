@@ -1547,10 +1547,18 @@ export async function saveBomPortionPlan(): Promise<void> {
         const histJson = await histResp.json().catch(() => ({}));
         if (histResp.ok && histJson.success) {
           gLastSavedHistoryHash = snap.hash;
-          if (typeof showToast === 'function') showToast(`Đã lưu số phần ăn & ghi nhận đơn ${histJson.order_code || ''} vào Lịch sử đặt hàng!`, 'success');
+          // Reset số phần ăn các ngày về 0 sau khi đã lưu xong vào lịch sử
+          gPortions = {};
+          const pIdx = gBomPlans.findIndex(p => p.week_code === week.week_code);
+          if (pIdx >= 0) gBomPlans[pIdx].portions = {};
+          renderOrderSubTab();
+          if (typeof showToast === 'function') showToast(`Đã lưu đơn ${histJson.order_code || ''} vào Lịch sử đặt hàng và reset số phần về 0!`, 'success');
           return;
         }
       }
+      // Reset số phần ăn các ngày về 0
+      gPortions = {};
+      renderOrderSubTab();
       if (typeof showToast === 'function') showToast('Đã lưu kế hoạch số phần ăn!', 'success');
     } catch (err: any) {
       if (typeof showToast === 'function') showToast('Lỗi lưu kế hoạch: ' + (err?.message || err), 'error');
