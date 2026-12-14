@@ -108,7 +108,7 @@ export function resolveUserFeaturePermission(
     const khoFeatures = [
       'fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-sites',
       'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap',
-      'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao', 'ops-tasks', 'view-prices'
+      'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao', 'bom-planner', 'ops-tasks', 'view-prices'
     ];
     if (khoFeatures.includes(feature.code)) {
       return { isGranted: true, type: 'ROLE_DEFAULT', label: 'Role', badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' };
@@ -116,7 +116,7 @@ export function resolveUserFeaturePermission(
   } else if (user.role_code === 'BEP_TRUONG') {
     const bepFeatures = [
       'fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste', 'fnb-sites',
-      'portal-baocao', 'portal-order', 'portal-kiemke', 'portal-history', 'ops-tasks', 'view-prices'
+      'portal-baocao', 'bom-planner', 'portal-order', 'portal-kiemke', 'portal-history', 'ops-tasks', 'view-prices'
     ];
     if (bepFeatures.includes(feature.code)) {
       return { isGranted: true, type: 'ROLE_DEFAULT', label: 'Role', badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' };
@@ -137,7 +137,7 @@ export function resolveUserFeaturePermission(
         return { isGranted: false, type: 'NONE', label: 'Không', badgeClass: 'bg-gray-100 dark:bg-gray-800 text-gray-400' };
       }
     }
-    const nvFeatures = ['fnb-stock', 'fnb-counts', 'fnb-kitchen-issue', 'portal-baocao', 'portal-order', 'ops-tasks'];
+    const nvFeatures = ['fnb-stock', 'fnb-counts', 'fnb-kitchen-issue', 'portal-baocao', 'bom-planner', 'portal-order', 'ops-tasks'];
     if (nvFeatures.includes(feature.code)) {
       return { isGranted: true, type: 'ROLE_DEFAULT', label: 'Role', badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' };
     }

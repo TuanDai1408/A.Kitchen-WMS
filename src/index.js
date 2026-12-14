@@ -882,6 +882,7 @@ const MASTER_14_SITES_FALLBACK = [
 let _auditLogsEnsured = false;
 let _activityLogsEnsured = false;
 let _teamsSentMsgsEnsured = false;
+let _bomPlannerEnsured = false;
 async function ensureAuditLogsTable(env) {
   if (_auditLogsEnsured) return;
   try {
@@ -1117,7 +1118,8 @@ export default {
       { test: (p) => p.startsWith('/api/auth/users') || p.startsWith('/api/auth/user-permissions'), module: 'Phân quyền', create: 'Cập nhật tài khoản / phân quyền user', update: 'Cập nhật tài khoản / phân quyền user', del: 'Xóa / khóa tài khoản user' },
       { test: (p) => p === '/api/system/config' || p === '/api/system/tab-visibility', module: 'Cấu hình hệ thống', create: 'Cập nhật cấu hình hệ thống', update: 'Cập nhật cấu hình hệ thống', del: 'Cập nhật cấu hình hệ thống' },
       { test: (p) => p.startsWith('/api/tasks') && !p.includes('/notifications/read'), module: 'Điều phối Site', create: 'Giao việc / Cập nhật công việc', update: 'Cập nhật công việc', del: 'Xóa công việc' },
-      { test: (p) => p.startsWith('/api/fnb/receipts') || p.startsWith('/api/fnb/kitchen-issue') || p.startsWith('/api/fnb/waste') || p.startsWith('/api/fnb/counts'), module: 'Kho bếp Site', create: 'Ghi nhận nhập / xuất / hủy / kiểm kê bếp', update: 'Cập nhật phiếu kho bếp', del: 'Xóa phiếu kho bếp' }
+      { test: (p) => p.startsWith('/api/fnb/receipts') || p.startsWith('/api/fnb/kitchen-issue') || p.startsWith('/api/fnb/waste') || p.startsWith('/api/fnb/counts'), module: 'Kho bếp Site', create: 'Ghi nhận nhập / xuất / hủy / kiểm kê bếp', update: 'Cập nhật phiếu kho bếp', del: 'Xóa phiếu kho bếp' },
+      { test: (p) => p.startsWith('/api/bom-planner'), module: 'BOM & Đặt hàng bếp', create: 'Lưu BOM / Kế hoạch suất / Rule giao hàng', update: 'Cập nhật BOM / Kế hoạch bếp', del: 'Xóa tuần BOM / Rule giao hàng' }
     ];
 
     async function ensureUserActivityLogsTable(envRef, existingConn = null) {
@@ -14735,6 +14737,333 @@ export default {
             error: resMail.emailError || 'Không thể gửi email kiểm tra',
             data: resMail
           }), { status: 400, headers: corsHeaders });
+        }
+      }
+
+      // =====================================================================
+      // 3.9C BOMCOST, ĐẶT HÀNG BẾP, KHSX & RULE GIAO HÀNG (/api/bom-planner/*)
+      // =====================================================================
+      if (pathname.startsWith('/api/bom-planner')) {
+        const ensureBomPlannerTables = async (conn) => {
+          if (_bomPlannerEnsured) return;
+          const isPgBackend = db.isPg(env);
+          const idCol = isPgBackend ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+          const tsCol = isPgBackend ? 'TIMESTAMPTZ DEFAULT NOW()' : 'DATETIME DEFAULT CURRENT_TIMESTAMP';
+          await conn.exec(`
+            CREATE TABLE IF NOT EXISTS bom_planner_weeks (
+              id ${idCol},
+              site_code TEXT NOT NULL,
+              week_code TEXT NOT NULL,
+              week_label TEXT DEFAULT '',
+              start_date TEXT DEFAULT '',
+              ingredients_json TEXT DEFAULT '[]',
+              dishes_json TEXT DEFAULT '[]',
+              menu_json TEXT DEFAULT '[]',
+              updated_by TEXT DEFAULT '',
+              updated_at ${tsCol},
+              UNIQUE(site_code, week_code)
+            )
+          `);
+          await conn.exec(`
+            CREATE TABLE IF NOT EXISTS bom_planner_plans (
+              id ${idCol},
+              site_code TEXT NOT NULL,
+              week_code TEXT NOT NULL,
+              start_date TEXT DEFAULT '',
+              buffer_pct REAL DEFAULT 0,
+              rule_id TEXT DEFAULT '',
+              portions_json TEXT DEFAULT '{}',
+              updated_by TEXT DEFAULT '',
+              updated_at ${tsCol},
+              UNIQUE(site_code, week_code)
+            )
+          `);
+          await conn.exec(`
+            CREATE TABLE IF NOT EXISTS bom_planner_delivery_rules (
+              id ${idCol},
+              site_code TEXT NOT NULL,
+              rule_name TEXT NOT NULL,
+              is_default INTEGER DEFAULT 0,
+              trips_json TEXT DEFAULT '[]',
+              updated_by TEXT DEFAULT '',
+              updated_at ${tsCol}
+            )
+          `);
+          _bomPlannerEnsured = true;
+        };
+
+        const defaultDeliveryRulesFor = (siteCode) => ([
+          {
+            id: 'preset_2trips',
+            site_code: siteCode,
+            rule_name: 'Giao 2 chuyến / tuần (T2 dùng T2-T4 · T5 dùng T5-T7)',
+            is_default: 1,
+            is_preset: true,
+            trips: [
+              { id: 't1', name: 'Chuyến 1 — Đầu tuần', deliveryDay: 'Thứ 2', coverDays: ['Thứ 2', 'Thứ 3', 'Thứ 4'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: [] },
+              { id: 't2', name: 'Chuyến 2 — Cuối tuần', deliveryDay: 'Thứ 5', coverDays: ['Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: [] }
+            ]
+          },
+          {
+            id: 'preset_1trip',
+            site_code: siteCode,
+            rule_name: 'Giao 1 chuyến / tuần (Thứ 2 gom cả tuần)',
+            is_default: 0,
+            is_preset: true,
+            trips: [
+              { id: 't1', name: 'Chuyến duy nhất — Cả tuần', deliveryDay: 'Thứ 2', coverDays: ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: [] }
+            ]
+          },
+          {
+            id: 'preset_3trips',
+            site_code: siteCode,
+            rule_name: 'Giao 3 chuyến / tuần (T2 · T4 · T6)',
+            is_default: 0,
+            is_preset: true,
+            trips: [
+              { id: 't1', name: 'Chuyến 1 (T2-T3)', deliveryDay: 'Thứ 2', coverDays: ['Thứ 2', 'Thứ 3'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: [] },
+              { id: 't2', name: 'Chuyến 2 (T4-T5)', deliveryDay: 'Thứ 4', coverDays: ['Thứ 4', 'Thứ 5'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: [] },
+              { id: 't3', name: 'Chuyến 3 (T6-CN)', deliveryDay: 'Thứ 6', coverDays: ['Thứ 6', 'Thứ 7', 'Chủ nhật'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: [] }
+            ]
+          }
+        ]);
+
+        const safeJsonParse = (str, fallback) => {
+          try { return JSON.parse(str); } catch { return fallback; }
+        };
+
+        if (pathname === '/api/bom-planner/state' && request.method === 'GET') {
+          try {
+            const siteCode = extractSiteCode(searchParams.get('site_code') || '').toUpperCase() || 'ALL';
+            const data = await db.withClient(env, async (conn) => {
+              await ensureBomPlannerTables(conn);
+              const wRes = await conn.query(
+                `SELECT * FROM bom_planner_weeks WHERE UPPER(site_code) = UPPER(?) ORDER BY updated_at DESC, id DESC`,
+                [siteCode]
+              );
+              const pRes = await conn.query(
+                `SELECT * FROM bom_planner_plans WHERE UPPER(site_code) = UPPER(?)`,
+                [siteCode]
+              );
+              const rRes = await conn.query(
+                `SELECT * FROM bom_planner_delivery_rules WHERE UPPER(site_code) = UPPER(?) ORDER BY is_default DESC, id ASC`,
+                [siteCode]
+              );
+              return {
+                weeks: (wRes.rows || []).map(w => ({
+                  id: w.id,
+                  site_code: w.site_code,
+                  week_code: w.week_code,
+                  week_label: w.week_label || w.week_code,
+                  start_date: w.start_date || '',
+                  ingredients: safeJsonParse(w.ingredients_json, []),
+                  dishes: safeJsonParse(w.dishes_json, []),
+                  menu: safeJsonParse(w.menu_json, []),
+                  updated_by: w.updated_by || '',
+                  updated_at: w.updated_at || ''
+                })),
+                plans: (pRes.rows || []).map(p => ({
+                  site_code: p.site_code,
+                  week_code: p.week_code,
+                  start_date: p.start_date || '',
+                  buffer_pct: Number(p.buffer_pct) || 0,
+                  rule_id: p.rule_id || '',
+                  portions: safeJsonParse(p.portions_json, {}),
+                  updated_by: p.updated_by || '',
+                  updated_at: p.updated_at || ''
+                })),
+                rules: (rRes.rows && rRes.rows.length > 0)
+                  ? rRes.rows.map(r => ({
+                      id: String(r.id),
+                      site_code: r.site_code,
+                      rule_name: r.rule_name,
+                      is_default: Number(r.is_default) === 1,
+                      trips: safeJsonParse(r.trips_json, []),
+                      updated_by: r.updated_by || '',
+                      updated_at: r.updated_at || ''
+                    }))
+                  : defaultDeliveryRulesFor(siteCode)
+              };
+            });
+            return new Response(JSON.stringify({ success: true, data }), { headers: corsHeaders });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+          }
+        }
+
+        if (pathname === '/api/bom-planner/weeks' && request.method === 'POST') {
+          try {
+            const body = await request.json();
+            const siteCode = extractSiteCode(body.site_code || '').toUpperCase();
+            const weekCode = String(body.week_code || '').trim().slice(0, 60);
+            const weekLabel = String(body.week_label || weekCode).trim().slice(0, 120);
+            const startDate = String(body.start_date || '').trim().slice(0, 20);
+            const ingredients = Array.isArray(body.ingredients) ? body.ingredients : [];
+            const dishes = Array.isArray(body.dishes) ? body.dishes : [];
+            const menu = Array.isArray(body.menu) ? body.menu : [];
+            const actor = String(request.headers.get('X-User-Email') || body.updated_by || 'user').trim().slice(0, 120);
+
+            if (!siteCode || siteCode === 'ALL') {
+              return new Response(JSON.stringify({ success: false, error: 'Vui lòng chọn 1 Điểm bán (Site) cụ thể trước khi lưu BOM.' }), { status: 400, headers: corsHeaders });
+            }
+            if (!weekCode) {
+              return new Response(JSON.stringify({ success: false, error: 'Thiếu mã Tuần menu (VD: Tuần 1).' }), { status: 400, headers: corsHeaders });
+            }
+
+            await db.withClient(env, async (conn) => {
+              await ensureBomPlannerTables(conn);
+              const existing = await conn.queryOne(
+                `SELECT id FROM bom_planner_weeks WHERE UPPER(site_code) = UPPER(?) AND UPPER(week_code) = UPPER(?)`,
+                [siteCode, weekCode]
+              );
+              const nowIso = new Date().toISOString();
+              if (existing && existing.id) {
+                await conn.exec(`
+                  UPDATE bom_planner_weeks
+                  SET week_label = ?, start_date = ?, ingredients_json = ?, dishes_json = ?, menu_json = ?, updated_by = ?, updated_at = ?
+                  WHERE id = ?
+                `, [weekLabel, startDate, JSON.stringify(ingredients), JSON.stringify(dishes), JSON.stringify(menu), actor, nowIso, existing.id]);
+              } else {
+                await conn.exec(`
+                  INSERT INTO bom_planner_weeks (site_code, week_code, week_label, start_date, ingredients_json, dishes_json, menu_json, updated_by, updated_at)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `, [siteCode, weekCode, weekLabel, startDate, JSON.stringify(ingredients), JSON.stringify(dishes), JSON.stringify(menu), actor, nowIso]);
+              }
+            });
+
+            return new Response(JSON.stringify({
+              success: true,
+              message: `Đã lưu BOM "${weekLabel}" cho site ${siteCode} (${dishes.length} món, ${ingredients.length} NVL, ${menu.length} dòng menu)!`
+            }), { headers: corsHeaders });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+          }
+        }
+
+        if (pathname === '/api/bom-planner/weeks' && request.method === 'DELETE') {
+          try {
+            const siteCode = extractSiteCode(searchParams.get('site_code') || '').toUpperCase();
+            const weekCode = String(searchParams.get('week_code') || '').trim();
+            if (!siteCode || !weekCode) {
+              return new Response(JSON.stringify({ success: false, error: 'Thiếu site_code hoặc week_code.' }), { status: 400, headers: corsHeaders });
+            }
+            await db.withClient(env, async (conn) => {
+              await ensureBomPlannerTables(conn);
+              await conn.exec(`DELETE FROM bom_planner_weeks WHERE UPPER(site_code) = UPPER(?) AND UPPER(week_code) = UPPER(?)`, [siteCode, weekCode]);
+              await conn.exec(`DELETE FROM bom_planner_plans WHERE UPPER(site_code) = UPPER(?) AND UPPER(week_code) = UPPER(?)`, [siteCode, weekCode]);
+            });
+            return new Response(JSON.stringify({ success: true, message: `Đã xóa tuần menu "${weekCode}"!` }), { headers: corsHeaders });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+          }
+        }
+
+        if (pathname === '/api/bom-planner/plan' && request.method === 'POST') {
+          try {
+            const body = await request.json();
+            const siteCode = extractSiteCode(body.site_code || '').toUpperCase();
+            const weekCode = String(body.week_code || '').trim().slice(0, 60);
+            const startDate = String(body.start_date || '').trim().slice(0, 20);
+            const bufferPct = Math.max(0, Math.min(100, Number(body.buffer_pct) || 0));
+            const ruleId = String(body.rule_id || '').trim().slice(0, 60);
+            const portions = body.portions && typeof body.portions === 'object' ? body.portions : {};
+            const actor = String(request.headers.get('X-User-Email') || body.updated_by || 'user').trim().slice(0, 120);
+
+            if (!siteCode || siteCode === 'ALL' || !weekCode) {
+              return new Response(JSON.stringify({ success: false, error: 'Thiếu site_code hoặc tuần menu.' }), { status: 400, headers: corsHeaders });
+            }
+
+            await db.withClient(env, async (conn) => {
+              await ensureBomPlannerTables(conn);
+              const existing = await conn.queryOne(
+                `SELECT id FROM bom_planner_plans WHERE UPPER(site_code) = UPPER(?) AND UPPER(week_code) = UPPER(?)`,
+                [siteCode, weekCode]
+              );
+              const nowIso = new Date().toISOString();
+              if (existing && existing.id) {
+                await conn.exec(`
+                  UPDATE bom_planner_plans
+                  SET start_date = ?, buffer_pct = ?, rule_id = ?, portions_json = ?, updated_by = ?, updated_at = ?
+                  WHERE id = ?
+                `, [startDate, bufferPct, ruleId, JSON.stringify(portions), actor, nowIso, existing.id]);
+              } else {
+                await conn.exec(`
+                  INSERT INTO bom_planner_plans (site_code, week_code, start_date, buffer_pct, rule_id, portions_json, updated_by, updated_at)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                `, [siteCode, weekCode, startDate, bufferPct, ruleId, JSON.stringify(portions), actor, nowIso]);
+              }
+            });
+
+            return new Response(JSON.stringify({ success: true, message: 'Đã lưu kế hoạch số phần ăn!' }), { headers: corsHeaders });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+          }
+        }
+
+        if (pathname === '/api/bom-planner/rules' && request.method === 'POST') {
+          try {
+            const body = await request.json();
+            const siteCode = extractSiteCode(body.site_code || '').toUpperCase();
+            const ruleName = String(body.rule_name || '').trim().slice(0, 140);
+            const isDefault = body.is_default ? 1 : 0;
+            const trips = Array.isArray(body.trips) ? body.trips : [];
+            const rawId = body.id ? String(body.id) : '';
+            const numericId = /^\d+$/.test(rawId) ? Number(rawId) : null;
+            const actor = String(request.headers.get('X-User-Email') || body.updated_by || 'user').trim().slice(0, 120);
+
+            if (!siteCode || siteCode === 'ALL') {
+              return new Response(JSON.stringify({ success: false, error: 'Vui lòng chọn 1 Site cụ thể để lưu Rule giao hàng.' }), { status: 400, headers: corsHeaders });
+            }
+            if (!ruleName || !trips.length) {
+              return new Response(JSON.stringify({ success: false, error: 'Vui lòng nhập tên Rule và ít nhất 1 chuyến giao hàng.' }), { status: 400, headers: corsHeaders });
+            }
+
+            let savedId = numericId;
+            await db.withClient(env, async (conn) => {
+              await ensureBomPlannerTables(conn);
+              if (isDefault) {
+                await conn.exec(`UPDATE bom_planner_delivery_rules SET is_default = 0 WHERE UPPER(site_code) = UPPER(?)`, [siteCode]);
+              }
+              const nowIso = new Date().toISOString();
+              if (numericId) {
+                await conn.exec(`
+                  UPDATE bom_planner_delivery_rules
+                  SET rule_name = ?, is_default = ?, trips_json = ?, updated_by = ?, updated_at = ?
+                  WHERE id = ? AND UPPER(site_code) = UPPER(?)
+                `, [ruleName, isDefault, JSON.stringify(trips), actor, nowIso, numericId, siteCode]);
+              } else {
+                const ins = await conn.queryOne(`
+                  INSERT INTO bom_planner_delivery_rules (site_code, rule_name, is_default, trips_json, updated_by, updated_at)
+                  VALUES (?, ?, ?, ?, ?, ?) RETURNING id
+                `, [siteCode, ruleName, isDefault, JSON.stringify(trips), actor, nowIso]);
+                savedId = ins?.id || null;
+              }
+            });
+
+            return new Response(JSON.stringify({
+              success: true,
+              id: savedId ? String(savedId) : '',
+              message: `Đã lưu Rule giao hàng "${ruleName}" thành công!`
+            }), { headers: corsHeaders });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+          }
+        }
+
+        if (pathname === '/api/bom-planner/rules' && request.method === 'DELETE') {
+          try {
+            const idParam = searchParams.get('id');
+            if (!idParam || !/^\d+$/.test(idParam)) {
+              return new Response(JSON.stringify({ success: false, error: 'Rule mẫu mặc định không cần xóa, chỉ xóa được Rule đã lưu.' }), { status: 400, headers: corsHeaders });
+            }
+            await db.withClient(env, async (conn) => {
+              await ensureBomPlannerTables(conn);
+              await conn.exec(`DELETE FROM bom_planner_delivery_rules WHERE id = ?`, [Number(idParam)]);
+            });
+            return new Response(JSON.stringify({ success: true, message: 'Đã xóa Rule giao hàng!' }), { headers: corsHeaders });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+          }
         }
       }
 

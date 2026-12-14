@@ -30,6 +30,7 @@ export const TAB_META: Record<string, TabMetadata> = {
   'portal-order': { title: 'Đặt Hàng Vật Tư', mobTab: 'portal-voucher' },
   'portal-history': { title: 'Lịch Sử Đặt Hàng', mobTab: 'portal-voucher' },
   'portal-baocao': { title: 'Báo Cáo Suất Ăn Ca', mobTab: 'portal-baocao' },
+  'bom-planner': { title: 'BOM & Đặt Hàng Bếp', mobTab: 'portal-baocao' },
   'portal-kiemke': { title: 'Kiểm Kê Tồn Kho Kỳ', mobTab: 'portal-voucher' },
   'ops-tasks': { title: 'Giao Việc & Điều Phối Site', mobTab: 'portal-baocao' },
 
@@ -136,7 +137,7 @@ const MOBILE_GROUP_TABS: Record<string, string[]> = {
   'fnb': ['fnb-chain', 'fnb-pl', 'fnb-pos'],
   'kho-van': ['wh-dashboard', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-counts', 'fnb-stock', 'fnb-waste', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap'],
   'chung-tu': ['portal-voucher', 'portal-docs', 'portal-search'],
-  'suat-an': ['portal-baocao', 'ops-tasks', 'portal-order', 'portal-history', 'portal-kiemke']
+  'suat-an': ['portal-baocao', 'bom-planner', 'ops-tasks', 'portal-order', 'portal-history', 'portal-kiemke']
 };
 
 export function switchMobileGroupTab(groupKey: string): void {

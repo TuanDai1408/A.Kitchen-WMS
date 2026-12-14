@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261211_1305">
+  <link rel="stylesheet" href="/assets/app.css?v=20261214_1520">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261211_1305"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261214_1520"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -342,6 +342,15 @@
                 <div class="flex items-center gap-3.5 min-w-0">
                   <i data-lucide="clipboard-list" class="menu-icon w-5 h-5 shrink-0 text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-200"></i>
                   <span class="truncate">Báo Cáo Suất Ăn Ca</span>
+                </div>
+                <span class="lock-icon hidden text-gray-400 shrink-0"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>
+              </button>
+            </li>
+            <li>
+              <button onclick="switchTab('bom-planner', this)" data-tab="bom-planner" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
+                <div class="flex items-center gap-3.5 min-w-0">
+                  <i data-lucide="chef-hat" class="menu-icon w-5 h-5 shrink-0 text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-200"></i>
+                  <span class="truncate">BOM &amp; Đặt Hàng Bếp</span>
                 </div>
                 <span class="lock-icon hidden text-gray-400 shrink-0"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>
               </button>
@@ -5721,6 +5730,308 @@
         <div id="siteDocsListContainer" class="table-card overflow-hidden">
           <div class="p-8 text-center text-xs text-slate-400">Đang tải danh mục tài liệu...</div>
         </div>
+</section>
+
+<!-- TAB MỚI: BOM & ĐẶT HÀNG BẾP (TỐI GIẢN · KHSX · IMPORT BOM · RULE GIAO HÀNG) -->
+<section id="bom-planner" class="tab-panel space-y-4">
+  <!-- Header tối giản -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-brand-50 dark:bg-brand-950/50 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+        <i data-lucide="chef-hat" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h2 class="text-base font-extrabold text-gray-900 dark:text-white">BOM &amp; Đặt Hàng Bếp</h2>
+          <span id="bomPlannerSiteBadge" class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">Site</span>
+        </div>
+        <p class="text-xs text-gray-500 dark:text-gray-400">Nhập số phần ăn → Xuất file đặt hàng theo chuyến &amp; phiếu xuất kho theo ca Sáng / Trưa / Tối</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 Sub-tabs gọn nhẹ -->
+  <div class="flex items-center gap-5 border-b border-gray-200 dark:border-gray-800 overflow-x-auto select-none">
+    <button id="btnBomSubOrder" type="button" onclick="switchBomPlannerSubTab('order')" class="pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all">
+      <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+      <span>1. Đặt hàng theo BOM</span>
+    </button>
+    <button id="btnBomSubDaily" type="button" onclick="switchBomPlannerSubTab('daily')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
+      <i data-lucide="package-open" class="w-4 h-4"></i>
+      <span>2. KHSX &amp; Xuất kho ngày</span>
+    </button>
+    <button id="btnBomSubConfig" type="button" onclick="switchBomPlannerSubTab('bom')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
+      <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+      <span>3. Cấu hình BOM &amp; Import tuần</span>
+    </button>
+    <button id="btnBomSubRules" type="button" onclick="switchBomPlannerSubTab('rules')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
+      <i data-lucide="truck" class="w-4 h-4"></i>
+      <span>4. Rule giao hàng</span>
+    </button>
+  </div>
+
+  <!-- SUB-VIEW 1: ĐẶT HÀNG THEO BOM -->
+  <div id="bomSubViewOrder" class="space-y-4">
+    <div id="bomOrderEmptyState" class="hidden rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-8 text-center space-y-3">
+      <div class="text-sm font-bold text-gray-800 dark:text-gray-200">Site này chưa có thực đơn BOM tuần nào</div>
+      <p class="text-xs text-gray-500 dark:text-gray-400 max-w-md mx-auto">Chuyên viên dinh dưỡng có thể import file BOMCOST tuần mới, hoặc bấm nút bên dưới để nạp ngay bộ mẫu Ia Chia dùng thử.</p>
+      <div class="flex flex-wrap items-center justify-center gap-2">
+        <button type="button" onclick="loadIaChiaSampleBom()" class="btn btn-primary text-xs">
+          <i data-lucide="sparkles" class="w-4 h-4"></i> Nạp mẫu Ia Chia dùng thử
+        </button>
+        <button type="button" onclick="switchBomPlannerSubTab('bom')" class="btn btn-secondary text-xs">
+          <i data-lucide="upload" class="w-4 h-4"></i> Import file BOM tuần mới
+        </button>
+      </div>
+    </div>
+
+    <div id="bomOrderMainWorkspace" class="space-y-4">
+      <!-- Control bar tối giản -->
+      <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 flex flex-wrap items-end gap-3 shadow-theme-xs">
+        <div class="flex-1 min-w-[180px]">
+          <label class="block text-[11px] font-semibold text-gray-500 mb-1">Tuần thực đơn BOM</label>
+          <select id="bomOrderWeekSelect" onchange="onBomWeekChange(this.value)" class="input-field w-full py-1.5 text-xs"></select>
+        </div>
+        <div class="w-36">
+          <label class="block text-[11px] font-semibold text-gray-500 mb-1">Ngày Thứ 2 tuần</label>
+          <input id="bomOrderStartDate" type="date" onchange="onBomStartDateChange(this.value)" class="input-field w-full py-1.5 text-xs">
+        </div>
+        <div class="w-24">
+          <label class="block text-[11px] font-semibold text-gray-500 mb-1">Dự phòng (%)</label>
+          <input id="bomOrderBufferInput" type="number" min="0" max="100" step="1" value="0" oninput="onBomBufferChange(this.value)" class="input-field w-full py-1.5 text-xs font-mono text-center">
+        </div>
+        <div class="flex-1 min-w-[210px]">
+          <label class="block text-[11px] font-semibold text-gray-500 mb-1">Rule giao hàng áp dụng</label>
+          <select id="bomOrderRuleSelect" onchange="onBomRuleChange(this.value)" class="input-field w-full py-1.5 text-xs"></select>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="saveBomPortionPlan()" class="btn btn-secondary text-xs py-1.5">
+            <i data-lucide="save" class="w-3.5 h-3.5"></i> Lưu số phần
+          </button>
+          <button type="button" onclick="exportBomOrderFile()" class="btn btn-primary text-xs py-1.5">
+            <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Xuất Excel Đặt hàng
+          </button>
+        </div>
+      </div>
+
+      <!-- Bảng nhập số phần ăn (ô vàng cực dễ hiểu) -->
+      <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-2.5 shadow-theme-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-bold text-gray-900 dark:text-white">Bước 1: Nhập số phần ăn theo từng ngày (ô màu vàng)</div>
+          <button id="btnBomToggleExpandDish" type="button" onclick="toggleBomExpandPerDish()" class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline">Chỉnh lẻ từng món</button>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+          <table class="data-table w-full text-xs">
+            <thead id="bomPortionGridHead"></thead>
+            <tbody id="bomPortionGridBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 4 KPI gọn -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3">
+          <div class="text-[11px] text-gray-500">Số món trong BOM</div>
+          <div id="bomKpiDishes" class="text-base font-extrabold text-gray-900 dark:text-white font-mono mt-0.5">—</div>
+        </div>
+        <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3">
+          <div class="text-[11px] text-gray-500">Tổng mã NVL cần đặt</div>
+          <div id="bomKpiIngs" class="text-base font-extrabold text-brand-600 dark:text-brand-400 font-mono mt-0.5">—</div>
+        </div>
+        <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3">
+          <div class="text-[11px] text-gray-500">Số chuyến giao hàng</div>
+          <div id="bomKpiTrips" class="text-base font-extrabold text-indigo-600 dark:text-indigo-400 font-mono mt-0.5">—</div>
+        </div>
+        <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3">
+          <div class="text-[11px] text-gray-500">Tổng tiền dự kiến (-VAT)</div>
+          <div id="bomKpiAmount" class="text-base font-extrabold text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">—</div>
+        </div>
+      </div>
+
+      <!-- Bước 2: Bảng đặt hàng tách chuyến tự động -->
+      <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-3 shadow-theme-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="bomOrderTripPills" class="flex flex-wrap items-center gap-1.5"></div>
+          <select id="bomOrderGroupFilter" onchange="onBomOrderGroupFilterChange(this.value)" class="input-field py-1.5 text-xs min-w-[180px]"></select>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+          <table class="data-table w-full text-xs">
+            <thead>
+              <tr>
+                <th class="w-10 text-center">STT</th>
+                <th>Mã NVL</th>
+                <th>Tên nguyên vật liệu</th>
+                <th>Nhóm NVL</th>
+                <th class="text-center">ĐVT</th>
+                <th class="text-right">SL cần đặt</th>
+                <th class="text-right">Đơn giá (-VAT)</th>
+                <th class="text-right">Thành tiền (đ)</th>
+              </tr>
+            </thead>
+            <tbody id="bomOrderResultBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUB-VIEW 2: KHSX & XUẤT KHO NGÀY (SÁNG / TRƯA / TỐI) -->
+  <div id="bomSubViewDaily" class="hidden space-y-4">
+    <div id="bomDailyEmptyState" class="hidden rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-8 text-center text-xs text-gray-500">
+      Chưa có dữ liệu BOM tuần. Hãy vào mục <b>3. Cấu hình BOM &amp; Import tuần</b> để nạp BOM trước.
+    </div>
+
+    <div id="bomDailyMainWorkspace" class="space-y-4">
+      <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 flex flex-wrap items-end gap-3 shadow-theme-xs">
+        <div class="flex-1 min-w-[180px]">
+          <label class="block text-[11px] font-semibold text-gray-500 mb-1">Tuần thực đơn</label>
+          <select id="bomDailyWeekSelect" onchange="onBomWeekChange(this.value)" class="input-field w-full py-1.5 text-xs"></select>
+        </div>
+        <div class="w-36">
+          <label class="block text-[11px] font-semibold text-gray-500 mb-1">Chọn ngày sản xuất</label>
+          <select id="bomDailyDaySelect" onchange="onBomDailyDayChange(this.value)" class="input-field w-full py-1.5 text-xs"></select>
+        </div>
+        <div class="w-36">
+          <label class="block text-[11px] font-semibold text-gray-500 mb-1">Lọc theo ca</label>
+          <select onchange="onBomDailyShiftFilterChange(this.value)" class="input-field w-full py-1.5 text-xs">
+            <option value="ALL">Cả ngày (3 ca)</option>
+            <option value="Sáng">Chỉ ca Sáng</option>
+            <option value="Trưa">Chỉ ca Trưa</option>
+            <option value="Tối">Chỉ ca Tối</option>
+          </select>
+        </div>
+        <button type="button" onclick="exportBomDailyPickFile()" class="btn btn-primary text-xs py-1.5 shrink-0">
+          <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Xuất Excel Phiếu lấy kho
+        </button>
+      </div>
+
+      <!-- 3 thẻ nhập số suất Sáng / Trưa / Tối -->
+      <div id="bomDailyShiftCards" class="grid grid-cols-1 lg:grid-cols-3 gap-3"></div>
+
+      <!-- Bảng lượng hàng cần lấy trong kho -->
+      <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-2.5 shadow-theme-xs">
+        <div class="text-xs font-bold text-gray-900 dark:text-white">Lượng nguyên vật liệu cần lấy trong kho (theo KHSX ngày)</div>
+        <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+          <table class="data-table w-full text-xs">
+            <thead>
+              <tr>
+                <th class="w-10 text-center">STT</th>
+                <th>Mã NVL</th>
+                <th>Tên nguyên vật liệu</th>
+                <th>Nhóm NVL</th>
+                <th class="text-center">ĐVT</th>
+                <th class="text-right">Ca Sáng</th>
+                <th class="text-right">Ca Trưa</th>
+                <th class="text-right">Ca Tối</th>
+                <th class="text-right">Tổng lấy kho</th>
+              </tr>
+            </thead>
+            <tbody id="bomDailyPickBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUB-VIEW 3: CẤU HÌNH BOM & IMPORT TUẦN MỚI (CHUYÊN VIÊN DINH DƯỠNG) -->
+  <div id="bomSubViewConfig" class="hidden space-y-4">
+    <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-3 shadow-theme-xs">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-bold text-gray-900 dark:text-white">Import Menu BOMCOST tuần mới (Chuyên viên dinh dưỡng)</h3>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Hỗ trợ cả <b>File Mẫu chuẩn của hệ thống</b> và <b>File Google Sheet BOMCOST Ia Chia tải về (.xlsx)</b>.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="triggerDownloadBomTemplate()" class="btn btn-secondary text-xs">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> Tải File Mẫu Excel
+          </button>
+          <button type="button" onclick="loadIaChiaSampleBom()" class="btn btn-secondary text-xs">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Nạp mẫu Ia Chia
+          </button>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-gray-100 dark:border-gray-800">
+        <input id="bomImportWeekLabel" type="text" placeholder="Tên tuần mới (VD: Tuần 2 - 21/12 đến 25/12)..." class="input-field flex-1 min-w-[220px] py-1.5 text-xs">
+        <label class="btn btn-primary text-xs cursor-pointer shrink-0">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i> Chọn file Excel BOMCOST để Import
+          <input type="file" accept=".xlsx,.xls" class="hidden" onchange="handleBomExcelImport(this)">
+        </label>
+      </div>
+    </div>
+
+    <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-3 shadow-theme-xs">
+      <div class="text-xs font-bold text-gray-900 dark:text-white">Danh sách tuần BOM đã lưu của Site</div>
+      <div id="bomConfigWeeksList" class="space-y-2"></div>
+    </div>
+
+    <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-2.5 shadow-theme-xs">
+      <div class="text-xs font-bold text-gray-900 dark:text-white">Chi tiết định lượng &amp; Foodcost từng món (Tuần đang chọn)</div>
+      <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+        <table class="data-table w-full text-xs">
+          <thead>
+            <tr>
+              <th class="w-20">Mã món</th>
+              <th>Tên món</th>
+              <th class="w-28">Loại món</th>
+              <th>Định lượng NVL / 1 phần</th>
+              <th class="text-right w-28">Cost / phần</th>
+            </tr>
+          </thead>
+          <tbody id="bomConfigDishesBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUB-VIEW 4: CẤU HÌNH RULE GIAO HÀNG (TÙY BIẾN CAO) -->
+  <div id="bomSubViewRules" class="hidden space-y-4">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Cột trái: Danh sách Rule đã lưu -->
+      <div class="lg:col-span-5 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-3 shadow-theme-xs">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-xs font-bold text-gray-900 dark:text-white">Các bộ Rule giao hàng của Site</h3>
+          <button type="button" onclick="createNewBomDeliveryRule()" class="btn btn-primary btn-sm text-[11px]">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tạo Rule mới
+          </button>
+        </div>
+        <div id="bomRulesSavedList" class="space-y-2"></div>
+      </div>
+
+      <!-- Cột phải: Trình thiết kế Rule tùy biến cao -->
+      <div class="lg:col-span-7 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-3.5 shadow-theme-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100 dark:border-gray-800">
+          <h3 class="text-xs font-bold text-gray-900 dark:text-white">Tùy biến lịch &amp; chuyến giao hàng</h3>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="applyBomRuleQuickPreset('1trip')" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 hover:text-brand-600">Mẫu 1 chuyến/tuần</button>
+            <button type="button" onclick="applyBomRuleQuickPreset('2trips')" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 hover:text-brand-600">Mẫu 2 chuyến/tuần</button>
+            <button type="button" onclick="applyBomRuleQuickPreset('3trips')" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 hover:text-brand-600">Mẫu 3 chuyến/tuần</button>
+            <button type="button" onclick="applyBomRuleQuickPreset('split_fresh')" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100">Tách Rau tươi / BTP</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <input id="bomRuleNameInput" type="text" placeholder="Tên Rule giao hàng..." class="input-field flex-1 min-w-[200px] py-1.5 text-xs font-bold">
+          <label class="flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-300 cursor-pointer shrink-0">
+            <input id="bomRuleDefaultCheck" type="checkbox" checked class="w-4 h-4 rounded border-gray-300 text-brand-500">
+            <span>Đặt làm mặc định</span>
+          </label>
+        </div>
+
+        <div id="bomRuleTripsEditor" class="space-y-3"></div>
+
+        <div id="bomRuleCoverageInfo" class="text-xs px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800/60"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+          <button type="button" onclick="addBomTripRow()" class="btn btn-secondary text-xs">
+            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Thêm chuyến giao hàng
+          </button>
+          <button type="button" onclick="saveBomDeliveryRule()" class="btn btn-primary text-xs">
+            <i data-lucide="save" class="w-3.5 h-3.5"></i> Lưu Rule giao hàng
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 </section>
 
 <section id="portal-baocao" class="tab-panel space-y-4">

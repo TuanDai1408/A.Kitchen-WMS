@@ -1,0 +1,1187 @@
+/**
+ * A.Kitchen BOM Planner Module
+ * 4 Minimalist Sub-tabs:
+ *  1) order : Đặt hàng theo BOM (Nhập số phần từng ngày/món → Xuất file đặt hàng theo chuyến)
+ *  2) daily : KHSX & Xuất kho ngày (Sáng / Trưa / Tối → Lượng hàng cần lấy trong kho)
+ *  3) bom   : Cấu hình BOM & Import tuần mới (Template sẵn cho Chuyên viên dinh dưỡng)
+ *  4) rules : Cấu hình Rule giao hàng (Tùy biến cao: 1-7 chuyến/tuần, chọn ngày & nhóm NVL)
+ */
+
+import {
+  DAYS_OF_WEEK,
+  SHIFTS_OF_DAY,
+  type BomWeekData,
+  type DeliveryRuleProfile,
+  type DeliveryTrip,
+  type AggregatedOrderRow,
+  type TripOrderExport,
+  type DailyPickRow,
+  getIaChiaSampleWeek,
+  downloadBomImportTemplate,
+  parseBomExcelFile,
+  exportBomPurchaseOrderExcel,
+  exportDailyWarehousePickExcel
+} from './excel';
+
+declare const showToast: (msg: string, type?: string) => void;
+declare const lucide: any;
+
+interface SavedPlanRecord {
+  site_code: string;
+  week_code: string;
+  start_date: string;
+  buffer_pct: number;
+  rule_id: string;
+  portions: Record<string, number>; // key: "day|shift" or "day|shift|dishName"
+}
+
+let gBomSiteCode = '';
+let gBomWeeks: BomWeekData[] = [];
+let gBomPlans: SavedPlanRecord[] = [];
+let gBomRules: DeliveryRuleProfile[] = [];
+let gActiveWeekCode = '';
+let gActiveRuleId = '';
+let gActiveSubTab: 'order' | 'daily' | 'bom' | 'rules' = 'order';
+let gActiveOrderTripFilter = 'ALL'; // 'ALL' or trip.id
+let gActiveOrderGroupFilter = '';
+let gOrderExpandPerDish = false;
+let gPortions: Record<string, number> = {}; // "Thứ 2|Trưa" -> 987, or "Thứ 2|Trưa|Món X" -> 100
+let gBufferPct = 0;
+let gStartDate = '';
+
+// Daily picking state
+let gDailySelectedDay = 'Thứ 2';
+let gDailyShiftFilter: 'ALL' | 'Sáng' | 'Trưa' | 'Tối' = 'ALL';
+let gDailyOverridePortions: Record<string, number> = {}; // "Sáng|dishName" or "Sáng"
+
+// Rule editor draft state
+let gEditingRuleId: string | null = null;
+let gEditingRuleName = '';
+let gEditingRuleDefault = true;
+let gEditingTrips: DeliveryTrip[] = [];
+
+function esc(val: any): string {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function fmtNum(n: number, dec = 2): string {
+  if (!Number.isFinite(n) || Math.abs(n) < 0.0001) return '0';
+  return n.toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: dec });
+}
+
+function fmtMoney(n: number): string {
+  return Math.round(Number(n) || 0).toLocaleString('vi-VN');
+}
+
+function getSelectedSiteCode(): string {
+  const sel = document.getElementById('globalSiteSelector') as HTMLSelectElement | null;
+  const raw = sel?.value || (window as any).gCurrentSite || '';
+  const match = String(raw).match(/^([A-Z]\d{3}|[A-Z0-9_-]+)/i);
+  const code = (match ? match[1] : String(raw)).toUpperCase().trim();
+  if (!code || code === 'ALL') return 'K500';
+  return code;
+}
+
+function getActiveWeek(): BomWeekData | null {
+  return gBomWeeks.find(w => w.week_code === gActiveWeekCode) || gBomWeeks[0] || null;
+}
+
+function getActiveRule(): DeliveryRuleProfile | null {
+  return gBomRules.find(r => r.id === gActiveRuleId) || gBomRules.find(r => r.is_default) || gBomRules[0] || null;
+}
+
+function getAllIngredientGroups(): string[] {
+  const week = getActiveWeek();
+  const set = new Set<string>();
+  if (week) {
+    week.ingredients.forEach(i => { if (i.group) set.add(i.group); });
+    week.dishes.forEach(d => d.items.forEach(it => { if (it.group) set.add(it.group); }));
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b, 'vi'));
+}
+
+function getPortionForEntry(day: string, shift: string, dishName: string): number {
+  const dishKey = `${day}|${shift}|${dishName}`;
+  if (gPortions[dishKey] !== undefined && gPortions[dishKey] !== null) {
+    return Math.max(0, Number(gPortions[dishKey]) || 0);
+  }
+  const shiftKey = `${day}|${shift}`;
+  return Math.max(0, Number(gPortions[shiftKey]) || 0);
+}
+
+function computeAggregatedRows(
+  week: BomWeekData,
+  opts: { filterDays?: string[]; filterShifts?: string[]; filterGroups?: string[]; bufferPct?: number }
+): AggregatedOrderRow[] {
+  const mult = 1 + (Math.max(0, Number(opts.bufferPct) || 0) / 100);
+  const dishMap = new Map(week.dishes.map(d => [d.name.toLowerCase().trim(), d]));
+  const map = new Map<string, AggregatedOrderRow>();
+
+  for (const m of week.menu) {
+    if (opts.filterDays && opts.filterDays.length && !opts.filterDays.includes(m.day)) continue;
+    if (opts.filterShifts && opts.filterShifts.length && !opts.filterShifts.includes(m.shift)) continue;
+
+    const portions = getPortionForEntry(m.day, m.shift, m.dishName);
+    if (portions <= 0) continue;
+
+    const dish = dishMap.get(m.dishName.toLowerCase().trim());
+    if (!dish) continue;
+
+    for (const it of dish.items) {
+      if (opts.filterGroups && opts.filterGroups.length && !opts.filterGroups.includes(it.group)) continue;
+      const qty = it.qtyPerPortion * portions * mult;
+      if (qty <= 0) continue;
+
+      const key = `${it.ingName.toLowerCase().trim()}|${it.unit.toLowerCase().trim()}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          ingCode: it.ingCode || '',
+          ingName: it.ingName,
+          group: it.group || 'Chưa phân nhóm',
+          unit: it.unit || 'KG',
+          byDay: {},
+          totalQty: 0,
+          price: Number(it.price) || 0,
+          amount: 0,
+          dishesUsed: []
+        });
+      }
+      const row = map.get(key)!;
+      row.byDay[m.day] = (row.byDay[m.day] || 0) + qty;
+      row.totalQty += qty;
+      row.amount = row.totalQty * row.price;
+      if (!row.dishesUsed.includes(dish.name)) row.dishesUsed.push(dish.name);
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) =>
+    a.group.localeCompare(b.group, 'vi') || a.ingName.localeCompare(b.ingName, 'vi')
+  );
+}
+
+function computeTripExports(week: BomWeekData, rule: DeliveryRuleProfile | null): TripOrderExport[] {
+  if (!rule || !rule.trips.length) return [];
+  return rule.trips.map(trip => {
+    const rows = computeAggregatedRows(week, {
+      filterDays: trip.coverDays,
+      filterShifts: trip.coverShifts && trip.coverShifts.length ? trip.coverShifts : [...SHIFTS_OF_DAY],
+      filterGroups: trip.itemGroups && trip.itemGroups.length ? trip.itemGroups : undefined,
+      bufferPct: gBufferPct
+    });
+    const totalAmount = rows.reduce((s, r) => s + r.amount, 0);
+    return { trip, rows, totalAmount };
+  });
+}
+
+// ============================================================================
+// LOAD STATE FROM BACKEND
+// ============================================================================
+export async function loadBomPlannerState(force = false): Promise<void> {
+  const siteCode = getSelectedSiteCode();
+  if (!force && gBomSiteCode === siteCode && gBomRules.length > 0) {
+    renderActiveSubTab();
+    return;
+  }
+  gBomSiteCode = siteCode;
+
+  const badge = document.getElementById('bomPlannerSiteBadge');
+  if (badge) badge.textContent = `Site: ${siteCode}`;
+
+  try {
+    const resp = await fetch(`/api/bom-planner/state?site_code=${encodeURIComponent(siteCode)}`, { cache: 'no-store' });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) throw new Error(json.error || 'Không tải được dữ liệu BOM');
+
+    gBomWeeks = Array.isArray(json.data?.weeks) ? json.data.weeks : [];
+    gBomPlans = Array.isArray(json.data?.plans) ? json.data.plans : [];
+    gBomRules = Array.isArray(json.data?.rules) ? json.data.rules : [];
+
+    if (!gBomWeeks.some(w => w.week_code === gActiveWeekCode)) {
+      gActiveWeekCode = gBomWeeks[0]?.week_code || '';
+    }
+    syncPlanForActiveWeek();
+    renderAllSelectors();
+    renderActiveSubTab();
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi tải BOM Planner: ' + (err?.message || err), 'error');
+  }
+}
+
+function syncPlanForActiveWeek(): void {
+  const plan = gBomPlans.find(p => p.week_code === gActiveWeekCode);
+  const week = getActiveWeek();
+  if (plan) {
+    gPortions = { ...(plan.portions || {}) };
+    gBufferPct = Number(plan.buffer_pct) || 0;
+    gStartDate = plan.start_date || week?.start_date || '';
+    gActiveRuleId = plan.rule_id || gBomRules.find(r => r.is_default)?.id || gBomRules[0]?.id || '';
+  } else {
+    gPortions = {};
+    gBufferPct = 0;
+    gStartDate = week?.start_date || new Date().toISOString().slice(0, 10);
+    gActiveRuleId = gBomRules.find(r => r.is_default)?.id || gBomRules[0]?.id || '';
+  }
+  gDailyOverridePortions = {};
+}
+
+function renderAllSelectors(): void {
+  const weekSel = document.getElementById('bomOrderWeekSelect') as HTMLSelectElement | null;
+  const dailyWeekSel = document.getElementById('bomDailyWeekSelect') as HTMLSelectElement | null;
+  const optsHtml = gBomWeeks.length
+    ? gBomWeeks.map(w => `<option value="${esc(w.week_code)}" ${w.week_code === gActiveWeekCode ? 'selected' : ''}>${esc(w.week_label || w.week_code)} (${w.dishes.length} món)</option>`).join('')
+    : `<option value="">— Chưa có tuần BOM (vào mục Cấu hình BOM để import) —</option>`;
+  if (weekSel) weekSel.innerHTML = optsHtml;
+  if (dailyWeekSel) dailyWeekSel.innerHTML = optsHtml;
+
+  const ruleSel = document.getElementById('bomOrderRuleSelect') as HTMLSelectElement | null;
+  if (ruleSel) {
+    ruleSel.innerHTML = gBomRules.map(r =>
+      `<option value="${esc(r.id)}" ${r.id === gActiveRuleId ? 'selected' : ''}>${esc(r.rule_name)}</option>`
+    ).join('');
+  }
+
+  const bufEl = document.getElementById('bomOrderBufferInput') as HTMLInputElement | null;
+  if (bufEl) bufEl.value = String(gBufferPct);
+  const dateEl = document.getElementById('bomOrderStartDate') as HTMLInputElement | null;
+  if (dateEl) dateEl.value = gStartDate;
+}
+
+// ============================================================================
+// SUB-TAB SWITCHING
+// ============================================================================
+export function switchBomPlannerSubTab(tab: 'order' | 'daily' | 'bom' | 'rules'): void {
+  gActiveSubTab = tab;
+  const panels: Record<string, string> = {
+    order: 'bomSubViewOrder',
+    daily: 'bomSubViewDaily',
+    bom: 'bomSubViewConfig',
+    rules: 'bomSubViewRules'
+  };
+  const btns: Record<string, string> = {
+    order: 'btnBomSubOrder',
+    daily: 'btnBomSubDaily',
+    bom: 'btnBomSubConfig',
+    rules: 'btnBomSubRules'
+  };
+  const activeCls = 'pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all';
+  const inactiveCls = 'pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all';
+
+  Object.entries(panels).forEach(([k, id]) => {
+    document.getElementById(id)?.classList.toggle('hidden', k !== tab);
+  });
+  Object.entries(btns).forEach(([k, id]) => {
+    const b = document.getElementById(id);
+    if (b) b.className = k === tab ? activeCls : inactiveCls;
+  });
+
+  renderActiveSubTab();
+  if (typeof lucide !== 'undefined' && lucide.createIcons) {
+    const root = document.getElementById('bom-planner');
+    if (root) lucide.createIcons({ root });
+  }
+}
+
+function renderActiveSubTab(): void {
+  if (gActiveSubTab === 'order') renderOrderSubTab();
+  else if (gActiveSubTab === 'daily') renderDailySubTab();
+  else if (gActiveSubTab === 'bom') renderBomConfigSubTab();
+  else if (gActiveSubTab === 'rules') renderRulesSubTab();
+}
+
+// ============================================================================
+// SUB-TAB 1: ĐẶT HÀNG THEO BOM (TỐI GIẢN)
+// ============================================================================
+function renderOrderSubTab(): void {
+  const week = getActiveWeek();
+  const emptyBox = document.getElementById('bomOrderEmptyState');
+  const mainBox = document.getElementById('bomOrderMainWorkspace');
+
+  if (!week) {
+    emptyBox?.classList.remove('hidden');
+    mainBox?.classList.add('hidden');
+    return;
+  }
+  emptyBox?.classList.add('hidden');
+  mainBox?.classList.remove('hidden');
+
+  const activeDays = DAYS_OF_WEEK.filter(d => week.menu.some(m => m.day === d));
+  const displayDays = activeDays.length ? activeDays : ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6'];
+
+  // 1) Render compact portion entry matrix
+  const gridHead = document.getElementById('bomPortionGridHead');
+  const gridBody = document.getElementById('bomPortionGridBody');
+  if (gridHead) {
+    gridHead.innerHTML = `
+      <tr>
+        <th class="text-left w-28">Bữa / Món</th>
+        ${displayDays.map(d => `<th class="text-center min-w-[100px]">${esc(d)}</th>`).join('')}
+        <th class="text-center w-24">Áp nhanh</th>
+      </tr>
+    `;
+  }
+
+  if (gridBody) {
+    const rowsHtml: string[] = [];
+    for (const shift of SHIFTS_OF_DAY) {
+      const hasAnyDishInShift = week.menu.some(m => m.shift === shift);
+      if (!hasAnyDishInShift) continue;
+
+      rowsHtml.push(`
+        <tr class="bg-gray-50/70 dark:bg-gray-900/40">
+          <td class="font-bold text-gray-900 dark:text-white whitespace-nowrap">${esc(shift)}</td>
+          ${displayDays.map(day => {
+            const dishesInCell = week.menu.filter(m => m.day === day && m.shift === shift);
+            if (!dishesInCell.length) {
+              return `<td class="text-center text-gray-300 dark:text-gray-700 text-[11px]">—</td>`;
+            }
+            const shiftKey = `${day}|${shift}`;
+            const val = gPortions[shiftKey] ?? '';
+            return `
+              <td class="p-1.5 text-center">
+                <input type="number" min="0" step="1" value="${esc(val)}" placeholder="0"
+                  oninput="onBomShiftPortionInput('${esc(day)}','${esc(shift)}',this.value)"
+                  class="w-full text-center font-mono font-bold text-xs py-1.5 px-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50/60 dark:bg-amber-950/30 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500">
+                <div class="text-[10px] text-gray-400 mt-0.5 truncate" title="${esc(dishesInCell.map(x => x.dishName).join(', '))}">${dishesInCell.length} món</div>
+              </td>
+            `;
+          }).join('')}
+          <td class="p-1.5 text-center">
+            <button type="button" onclick="quickFillBomShift('${esc(shift)}')" class="px-2 py-1 rounded-lg text-[10px] font-semibold border border-gray-200 dark:border-gray-700 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/40" title="Điền cùng 1 số phần cho tất cả các ngày của bữa ${esc(shift)}">Điền cả tuần</button>
+          </td>
+        </tr>
+      `);
+
+      // Optional per-dish expansion
+      if (gOrderExpandPerDish) {
+        const uniqueDishes = Array.from(new Set(week.menu.filter(m => m.shift === shift).map(m => m.dishName)));
+        for (const dishName of uniqueDishes) {
+          rowsHtml.push(`
+            <tr class="text-[11px]">
+              <td class="pl-5 text-gray-600 dark:text-gray-400 truncate max-w-[180px]" title="${esc(dishName)}">↳ ${esc(dishName)}</td>
+              ${displayDays.map(day => {
+                const exists = week.menu.some(m => m.day === day && m.shift === shift && m.dishName === dishName);
+                if (!exists) return `<td class="text-center text-gray-200 dark:text-gray-800">·</td>`;
+                const dishKey = `${day}|${shift}|${dishName}`;
+                const val = gPortions[dishKey] !== undefined ? gPortions[dishKey] : (gPortions[`${day}|${shift}`] ?? '');
+                return `
+                  <td class="p-1 text-center">
+                    <input type="number" min="0" step="1" value="${esc(val)}" placeholder="0"
+                      oninput="onBomDishPortionInput('${esc(day)}','${esc(shift)}','${esc(dishName)}',this.value)"
+                      class="w-full text-center font-mono text-[11px] py-1 px-1.5 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900">
+                  </td>
+                `;
+              }).join('')}
+              <td></td>
+            </tr>
+          `);
+        }
+      }
+    }
+    gridBody.innerHTML = rowsHtml.join('') || `<tr><td colspan="${displayDays.length + 2}" class="p-6 text-center text-gray-400 text-xs">Tuần menu chưa có món ăn.</td></tr>`;
+  }
+
+  renderOrderOutputTable();
+}
+
+function renderOrderOutputTable(): void {
+  const week = getActiveWeek();
+  if (!week) return;
+  const rule = getActiveRule();
+  const summaryRows = computeAggregatedRows(week, { bufferPct: gBufferPct });
+  const tripExports = computeTripExports(week, rule);
+
+  // KPI cards
+  const totalAmount = summaryRows.reduce((s, r) => s + r.amount, 0);
+  const setTxt = (id: string, v: string) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setTxt('bomKpiDishes', `${week.dishes.length} món`);
+  setTxt('bomKpiIngs', `${summaryRows.length} mã NVL`);
+  setTxt('bomKpiTrips', `${tripExports.length} chuyến`);
+  setTxt('bomKpiAmount', `${fmtMoney(totalAmount)} đ`);
+
+  // Trip filter pills
+  const tripPills = document.getElementById('bomOrderTripPills');
+  if (tripPills) {
+    const validTripIds = new Set(tripExports.map(t => t.trip.id));
+    if (gActiveOrderTripFilter !== 'ALL' && !validTripIds.has(gActiveOrderTripFilter)) {
+      gActiveOrderTripFilter = 'ALL';
+    }
+    const pillCls = (active: boolean) => active
+      ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-500 text-white shadow-xs transition-all'
+      : 'px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-all';
+
+    tripPills.innerHTML = [
+      `<button type="button" onclick="selectBomOrderTripFilter('ALL')" class="${pillCls(gActiveOrderTripFilter === 'ALL')}">Tổng cả tuần (${summaryRows.length})</button>`,
+      ...tripExports.map(te =>
+        `<button type="button" onclick="selectBomOrderTripFilter('${esc(te.trip.id)}')" class="${pillCls(gActiveOrderTripFilter === te.trip.id)}">${esc(te.trip.name)} · Giao ${esc(te.trip.deliveryDay)} (${te.rows.length})</button>`
+      )
+    ].join('');
+  }
+
+  // Group filter dropdown
+  const grpSel = document.getElementById('bomOrderGroupFilter') as HTMLSelectElement | null;
+  if (grpSel) {
+    const groups = getAllIngredientGroups();
+    const cur = gActiveOrderGroupFilter;
+    grpSel.innerHTML = `<option value="">Tất cả nhóm NVL</option>` +
+      groups.map(g => `<option value="${esc(g)}" ${g === cur ? 'selected' : ''}>${esc(g)}</option>`).join('');
+  }
+
+  // Rows to render
+  let rowsToDisplay = gActiveOrderTripFilter === 'ALL'
+    ? summaryRows
+    : (tripExports.find(te => te.trip.id === gActiveOrderTripFilter)?.rows || []);
+  if (gActiveOrderGroupFilter) {
+    rowsToDisplay = rowsToDisplay.filter(r => r.group === gActiveOrderGroupFilter);
+  }
+
+  const tbody = document.getElementById('bomOrderResultBody');
+  if (!tbody) return;
+  if (!rowsToDisplay.length) {
+    tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-gray-400 text-xs">Nhập số phần ăn ở bảng trên để hệ thống tự động tính lượng hàng cần đặt.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rowsToDisplay.map((r, i) => `
+    <tr class="hover:bg-gray-50/80 dark:hover:bg-gray-800/40">
+      <td class="text-center text-gray-400 font-mono text-[11px]">${i + 1}</td>
+      <td class="font-mono text-[11px] text-gray-600 dark:text-gray-400 whitespace-nowrap">${esc(r.ingCode || '—')}</td>
+      <td class="font-semibold text-gray-900 dark:text-gray-100">${esc(r.ingName)}</td>
+      <td class="text-[11px] text-gray-500 dark:text-gray-400 whitespace-nowrap">${esc(r.group)}</td>
+      <td class="text-center whitespace-nowrap font-medium">${esc(r.unit)}</td>
+      <td class="text-right font-mono font-bold text-brand-600 dark:text-brand-400">${fmtNum(r.totalQty, 2)}</td>
+      <td class="text-right font-mono text-gray-600 dark:text-gray-300">${fmtMoney(r.price)}</td>
+      <td class="text-right font-mono font-bold text-gray-900 dark:text-white">${fmtMoney(r.amount)}</td>
+    </tr>
+  `).join('');
+}
+
+// ============================================================================
+// SUB-TAB 2: KHSX & XUẤT KHO NGÀY (SÁNG / TRƯA / TỐI)
+// ============================================================================
+function getDailyShiftPortion(day: string, shift: string): number {
+  const k = `${day}|${shift}`;
+  if (gDailyOverridePortions[k] !== undefined) return Math.max(0, Number(gDailyOverridePortions[k]) || 0);
+  return Math.max(0, Number(gPortions[k]) || 0);
+}
+
+function computeDailyPickRows(week: BomWeekData, day: string): DailyPickRow[] {
+  const dishMap = new Map(week.dishes.map(d => [d.name.toLowerCase().trim(), d]));
+  const map = new Map<string, DailyPickRow>();
+
+  for (const m of week.menu) {
+    if (m.day !== day) continue;
+    if (gDailyShiftFilter !== 'ALL' && m.shift !== gDailyShiftFilter) continue;
+    const p = getDailyShiftPortion(day, m.shift);
+    if (p <= 0) continue;
+
+    const dish = dishMap.get(m.dishName.toLowerCase().trim());
+    if (!dish) continue;
+
+    for (const it of dish.items) {
+      const qty = it.qtyPerPortion * p;
+      if (qty <= 0) continue;
+      const key = `${it.ingName.toLowerCase().trim()}|${it.unit.toLowerCase().trim()}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          ingCode: it.ingCode || '',
+          ingName: it.ingName,
+          group: it.group || 'Chưa phân nhóm',
+          unit: it.unit || 'KG',
+          sang: 0,
+          trua: 0,
+          toi: 0,
+          total: 0,
+          dishesUsed: []
+        });
+      }
+      const row = map.get(key)!;
+      if (m.shift === 'Sáng') row.sang += qty;
+      else if (m.shift === 'Trưa') row.trua += qty;
+      else row.toi += qty;
+      row.total = row.sang + row.trua + row.toi;
+      if (!row.dishesUsed.includes(dish.name)) row.dishesUsed.push(dish.name);
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) =>
+    a.group.localeCompare(b.group, 'vi') || a.ingName.localeCompare(b.ingName, 'vi')
+  );
+}
+
+function renderDailySubTab(): void {
+  const week = getActiveWeek();
+  const emptyBox = document.getElementById('bomDailyEmptyState');
+  const mainBox = document.getElementById('bomDailyMainWorkspace');
+  if (!week) {
+    emptyBox?.classList.remove('hidden');
+    mainBox?.classList.add('hidden');
+    return;
+  }
+  emptyBox?.classList.add('hidden');
+  mainBox?.classList.remove('hidden');
+
+  const daySel = document.getElementById('bomDailyDaySelect') as HTMLSelectElement | null;
+  if (daySel) {
+    const days = DAYS_OF_WEEK.filter(d => week.menu.some(m => m.day === d));
+    const list = days.length ? days : [...DAYS_OF_WEEK.slice(0, 5)];
+    if (!list.includes(gDailySelectedDay as any)) gDailySelectedDay = list[0];
+    daySel.innerHTML = list.map(d => `<option value="${esc(d)}" ${d === gDailySelectedDay ? 'selected' : ''}>${esc(d)}</option>`).join('');
+  }
+
+  // Render 3 shift cards (Sáng / Trưa / Tối)
+  const cardsEl = document.getElementById('bomDailyShiftCards');
+  if (cardsEl) {
+    cardsEl.innerHTML = SHIFTS_OF_DAY.map(shift => {
+      const dishes = week.menu.filter(m => m.day === gDailySelectedDay && m.shift === shift);
+      const val = getDailyShiftPortion(gDailySelectedDay, shift);
+      const tone = shift === 'Sáng' ? 'border-amber-200 dark:border-amber-900/60 bg-amber-50/40 dark:bg-amber-950/20'
+        : shift === 'Trưa' ? 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20'
+        : 'border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20';
+
+      return `
+        <div class="rounded-xl border ${tone} p-3.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-gray-900 dark:text-white">Ca ${esc(shift)}</span>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] text-gray-500">Số suất:</span>
+              <input type="number" min="0" step="1" value="${val || ''}" placeholder="0"
+                oninput="onBomDailyShiftInput('${esc(shift)}', this.value)"
+                class="w-24 text-right font-mono font-bold text-xs py-1 px-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900">
+            </div>
+          </div>
+          <div class="text-[11px] text-gray-600 dark:text-gray-300 leading-relaxed">
+            ${dishes.length ? dishes.map(d => `<span class="inline-block mr-1.5 mb-1 px-2 py-0.5 rounded bg-white/80 dark:bg-gray-900/70 border border-gray-200/70 dark:border-gray-700">${esc(d.dishName)}</span>`).join('') : '<span class="text-gray-400 italic">Không có món trong thực đơn ca này</span>'}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Render daily pick table
+  const rows = computeDailyPickRows(week, gDailySelectedDay);
+  const tbody = document.getElementById('bomDailyPickBody');
+  if (!tbody) return;
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-gray-400 text-xs">Nhập số suất ăn Sáng / Trưa / Tối ở trên để xem lượng hàng cần lấy trong kho.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.map((r, i) => `
+    <tr class="hover:bg-gray-50/80 dark:hover:bg-gray-800/40">
+      <td class="text-center text-gray-400 font-mono text-[11px]">${i + 1}</td>
+      <td class="font-mono text-[11px] text-gray-600 dark:text-gray-400">${esc(r.ingCode || '—')}</td>
+      <td class="font-semibold text-gray-900 dark:text-gray-100">${esc(r.ingName)}</td>
+      <td class="text-[11px] text-gray-500 dark:text-gray-400">${esc(r.group)}</td>
+      <td class="text-center font-medium">${esc(r.unit)}</td>
+      <td class="text-right font-mono text-amber-700 dark:text-amber-400">${r.sang > 0 ? fmtNum(r.sang, 2) : '—'}</td>
+      <td class="text-right font-mono text-emerald-700 dark:text-emerald-400">${r.trua > 0 ? fmtNum(r.trua, 2) : '—'}</td>
+      <td class="text-right font-mono text-indigo-700 dark:text-indigo-400">${r.toi > 0 ? fmtNum(r.toi, 2) : '—'}</td>
+      <td class="text-right font-mono font-extrabold text-gray-900 dark:text-white">${fmtNum(r.total, 2)}</td>
+    </tr>
+  `).join('');
+}
+
+// ============================================================================
+// SUB-TAB 3: CẤU HÌNH BOM & IMPORT TUẦN MỚI
+// ============================================================================
+function renderBomConfigSubTab(): void {
+  const listEl = document.getElementById('bomConfigWeeksList');
+  if (listEl) {
+    if (!gBomWeeks.length) {
+      listEl.innerHTML = `<div class="p-6 text-center text-xs text-gray-400">Chưa có tuần menu BOM nào cho site ${esc(gBomSiteCode)}. Hãy bấm <b>Tải File Mẫu</b> hoặc <b>Nạp mẫu Ia Chia</b> để bắt đầu.</div>`;
+    } else {
+      listEl.innerHTML = gBomWeeks.map(w => {
+        const isActive = w.week_code === gActiveWeekCode;
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border ${isActive ? 'border-brand-500 bg-brand-50/40 dark:bg-brand-950/20' : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/40'}">
+            <div>
+              <div class="text-xs font-bold text-gray-900 dark:text-white">${esc(w.week_label || w.week_code)}</div>
+              <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">${w.dishes.length} món · ${w.ingredients.length} NVL · ${w.menu.length} lượt bữa trong tuần</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="selectBomWeek('${esc(w.week_code)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold ${isActive ? 'bg-brand-500 text-white' : 'border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50'}">${isActive ? 'Đang chọn' : 'Xem tuần này'}</button>
+              <button type="button" onclick="deleteBomWeek('${esc(w.week_code)}')" class="px-2 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 dark:border-rose-800 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">Xóa</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  // Dish preview table for active week
+  const week = getActiveWeek();
+  const tbody = document.getElementById('bomConfigDishesBody');
+  if (!tbody) return;
+  if (!week || !week.dishes.length) {
+    tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-gray-400 text-xs">Chưa có dữ liệu món ăn.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = week.dishes.map(d => {
+    const costPerPortion = d.items.reduce((s, it) => s + (it.qtyPerPortion * it.price), 0);
+    return `
+      <tr class="hover:bg-gray-50/80 dark:hover:bg-gray-800/40">
+        <td class="font-mono text-[11px] text-gray-500">${esc(d.code)}</td>
+        <td class="font-semibold text-gray-900 dark:text-gray-100">${esc(d.name)}</td>
+        <td class="text-[11px] text-gray-500">${esc(d.category)}</td>
+        <td class="text-[11px] text-gray-600 dark:text-gray-300">${d.items.map(it => `${esc(it.ingName)} (${fmtNum(it.qtyPerPortion, 4)} ${esc(it.unit)})`).join(' · ')}</td>
+        <td class="text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">${fmtMoney(costPerPortion)} đ</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+// ============================================================================
+// SUB-TAB 4: CẤU HÌNH RULE GIAO HÀNG (TÙY BIẾN CAO)
+// ============================================================================
+function startEditingRule(rule: DeliveryRuleProfile | null): void {
+  if (rule) {
+    gEditingRuleId = rule.is_preset ? null : rule.id;
+    gEditingRuleName = rule.is_preset ? `${rule.rule_name} (Tùy chỉnh)` : rule.rule_name;
+    gEditingRuleDefault = Boolean(rule.is_default);
+    gEditingTrips = JSON.parse(JSON.stringify(rule.trips || []));
+  } else {
+    gEditingRuleId = null;
+    gEditingRuleName = 'Rule giao hàng mới';
+    gEditingRuleDefault = true;
+    gEditingTrips = [
+      { id: 'trip_' + Date.now(), name: 'Chuyến 1', deliveryDay: 'Thứ 2', coverDays: ['Thứ 2', 'Thứ 3', 'Thứ 4'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: [] }
+    ];
+  }
+  renderRuleEditorForm();
+}
+
+function renderRulesSubTab(): void {
+  const listEl = document.getElementById('bomRulesSavedList');
+  if (listEl) {
+    listEl.innerHTML = gBomRules.map(r => `
+      <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border ${r.id === gActiveRuleId ? 'border-brand-500 bg-brand-50/40 dark:bg-brand-950/20' : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/40'}">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-bold text-gray-900 dark:text-white">${esc(r.rule_name)}</span>
+            ${r.is_default ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Mặc định</span>' : ''}
+            ${r.is_preset ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">Mẫu sẵn</span>' : ''}
+          </div>
+          <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+            ${r.trips.map(t => `<b>${esc(t.name)}</b> (Giao ${esc(t.deliveryDay)} → ${t.coverDays.map(d => d.replace('Thứ ', 'T').replace('Chủ nhật', 'CN')).join(',')})`).join(' · ')}
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="editBomDeliveryRule('${esc(r.id)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">Tùy chỉnh</button>
+          ${!r.is_preset ? `<button type="button" onclick="deleteBomDeliveryRule('${esc(r.id)}')" class="px-2 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 dark:border-rose-800 text-rose-600 hover:bg-rose-50">Xóa</button>` : ''}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  if (!gEditingTrips.length) {
+    startEditingRule(getActiveRule());
+  } else {
+    renderRuleEditorForm();
+  }
+}
+
+function renderRuleEditorForm(): void {
+  const nameEl = document.getElementById('bomRuleNameInput') as HTMLInputElement | null;
+  const defEl = document.getElementById('bomRuleDefaultCheck') as HTMLInputElement | null;
+  if (nameEl) nameEl.value = gEditingRuleName;
+  if (defEl) defEl.checked = gEditingRuleDefault;
+
+  const allGroups = getAllIngredientGroups();
+  const container = document.getElementById('bomRuleTripsEditor');
+  if (!container) return;
+
+  container.innerHTML = gEditingTrips.map((trip, idx) => `
+    <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40 p-3.5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2 flex-1">
+          <span class="w-6 h-6 rounded-full bg-brand-500 text-white text-[11px] font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+          <input type="text" value="${esc(trip.name)}" oninput="updateBomTripField(${idx}, 'name', this.value)"
+            placeholder="Tên chuyến (VD: Chuyến 1 - Đầu tuần)"
+            class="input-field py-1 text-xs font-bold flex-1 min-w-[160px]">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[11px] text-gray-500 whitespace-nowrap">Ngày giao:</span>
+            <select onchange="updateBomTripField(${idx}, 'deliveryDay', this.value)" class="input-field py-1 text-xs">
+              ${DAYS_OF_WEEK.map(d => `<option value="${esc(d)}" ${trip.deliveryDay === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        ${gEditingTrips.length > 1 ? `<button type="button" onclick="removeBomTripRow(${idx})" class="px-2 py-1 rounded-lg text-[11px] text-rose-600 border border-rose-200 hover:bg-rose-50">Xóa chuyến</button>` : ''}
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="text-[11px] font-semibold text-gray-600 dark:text-gray-400">Phục vụ món ăn của các ngày nào?</div>
+        <div class="flex flex-wrap gap-1.5">
+          ${DAYS_OF_WEEK.map(d => {
+            const on = trip.coverDays.includes(d);
+            return `<button type="button" onclick="toggleBomTripDay(${idx}, '${esc(d)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all ${on ? 'bg-brand-500 text-white border-brand-500' : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700'}">${esc(d)}</button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-4">
+        <div class="space-y-1">
+          <div class="text-[11px] font-semibold text-gray-600 dark:text-gray-400">Bữa áp dụng:</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${SHIFTS_OF_DAY.map(s => {
+              const on = !trip.coverShifts.length || trip.coverShifts.includes(s);
+              return `<button type="button" onclick="toggleBomTripShift(${idx}, '${esc(s)}')" class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${on ? 'bg-emerald-500 text-white border-emerald-500' : 'bg-white dark:bg-gray-900 text-gray-500 border-gray-200 dark:border-gray-700'}">${esc(s)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        ${allGroups.length ? `
+        <div class="space-y-1 flex-1 min-w-[220px]">
+          <div class="text-[11px] font-semibold text-gray-600 dark:text-gray-400">Nhóm NVL áp dụng <span class="font-normal text-gray-400">(không chọn = tất cả nhóm)</span>:</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${allGroups.map(g => {
+              const on = trip.itemGroups.includes(g);
+              return `<button type="button" onclick="toggleBomTripGroup(${idx}, '${esc(g)}')" class="px-2 py-0.5 rounded-md text-[10px] font-semibold border ${on ? 'bg-indigo-500 text-white border-indigo-500' : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700'}">${esc(g)}</button>`;
+            }).join('')}
+          </div>
+        </div>` : ''}
+      </div>
+    </div>
+  `).join('');
+
+  // Coverage validation banner
+  const covEl = document.getElementById('bomRuleCoverageInfo');
+  if (covEl) {
+    const covered = new Set<string>();
+    gEditingTrips.forEach(t => t.coverDays.forEach(d => covered.add(d)));
+    const missing = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6'].filter(d => !covered.has(d));
+    if (missing.length) {
+      covEl.innerHTML = `<span class="text-amber-700 dark:text-amber-300">⚠️ Lưu ý: Các ngày hành chính chưa có chuyến giao phủ: <b>${missing.join(', ')}</b></span>`;
+    } else {
+      covEl.innerHTML = `<span class="text-emerald-700 dark:text-emerald-400">✅ Đã phủ đủ các ngày Thứ 2 → Thứ 6 (${gEditingTrips.length} chuyến giao/tuần).</span>`;
+    }
+  }
+}
+
+// ============================================================================
+// USER ACTIONS (BOUND TO WINDOW)
+// ============================================================================
+export function onBomWeekChange(weekCode: string): void {
+  gActiveWeekCode = weekCode;
+  syncPlanForActiveWeek();
+  renderAllSelectors();
+  renderActiveSubTab();
+}
+
+export function onBomRuleChange(ruleId: string): void {
+  gActiveRuleId = ruleId;
+  gActiveOrderTripFilter = 'ALL';
+  renderOrderOutputTable();
+}
+
+export function onBomBufferChange(val: string): void {
+  gBufferPct = Math.max(0, Math.min(100, Number(val) || 0));
+  renderOrderOutputTable();
+}
+
+export function onBomStartDateChange(val: string): void {
+  gStartDate = val;
+}
+
+export function onBomShiftPortionInput(day: string, shift: string, val: string): void {
+  const n = Math.max(0, Number(val) || 0);
+  gPortions[`${day}|${shift}`] = n;
+  // Clear per-dish overrides for this cell so shift-level input applies cleanly
+  const prefix = `${day}|${shift}|`;
+  Object.keys(gPortions).forEach(k => { if (k.startsWith(prefix)) delete gPortions[k]; });
+  renderOrderOutputTable();
+}
+
+export function onBomDishPortionInput(day: string, shift: string, dishName: string, val: string): void {
+  gPortions[`${day}|${shift}|${dishName}`] = Math.max(0, Number(val) || 0);
+  renderOrderOutputTable();
+}
+
+export function quickFillBomShift(shift: string): void {
+  const raw = prompt(`Nhập số phần ăn áp dụng cho tất cả các ngày của bữa ${shift}:`, '300');
+  if (raw === null) return;
+  const n = Math.max(0, Number(raw) || 0);
+  const week = getActiveWeek();
+  if (!week) return;
+  DAYS_OF_WEEK.forEach(d => {
+    if (week.menu.some(m => m.day === d && m.shift === shift)) {
+      gPortions[`${d}|${shift}`] = n;
+    }
+  });
+  renderOrderSubTab();
+}
+
+export function toggleBomExpandPerDish(): void {
+  gOrderExpandPerDish = !gOrderExpandPerDish;
+  const btn = document.getElementById('btnBomToggleExpandDish');
+  if (btn) btn.textContent = gOrderExpandPerDish ? 'Thu gọn theo Bữa' : 'Chỉnh lẻ từng món';
+  renderOrderSubTab();
+}
+
+export function selectBomOrderTripFilter(tripId: string): void {
+  gActiveOrderTripFilter = tripId;
+  renderOrderOutputTable();
+}
+
+export function onBomOrderGroupFilterChange(val: string): void {
+  gActiveOrderGroupFilter = val;
+  renderOrderOutputTable();
+}
+
+export async function saveBomPortionPlan(): Promise<void> {
+  const week = getActiveWeek();
+  if (!week) return;
+  try {
+    const resp = await fetch('/api/bom-planner/plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        site_code: gBomSiteCode,
+        week_code: week.week_code,
+        start_date: gStartDate,
+        buffer_pct: gBufferPct,
+        rule_id: gActiveRuleId,
+        portions: gPortions
+      })
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) throw new Error(json.error || 'Lưu thất bại');
+    const idx = gBomPlans.findIndex(p => p.week_code === week.week_code);
+    const rec: SavedPlanRecord = { site_code: gBomSiteCode, week_code: week.week_code, start_date: gStartDate, buffer_pct: gBufferPct, rule_id: gActiveRuleId, portions: { ...gPortions } };
+    if (idx >= 0) gBomPlans[idx] = rec; else gBomPlans.push(rec);
+    if (typeof showToast === 'function') showToast('Đã lưu kế hoạch số phần ăn!', 'success');
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi lưu kế hoạch: ' + (err?.message || err), 'error');
+  }
+}
+
+export async function exportBomOrderFile(): Promise<void> {
+  const week = getActiveWeek();
+  if (!week) return;
+  const rule = getActiveRule();
+  const summaryRows = computeAggregatedRows(week, { bufferPct: gBufferPct });
+  if (!summaryRows.length) {
+    if (typeof showToast === 'function') showToast('Vui lòng nhập số phần ăn (> 0) trước khi xuất file đặt hàng!', 'warning');
+    return;
+  }
+  const tripExports = computeTripExports(week, rule);
+  try {
+    await exportBomPurchaseOrderExcel({
+      siteCode: gBomSiteCode,
+      weekLabel: week.week_label || week.week_code,
+      startDate: gStartDate,
+      bufferPct: gBufferPct,
+      ruleName: rule?.rule_name || 'Mặc định',
+      summaryRows,
+      tripExports
+    });
+    if (typeof showToast === 'function') showToast('Đã xuất file Excel Đặt hàng theo BOM thành công!', 'success');
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi xuất Excel: ' + (err?.message || err), 'error');
+  }
+}
+
+// Daily actions
+export function onBomDailyDayChange(day: string): void {
+  gDailySelectedDay = day;
+  renderDailySubTab();
+}
+
+export function onBomDailyShiftFilterChange(val: string): void {
+  gDailyShiftFilter = (val as any) || 'ALL';
+  renderDailySubTab();
+}
+
+export function onBomDailyShiftInput(shift: string, val: string): void {
+  gDailyOverridePortions[`${gDailySelectedDay}|${shift}`] = Math.max(0, Number(val) || 0);
+  renderDailySubTab();
+}
+
+export async function exportBomDailyPickFile(): Promise<void> {
+  const week = getActiveWeek();
+  if (!week) return;
+  const rows = computeDailyPickRows(week, gDailySelectedDay);
+  if (!rows.length) {
+    if (typeof showToast === 'function') showToast('Chưa có số suất ăn cho ngày này để xuất phiếu kho!', 'warning');
+    return;
+  }
+  try {
+    await exportDailyWarehousePickExcel({
+      siteCode: gBomSiteCode,
+      weekLabel: week.week_label || week.week_code,
+      day: gDailySelectedDay,
+      shiftPortions: {
+        sang: getDailyShiftPortion(gDailySelectedDay, 'Sáng'),
+        trua: getDailyShiftPortion(gDailySelectedDay, 'Trưa'),
+        toi: getDailyShiftPortion(gDailySelectedDay, 'Tối')
+      },
+      rows
+    });
+    if (typeof showToast === 'function') showToast('Đã xuất Phiếu xuất kho KHSX thành công!', 'success');
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi xuất phiếu kho: ' + (err?.message || err), 'error');
+  }
+}
+
+// BOM Config actions
+export async function triggerDownloadBomTemplate(): Promise<void> {
+  try {
+    await downloadBomImportTemplate(gBomSiteCode || getSelectedSiteCode());
+    if (typeof showToast === 'function') showToast('Đã tải File Mẫu BOMCOST (.xlsx) cho Chuyên viên dinh dưỡng!', 'success');
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi tạo file mẫu: ' + (err?.message || err), 'error');
+  }
+}
+
+export async function handleBomExcelImport(input: HTMLInputElement): Promise<void> {
+  const file = input.files?.[0];
+  if (!file) return;
+  try {
+    const labelInput = document.getElementById('bomImportWeekLabel') as HTMLInputElement | null;
+    const rawLabel = (labelInput?.value || '').trim() || file.name.replace(/\.(xlsx|xls)$/i, '').slice(0, 40);
+    const weekCode = rawLabel.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '') || `Tuan_${Date.now()}`;
+    const parsed = await parseBomExcelFile(file, gBomSiteCode || getSelectedSiteCode(), weekCode, rawLabel);
+
+    const resp = await fetch('/api/bom-planner/weeks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(parsed)
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) throw new Error(json.error || 'Import thất bại');
+
+    gActiveWeekCode = parsed.week_code;
+    if (typeof showToast === 'function') showToast(json.message || 'Import BOM tuần mới thành công!', 'success');
+    if (labelInput) labelInput.value = '';
+    await loadBomPlannerState(true);
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi import BOM: ' + (err?.message || err), 'error');
+  } finally {
+    input.value = '';
+  }
+}
+
+export async function loadIaChiaSampleBom(): Promise<void> {
+  const siteCode = gBomSiteCode || getSelectedSiteCode();
+  const sample = getIaChiaSampleWeek(siteCode);
+  try {
+    const resp = await fetch('/api/bom-planner/weeks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(sample)
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) throw new Error(json.error || 'Nạp mẫu thất bại');
+    gActiveWeekCode = sample.week_code;
+    if (typeof showToast === 'function') showToast('Đã nạp dữ liệu BOMCOST mẫu Ia Chia thành công!', 'success');
+    await loadBomPlannerState(true);
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi nạp mẫu: ' + (err?.message || err), 'error');
+  }
+}
+
+export function selectBomWeek(weekCode: string): void {
+  gActiveWeekCode = weekCode;
+  syncPlanForActiveWeek();
+  renderAllSelectors();
+  renderActiveSubTab();
+}
+
+export async function deleteBomWeek(weekCode: string): Promise<void> {
+  if (!confirm(`Xóa tuần menu "${weekCode}" của site ${gBomSiteCode}?`)) return;
+  try {
+    const resp = await fetch(`/api/bom-planner/weeks?site_code=${encodeURIComponent(gBomSiteCode)}&week_code=${encodeURIComponent(weekCode)}`, {
+      method: 'DELETE'
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) throw new Error(json.error || 'Xóa thất bại');
+    if (typeof showToast === 'function') showToast(json.message || 'Đã xóa tuần BOM!', 'success');
+    await loadBomPlannerState(true);
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi xóa tuần BOM: ' + (err?.message || err), 'error');
+  }
+}
+
+// Delivery Rules actions
+export function editBomDeliveryRule(ruleId: string): void {
+  const found = gBomRules.find(r => r.id === ruleId) || null;
+  startEditingRule(found);
+}
+
+export function createNewBomDeliveryRule(): void {
+  startEditingRule(null);
+}
+
+export function applyBomRuleQuickPreset(preset: '1trip' | '2trips' | '3trips' | 'split_fresh'): void {
+  if (preset === '1trip') {
+    gEditingRuleName = 'Giao 1 chuyến / tuần (Thứ 2 gom cả tuần)';
+    gEditingTrips = [
+      { id: 't1', name: 'Chuyến duy nhất — Cả tuần', deliveryDay: 'Thứ 2', coverDays: ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: [] }
+    ];
+  } else if (preset === '2trips') {
+    gEditingRuleName = 'Giao 2 chuyến / tuần (T2 dùng T2-T4 · T5 dùng T5-T7)';
+    gEditingTrips = [
+      { id: 't1', name: 'Chuyến 1 — Đầu tuần', deliveryDay: 'Thứ 2', coverDays: ['Thứ 2', 'Thứ 3', 'Thứ 4'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: [] },
+      { id: 't2', name: 'Chuyến 2 — Cuối tuần', deliveryDay: 'Thứ 5', coverDays: ['Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: [] }
+    ];
+  } else if (preset === '3trips') {
+    gEditingRuleName = 'Giao 3 chuyến / tuần (T2 · T4 · T6)';
+    gEditingTrips = [
+      { id: 't1', name: 'Chuyến 1 (T2-T3)', deliveryDay: 'Thứ 2', coverDays: ['Thứ 2', 'Thứ 3'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: [] },
+      { id: 't2', name: 'Chuyến 2 (T4-T5)', deliveryDay: 'Thứ 4', coverDays: ['Thứ 4', 'Thứ 5'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: [] },
+      { id: 't3', name: 'Chuyến 3 (T6-CN)', deliveryDay: 'Thứ 6', coverDays: ['Thứ 6', 'Thứ 7', 'Chủ nhật'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: [] }
+    ];
+  } else {
+    const groups = getAllIngredientGroups();
+    const freshGroups = groups.filter(g => /rau|củ|tươi|quả/i.test(g));
+    const btpGroups = groups.filter(g => !freshGroups.includes(g));
+    gEditingRuleName = 'Tách nhóm: BTP giao 2 chuyến · Rau củ giao 3 chuyến';
+    gEditingTrips = [
+      { id: 't1', name: 'BTP Chuyến 1 (T2-T4)', deliveryDay: 'Thứ 2', coverDays: ['Thứ 2', 'Thứ 3', 'Thứ 4'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: btpGroups },
+      { id: 't2', name: 'BTP Chuyến 2 (T5-CN)', deliveryDay: 'Thứ 5', coverDays: ['Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: btpGroups },
+      { id: 't3', name: 'Rau củ T2-T3', deliveryDay: 'Thứ 2', coverDays: ['Thứ 2', 'Thứ 3'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: freshGroups },
+      { id: 't4', name: 'Rau củ T4-T5', deliveryDay: 'Thứ 4', coverDays: ['Thứ 4', 'Thứ 5'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: freshGroups },
+      { id: 't5', name: 'Rau củ T6-CN', deliveryDay: 'Thứ 6', coverDays: ['Thứ 6', 'Thứ 7', 'Chủ nhật'], coverShifts: ['Sáng', 'Trưa', 'Tối'], itemGroups: freshGroups }
+    ];
+  }
+  gEditingRuleId = null;
+  renderRuleEditorForm();
+}
+
+export function addBomTripRow(): void {
+  gEditingTrips.push({
+    id: 'trip_' + Date.now() + '_' + gEditingTrips.length,
+    name: `Chuyến ${gEditingTrips.length + 1}`,
+    deliveryDay: 'Thứ 4',
+    coverDays: ['Thứ 4', 'Thứ 5'],
+    coverShifts: ['Sáng', 'Trưa', 'Tối'],
+    itemGroups: []
+  });
+  renderRuleEditorForm();
+}
+
+export function removeBomTripRow(idx: number): void {
+  gEditingTrips.splice(idx, 1);
+  renderRuleEditorForm();
+}
+
+export function updateBomTripField(idx: number, field: 'name' | 'deliveryDay', val: string): void {
+  if (!gEditingTrips[idx]) return;
+  gEditingTrips[idx][field] = val;
+}
+
+export function toggleBomTripDay(idx: number, day: string): void {
+  const t = gEditingTrips[idx];
+  if (!t) return;
+  if (t.coverDays.includes(day)) t.coverDays = t.coverDays.filter(d => d !== day);
+  else t.coverDays.push(day);
+  renderRuleEditorForm();
+}
+
+export function toggleBomTripShift(idx: number, shift: string): void {
+  const t = gEditingTrips[idx];
+  if (!t) return;
+  if (!t.coverShifts.length) t.coverShifts = [...SHIFTS_OF_DAY];
+  if (t.coverShifts.includes(shift)) {
+    if (t.coverShifts.length > 1) t.coverShifts = t.coverShifts.filter(s => s !== shift);
+  } else {
+    t.coverShifts.push(shift);
+  }
+  renderRuleEditorForm();
+}
+
+export function toggleBomTripGroup(idx: number, group: string): void {
+  const t = gEditingTrips[idx];
+  if (!t) return;
+  if (t.itemGroups.includes(group)) t.itemGroups = t.itemGroups.filter(g => g !== group);
+  else t.itemGroups.push(group);
+  renderRuleEditorForm();
+}
+
+export async function saveBomDeliveryRule(): Promise<void> {
+  const name = ((document.getElementById('bomRuleNameInput') as HTMLInputElement | null)?.value || '').trim();
+  const isDefault = Boolean((document.getElementById('bomRuleDefaultCheck') as HTMLInputElement | null)?.checked);
+  if (!name) {
+    if (typeof showToast === 'function') showToast('Vui lòng nhập tên Rule giao hàng!', 'warning');
+    return;
+  }
+  if (!gEditingTrips.length) {
+    if (typeof showToast === 'function') showToast('Cần ít nhất 1 chuyến giao hàng!', 'warning');
+    return;
+  }
+  try {
+    const resp = await fetch('/api/bom-planner/rules', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: gEditingRuleId,
+        site_code: gBomSiteCode || getSelectedSiteCode(),
+        rule_name: name,
+        is_default: isDefault,
+        trips: gEditingTrips
+      })
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) throw new Error(json.error || 'Lưu Rule thất bại');
+    if (json.id) gActiveRuleId = String(json.id);
+    if (typeof showToast === 'function') showToast(json.message || 'Đã lưu Rule giao hàng!', 'success');
+    await loadBomPlannerState(true);
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi lưu Rule: ' + (err?.message || err), 'error');
+  }
+}
+
+export async function deleteBomDeliveryRule(ruleId: string): Promise<void> {
+  if (!confirm('Xóa Rule giao hàng này?')) return;
+  try {
+    const resp = await fetch(`/api/bom-planner/rules?id=${encodeURIComponent(ruleId)}`, { method: 'DELETE' });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) throw new Error(json.error || 'Xóa Rule thất bại');
+    if (typeof showToast === 'function') showToast('Đã xóa Rule giao hàng!', 'success');
+    await loadBomPlannerState(true);
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi xóa Rule: ' + (err?.message || err), 'error');
+  }
+}
+
+if (typeof window !== 'undefined') {
+  const w = window as any;
+  w.loadBomPlannerState = loadBomPlannerState;
+  w.switchBomPlannerSubTab = switchBomPlannerSubTab;
+  w.onBomWeekChange = onBomWeekChange;
+  w.onBomRuleChange = onBomRuleChange;
+  w.onBomBufferChange = onBomBufferChange;
+  w.onBomStartDateChange = onBomStartDateChange;
+  w.onBomShiftPortionInput = onBomShiftPortionInput;
+  w.onBomDishPortionInput = onBomDishPortionInput;
+  w.quickFillBomShift = quickFillBomShift;
+  w.toggleBomExpandPerDish = toggleBomExpandPerDish;
+  w.selectBomOrderTripFilter = selectBomOrderTripFilter;
+  w.onBomOrderGroupFilterChange = onBomOrderGroupFilterChange;
+  w.saveBomPortionPlan = saveBomPortionPlan;
+  w.exportBomOrderFile = exportBomOrderFile;
+  w.onBomDailyDayChange = onBomDailyDayChange;
+  w.onBomDailyShiftFilterChange = onBomDailyShiftFilterChange;
+  w.onBomDailyShiftInput = onBomDailyShiftInput;
+  w.exportBomDailyPickFile = exportBomDailyPickFile;
+  w.triggerDownloadBomTemplate = triggerDownloadBomTemplate;
+  w.handleBomExcelImport = handleBomExcelImport;
+  w.loadIaChiaSampleBom = loadIaChiaSampleBom;
+  w.selectBomWeek = selectBomWeek;
+  w.deleteBomWeek = deleteBomWeek;
+  w.editBomDeliveryRule = editBomDeliveryRule;
+  w.createNewBomDeliveryRule = createNewBomDeliveryRule;
+  w.applyBomRuleQuickPreset = applyBomRuleQuickPreset;
+  w.addBomTripRow = addBomTripRow;
+  w.removeBomTripRow = removeBomTripRow;
+  w.updateBomTripField = updateBomTripField;
+  w.toggleBomTripDay = toggleBomTripDay;
+  w.toggleBomTripShift = toggleBomTripShift;
+  w.toggleBomTripGroup = toggleBomTripGroup;
+  w.saveBomDeliveryRule = saveBomDeliveryRule;
+  w.deleteBomDeliveryRule = deleteBomDeliveryRule;
+}
