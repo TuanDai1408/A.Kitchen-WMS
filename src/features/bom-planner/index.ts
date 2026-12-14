@@ -18,7 +18,7 @@ import {
   type DailyPickRow,
   getIaChiaSampleWeek,
   downloadBomImportTemplate,
-  parseBomExcelFile,
+  parseBomExcelMultiWeek,
   exportBomPurchaseOrderExcel,
   exportDailyWarehousePickExcel
 } from './excel';
@@ -1204,20 +1204,33 @@ export async function handleBomExcelImport(input: HTMLInputElement): Promise<voi
   if (!file) return;
   try {
     const labelInput = document.getElementById('bomImportWeekLabel') as HTMLInputElement | null;
-    const rawLabel = (labelInput?.value || '').trim() || file.name.replace(/\.(xlsx|xls)$/i, '').slice(0, 40);
-    const weekCode = rawLabel.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '') || `Tuan_${Date.now()}`;
-    const parsed = await parseBomExcelFile(file, gBomSiteCode || getSelectedSiteCode(), weekCode, rawLabel);
+    const fallbackLabel = (labelInput?.value || '').trim() || file.name.replace(/\.(xlsx|xls)$/i, '').slice(0, 40);
+    const siteCode = gBomSiteCode || getSelectedSiteCode();
+    const weeksList = await parseBomExcelMultiWeek(file, siteCode, fallbackLabel);
 
-    const resp = await fetch('/api/bom-planner/weeks', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(parsed)
-    });
-    const json = await resp.json();
-    if (!resp.ok || !json.success) throw new Error(json.error || 'Import thất bại');
+    let okCount = 0;
+    const savedNames: string[] = [];
+    for (const wk of weeksList) {
+      const resp = await fetch('/api/bom-planner/weeks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(wk)
+      });
+      const json = await resp.json();
+      if (!resp.ok || !json.success) throw new Error(json.error || `Import ${wk.week_label} thất bại`);
+      okCount++;
+      savedNames.push(wk.week_label);
+      gActiveWeekCode = wk.week_code;
+    }
 
-    gActiveWeekCode = parsed.week_code;
-    if (typeof showToast === 'function') showToast(json.message || 'Import BOM tuần mới thành công!', 'success');
+    if (typeof showToast === 'function') {
+      showToast(
+        okCount > 1
+          ? `Đã import thành công ${okCount} tuần BOM (${savedNames.join(', ')}) cho site ${siteCode}!`
+          : `Đã import thành công BOM "${savedNames[0]}" cho site ${siteCode}!`,
+        'success'
+      );
+    }
     if (labelInput) labelInput.value = '';
     await loadBomPlannerState(true);
   } catch (err: any) {

@@ -345,10 +345,11 @@ export async function downloadBomImportTemplate(siteCode: string): Promise<void>
   // Title & compact instruction row (2 rows)
   ws.addRow([`TEMPLATE IMPORT BOMCOST TUẦN — SITE ${siteCode || 'ALL'} (CHỈ CẦN ĐIỀN 1 SHEET DUY NHẤT NÀY)`]);
   ws.getRow(1).font = { name: 'Arial', size: 12, bold: true, color: { argb: 'FF1E3A8A' } };
-  ws.addRow(['Hướng dẫn: Điền từng dòng nguyên liệu theo Thứ (Thứ 2 → Chủ nhật) · Bữa (Sáng / Trưa / Tối) · Tên món · Tên NVL. Hệ thống tự tính: NVL/phần = ĐL chín ÷ YF ÷ EP ÷ (1 − Hao%) ÷ Gram/ĐVT.']);
+  ws.addRow(['Hướng dẫn: Điền từng dòng nguyên liệu theo Tuần (VD: Tuần 1, Tuần 2...) · Thứ (Thứ 2 → Chủ nhật) · Bữa (Sáng / Trưa / Tối) · Tên món · Tên NVL. Có thể gộp nhiều tuần vào cùng 1 sheet để import 1 lần!']);
   ws.getRow(2).font = { name: 'Arial', size: 9, italic: true, color: { argb: 'FF475569' } };
 
   const headerRow = ws.addRow([
+    'Tuần',
     'Thứ',
     'Bữa',
     'Loại món',
@@ -381,6 +382,7 @@ export async function downloadBomImportTemplate(siteCode: string): Promise<void>
     dish.items.forEach(it => {
       const ing = ingMap.get(it.ingName);
       const row = ws.addRow([
+        'Tuần 1',
         m.day,
         m.shift,
         m.category || dish.category,
@@ -397,12 +399,12 @@ export async function downloadBomImportTemplate(siteCode: string): Promise<void>
         Number(((it.wastePct || 0) * 100).toFixed(2)),
         Math.round(it.price || ing?.price || 0)
       ]);
-      row.getCell(15).numFmt = '#,##0';
+      row.getCell(16).numFmt = '#,##0';
     });
   });
 
   ws.columns = [
-    { width: 10 }, { width: 9 }, { width: 14 }, { width: 10 }, { width: 26 },
+    { width: 10 }, { width: 10 }, { width: 9 }, { width: 14 }, { width: 10 }, { width: 26 },
     { width: 14 }, { width: 28 }, { width: 22 }, { width: 8 }, { width: 13 },
     { width: 16 }, { width: 7 }, { width: 8 }, { width: 10 }, { width: 15 }
   ];
@@ -413,7 +415,195 @@ export async function downloadBomImportTemplate(siteCode: string): Promise<void>
 }
 
 /**
- * Smart parser supporting BOTH our standard 3-sheet template AND IaChia Google Sheet export
+ * Multi-week 1-sheet parser: if the 1-sheet file has a "Tuần" column with multiple weeks
+ * (e.g. Tuần 1..Tuần 5), splits and returns all BomWeekData[] so user imports ALL weeks in 1 click!
+ */
+export async function parseBomExcelMultiWeek(file: File, siteCode: string, fallbackLabel: string): Promise<BomWeekData[]> {
+  const XLSX = (window as any).XLSX;
+  if (!XLSX) throw new Error('Thư viện đọc Excel (XLSX) chưa sẵn sàng');
+
+  const data = await file.arrayBuffer();
+  const wb = XLSX.read(data, { type: 'array' });
+  const sheetNames: string[] = wb.SheetNames || [];
+  const findSheet = (candidates: string[]) => {
+    for (const c of candidates) {
+      const target = normKey(c);
+      const found = sheetNames.find(n => normKey(n) === target || normKey(n).includes(target));
+      if (found) return wb.Sheets[found];
+    }
+    return null;
+  };
+
+  const wsFlat = findSheet(['BOM_Tuan', 'BOM Tuan']) || (sheetNames.length === 1 ? wb.Sheets[sheetNames[0]] : null);
+  if (wsFlat) {
+    const rows: any[][] = XLSX.utils.sheet_to_json(wsFlat, { header: 1, defval: '' });
+    let headerIdx = -1;
+    for (let i = 0; i < Math.min(12, rows.length); i++) {
+      const joined = rows[i].map(normKey).join('|');
+      if (joined.includes('thu') && joined.includes('bua') && joined.includes('ten mon') && joined.includes('ten nvl')) {
+        headerIdx = i;
+        break;
+      }
+    }
+    if (headerIdx >= 0) {
+      const hdr = rows[headerIdx].map(normKey);
+      const idxWeek = hdr.findIndex(h => h === 'tuan' || h === 'k_tuan' || h.includes('tuan'));
+      const idxDay = hdr.findIndex(h => h === 'thu' || h.includes('ngay'));
+      const idxShift = hdr.findIndex(h => h === 'bua' || h.includes('ca'));
+      const idxCat = hdr.findIndex(h => h.includes('loai mon') || h.includes('nhom mon'));
+      const idxDishCode = hdr.findIndex(h => h.includes('ma mon'));
+      const idxDish = hdr.findIndex(h => h.includes('ten mon'));
+      const idxIngCode = hdr.findIndex(h => h.includes('ma nvl'));
+      const idxIng = hdr.findIndex(h => h.includes('ten nvl'));
+      const idxGroup = hdr.findIndex(h => h.includes('nhom nvl') || h === 'nhom');
+      const idxUnit = hdr.findIndex(h => h === 'dvt');
+      const idxGram = hdr.findIndex(h => h.includes('gram'));
+      const idxCooked = hdr.findIndex(h => h.includes('dl chin') || h.includes('dinh luong chin'));
+      const idxYf = hdr.findIndex(h => h === 'yf' || h.startsWith('yf'));
+      const idxEp = hdr.findIndex(h => h === 'ep' || h.startsWith('ep'));
+      const idxWaste = hdr.findIndex(h => h.includes('hao'));
+      const idxQtyPer = hdr.findIndex(h => h.includes('nvl can'));
+      const idxPrice = hdr.findIndex(h => h.includes('don gia') || h.includes('gia'));
+
+      interface WeekBucket {
+        label: string;
+        ingMap: Map<string, BomIngredient>;
+        ingredients: BomIngredient[];
+        dishMap: Map<string, BomDish>;
+        menu: BomMenuEntry[];
+        menuSeen: Set<string>;
+      }
+      const buckets = new Map<string, WeekBucket>();
+      const getBucket = (wLabel: string): WeekBucket => {
+        const cleanLabel = wLabel.trim() || fallbackLabel || 'Tuần 1';
+        const bKey = normKey(cleanLabel);
+        if (!buckets.has(bKey)) {
+          buckets.set(bKey, {
+            label: cleanLabel,
+            ingMap: new Map(),
+            ingredients: [],
+            dishMap: new Map(),
+            menu: [],
+            menuSeen: new Set()
+          });
+        }
+        return buckets.get(bKey)!;
+      };
+
+      let lastWeek = '';
+      let lastDay = '';
+      let lastShift = '';
+      let lastDishName = '';
+      let lastDishCode = '';
+      let lastCat = '';
+
+      for (let r = headerIdx + 1; r < rows.length; r++) {
+        const row = rows[r];
+        const rawWeek = idxWeek >= 0 ? String(row[idxWeek] || '').trim() : '';
+        const rawDay = String(idxDay >= 0 ? row[idxDay] || '' : '').trim();
+        const rawShift = String(idxShift >= 0 ? row[idxShift] || '' : '').trim();
+        const rawDish = String(idxDish >= 0 ? row[idxDish] || '' : '').trim();
+        const rawDishCode = String(idxDishCode >= 0 ? row[idxDishCode] || '' : '').trim();
+        const rawCat = String(idxCat >= 0 ? row[idxCat] || '' : '').trim();
+        const ingName = String(idxIng >= 0 ? row[idxIng] || '' : '').trim();
+        if (!ingName) continue;
+
+        if (rawWeek) lastWeek = rawWeek;
+        if (rawDay) lastDay = rawDay;
+        if (rawShift) lastShift = rawShift;
+        if (rawDish) {
+          lastDishName = rawDish;
+          lastDishCode = rawDishCode;
+          lastCat = rawCat;
+        }
+        const day = normalizeDayLabel(lastDay);
+        const shift = normalizeShiftLabel(lastShift);
+        const dishName = lastDishName;
+        if (!dishName) continue;
+
+        const bucket = getBucket(lastWeek || fallbackLabel || 'Tuần 1');
+        const unit = String(idxUnit >= 0 ? row[idxUnit] || '' : '').trim() || 'KG';
+        const gramPerUnit = parseNum(idxGram >= 0 ? row[idxGram] : 0, normKey(unit) === 'kg' ? 1000 : 1) || 1000;
+        const group = String(idxGroup >= 0 ? row[idxGroup] || '' : '').trim() || 'Chưa phân nhóm';
+        const ingCode = String(idxIngCode >= 0 ? row[idxIngCode] || '' : '').trim() || `NVL-${bucket.ingredients.length + 1}`;
+        const price = parseNum(idxPrice >= 0 ? row[idxPrice] : 0, 0);
+
+        const ingKey = normKey(ingName);
+        if (!bucket.ingMap.has(ingKey)) {
+          const ingObj: BomIngredient = { code: ingCode, name: ingName, group, unit, gramPerUnit, price };
+          bucket.ingMap.set(ingKey, ingObj);
+          bucket.ingredients.push(ingObj);
+        }
+
+        const cookedGram = parseNum(idxCooked >= 0 ? row[idxCooked] : 0, 0);
+        const yf = parseNum(idxYf >= 0 ? row[idxYf] : 1, 1) || 1;
+        const ep = parseNum(idxEp >= 0 ? row[idxEp] : 1, 1) || 1;
+        let wastePct = parseNum(idxWaste >= 0 ? row[idxWaste] : 0, 0);
+        if (wastePct > 1) wastePct = wastePct / 100;
+        let qtyPerPortion = idxQtyPer >= 0 ? parseNum(row[idxQtyPer], 0) : 0;
+        if (qtyPerPortion <= 0 && cookedGram > 0) {
+          qtyPerPortion = cookedGram / yf / ep / Math.max(0.05, 1 - wastePct) / gramPerUnit;
+        }
+
+        const dKey = normKey(dishName);
+        if (!bucket.dishMap.has(dKey)) {
+          bucket.dishMap.set(dKey, {
+            code: lastDishCode || `M${bucket.dishMap.size + 1}`,
+            name: dishName,
+            category: lastCat || 'Món chính',
+            items: []
+          });
+        }
+        const dObj = bucket.dishMap.get(dKey)!;
+        if (!dObj.items.some(it => normKey(it.ingName) === ingKey)) {
+          dObj.items.push({
+            ingCode,
+            ingName,
+            group,
+            unit,
+            cookedGram,
+            yf,
+            ep,
+            wastePct,
+            qtyPerPortion: Number(qtyPerPortion.toFixed(6)),
+            price
+          });
+        }
+        if (day && shift) {
+          const mk = `${day}|${shift}|${dKey}`;
+          if (!bucket.menuSeen.has(mk)) {
+            bucket.menuSeen.add(mk);
+            bucket.menu.push({ day, shift, category: dObj.category, dishCode: dObj.code, dishName: dObj.name });
+          }
+        }
+      }
+
+      const result: BomWeekData[] = [];
+      for (const b of buckets.values()) {
+        if (b.dishMap.size === 0) continue;
+        const wkCode = b.label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '') || `Tuan_${result.length + 1}`;
+        result.push({
+          site_code: siteCode,
+          week_code: wkCode,
+          week_label: b.label,
+          start_date: new Date().toISOString().slice(0, 10),
+          ingredients: b.ingredients,
+          dishes: Array.from(b.dishMap.values()),
+          menu: b.menu
+        });
+      }
+      if (result.length > 0) return result;
+    }
+  }
+
+  // Fallback to single-week / multi-sheet Google Sheet parser
+  const wkCode = (fallbackLabel || 'Tuan_1').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '') || `Tuan_${Date.now()}`;
+  const single = await parseBomExcelFile(file, siteCode, wkCode, fallbackLabel || wkCode);
+  return [single];
+}
+
+/**
+ * Smart parser supporting BOTH our standard 1-sheet template AND IaChia Google Sheet export
  */
 export async function parseBomExcelFile(file: File, siteCode: string, weekCode: string, weekLabel: string): Promise<BomWeekData> {
   const XLSX = (window as any).XLSX;
