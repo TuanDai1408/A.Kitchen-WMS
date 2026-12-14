@@ -377,32 +377,36 @@ async function ensureBranchesSynced(env) {
           is_active = excluded.is_active
       `
     }).catch(() => {});
-    // 3. Đảm bảo K007 (MN A.Kitchen - IaChia) luôn có mặt và active trong sites & branches
-    await ensureK007SiteSeeded(env);
+    // 3. Đảm bảo K007 (IaChia) tồn tại & R515 thuộc Miền Bắc trong sites & branches
+    await ensureSiteMasterUpdates(env);
   } catch (err) {
     console.error('ensureBranchesSynced notice:', err);
   }
 }
 
-let _k007SiteEnsured = false;
-async function ensureK007SiteSeeded(env) {
-  if (_k007SiteEnsured) return;
+let _siteMasterUpdatesEnsured = false;
+async function ensureSiteMasterUpdates(env) {
+  if (_siteMasterUpdatesEnsured) return;
   try {
     const k007Name = 'K007 - MN A.Kitchen - IaChia';
     const k007Address = 'Trường Phổ thông nội trú Tiểu học và Trung học cơ sở Ia Chia, xã Ia Chia, tỉnh Gia Lai';
     await db.withClient(env, async (conn) => {
-      const existingSite = await conn.queryOne(`SELECT site_code FROM sites WHERE UPPER(site_code) = 'K007' LIMIT 1`).catch(() => null);
+      // 1) Đảm bảo K007 có mặt trong sites & branches
+      const existingSite = await conn.queryOne(`SELECT site_code, name FROM sites WHERE UPPER(site_code) = 'K007' LIMIT 1`).catch(() => null);
       if (!existingSite) {
         await conn.exec(`
-          INSERT INTO sites (site_code, site_name, region, budget_limit, site_type)
-          VALUES ('K007', ?, 'Miền Nam', 1000000, 'Trường học')
+          INSERT INTO sites (site_code, name, site_name, region, budget_limit, site_type)
+          VALUES ('K007', 'MN A.Kitchen - IaChia', ?, 'Miền Nam', 1000000, 'Trường học')
         `, [k007Name]).catch(async () => {
           await conn.exec(`
-            INSERT INTO sites (site_code, site_name, region)
-            VALUES ('K007', ?, 'Miền Nam')
+            INSERT INTO sites (site_code, site_name, region, budget_limit, site_type)
+            VALUES ('K007', ?, 'Miền Nam', 1000000, 'Trường học')
           `, [k007Name]).catch(() => {});
         });
+      } else if (!existingSite.name) {
+        await conn.exec(`UPDATE sites SET name = 'MN A.Kitchen - IaChia' WHERE UPPER(site_code) = 'K007'`).catch(() => {});
       }
+
       await conn.exec({
         d1: `
           INSERT INTO branches (id, code, name, address, phone, is_active)
@@ -423,10 +427,16 @@ async function ensureK007SiteSeeded(env) {
             is_active = excluded.is_active
         `
       }, [k007Name, k007Address]).catch(() => {});
+
+      // 2) Đổi vùng miền của R515 sang Miền Bắc
+      await conn.exec(`
+        UPDATE sites SET region = 'Miền Bắc'
+        WHERE UPPER(site_code) = 'R515' AND COALESCE(region, '') != 'Miền Bắc'
+      `).catch(() => {});
     });
-    _k007SiteEnsured = true;
+    _siteMasterUpdatesEnsured = true;
   } catch (e) {
-    console.warn('ensureK007SiteSeeded notice:', e?.message || e);
+    console.warn('ensureSiteMasterUpdates notice:', e?.message || e);
   }
 }
 
@@ -923,7 +933,7 @@ const MASTER_14_SITES_FALLBACK = [
   { code: 'K504', name: 'K504 - MB A.Kitchen - Hub An Khánh', region: 'Miền Bắc', budget: 1000000, address: 'Site vận hành A.Kitchen', phone: '0900000000', is_active: 1 },
   { code: 'K505', name: 'K505 - MB A.Kitchen - Hub Đa Phúc', region: 'Miền Bắc', budget: 3600000, address: 'Hệ thống căn tin Tân Long Group - Hub Đa Phúc', phone: '0903.000.505', is_active: 1 },
   { code: 'K800', name: 'K800 - A.Kitchen - Miền Trung', region: 'Miền Trung', budget: 1000000, address: 'Site vận hành A.Kitchen', phone: '0900000000', is_active: 1 },
-  { code: 'R515', name: 'R515 - MB Bếp ăn canteen G – Group', region: 'Miền Nam', budget: 1000000, address: 'Site vận hành A.Kitchen', phone: '0900000000', is_active: 1 }
+  { code: 'R515', name: 'R515 - MB Bếp ăn canteen G – Group', region: 'Miền Bắc', budget: 1000000, address: 'Site vận hành A.Kitchen', phone: '0900000000', is_active: 1 }
 ];
 
 
@@ -1331,8 +1341,8 @@ export default {
         }
 
         try {
-          if (!_k007SiteEnsured) {
-            await ensureK007SiteSeeded(env);
+          if (!_siteMasterUpdatesEnsured) {
+            await ensureSiteMasterUpdates(env);
           }
           let { rows: results } = await db.query(env, {
             d1: `
@@ -3222,6 +3232,9 @@ export default {
       if (pathname === '/api/init' && request.method === 'GET') {
         let sites = [];
         try {
+          if (!_siteMasterUpdatesEnsured) {
+            await ensureSiteMasterUpdates(env);
+          }
           const res = await db.query(env, `
             SELECT DISTINCT site_code, name, site_name, budget_limit, region, site_type, month_period
             FROM sites

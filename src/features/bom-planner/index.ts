@@ -107,9 +107,17 @@ function getLockedUserSite(): string {
 function populateSysBomSiteSelector(activeSiteCode: string): void {
   const sel = document.getElementById('sysBomSiteSelect') as HTMLSelectElement | null;
   if (!sel) return;
-  const globalSel = document.getElementById('globalSiteSelector') as HTMLSelectElement | null;
+  const globalSel = document.getElementById('globalBranchSelect') as HTMLSelectElement | null;
   const opts: Array<{ code: string; label: string }> = [];
-  if (globalSel) {
+  const w = window as any;
+  if (w.App && Array.isArray(w.App.siteObjs) && w.App.siteObjs.length > 0) {
+    w.App.siteObjs.forEach((s: any) => {
+      const c = String(s.code || '').toUpperCase().trim();
+      if (c && c !== 'ALL' && !opts.some(x => x.code === c)) {
+        opts.push({ code: c, label: s.ten || s.name || c });
+      }
+    });
+  } else if (globalSel) {
     Array.from(globalSel.options).forEach(o => {
       const m = String(o.value || '').match(/^([A-Z]\d{3}|[A-Z0-9_-]+)/i);
       const c = (m ? m[1] : String(o.value || '')).toUpperCase();
@@ -137,8 +145,8 @@ function getSelectedSiteCode(): string {
     return gSysBomSelectedSite;
   }
 
-  const sel = document.getElementById('globalSiteSelector') as HTMLSelectElement | null;
-  const raw = sel?.value || (window as any).gCurrentSite || '';
+  const sel = document.getElementById('globalBranchSelect') as HTMLSelectElement | null;
+  const raw = sel?.value || (window as any).App?.currentBranch || (window as any).gCurrentSite || '';
   const match = String(raw).match(/^([A-Z]\d{3}|[A-Z0-9_-]+)/i);
   const code = (match ? match[1] : String(raw)).toUpperCase().trim();
   if (!code || code === 'ALL') return gSysBomSelectedSite || 'K007';

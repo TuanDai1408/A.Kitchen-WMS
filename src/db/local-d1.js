@@ -345,7 +345,7 @@ function seedDefaults(sqlite) {
         ['K504', 'K504 - MB A.Kitchen - Hub An Khánh', 'Miền Bắc', 1000000, 'Hub'],
         ['K505', 'K505 - MB A.Kitchen - Hub Đa Phúc', 'Miền Bắc', 3600000, 'Hub'],
         ['K800', 'K800 - A.Kitchen - Miền Trung', 'Miền Trung', 1000000, 'Site ảo'],
-        ['R515', 'R515 - MB Bếp ăn canteen G – Group', 'Miền Nam', 1000000, 'Căn tin'],
+        ['R515', 'R515 - MB Bếp ăn canteen G – Group', 'Miền Bắc', 1000000, 'Căn tin'],
       ];
       const insertSite = sqlite.prepare(
         `INSERT INTO sites (site_code, name, site_name, region, budget_limit, site_type) VALUES (?, ?, ?, ?, ?, ?)`

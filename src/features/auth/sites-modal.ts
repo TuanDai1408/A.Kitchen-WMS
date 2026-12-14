@@ -22,11 +22,16 @@ export function getAppSitesList(): AuthSiteOption[] {
         code: s.code,
         name: s.ten || s.name || s.code,
         ten: s.ten || s.name,
-        region: s.vungMien || 'Miền Nam',
+        region: String(s.code || '').toUpperCase() === 'R515' ? 'Miền Bắc' : (s.vungMien || 'Miền Nam'),
         desc: `${s.loai || 'Điểm Bán'} • ${s.name || ''}`,
         budget: s.budget || 0
       });
     });
+    // Đảm bảo site mới K007 luôn xuất hiện trên bộ lọc Header ngay cả khi cache cũ chưa kịp làm mới
+    if (!list.some(x => String(x.code || '').toUpperCase() === 'K007')) {
+      const k007Def = DEFAULT_SITES_LIST.find(x => x.code === 'K007');
+      if (k007Def) list.push(k007Def);
+    }
     return list;
   }
   return DEFAULT_SITES_LIST;
@@ -85,6 +90,7 @@ export function renderSitesOptions(): void {
           <div class="min-w-0">
             <div class="font-semibold text-sm text-gray-900 dark:text-white truncate flex items-center gap-2">
               <span>${site.name}</span>
+              ${site.code === 'K007' ? '<span class="text-[10px] px-1.5 py-0.2 rounded font-bold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">MỚI</span>' : ''}
               <span class="text-xs px-1.5 py-0.2 rounded font-semibold ${
                 site.region === 'Miền Nam' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' :
                 site.region === 'Miền Bắc' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' :

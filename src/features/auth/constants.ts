@@ -200,7 +200,7 @@ export const DEFAULT_SITES_LIST: AuthSiteOption[] = [
   { code: 'K005', name: 'K005 - MN A.Kitchen - Hub Thuận An', ten: 'K005 - MN A.Kitchen - Hub Thuận An', region: 'Miền Nam', desc: 'Trường học • MN A.Kitchen - Hub Thuận An' },
   { code: 'K006', name: 'K006 - MN A.Kitchen - PTNT Quảng Trực', ten: 'K006 - MN A.Kitchen - PTNT Quảng Trực', region: 'Miền Nam', desc: 'Trường học • MN A.Kitchen - PTNT Quảng Trực' },
   { code: 'K007', name: 'K007 - MN A.Kitchen - IaChia', ten: 'K007 - MN A.Kitchen - IaChia', region: 'Miền Nam', desc: 'Trường học • Trường Phổ thông nội trú Tiểu học và Trung học cơ sở Ia Chia, xã Ia Chia, tỉnh Gia Lai' },
-  { code: 'R515', name: 'R515 - MB Bếp ăn canteen G – Group', ten: 'R515 - MB Bếp ăn canteen G – Group', region: 'Miền Nam', desc: 'Căn tin • MB Bếp ăn canteen G – Group' },
+  { code: 'R515', name: 'R515 - MB Bếp ăn canteen G – Group', ten: 'R515 - MB Bếp ăn canteen G – Group', region: 'Miền Bắc', desc: 'Căn tin • MB Bếp ăn canteen G – Group' },
   { code: 'K500', name: 'K500 - MB A Kitchen Hòa Bình', ten: 'K500 - MB A Kitchen Hòa Bình', region: 'Miền Bắc', desc: 'Căn tin • MB A Kitchen Hòa Bình' },
   { code: 'K501', name: 'K501 - Site Julie Sandlau', ten: 'K501 - Site Julie Sandlau', region: 'Miền Bắc', desc: 'SITE • Site Julie Sandlau' },
   { code: 'K502', name: 'K502 - A.Kitchen - Miền Bắc', ten: 'K502 - A.Kitchen - Miền Bắc', region: 'Miền Bắc', desc: 'Site ảo • A.Kitchen - Miền Bắc' },
