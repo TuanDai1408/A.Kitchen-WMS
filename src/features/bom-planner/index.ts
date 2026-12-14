@@ -41,7 +41,7 @@ let gBomPlans: SavedPlanRecord[] = [];
 let gBomRules: DeliveryRuleProfile[] = [];
 let gActiveWeekCode = '';
 let gActiveRuleId = '';
-let gActiveSubTab: 'order' | 'daily' = 'order';
+let gActiveSubTab: 'order' | 'daily' | 'menu' = 'order';
 let gActiveOrderTripFilter = 'ALL'; // 'ALL' or trip.id
 let gActiveOrderGroupFilter = '';
 let gOrderExpandPerDish = false;
@@ -235,11 +235,13 @@ function syncPlanForActiveWeek(): void {
 function renderAllSelectors(): void {
   const weekSel = document.getElementById('bomOrderWeekSelect') as HTMLSelectElement | null;
   const dailyWeekSel = document.getElementById('bomDailyWeekSelect') as HTMLSelectElement | null;
+  const menuWeekSel = document.getElementById('bomMenuWeekSelect') as HTMLSelectElement | null;
   const optsHtml = gBomWeeks.length
     ? gBomWeeks.map(w => `<option value="${esc(w.week_code)}" ${w.week_code === gActiveWeekCode ? 'selected' : ''}>${esc(w.week_label || w.week_code)} (${w.dishes.length} món)</option>`).join('')
-    : `<option value="">— Chưa có tuần BOM (vào mục Cấu hình BOM để import) —</option>`;
+    : `<option value="">— Chưa có tuần BOM (vào Cấu hình hệ thống → BOM để import) —</option>`;
   if (weekSel) weekSel.innerHTML = optsHtml;
   if (dailyWeekSel) dailyWeekSel.innerHTML = optsHtml;
+  if (menuWeekSel) menuWeekSel.innerHTML = optsHtml;
 
   const activeRule = getActiveRule();
   const ruleLbl = document.getElementById('bomOrderActiveRuleLabel');
@@ -254,20 +256,23 @@ function renderAllSelectors(): void {
 }
 
 // ============================================================================
-// SUB-TAB SWITCHING (BOM PLANNER: CHỈ 2 TAB TỐI GIẢN)
+// SUB-TAB SWITCHING (BOM PLANNER: 3 TAB TỐI GIẢN)
 // ============================================================================
-export function switchBomPlannerSubTab(tab: 'order' | 'daily'): void {
+export function switchBomPlannerSubTab(tab: 'order' | 'daily' | 'menu'): void {
   gActiveSubTab = tab;
   document.getElementById('bomSubViewOrder')?.classList.toggle('hidden', tab !== 'order');
   document.getElementById('bomSubViewDaily')?.classList.toggle('hidden', tab !== 'daily');
+  document.getElementById('bomSubViewMenu')?.classList.toggle('hidden', tab !== 'menu');
 
   const activeCls = 'pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all';
   const inactiveCls = 'pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all';
 
   const bOrder = document.getElementById('btnBomSubOrder');
   const bDaily = document.getElementById('btnBomSubDaily');
+  const bMenu = document.getElementById('btnBomSubMenu');
   if (bOrder) bOrder.className = tab === 'order' ? activeCls : inactiveCls;
   if (bDaily) bDaily.className = tab === 'daily' ? activeCls : inactiveCls;
+  if (bMenu) bMenu.className = tab === 'menu' ? activeCls : inactiveCls;
 
   renderActiveSubTab();
   if (typeof lucide !== 'undefined' && lucide.createIcons) {
@@ -300,7 +305,124 @@ export function openSysConfigBomSetup(panel: 'bom' | 'rules' = 'bom'): void {
 
 function renderActiveSubTab(): void {
   if (gActiveSubTab === 'order') renderOrderSubTab();
-  else renderDailySubTab();
+  else if (gActiveSubTab === 'daily') renderDailySubTab();
+  else renderMenuSubTab();
+}
+
+// ============================================================================
+// SUB-TAB 3: MENU THEO TUẦN (MÓN CHÍNH & NGUYÊN VẬT LIỆU TỪNG MÓN)
+// ============================================================================
+function renderMenuSubTab(): void {
+  const week = getActiveWeek();
+  const emptyBox = document.getElementById('bomMenuEmptyState');
+  const mainBox = document.getElementById('bomMenuMainWorkspace');
+  const container = document.getElementById('bomMenuWeeklyCards');
+  if (!week) {
+    emptyBox?.classList.remove('hidden');
+    mainBox?.classList.add('hidden');
+    return;
+  }
+  emptyBox?.classList.add('hidden');
+  mainBox?.classList.remove('hidden');
+  if (!container) return;
+
+  const dayFilter = (document.getElementById('bomMenuDayFilter') as HTMLSelectElement | null)?.value || 'ALL';
+  const shiftFilter = (document.getElementById('bomMenuShiftFilter') as HTMLSelectElement | null)?.value || 'ALL';
+  const q = ((document.getElementById('bomMenuSearchInput') as HTMLInputElement | null)?.value || '').trim().toLowerCase();
+
+  const dishMap = new Map(week.dishes.map(d => [d.name.toLowerCase().trim(), d]));
+  const catBadgeCls = (cat: string) => {
+    const c = cat.toLowerCase();
+    if (c.includes('mặn') || c.includes('chính')) return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800';
+    if (c.includes('rau')) return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800';
+    if (c.includes('canh')) return 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800';
+    if (c.includes('sáng')) return 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800';
+    if (c.includes('tráng')) return 'bg-pink-50 text-pink-700 border-pink-200 dark:bg-pink-950/50 dark:text-pink-300 dark:border-pink-800';
+    return 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
+  };
+
+  const daysToShow = DAYS_OF_WEEK.filter(d => (dayFilter === 'ALL' || d === dayFilter) && week.menu.some(m => m.day === d));
+  const dayCards: string[] = [];
+
+  for (const day of daysToShow) {
+    const shiftsHtml: string[] = [];
+    for (const shift of SHIFTS_OF_DAY) {
+      if (shiftFilter !== 'ALL' && shift !== shiftFilter) continue;
+      let entries = week.menu.filter(m => m.day === day && m.shift === shift);
+      if (q) {
+        entries = entries.filter(m => {
+          const dObj = dishMap.get(m.dishName.toLowerCase().trim());
+          const matchDish = m.dishName.toLowerCase().includes(q) || (m.category || '').toLowerCase().includes(q);
+          const matchIng = Boolean(dObj?.items.some(it => it.ingName.toLowerCase().includes(q) || (it.ingCode || '').toLowerCase().includes(q)));
+          return matchDish || matchIng;
+        });
+      }
+      if (!entries.length) continue;
+
+      const shiftTone = shift === 'Sáng' ? 'text-amber-700 dark:text-amber-400 bg-amber-50/70 dark:bg-amber-950/30 border-amber-200/70 dark:border-amber-900/50'
+        : shift === 'Trưa' ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200/70 dark:border-emerald-900/50'
+        : 'text-indigo-700 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/30 border-indigo-200/70 dark:border-indigo-900/50';
+
+      const rowsHtml = entries.map(m => {
+        const dObj = dishMap.get(m.dishName.toLowerCase().trim());
+        const items = dObj?.items || [];
+        const costPerPortion = items.reduce((s, it) => s + (it.qtyPerPortion * it.price), 0);
+        const ingPills = items.length
+          ? items.map(it =>
+              `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-gray-50 dark:bg-gray-800/80 border border-gray-200/80 dark:border-gray-700 text-gray-700 dark:text-gray-200">
+                <span class="font-medium">${esc(it.ingName)}</span>
+                <span class="font-mono text-[10px] text-gray-500 dark:text-gray-400">${it.cookedGram > 0 ? `${fmtNum(it.cookedGram, 1)}g · ` : ''}${fmtNum(it.qtyPerPortion, 4)} ${esc(it.unit)}</span>
+              </span>`
+            ).join('')
+          : `<span class="text-[11px] text-gray-400 italic">Chưa khai báo NVL</span>`;
+
+        return `
+          <div class="p-3 flex flex-col md:flex-row md:items-start gap-2.5 border-t border-gray-100 dark:border-gray-800/70">
+            <div class="md:w-64 shrink-0 space-y-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${catBadgeCls(m.category || dObj?.category || '')}">${esc(m.category || dObj?.category || 'Món')}</span>
+                ${costPerPortion > 0 ? `<span class="text-[10px] font-mono font-semibold text-emerald-700 dark:text-emerald-400">${fmtMoney(costPerPortion)} đ/phần</span>` : ''}
+              </div>
+              <div class="text-xs font-bold text-gray-900 dark:text-white">${esc(m.dishName)}</div>
+            </div>
+            <div class="flex-1 flex flex-wrap gap-1.5">
+              ${ingPills}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      shiftsHtml.push(`
+        <div class="rounded-xl border border-gray-200/80 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900/50">
+          <div class="px-3.5 py-2 border-b ${shiftTone} flex items-center justify-between">
+            <span class="text-xs font-bold">Bữa ${esc(shift)}</span>
+            <span class="text-[11px] font-medium opacity-80">${entries.length} món</span>
+          </div>
+          <div>${rowsHtml}</div>
+        </div>
+      `);
+    }
+
+    if (shiftsHtml.length) {
+      dayCards.push(`
+        <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-3 shadow-theme-xs">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-gray-900 dark:text-white">${esc(day)}</h3>
+            <span class="text-[11px] text-gray-400">${esc(week.week_label || week.week_code)}</span>
+          </div>
+          <div class="space-y-2.5">${shiftsHtml.join('')}</div>
+        </div>
+      `);
+    }
+  }
+
+  container.innerHTML = dayCards.length
+    ? dayCards.join('')
+    : `<div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-8 text-center text-xs text-gray-400">Không tìm thấy món ăn hoặc nguyên vật liệu khớp bộ lọc.</div>`;
+}
+
+export function onBomMenuFilterChange(): void {
+  renderMenuSubTab();
 }
 
 // ============================================================================
@@ -1215,6 +1337,7 @@ if (typeof window !== 'undefined') {
   w.onBomDailyShiftFilterChange = onBomDailyShiftFilterChange;
   w.onBomDailyShiftInput = onBomDailyShiftInput;
   w.exportBomDailyPickFile = exportBomDailyPickFile;
+  w.onBomMenuFilterChange = onBomMenuFilterChange;
   w.triggerDownloadBomTemplate = triggerDownloadBomTemplate;
   w.handleBomExcelImport = handleBomExcelImport;
   w.loadIaChiaSampleBom = loadIaChiaSampleBom;

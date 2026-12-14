@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261214_1550">
+  <link rel="stylesheet" href="/assets/app.css?v=20261214_1555">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261214_1550"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261214_1555"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -5863,6 +5863,10 @@
       <i data-lucide="package-open" class="w-4 h-4"></i>
       <span>2. KHSX &amp; Xuất kho ngày</span>
     </button>
+    <button id="btnBomSubMenu" type="button" onclick="switchBomPlannerSubTab('menu')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
+      <i data-lucide="calendar-days" class="w-4 h-4"></i>
+      <span>3. Menu theo tuần</span>
+    </button>
   </div>
 
   <!-- SUB-VIEW 1: ĐẶT HÀNG THEO BOM -->
@@ -6025,6 +6029,41 @@
           </table>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- SUB-VIEW 3: MENU THEO TUẦN (MÓN CHÍNH & NGUYÊN VẬT LIỆU TỪNG MÓN) -->
+  <div id="bomSubViewMenu" class="hidden space-y-4">
+    <div id="bomMenuEmptyState" class="hidden rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-8 text-center text-xs text-gray-500">
+      Chưa có thực đơn BOM tuần nào. Vui lòng import BOM tại <b>Cấu hình hệ thống → BOM &amp; Rule giao hàng</b>.
+    </div>
+
+    <div id="bomMenuMainWorkspace" class="space-y-4">
+      <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3.5 flex flex-wrap items-center gap-2.5 shadow-theme-xs">
+        <select id="bomMenuWeekSelect" onchange="onBomWeekChange(this.value)" class="input-field h-9 text-xs min-w-[200px]"></select>
+        <select id="bomMenuDayFilter" onchange="onBomMenuFilterChange()" class="input-field h-9 text-xs w-32">
+          <option value="ALL">Tất cả các thứ</option>
+          <option value="Thứ 2">Thứ 2</option>
+          <option value="Thứ 3">Thứ 3</option>
+          <option value="Thứ 4">Thứ 4</option>
+          <option value="Thứ 5">Thứ 5</option>
+          <option value="Thứ 6">Thứ 6</option>
+          <option value="Thứ 7">Thứ 7</option>
+          <option value="Chủ nhật">Chủ nhật</option>
+        </select>
+        <select id="bomMenuShiftFilter" onchange="onBomMenuFilterChange()" class="input-field h-9 text-xs w-32">
+          <option value="ALL">Cả 3 bữa</option>
+          <option value="Sáng">Bữa Sáng</option>
+          <option value="Trưa">Bữa Trưa</option>
+          <option value="Tối">Bữa Tối</option>
+        </select>
+        <div class="relative flex-1 min-w-[180px]">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="bomMenuSearchInput" type="text" oninput="onBomMenuFilterChange()" placeholder="Tìm món ăn hoặc nguyên vật liệu..." class="input-field h-9 pl-8 text-xs w-full">
+        </div>
+      </div>
+
+      <div id="bomMenuWeeklyCards" class="space-y-4"></div>
     </div>
   </div>
 </section>

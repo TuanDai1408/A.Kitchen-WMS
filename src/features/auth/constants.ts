@@ -134,7 +134,8 @@ export const TAB_SUB_VIEWS: Record<string, SubTabConfigItem[]> = {
   ],
   'bom-planner': [
     { id: 'subtab:bom-planner:order', label: '1. Đặt hàng theo BOM', btnId: 'btnBomSubOrder', switchFn: 'switchBomPlannerSubTab', switchArg: 'order' },
-    { id: 'subtab:bom-planner:daily', label: '2. KHSX & Xuất kho ngày', btnId: 'btnBomSubDaily', switchFn: 'switchBomPlannerSubTab', switchArg: 'daily' }
+    { id: 'subtab:bom-planner:daily', label: '2. KHSX & Xuất kho ngày', btnId: 'btnBomSubDaily', switchFn: 'switchBomPlannerSubTab', switchArg: 'daily' },
+    { id: 'subtab:bom-planner:menu', label: '3. Menu theo tuần', btnId: 'btnBomSubMenu', switchFn: 'switchBomPlannerSubTab', switchArg: 'menu' }
   ],
   'portal-kiemke': [
     { id: 'subtab:portal-kiemke:create', label: 'Lập phiếu kiểm kê', btnId: 'btnSubTabKkCreate', switchFn: 'switchKkSubView', switchArg: 'create' },
