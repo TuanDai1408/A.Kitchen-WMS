@@ -293,6 +293,7 @@ export async function loadSystemConfig(): Promise<void> {
   const onedriveWrap = document.getElementById('sysConfigOneDriveContainer');
   const restoreWrap = document.getElementById('sysConfigRestoreContainer');
   const trackingWrap = document.getElementById('sysConfigTrackingContainer');
+  const bomWrap = document.getElementById('sysConfigBomContainer');
 
   if (!user || !isMasterAccount(user)) {
     if (lockBanner) lockBanner.classList.remove('hidden');
@@ -302,6 +303,7 @@ export async function loadSystemConfig(): Promise<void> {
     if (onedriveWrap) onedriveWrap.classList.add('hidden');
     if (restoreWrap) restoreWrap.classList.add('hidden');
     if (trackingWrap) trackingWrap.classList.add('hidden');
+    if (bomWrap) bomWrap.classList.add('hidden');
     return;
   }
 
@@ -311,7 +313,8 @@ export async function loadSystemConfig(): Promise<void> {
   const onedriveVisible = onedriveWrap && !onedriveWrap.classList.contains('hidden');
   const restoreVisible = restoreWrap && !restoreWrap.classList.contains('hidden');
   const trackingVisible = trackingWrap && !trackingWrap.classList.contains('hidden');
-  if (formWrap && !labelsVisible && !teamsVisible && !onedriveVisible && !restoreVisible && !trackingVisible) formWrap.classList.remove('hidden');
+  const bomVisible = bomWrap && !bomWrap.classList.contains('hidden');
+  if (formWrap && !labelsVisible && !teamsVisible && !onedriveVisible && !restoreVisible && !trackingVisible && !bomVisible) formWrap.classList.remove('hidden');
 
   try {
     const resp = await fetch('/api/system/config');
@@ -568,13 +571,14 @@ const ENTITY_LABELS: Record<string, { label: string; badge: string }> = {
   VOUCHER: { label: 'Chứng từ kế toán', badge: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700' }
 };
 
-export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'onedrive' | 'restore' | 'tracking'): void {
+export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'onedrive' | 'restore' | 'tracking' | 'bom'): void {
   const paramsBox = document.getElementById('sysConfigFormContainer');
   const labelsBox = document.getElementById('sysConfigLabelsContainer');
   const teamsBox = document.getElementById('sysConfigTeamsContainer');
   const onedriveBox = document.getElementById('sysConfigOneDriveContainer');
   const restoreBox = document.getElementById('sysConfigRestoreContainer');
   const trackingBox = document.getElementById('sysConfigTrackingContainer');
+  const bomBox = document.getElementById('sysConfigBomContainer');
   const headerActions = document.getElementById('sysConfigHeaderActions');
   const btnParams = document.getElementById('btnSubTabSysCfgParams');
   const btnLabels = document.getElementById('btnSubTabSysCfgLabels');
@@ -582,6 +586,7 @@ export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'on
   const btnOneDrive = document.getElementById('btnSubTabSysCfgOneDrive');
   const btnRestore = document.getElementById('btnSubTabSysCfgRestore');
   const btnTracking = document.getElementById('btnSubTabSysCfgTracking');
+  const btnBom = document.getElementById('btnSubTabSysCfgBom');
 
   const activeCls = 'pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all';
   const inactiveCls = 'pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all';
@@ -592,6 +597,7 @@ export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'on
   onedriveBox?.classList.toggle('hidden', mode !== 'onedrive');
   restoreBox?.classList.toggle('hidden', mode !== 'restore');
   trackingBox?.classList.toggle('hidden', mode !== 'tracking');
+  bomBox?.classList.toggle('hidden', mode !== 'bom');
   headerActions?.classList.toggle('hidden', mode !== 'params');
 
   if (btnParams) btnParams.className = mode === 'params' ? activeCls : inactiveCls;
@@ -600,6 +606,7 @@ export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'on
   if (btnOneDrive) btnOneDrive.className = mode === 'onedrive' ? activeCls : inactiveCls;
   if (btnRestore) btnRestore.className = mode === 'restore' ? activeCls : inactiveCls;
   if (btnTracking) btnTracking.className = mode === 'tracking' ? activeCls : inactiveCls;
+  if (btnBom) btnBom.className = mode === 'bom' ? activeCls : inactiveCls;
 
   if (mode === 'labels') {
     renderTabLabelsEditor(true);
@@ -611,6 +618,9 @@ export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'on
     loadSysTeamsMessages();
   } else if (mode === 'tracking') {
     loadSysActivityLogs();
+  } else if (mode === 'bom') {
+    const w = typeof window !== 'undefined' ? (window as any) : {};
+    if (typeof w.loadBomPlannerState === 'function') w.loadBomPlannerState(true);
   }
 
   if (typeof lucide !== 'undefined' && lucide.createIcons) {

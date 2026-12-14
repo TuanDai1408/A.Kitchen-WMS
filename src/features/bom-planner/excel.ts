@@ -330,7 +330,7 @@ export function getIaChiaSampleWeek(siteCode: string): BomWeekData {
 }
 
 /**
- * Download clean Excel template for Nutritionist to import weekly BOMCOST
+ * Download ultra-compact 1-sheet Excel template for Nutritionist to import weekly BOMCOST
  */
 export async function downloadBomImportTemplate(siteCode: string): Promise<void> {
   const ExcelJS = (window as any).ExcelJS;
@@ -340,75 +340,76 @@ export async function downloadBomImportTemplate(siteCode: string): Promise<void>
   const wb = new ExcelJS.Workbook();
   wb.creator = 'A.Kitchen WMS';
 
-  const headerStyle = {
-    font: { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } },
-    alignment: { vertical: 'middle', horizontal: 'center', wrapText: true }
-  };
+  const ws = wb.addWorksheet('BOM_Tuan');
 
-  // Sheet 1: Danh_muc_NVL
-  const wsIng = wb.addWorksheet('Danh_muc_NVL');
-  wsIng.columns = [
-    { header: 'Mã NVL', key: 'code', width: 16 },
-    { header: 'Tên NVL', key: 'name', width: 32 },
-    { header: 'Nhóm NVL', key: 'group', width: 24 },
-    { header: 'ĐVT', key: 'unit', width: 10 },
-    { header: 'Gram / 1 ĐVT', key: 'gramPerUnit', width: 15 },
-    { header: 'Đơn giá (-VAT)', key: 'price', width: 16 }
-  ];
-  wsIng.getRow(1).eachCell((c: any) => Object.assign(c, headerStyle));
-  wsIng.getRow(1).height = 24;
-  sample.ingredients.forEach(ing => {
-    wsIng.addRow([ing.code, ing.name, ing.group, ing.unit, ing.gramPerUnit, ing.price]);
+  // Title & compact instruction row (2 rows)
+  ws.addRow([`TEMPLATE IMPORT BOMCOST TUẦN — SITE ${siteCode || 'ALL'} (CHỈ CẦN ĐIỀN 1 SHEET DUY NHẤT NÀY)`]);
+  ws.getRow(1).font = { name: 'Arial', size: 12, bold: true, color: { argb: 'FF1E3A8A' } };
+  ws.addRow(['Hướng dẫn: Điền từng dòng nguyên liệu theo Thứ (Thứ 2 → Chủ nhật) · Bữa (Sáng / Trưa / Tối) · Tên món · Tên NVL. Hệ thống tự tính: NVL/phần = ĐL chín ÷ YF ÷ EP ÷ (1 − Hao%) ÷ Gram/ĐVT.']);
+  ws.getRow(2).font = { name: 'Arial', size: 9, italic: true, color: { argb: 'FF475569' } };
+
+  const headerRow = ws.addRow([
+    'Thứ',
+    'Bữa',
+    'Loại món',
+    'Mã món',
+    'Tên món',
+    'Mã NVL',
+    'Tên NVL',
+    'Nhóm NVL',
+    'ĐVT',
+    'Gram / 1 ĐVT',
+    'ĐL chín / phần (g)',
+    'YF',
+    'EP',
+    'Hao (%)',
+    'Đơn giá (-VAT)'
+  ]);
+  headerRow.eachCell((c: any) => {
+    c.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+    c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
   });
+  headerRow.height = 26;
 
-  // Sheet 2: BOM_Mon
-  const wsBom = wb.addWorksheet('BOM_Mon');
-  wsBom.columns = [
-    { header: 'Mã món', key: 'dishCode', width: 12 },
-    { header: 'Tên món', key: 'dishName', width: 28 },
-    { header: 'Nhóm món', key: 'category', width: 14 },
-    { header: 'Tên NVL', key: 'ingName', width: 30 },
-    { header: 'ĐL chín / phần (g)', key: 'cookedGram', width: 18 },
-    { header: 'YF (chín/sống)', key: 'yf', width: 15 },
-    { header: 'EP (ăn được/thô)', key: 'ep', width: 16 },
-    { header: 'Hao vận hành (%)', key: 'wastePct', width: 16 }
-  ];
-  wsBom.getRow(1).eachCell((c: any) => Object.assign(c, headerStyle));
-  wsBom.getRow(1).height = 24;
-  sample.dishes.forEach(d => {
-    d.items.forEach(it => {
-      wsBom.addRow([d.code, d.name, d.category, it.ingName, it.cookedGram, it.yf, it.ep, Number((it.wastePct * 100).toFixed(2))]);
+  const dishMap = new Map(sample.dishes.map(d => [d.name, d]));
+  const ingMap = new Map(sample.ingredients.map(i => [i.name, i]));
+
+  sample.menu.forEach(m => {
+    const dish = dishMap.get(m.dishName);
+    if (!dish) return;
+    dish.items.forEach(it => {
+      const ing = ingMap.get(it.ingName);
+      const row = ws.addRow([
+        m.day,
+        m.shift,
+        m.category || dish.category,
+        dish.code,
+        dish.name,
+        it.ingCode || ing?.code || '',
+        it.ingName,
+        it.group || ing?.group || '',
+        it.unit || ing?.unit || 'KG',
+        ing?.gramPerUnit || 1000,
+        it.cookedGram,
+        it.yf || 1,
+        it.ep || 1,
+        Number(((it.wastePct || 0) * 100).toFixed(2)),
+        Math.round(it.price || ing?.price || 0)
+      ]);
+      row.getCell(15).numFmt = '#,##0';
     });
   });
 
-  // Sheet 3: Menu_Tuan
-  const wsMenu = wb.addWorksheet('Menu_Tuan');
-  wsMenu.columns = [
-    { header: 'Thứ', key: 'day', width: 12 },
-    { header: 'Bữa', key: 'shift', width: 12 },
-    { header: 'Loại món', key: 'category', width: 16 },
-    { header: 'Tên món', key: 'dishName', width: 32 }
+  ws.columns = [
+    { width: 10 }, { width: 9 }, { width: 14 }, { width: 10 }, { width: 26 },
+    { width: 14 }, { width: 28 }, { width: 22 }, { width: 8 }, { width: 13 },
+    { width: 16 }, { width: 7 }, { width: 8 }, { width: 10 }, { width: 15 }
   ];
-  wsMenu.getRow(1).eachCell((c: any) => Object.assign(c, headerStyle));
-  wsMenu.getRow(1).height = 24;
-  sample.menu.forEach(m => {
-    wsMenu.addRow([m.day, m.shift, m.category, m.dishName]);
-  });
-
-  // Sheet 4: Huong_dan
-  const wsGuide = wb.addWorksheet('Huong_dan');
-  wsGuide.columns = [{ header: 'HƯỚNG DẪN IMPORT BOMCOST CHO CHUYÊN VIÊN DINH DƯỠNG', width: 95 }];
-  wsGuide.getRow(1).eachCell((c: any) => Object.assign(c, headerStyle));
-  [
-    '1. Sheet [Danh_muc_NVL]: Khai báo danh sách nguyên vật liệu, Nhóm NVL (dùng để tách chuyến giao hàng theo nhóm), ĐVT, Gram/1 ĐVT và Đơn giá chưa VAT.',
-    '2. Sheet [BOM_Mon]: Định lượng cho từng món ăn. Công thức hệ thống tự tính: NVL cần/phần = ĐL chín ÷ YF ÷ EP ÷ (1 - Hao%) ÷ Gram/ĐVT.',
-    '3. Sheet [Menu_Tuan]: Lịch món ăn theo Thứ (Thứ 2 → Chủ nhật) và Bữa (Sáng / Trưa / Tối). Tên món khớp với sheet BOM_Mon.',
-    '4. MẸO NHANH: Hệ thống cũng hỗ trợ import trực tiếp file Google Sheet BOMCOST (kiểu file IaChia có sẵn các sheet Danh mục NVL, BOM - Món, BOM hoặc Menu)!'
-  ].forEach(line => wsGuide.addRow([line]));
+  ws.views = [{ state: 'frozen', ySplit: 3 }];
 
   const buf = await wb.xlsx.writeBuffer();
-  triggerExcelDownload(buf, `Template_BOMCOST_${siteCode || 'Site'}.xlsx`);
+  triggerExcelDownload(buf, `Template_BOMCOST_1Sheet_${siteCode || 'Site'}.xlsx`);
 }
 
 /**
@@ -441,6 +442,132 @@ export async function parseBomExcelFile(file: File, siteCode: string, weekCode: 
       ingredients.push(ing);
     }
   };
+
+  // 0) Fast-path: Single-sheet flat template ('BOM_Tuan' or 1-sheet file containing Thứ + Bữa + Tên món + Tên NVL)
+  const wsFlat1Sheet = findSheet(['BOM_Tuan', 'BOM Tuan']) || (sheetNames.length === 1 ? wb.Sheets[sheetNames[0]] : null);
+  if (wsFlat1Sheet) {
+    const rows: any[][] = XLSX.utils.sheet_to_json(wsFlat1Sheet, { header: 1, defval: '' });
+    let headerIdx = -1;
+    for (let i = 0; i < Math.min(12, rows.length); i++) {
+      const joined = rows[i].map(normKey).join('|');
+      if (joined.includes('thu') && joined.includes('bua') && joined.includes('ten mon') && joined.includes('ten nvl')) {
+        headerIdx = i;
+        break;
+      }
+    }
+    if (headerIdx >= 0) {
+      const hdr = rows[headerIdx].map(normKey);
+      const idxDay = hdr.findIndex(h => h === 'thu' || h.includes('ngay'));
+      const idxShift = hdr.findIndex(h => h === 'bua' || h.includes('ca'));
+      const idxCat = hdr.findIndex(h => h.includes('loai mon') || h.includes('nhom mon'));
+      const idxDishCode = hdr.findIndex(h => h.includes('ma mon'));
+      const idxDish = hdr.findIndex(h => h.includes('ten mon'));
+      const idxIngCode = hdr.findIndex(h => h.includes('ma nvl'));
+      const idxIng = hdr.findIndex(h => h.includes('ten nvl'));
+      const idxGroup = hdr.findIndex(h => h.includes('nhom nvl') || h === 'nhom');
+      const idxUnit = hdr.findIndex(h => h === 'dvt');
+      const idxGram = hdr.findIndex(h => h.includes('gram'));
+      const idxCooked = hdr.findIndex(h => h.includes('dl chin') || h.includes('dinh luong chin'));
+      const idxYf = hdr.findIndex(h => h === 'yf' || h.startsWith('yf'));
+      const idxEp = hdr.findIndex(h => h === 'ep' || h.startsWith('ep'));
+      const idxWaste = hdr.findIndex(h => h.includes('hao'));
+      const idxQtyPer = hdr.findIndex(h => h.includes('nvl can'));
+      const idxPrice = hdr.findIndex(h => h.includes('don gia') || h.includes('gia'));
+
+      const flatDishMap = new Map<string, BomDish>();
+      const flatMenu: BomMenuEntry[] = [];
+      const flatMenuSeen = new Set<string>();
+      let lastDay = '';
+      let lastShift = '';
+      let lastDishName = '';
+      let lastDishCode = '';
+      let lastCat = '';
+
+      for (let r = headerIdx + 1; r < rows.length; r++) {
+        const row = rows[r];
+        const rawDay = String(idxDay >= 0 ? row[idxDay] || '' : '').trim();
+        const rawShift = String(idxShift >= 0 ? row[idxShift] || '' : '').trim();
+        const rawDish = String(idxDish >= 0 ? row[idxDish] || '' : '').trim();
+        const rawDishCode = String(idxDishCode >= 0 ? row[idxDishCode] || '' : '').trim();
+        const rawCat = String(idxCat >= 0 ? row[idxCat] || '' : '').trim();
+        const ingName = String(idxIng >= 0 ? row[idxIng] || '' : '').trim();
+        if (!ingName) continue;
+
+        if (rawDay) lastDay = rawDay;
+        if (rawShift) lastShift = rawShift;
+        if (rawDish) {
+          lastDishName = rawDish;
+          lastDishCode = rawDishCode;
+          lastCat = rawCat;
+        }
+        const day = normalizeDayLabel(lastDay);
+        const shift = normalizeShiftLabel(lastShift);
+        const dishName = lastDishName;
+        if (!dishName) continue;
+
+        const unit = String(idxUnit >= 0 ? row[idxUnit] || '' : '').trim() || 'KG';
+        const gramPerUnit = parseNum(idxGram >= 0 ? row[idxGram] : 0, normKey(unit) === 'kg' ? 1000 : 1) || 1000;
+        const group = String(idxGroup >= 0 ? row[idxGroup] || '' : '').trim() || 'Chưa phân nhóm';
+        const ingCode = String(idxIngCode >= 0 ? row[idxIngCode] || '' : '').trim() || `NVL-${ingredients.length + 1}`;
+        const price = parseNum(idxPrice >= 0 ? row[idxPrice] : 0, 0);
+        registerIng({ code: ingCode, name: ingName, group, unit, gramPerUnit, price });
+
+        const cookedGram = parseNum(idxCooked >= 0 ? row[idxCooked] : 0, 0);
+        const yf = parseNum(idxYf >= 0 ? row[idxYf] : 1, 1) || 1;
+        const ep = parseNum(idxEp >= 0 ? row[idxEp] : 1, 1) || 1;
+        let wastePct = parseNum(idxWaste >= 0 ? row[idxWaste] : 0, 0);
+        if (wastePct > 1) wastePct = wastePct / 100;
+        let qtyPerPortion = idxQtyPer >= 0 ? parseNum(row[idxQtyPer], 0) : 0;
+        if (qtyPerPortion <= 0 && cookedGram > 0) {
+          qtyPerPortion = cookedGram / yf / ep / Math.max(0.05, 1 - wastePct) / gramPerUnit;
+        }
+
+        const dKey = normKey(dishName);
+        if (!flatDishMap.has(dKey)) {
+          flatDishMap.set(dKey, {
+            code: lastDishCode || `M${flatDishMap.size + 1}`,
+            name: dishName,
+            category: lastCat || 'Món chính',
+            items: []
+          });
+        }
+        const dObj = flatDishMap.get(dKey)!;
+        if (!dObj.items.some(it => normKey(it.ingName) === normKey(ingName))) {
+          dObj.items.push({
+            ingCode,
+            ingName,
+            group,
+            unit,
+            cookedGram,
+            yf,
+            ep,
+            wastePct,
+            qtyPerPortion: Number(qtyPerPortion.toFixed(6)),
+            price
+          });
+        }
+        if (day && shift) {
+          const mk = `${day}|${shift}|${dKey}`;
+          if (!flatMenuSeen.has(mk)) {
+            flatMenuSeen.add(mk);
+            flatMenu.push({ day, shift, category: dObj.category, dishCode: dObj.code, dishName: dObj.name });
+          }
+        }
+      }
+
+      if (flatDishMap.size > 0) {
+        return {
+          site_code: siteCode,
+          week_code: weekCode,
+          week_label: weekLabel || weekCode,
+          start_date: new Date().toISOString().slice(0, 10),
+          ingredients,
+          dishes: Array.from(flatDishMap.values()),
+          menu: flatMenu
+        };
+      }
+    }
+  }
 
   // 1) Parse Danh_muc_NVL / Danh mục NVL
   const wsIng = findSheet(['Danh_muc_NVL', 'Danh mục NVL', 'NVL']);

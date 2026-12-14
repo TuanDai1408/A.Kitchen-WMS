@@ -41,7 +41,7 @@ let gBomPlans: SavedPlanRecord[] = [];
 let gBomRules: DeliveryRuleProfile[] = [];
 let gActiveWeekCode = '';
 let gActiveRuleId = '';
-let gActiveSubTab: 'order' | 'daily' | 'bom' | 'rules' = 'order';
+let gActiveSubTab: 'order' | 'daily' = 'order';
 let gActiveOrderTripFilter = 'ALL'; // 'ALL' or trip.id
 let gActiveOrderGroupFilter = '';
 let gOrderExpandPerDish = false;
@@ -91,7 +91,7 @@ function getActiveWeek(): BomWeekData | null {
 }
 
 function getActiveRule(): DeliveryRuleProfile | null {
-  return gBomRules.find(r => r.id === gActiveRuleId) || gBomRules.find(r => r.is_default) || gBomRules[0] || null;
+  return gBomRules.find(r => r.is_default) || gBomRules.find(r => r.id === gActiveRuleId) || gBomRules[0] || null;
 }
 
 function getAllIngredientGroups(): string[] {
@@ -190,6 +190,8 @@ export async function loadBomPlannerState(force = false): Promise<void> {
 
   const badge = document.getElementById('bomPlannerSiteBadge');
   if (badge) badge.textContent = `Site: ${siteCode}`;
+  const sysBadge = document.getElementById('sysBomSiteBadge');
+  if (sysBadge) sysBadge.textContent = `Site: ${siteCode}`;
 
   try {
     const resp = await fetch(`/api/bom-planner/state?site_code=${encodeURIComponent(siteCode)}`, { cache: 'no-store' });
@@ -206,6 +208,8 @@ export async function loadBomPlannerState(force = false): Promise<void> {
     syncPlanForActiveWeek();
     renderAllSelectors();
     renderActiveSubTab();
+    renderBomConfigSubTab();
+    renderRulesSubTab();
   } catch (err: any) {
     if (typeof showToast === 'function') showToast('Lỗi tải BOM Planner: ' + (err?.message || err), 'error');
   }
@@ -237,11 +241,10 @@ function renderAllSelectors(): void {
   if (weekSel) weekSel.innerHTML = optsHtml;
   if (dailyWeekSel) dailyWeekSel.innerHTML = optsHtml;
 
-  const ruleSel = document.getElementById('bomOrderRuleSelect') as HTMLSelectElement | null;
-  if (ruleSel) {
-    ruleSel.innerHTML = gBomRules.map(r =>
-      `<option value="${esc(r.id)}" ${r.id === gActiveRuleId ? 'selected' : ''}>${esc(r.rule_name)}</option>`
-    ).join('');
+  const activeRule = getActiveRule();
+  const ruleLbl = document.getElementById('bomOrderActiveRuleLabel');
+  if (ruleLbl) {
+    ruleLbl.textContent = activeRule ? activeRule.rule_name : 'Chưa cấu hình Rule';
   }
 
   const bufEl = document.getElementById('bomOrderBufferInput') as HTMLInputElement | null;
@@ -251,32 +254,20 @@ function renderAllSelectors(): void {
 }
 
 // ============================================================================
-// SUB-TAB SWITCHING
+// SUB-TAB SWITCHING (BOM PLANNER: CHỈ 2 TAB TỐI GIẢN)
 // ============================================================================
-export function switchBomPlannerSubTab(tab: 'order' | 'daily' | 'bom' | 'rules'): void {
+export function switchBomPlannerSubTab(tab: 'order' | 'daily'): void {
   gActiveSubTab = tab;
-  const panels: Record<string, string> = {
-    order: 'bomSubViewOrder',
-    daily: 'bomSubViewDaily',
-    bom: 'bomSubViewConfig',
-    rules: 'bomSubViewRules'
-  };
-  const btns: Record<string, string> = {
-    order: 'btnBomSubOrder',
-    daily: 'btnBomSubDaily',
-    bom: 'btnBomSubConfig',
-    rules: 'btnBomSubRules'
-  };
+  document.getElementById('bomSubViewOrder')?.classList.toggle('hidden', tab !== 'order');
+  document.getElementById('bomSubViewDaily')?.classList.toggle('hidden', tab !== 'daily');
+
   const activeCls = 'pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all';
   const inactiveCls = 'pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all';
 
-  Object.entries(panels).forEach(([k, id]) => {
-    document.getElementById(id)?.classList.toggle('hidden', k !== tab);
-  });
-  Object.entries(btns).forEach(([k, id]) => {
-    const b = document.getElementById(id);
-    if (b) b.className = k === tab ? activeCls : inactiveCls;
-  });
+  const bOrder = document.getElementById('btnBomSubOrder');
+  const bDaily = document.getElementById('btnBomSubDaily');
+  if (bOrder) bOrder.className = tab === 'order' ? activeCls : inactiveCls;
+  if (bDaily) bDaily.className = tab === 'daily' ? activeCls : inactiveCls;
 
   renderActiveSubTab();
   if (typeof lucide !== 'undefined' && lucide.createIcons) {
@@ -285,11 +276,31 @@ export function switchBomPlannerSubTab(tab: 'order' | 'daily' | 'bom' | 'rules')
   }
 }
 
+export function switchSysBomInnerPanel(panel: 'bom' | 'rules'): void {
+  document.getElementById('bomSubViewConfig')?.classList.toggle('hidden', panel !== 'bom');
+  document.getElementById('bomSubViewRules')?.classList.toggle('hidden', panel !== 'rules');
+  const btnBom = document.getElementById('btnSysBomInnerBom');
+  const btnRules = document.getElementById('btnSysBomInnerRules');
+  const onCls = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-brand-500 text-white shadow-xs transition-all';
+  const offCls = 'px-3.5 py-1.5 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-200/70 dark:hover:bg-gray-800 transition-all';
+  if (btnBom) btnBom.className = panel === 'bom' ? onCls : offCls;
+  if (btnRules) btnRules.className = panel === 'rules' ? onCls : offCls;
+  if (panel === 'bom') renderBomConfigSubTab();
+  else renderRulesSubTab();
+}
+
+export function openSysConfigBomSetup(panel: 'bom' | 'rules' = 'bom'): void {
+  const w = window as any;
+  if (typeof w.switchTab === 'function') w.switchTab('sys-config');
+  setTimeout(() => {
+    if (typeof w.switchSysConfigSubView === 'function') w.switchSysConfigSubView('bom');
+    switchSysBomInnerPanel(panel);
+  }, 50);
+}
+
 function renderActiveSubTab(): void {
   if (gActiveSubTab === 'order') renderOrderSubTab();
-  else if (gActiveSubTab === 'daily') renderDailySubTab();
-  else if (gActiveSubTab === 'bom') renderBomConfigSubTab();
-  else if (gActiveSubTab === 'rules') renderRulesSubTab();
+  else renderDailySubTab();
 }
 
 // ============================================================================
@@ -688,14 +699,37 @@ function renderRulesSubTab(): void {
 function renderRuleEditorForm(): void {
   const nameEl = document.getElementById('bomRuleNameInput') as HTMLInputElement | null;
   const defEl = document.getElementById('bomRuleDefaultCheck') as HTMLInputElement | null;
-  if (nameEl) nameEl.value = gEditingRuleName;
+  if (nameEl && document.activeElement !== nameEl) nameEl.value = gEditingRuleName;
   if (defEl) defEl.checked = gEditingRuleDefault;
 
   const allGroups = getAllIngredientGroups();
   const container = document.getElementById('bomRuleTripsEditor');
   if (!container) return;
 
-  container.innerHTML = gEditingTrips.map((trip, idx) => `
+  // Bind delegated click handler once (100% immune to special characters in group names / quotes)
+  if (!(container as any)._bomDelegatedBound) {
+    (container as any)._bomDelegatedBound = true;
+    container.addEventListener('click', (ev) => {
+      const btn = (ev.target as HTMLElement | null)?.closest('button[data-bom-action]') as HTMLButtonElement | null;
+      if (!btn) return;
+      ev.preventDefault();
+      const action = btn.dataset.bomAction || '';
+      const idx = Number(btn.dataset.tripIdx);
+      const val = btn.dataset.val || '';
+      if (!Number.isFinite(idx)) return;
+      if (action === 'toggle-day') toggleBomTripDay(idx, val);
+      else if (action === 'toggle-shift') toggleBomTripShift(idx, val);
+      else if (action === 'toggle-group') toggleBomTripGroup(idx, val);
+      else if (action === 'remove-trip') removeBomTripRow(idx);
+    });
+  }
+
+  container.innerHTML = gEditingTrips.map((trip, idx) => {
+    const coverDays = Array.isArray(trip.coverDays) ? trip.coverDays : [];
+    const coverShifts = Array.isArray(trip.coverShifts) ? trip.coverShifts : [];
+    const itemGroups = Array.isArray(trip.itemGroups) ? trip.itemGroups : [];
+
+    return `
     <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40 p-3.5 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2 flex-1">
@@ -710,15 +744,15 @@ function renderRuleEditorForm(): void {
             </select>
           </div>
         </div>
-        ${gEditingTrips.length > 1 ? `<button type="button" onclick="removeBomTripRow(${idx})" class="px-2 py-1 rounded-lg text-[11px] text-rose-600 border border-rose-200 hover:bg-rose-50">Xóa chuyến</button>` : ''}
+        ${gEditingTrips.length > 1 ? `<button type="button" data-bom-action="remove-trip" data-trip-idx="${idx}" class="px-2 py-1 rounded-lg text-[11px] text-rose-600 border border-rose-200 hover:bg-rose-50 cursor-pointer">Xóa chuyến</button>` : ''}
       </div>
 
       <div class="space-y-1.5">
         <div class="text-[11px] font-semibold text-gray-600 dark:text-gray-400">Phục vụ món ăn của các ngày nào?</div>
         <div class="flex flex-wrap gap-1.5">
           ${DAYS_OF_WEEK.map(d => {
-            const on = trip.coverDays.includes(d);
-            return `<button type="button" onclick="toggleBomTripDay(${idx}, '${esc(d)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all ${on ? 'bg-brand-500 text-white border-brand-500' : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700'}">${esc(d)}</button>`;
+            const on = coverDays.includes(d);
+            return `<button type="button" data-bom-action="toggle-day" data-trip-idx="${idx}" data-val="${esc(d)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-all ${on ? 'bg-brand-500 text-white border-brand-500' : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-brand-400'}">${esc(d)}</button>`;
           }).join('')}
         </div>
       </div>
@@ -728,8 +762,8 @@ function renderRuleEditorForm(): void {
           <div class="text-[11px] font-semibold text-gray-600 dark:text-gray-400">Bữa áp dụng:</div>
           <div class="flex flex-wrap gap-1.5">
             ${SHIFTS_OF_DAY.map(s => {
-              const on = !trip.coverShifts.length || trip.coverShifts.includes(s);
-              return `<button type="button" onclick="toggleBomTripShift(${idx}, '${esc(s)}')" class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${on ? 'bg-emerald-500 text-white border-emerald-500' : 'bg-white dark:bg-gray-900 text-gray-500 border-gray-200 dark:border-gray-700'}">${esc(s)}</button>`;
+              const on = !coverShifts.length || coverShifts.includes(s);
+              return `<button type="button" data-bom-action="toggle-shift" data-trip-idx="${idx}" data-val="${esc(s)}" class="px-2 py-0.5 rounded-md text-[11px] font-semibold border cursor-pointer ${on ? 'bg-emerald-500 text-white border-emerald-500' : 'bg-white dark:bg-gray-900 text-gray-500 border-gray-200 dark:border-gray-700 hover:border-emerald-400'}">${esc(s)}</button>`;
             }).join('')}
           </div>
         </div>
@@ -739,20 +773,21 @@ function renderRuleEditorForm(): void {
           <div class="text-[11px] font-semibold text-gray-600 dark:text-gray-400">Nhóm NVL áp dụng <span class="font-normal text-gray-400">(không chọn = tất cả nhóm)</span>:</div>
           <div class="flex flex-wrap gap-1.5">
             ${allGroups.map(g => {
-              const on = trip.itemGroups.includes(g);
-              return `<button type="button" onclick="toggleBomTripGroup(${idx}, '${esc(g)}')" class="px-2 py-0.5 rounded-md text-[10px] font-semibold border ${on ? 'bg-indigo-500 text-white border-indigo-500' : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700'}">${esc(g)}</button>`;
+              const on = itemGroups.includes(g);
+              return `<button type="button" data-bom-action="toggle-group" data-trip-idx="${idx}" data-val="${esc(g)}" class="px-2 py-0.5 rounded-md text-[10px] font-semibold border cursor-pointer ${on ? 'bg-indigo-500 text-white border-indigo-500' : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-indigo-400'}">${esc(g)}</button>`;
             }).join('')}
           </div>
         </div>` : ''}
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 
   // Coverage validation banner
   const covEl = document.getElementById('bomRuleCoverageInfo');
   if (covEl) {
     const covered = new Set<string>();
-    gEditingTrips.forEach(t => t.coverDays.forEach(d => covered.add(d)));
+    gEditingTrips.forEach(t => (t.coverDays || []).forEach(d => covered.add(d)));
     const missing = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6'].filter(d => !covered.has(d));
     if (missing.length) {
       covEl.innerHTML = `<span class="text-amber-700 dark:text-amber-300">⚠️ Lưu ý: Các ngày hành chính chưa có chuyến giao phủ: <b>${missing.join(', ')}</b></span>`;
@@ -1007,6 +1042,14 @@ export async function deleteBomWeek(weekCode: string): Promise<void> {
 }
 
 // Delivery Rules actions
+export function onBomRuleNameInput(val: string): void {
+  gEditingRuleName = val;
+}
+
+export function onBomRuleDefaultChange(checked: boolean): void {
+  gEditingRuleDefault = checked;
+}
+
 export function editBomDeliveryRule(ruleId: string): void {
   const found = gBomRules.find(r => r.id === ruleId) || null;
   startEditingRule(found);
@@ -1152,6 +1195,10 @@ if (typeof window !== 'undefined') {
   const w = window as any;
   w.loadBomPlannerState = loadBomPlannerState;
   w.switchBomPlannerSubTab = switchBomPlannerSubTab;
+  w.switchSysBomInnerPanel = switchSysBomInnerPanel;
+  w.openSysConfigBomSetup = openSysConfigBomSetup;
+  w.onBomRuleNameInput = onBomRuleNameInput;
+  w.onBomRuleDefaultChange = onBomRuleDefaultChange;
   w.onBomWeekChange = onBomWeekChange;
   w.onBomRuleChange = onBomRuleChange;
   w.onBomBufferChange = onBomBufferChange;
