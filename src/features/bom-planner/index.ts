@@ -61,6 +61,10 @@ let gEditingRuleName = '';
 let gEditingRuleDefault = true;
 let gEditingTrips: DeliveryTrip[] = [];
 
+// Bulk delete & confirm modal state
+const gSelectedBomWeekCodes = new Set<string>();
+let gPendingBomDeleteAction: null | { type: 'weeks'; codes: string[]; labels: string[] } | { type: 'rule'; id: string; label: string } = null;
+
 function esc(val: any): string {
   return String(val ?? '')
     .replace(/&/g, '&amp;')
@@ -826,19 +830,53 @@ function renderDailySubTab(): void {
 // ============================================================================
 // SUB-TAB 3: CẤU HÌNH BOM & IMPORT TUẦN MỚI
 // ============================================================================
+function updateBomWeeksBulkBar(): void {
+  const validCodes = new Set(gBomWeeks.map(w => w.week_code));
+  Array.from(gSelectedBomWeekCodes).forEach(c => { if (!validCodes.has(c)) gSelectedBomWeekCodes.delete(c); });
+  const count = gSelectedBomWeekCodes.size;
+  const btn = document.getElementById('btnBomDeleteSelectedWeeks');
+  const lbl = document.getElementById('bomDeleteSelectedWeeksLabel');
+  const allChk = document.getElementById('bomWeeksSelectAllChk') as HTMLInputElement | null;
+  if (btn) {
+    btn.classList.toggle('hidden', count === 0);
+    btn.classList.toggle('inline-flex', count > 0);
+  }
+  if (lbl) lbl.textContent = `Xóa đã chọn (${count})`;
+  if (allChk) {
+    allChk.checked = gBomWeeks.length > 0 && count === gBomWeeks.length;
+    allChk.indeterminate = count > 0 && count < gBomWeeks.length;
+  }
+}
+
+export function toggleBomWeekSelect(weekCode: string, checked: boolean): void {
+  if (checked) gSelectedBomWeekCodes.add(weekCode);
+  else gSelectedBomWeekCodes.delete(weekCode);
+  updateBomWeeksBulkBar();
+}
+
+export function toggleSelectAllBomWeeks(checked: boolean): void {
+  gSelectedBomWeekCodes.clear();
+  if (checked) gBomWeeks.forEach(w => gSelectedBomWeekCodes.add(w.week_code));
+  renderBomConfigSubTab();
+}
+
 function renderBomConfigSubTab(): void {
   const listEl = document.getElementById('bomConfigWeeksList');
   if (listEl) {
     if (!gBomWeeks.length) {
-      listEl.innerHTML = `<div class="p-6 text-center text-xs text-gray-400">Chưa có tuần menu BOM nào cho site ${esc(gBomSiteCode)}. Hãy bấm <b>Tải File Mẫu</b> hoặc <b>Nạp mẫu Ia Chia</b> để bắt đầu.</div>`;
+      listEl.innerHTML = `<div class="p-6 text-center text-xs text-gray-400">Chưa có tuần menu BOM nào cho site ${esc(gBomSiteCode)}. Hãy tải <b>File Mẫu 1 Sheet</b> và import để bắt đầu.</div>`;
     } else {
       listEl.innerHTML = gBomWeeks.map(w => {
         const isActive = w.week_code === gActiveWeekCode;
+        const isChecked = gSelectedBomWeekCodes.has(w.week_code);
         return `
           <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border ${isActive ? 'border-brand-500 bg-brand-50/40 dark:bg-brand-950/20' : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/40'}">
-            <div>
-              <div class="text-xs font-bold text-gray-900 dark:text-white">${esc(w.week_label || w.week_code)}</div>
-              <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">${w.dishes.length} món · ${w.ingredients.length} NVL · ${w.menu.length} lượt bữa trong tuần</div>
+            <div class="flex items-center gap-2.5 min-w-0">
+              <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleBomWeekSelect('${esc(w.week_code)}', this.checked)" class="w-4 h-4 rounded border-gray-300 text-brand-500 shrink-0 cursor-pointer">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-gray-900 dark:text-white truncate">${esc(w.week_label || w.week_code)}</div>
+                <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">${w.dishes.length} món · ${w.ingredients.length} NVL · ${w.menu.length} lượt bữa trong tuần</div>
+              </div>
             </div>
             <div class="flex items-center gap-1.5">
               <button type="button" onclick="selectBomWeek('${esc(w.week_code)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${isActive ? 'bg-brand-500 text-white' : 'border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}">${isActive ? 'Đang chọn' : 'Xem tuần này'}</button>
@@ -850,6 +888,7 @@ function renderBomConfigSubTab(): void {
       }).join('');
     }
   }
+  updateBomWeeksBulkBar();
 
   // Dish preview table for active week
   const week = getActiveWeek();
@@ -1301,19 +1340,90 @@ export async function renameBomWeek(weekCode: string): Promise<void> {
   }
 }
 
-export async function deleteBomWeek(weekCode: string): Promise<void> {
-  if (!confirm(`Xóa tuần menu "${weekCode}" của site ${gBomSiteCode}?`)) return;
+function openBomDeleteModal(title: string, desc: string, items: string[]): void {
+  const modal = document.getElementById('bomDeleteConfirmModal');
+  const titleEl = document.getElementById('bomDeleteModalTitle');
+  const descEl = document.getElementById('bomDeleteModalDesc');
+  const listEl = document.getElementById('bomDeleteModalList');
+  if (titleEl) titleEl.textContent = title;
+  if (descEl) descEl.textContent = desc;
+  if (listEl) {
+    if (items.length > 0) {
+      listEl.innerHTML = items.map(it => `<div>• ${esc(it)}</div>`).join('');
+      listEl.classList.remove('hidden');
+    } else {
+      listEl.classList.add('hidden');
+    }
+  }
+  modal?.classList.remove('hidden');
+  if (typeof lucide !== 'undefined' && lucide.createIcons && modal) lucide.createIcons({ root: modal });
+}
+
+export function closeBomDeleteModal(): void {
+  gPendingBomDeleteAction = null;
+  document.getElementById('bomDeleteConfirmModal')?.classList.add('hidden');
+}
+
+export async function executeBomDeleteConfirmed(): Promise<void> {
+  if (!gPendingBomDeleteAction) return;
+  const action = gPendingBomDeleteAction;
+  const btn = document.getElementById('btnBomConfirmDeleteExecute') as HTMLButtonElement | null;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Đang xóa...';
+  }
   try {
-    const resp = await fetch(`/api/bom-planner/weeks?site_code=${encodeURIComponent(gBomSiteCode)}&week_code=${encodeURIComponent(weekCode)}`, {
-      method: 'DELETE'
-    });
-    const json = await resp.json();
-    if (!resp.ok || !json.success) throw new Error(json.error || 'Xóa thất bại');
-    if (typeof showToast === 'function') showToast(json.message || 'Đã xóa tuần BOM!', 'success');
+    if (action.type === 'weeks') {
+      for (const code of action.codes) {
+        const resp = await fetch(`/api/bom-planner/weeks?site_code=${encodeURIComponent(gBomSiteCode)}&week_code=${encodeURIComponent(code)}`, {
+          method: 'DELETE'
+        });
+        const json = await resp.json();
+        if (!resp.ok || !json.success) throw new Error(json.error || `Xóa ${code} thất bại`);
+        gSelectedBomWeekCodes.delete(code);
+      }
+      if (typeof showToast === 'function') {
+        showToast(action.codes.length > 1 ? `Đã xóa ${action.codes.length} tuần BOM thành công!` : `Đã xóa tuần BOM "${action.labels[0]}"!`, 'success');
+      }
+    } else {
+      const resp = await fetch(`/api/bom-planner/rules?id=${encodeURIComponent(action.id)}`, { method: 'DELETE' });
+      const json = await resp.json();
+      if (!resp.ok || !json.success) throw new Error(json.error || 'Xóa Rule thất bại');
+      if (typeof showToast === 'function') showToast(`Đã xóa Rule "${action.label}"!`, 'success');
+    }
+    closeBomDeleteModal();
     await loadBomPlannerState(true);
   } catch (err: any) {
-    if (typeof showToast === 'function') showToast('Lỗi xóa tuần BOM: ' + (err?.message || err), 'error');
+    if (typeof showToast === 'function') showToast('Lỗi xóa: ' + (err?.message || err), 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Xác nhận xóa';
+    }
   }
+}
+
+export function deleteBomWeek(weekCode: string): void {
+  const wk = gBomWeeks.find(w => w.week_code === weekCode);
+  const label = wk?.week_label || weekCode;
+  gPendingBomDeleteAction = { type: 'weeks', codes: [weekCode], labels: [label] };
+  openBomDeleteModal(
+    'Xác nhận xóa tuần BOM',
+    `Bạn có chắc chắn muốn xóa tuần thực đơn BOM này khỏi site ${gBomSiteCode}? Thao tác này cũng xóa kế hoạch số phần đã lưu của tuần đó.`,
+    [label]
+  );
+}
+
+export function confirmDeleteSelectedBomWeeks(): void {
+  const codes = Array.from(gSelectedBomWeekCodes);
+  if (!codes.length) return;
+  const labels = codes.map(c => gBomWeeks.find(w => w.week_code === c)?.week_label || c);
+  gPendingBomDeleteAction = { type: 'weeks', codes, labels };
+  openBomDeleteModal(
+    `Xác nhận xóa ${codes.length} tuần BOM đã chọn`,
+    `Toàn bộ thực đơn BOM và kế hoạch số phần của ${codes.length} tuần dưới đây tại site ${gBomSiteCode} sẽ bị xóa vĩnh viễn:`,
+    labels
+  );
 }
 
 // Delivery Rules actions
@@ -1453,17 +1563,15 @@ export async function saveBomDeliveryRule(): Promise<void> {
   }
 }
 
-export async function deleteBomDeliveryRule(ruleId: string): Promise<void> {
-  if (!confirm('Xóa Rule giao hàng này?')) return;
-  try {
-    const resp = await fetch(`/api/bom-planner/rules?id=${encodeURIComponent(ruleId)}`, { method: 'DELETE' });
-    const json = await resp.json();
-    if (!resp.ok || !json.success) throw new Error(json.error || 'Xóa Rule thất bại');
-    if (typeof showToast === 'function') showToast('Đã xóa Rule giao hàng!', 'success');
-    await loadBomPlannerState(true);
-  } catch (err: any) {
-    if (typeof showToast === 'function') showToast('Lỗi xóa Rule: ' + (err?.message || err), 'error');
-  }
+export function deleteBomDeliveryRule(ruleId: string): void {
+  const rule = gBomRules.find(r => r.id === ruleId);
+  const label = rule?.rule_name || `#${ruleId}`;
+  gPendingBomDeleteAction = { type: 'rule', id: ruleId, label };
+  openBomDeleteModal(
+    'Xác nhận xóa Rule giao hàng',
+    `Bạn có chắc chắn muốn xóa bộ Rule giao hàng này của site ${gBomSiteCode}?`,
+    [label]
+  );
 }
 
 if (typeof window !== 'undefined') {
@@ -1499,6 +1607,11 @@ if (typeof window !== 'undefined') {
   w.selectBomWeek = selectBomWeek;
   w.renameBomWeek = renameBomWeek;
   w.deleteBomWeek = deleteBomWeek;
+  w.toggleBomWeekSelect = toggleBomWeekSelect;
+  w.toggleSelectAllBomWeeks = toggleSelectAllBomWeeks;
+  w.confirmDeleteSelectedBomWeeks = confirmDeleteSelectedBomWeeks;
+  w.closeBomDeleteModal = closeBomDeleteModal;
+  w.executeBomDeleteConfirmed = executeBomDeleteConfirmed;
   w.editBomDeliveryRule = editBomDeliveryRule;
   w.createNewBomDeliveryRule = createNewBomDeliveryRule;
   w.applyBomRuleQuickPreset = applyBomRuleQuickPreset;

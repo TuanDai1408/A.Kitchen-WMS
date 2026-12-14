@@ -588,8 +588,8 @@ export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'on
   const btnTracking = document.getElementById('btnSubTabSysCfgTracking');
   const btnBom = document.getElementById('btnSubTabSysCfgBom');
 
-  const activeCls = 'w-full px-2.5 py-2 rounded-xl text-left text-xs font-bold bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200/80 dark:border-brand-800 flex items-center gap-2.5 transition-all';
-  const inactiveCls = 'w-full px-2.5 py-2 rounded-xl text-left text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/60 border border-transparent flex items-center gap-2.5 transition-all';
+  const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-500 text-white shadow-xs flex items-center gap-1.5 transition-all cursor-pointer';
+  const inactiveCls = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100/80 dark:bg-gray-800/80 text-gray-600 dark:text-gray-300 hover:bg-gray-200/70 dark:hover:bg-gray-700 flex items-center gap-1.5 transition-all cursor-pointer';
 
   paramsBox?.classList.toggle('hidden', mode !== 'params');
   labelsBox?.classList.toggle('hidden', mode !== 'labels');
