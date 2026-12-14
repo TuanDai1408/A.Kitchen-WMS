@@ -841,8 +841,9 @@ function renderBomConfigSubTab(): void {
               <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">${w.dishes.length} món · ${w.ingredients.length} NVL · ${w.menu.length} lượt bữa trong tuần</div>
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="selectBomWeek('${esc(w.week_code)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold ${isActive ? 'bg-brand-500 text-white' : 'border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50'}">${isActive ? 'Đang chọn' : 'Xem tuần này'}</button>
-              <button type="button" onclick="deleteBomWeek('${esc(w.week_code)}')" class="px-2 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 dark:border-rose-800 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">Xóa</button>
+              <button type="button" onclick="selectBomWeek('${esc(w.week_code)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${isActive ? 'bg-brand-500 text-white' : 'border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}">${isActive ? 'Đang chọn' : 'Xem tuần này'}</button>
+              <button type="button" onclick="renameBomWeek('${esc(w.week_code)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40">Đổi tên</button>
+              <button type="button" onclick="deleteBomWeek('${esc(w.week_code)}')" class="px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border border-rose-200 dark:border-rose-800 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">Xóa</button>
             </div>
           </div>
         `;
@@ -1032,6 +1033,7 @@ export function onBomWeekChange(weekCode: string): void {
   syncPlanForActiveWeek();
   renderAllSelectors();
   renderActiveSubTab();
+  renderBomConfigSubTab();
 }
 
 export function onBomRuleChange(ruleId: string): void {
@@ -1264,6 +1266,39 @@ export function selectBomWeek(weekCode: string): void {
   syncPlanForActiveWeek();
   renderAllSelectors();
   renderActiveSubTab();
+  renderBomConfigSubTab();
+}
+
+export async function renameBomWeek(weekCode: string): Promise<void> {
+  const wk = gBomWeeks.find(w => w.week_code === weekCode);
+  if (!wk) return;
+  const newLabel = prompt('Nhập tên mới cho tuần thực đơn BOM:', wk.week_label || wk.week_code);
+  if (newLabel === null) return;
+  const trimmed = newLabel.trim();
+  if (!trimmed) {
+    if (typeof showToast === 'function') showToast('Tên tuần không được để trống!', 'warning');
+    return;
+  }
+  try {
+    const resp = await fetch('/api/bom-planner/weeks', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        site_code: gBomSiteCode || getSelectedSiteCode(),
+        week_code: weekCode,
+        week_label: trimmed
+      })
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) throw new Error(json.error || 'Đổi tên tuần thất bại');
+    wk.week_label = trimmed;
+    renderAllSelectors();
+    renderActiveSubTab();
+    renderBomConfigSubTab();
+    if (typeof showToast === 'function') showToast(`Đã đổi tên tuần thành "${trimmed}"!`, 'success');
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi đổi tên tuần: ' + (err?.message || err), 'error');
+  }
 }
 
 export async function deleteBomWeek(weekCode: string): Promise<void> {
@@ -1462,6 +1497,7 @@ if (typeof window !== 'undefined') {
   w.handleBomExcelImport = handleBomExcelImport;
   w.loadIaChiaSampleBom = loadIaChiaSampleBom;
   w.selectBomWeek = selectBomWeek;
+  w.renameBomWeek = renameBomWeek;
   w.deleteBomWeek = deleteBomWeek;
   w.editBomDeliveryRule = editBomDeliveryRule;
   w.createNewBomDeliveryRule = createNewBomDeliveryRule;

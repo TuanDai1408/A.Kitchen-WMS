@@ -883,7 +883,7 @@ async function getCallerPermissions(env, request) {
 async function requireCallerPermission(env, request, featureCodes, action = 'view', errorMsg = 'Bạn không có quyền thực hiện thao tác này') {
   const errHeaders = {
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-user-email, x-user-role',
     'Content-Type': 'application/json; charset=utf-8'
   };
@@ -1145,7 +1145,7 @@ export default {
 
     const corsHeaders = {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-user-email, x-user-role',
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
@@ -15027,6 +15027,33 @@ export default {
               success: true,
               message: `Đã lưu BOM "${weekLabel}" cho site ${siteCode} (${dishes.length} món, ${ingredients.length} NVL, ${menu.length} dòng menu)!`
             }), { headers: corsHeaders });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+          }
+        }
+
+        if (pathname === '/api/bom-planner/weeks' && request.method === 'PATCH') {
+          try {
+            const body = await request.json();
+            const scoped = resolveScopedBomSite(body.site_code || '');
+            if (scoped.forbidden) {
+              return new Response(JSON.stringify({ success: false, error: `Bạn chỉ có quyền đổi tên tuần BOM của site phụ trách (${scoped.siteCode}).` }), { status: 403, headers: corsHeaders });
+            }
+            const siteCode = scoped.siteCode;
+            const weekCode = String(body.week_code || '').trim();
+            const weekLabel = String(body.week_label || '').trim().slice(0, 120);
+            const actor = String(request.headers.get('X-User-Email') || 'user').trim().slice(0, 120);
+            if (!siteCode || !weekCode || !weekLabel) {
+              return new Response(JSON.stringify({ success: false, error: 'Thiếu site_code, week_code hoặc tên tuần mới.' }), { status: 400, headers: corsHeaders });
+            }
+            await db.withClient(env, async (conn) => {
+              await ensureBomPlannerTables(conn);
+              await conn.exec(
+                `UPDATE bom_planner_weeks SET week_label = ?, updated_by = ?, updated_at = ? WHERE UPPER(site_code) = UPPER(?) AND UPPER(week_code) = UPPER(?)`,
+                [weekLabel, actor, new Date().toISOString(), siteCode, weekCode]
+              );
+            });
+            return new Response(JSON.stringify({ success: true, message: `Đã đổi tên tuần thành "${weekLabel}"!` }), { headers: corsHeaders });
           } catch (err) {
             return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
           }
