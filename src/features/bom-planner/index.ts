@@ -73,6 +73,60 @@ interface BomOrderHistoryRecord {
 
 let gBomOrderHistoryCache: BomOrderHistoryRecord[] = [];
 let gViewingBomHistoryRecord: BomOrderHistoryRecord | null = null;
+let gLastSavedHistoryHash = '';
+
+const SPINNER_SVG = `<svg class="w-3.5 h-3.5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3.5"></circle><path class="opacity-85" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path></svg>`;
+
+async function withButtonLoading<T>(btnId: string, loadingText: string, fn: () => Promise<T>): Promise<T | undefined> {
+  const el = document.getElementById(btnId) as (HTMLButtonElement | HTMLLabelElement | null);
+  if (!el) return await fn();
+  if ((el as any)._isBusy) return undefined;
+  (el as any)._isBusy = true;
+  const origHtml = el.innerHTML;
+  const isBtn = el instanceof HTMLButtonElement;
+  if (isBtn) el.disabled = true;
+  el.classList.add('opacity-75', 'pointer-events-none');
+  if (el instanceof HTMLLabelElement) {
+    const span = el.querySelector('span');
+    if (span) span.innerHTML = `<span class="inline-flex items-center gap-1.5">${SPINNER_SVG}<span>${esc(loadingText)}</span></span>`;
+  } else {
+    el.innerHTML = `<span class="inline-flex items-center gap-1.5">${SPINNER_SVG}<span>${esc(loadingText)}</span></span>`;
+  }
+  try {
+    return await fn();
+  } finally {
+    (el as any)._isBusy = false;
+    if (isBtn) el.disabled = false;
+    el.classList.remove('opacity-75', 'pointer-events-none');
+    el.innerHTML = origHtml;
+    if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons({ root: el });
+  }
+}
+
+function buildCurrentBomHistorySnapshot(week: BomWeekData) {
+  const rule = getActiveRule();
+  const summaryRows = computeAggregatedRows(week, { bufferPct: gBufferPct });
+  const tripExports = computeTripExports(week, rule);
+  const totalAmount = summaryRows.reduce((s, r) => s + r.amount, 0);
+  const dishDetails: BomOrderHistoryDishDetail[] = [];
+  const shiftMealTotals = new Map<string, number>();
+  for (const m of week.menu) {
+    const p = getPortionForEntry(m.day, m.shift, m.dishName);
+    if (p <= 0) continue;
+    dishDetails.push({
+      day: m.day,
+      shift: m.shift,
+      category: m.category || 'Món',
+      dishName: m.dishName,
+      portions: p
+    });
+    const sk = `${m.day}|${m.shift}`;
+    shiftMealTotals.set(sk, Math.max(shiftMealTotals.get(sk) || 0, p));
+  }
+  const totalPortions = Array.from(shiftMealTotals.values()).reduce((a, b) => a + b, 0);
+  const hash = JSON.stringify({ site: gBomSiteCode, week: week.week_code, start: gStartDate, buf: gBufferPct, dishDetails });
+  return { rule, summaryRows, tripExports, totalAmount, dishDetails, totalPortions, hash };
+}
 let gActiveOrderTripFilter = 'ALL'; // 'ALL' or trip.id
 let gActiveOrderGroupFilter = '';
 let gOrderExpandPerDish = false;
@@ -482,22 +536,24 @@ export function filterBomOrderHistory(): void {
 }
 
 export async function loadBomOrderHistory(): Promise<void> {
-  const siteCode = gBomSiteCode || getSelectedSiteCode();
-  const tbody = document.getElementById('bomHistoryTableBody');
-  if (tbody) {
-    tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-gray-400 text-xs">Đang tải lịch sử đặt hàng BOM...</td></tr>`;
-  }
-  try {
-    const resp = await fetch(`/api/bom-planner/history?site_code=${encodeURIComponent(siteCode)}`, { cache: 'no-store' });
-    const json = await resp.json();
-    if (!resp.ok || !json.success) throw new Error(json.error || 'Không tải được lịch sử');
-    gBomOrderHistoryCache = Array.isArray(json.data) ? json.data : [];
-    filterBomOrderHistory();
-  } catch (err: any) {
+  await withButtonLoading('btnBomHistRefresh', 'Đang tải...', async () => {
+    const siteCode = gBomSiteCode || getSelectedSiteCode();
+    const tbody = document.getElementById('bomHistoryTableBody');
     if (tbody) {
-      tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-rose-500 text-xs">${esc(err?.message || 'Lỗi tải lịch sử')}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-gray-400 text-xs">Đang tải lịch sử đặt hàng BOM...</td></tr>`;
     }
-  }
+    try {
+      const resp = await fetch(`/api/bom-planner/history?site_code=${encodeURIComponent(siteCode)}`, { cache: 'no-store' });
+      const json = await resp.json();
+      if (!resp.ok || !json.success) throw new Error(json.error || 'Không tải được lịch sử');
+      gBomOrderHistoryCache = Array.isArray(json.data) ? json.data : [];
+      filterBomOrderHistory();
+    } catch (err: any) {
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-rose-500 text-xs">${esc(err?.message || 'Lỗi tải lịch sử')}</td></tr>`;
+      }
+    }
+  });
 }
 
 export function openBomHistoryDetailModal(id: number): void {
@@ -618,20 +674,22 @@ export function closeBomHistoryDetailModal(): void {
 export async function redownloadBomHistoryExcel(): Promise<void> {
   const rec = gViewingBomHistoryRecord;
   if (!rec) return;
-  try {
-    await exportBomPurchaseOrderExcel({
-      siteCode: rec.site_code,
-      weekLabel: rec.week_label || rec.week_code,
-      startDate: rec.start_date,
-      bufferPct: rec.buffer_pct,
-      ruleName: rec.rule_name || 'Mặc định',
-      summaryRows: rec.items || [],
-      tripExports: rec.trips || []
-    });
-    if (typeof showToast === 'function') showToast(`Đã tải lại file Excel đơn ${rec.order_code}!`, 'success');
-  } catch (err: any) {
-    if (typeof showToast === 'function') showToast('Lỗi xuất lại Excel: ' + (err?.message || err), 'error');
-  }
+  await withButtonLoading('btnBomHistRedownload', 'Đang tạo Excel...', async () => {
+    try {
+      await exportBomPurchaseOrderExcel({
+        siteCode: rec.site_code,
+        weekLabel: rec.week_label || rec.week_code,
+        startDate: rec.start_date,
+        bufferPct: rec.buffer_pct,
+        ruleName: rec.rule_name || 'Mặc định',
+        summaryRows: rec.items || [],
+        tripExports: rec.trips || []
+      });
+      if (typeof showToast === 'function') showToast(`Đã tải lại file Excel đơn ${rec.order_code}!`, 'success');
+    } catch (err: any) {
+      if (typeof showToast === 'function') showToast('Lỗi xuất lại Excel: ' + (err?.message || err), 'error');
+    }
+  });
 }
 
 export async function deleteBomOrderHistory(id: number): Promise<void> {
@@ -1445,95 +1503,109 @@ export function onBomOrderGroupFilterChange(val: string): void {
 export async function saveBomPortionPlan(): Promise<void> {
   const week = getActiveWeek();
   if (!week) return;
-  try {
-    const resp = await fetch('/api/bom-planner/plan', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        site_code: gBomSiteCode,
-        week_code: week.week_code,
-        start_date: gStartDate,
-        buffer_pct: gBufferPct,
-        rule_id: gActiveRuleId,
-        portions: gPortions
-      })
-    });
-    const json = await resp.json();
-    if (!resp.ok || !json.success) throw new Error(json.error || 'Lưu thất bại');
-    const idx = gBomPlans.findIndex(p => p.week_code === week.week_code);
-    const rec: SavedPlanRecord = { site_code: gBomSiteCode, week_code: week.week_code, start_date: gStartDate, buffer_pct: gBufferPct, rule_id: gActiveRuleId, portions: { ...gPortions } };
-    if (idx >= 0) gBomPlans[idx] = rec; else gBomPlans.push(rec);
-    if (typeof showToast === 'function') showToast('Đã lưu kế hoạch số phần ăn!', 'success');
-  } catch (err: any) {
-    if (typeof showToast === 'function') showToast('Lỗi lưu kế hoạch: ' + (err?.message || err), 'error');
-  }
+  await withButtonLoading('btnBomSavePlan', 'Đang lưu...', async () => {
+    try {
+      const resp = await fetch('/api/bom-planner/plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          site_code: gBomSiteCode,
+          week_code: week.week_code,
+          start_date: gStartDate,
+          buffer_pct: gBufferPct,
+          rule_id: gActiveRuleId,
+          portions: gPortions
+        })
+      });
+      const json = await resp.json();
+      if (!resp.ok || !json.success) throw new Error(json.error || 'Lưu thất bại');
+      const idx = gBomPlans.findIndex(p => p.week_code === week.week_code);
+      const rec: SavedPlanRecord = { site_code: gBomSiteCode, week_code: week.week_code, start_date: gStartDate, buffer_pct: gBufferPct, rule_id: gActiveRuleId, portions: { ...gPortions } };
+      if (idx >= 0) gBomPlans[idx] = rec; else gBomPlans.push(rec);
+
+      // Đồng thời lưu bản ghi vào Lịch sử đặt hàng (kèm chi tiết số lượng từng món từng ngày)
+      const snap = buildCurrentBomHistorySnapshot(week);
+      if (snap.summaryRows.length > 0) {
+        const histResp = await fetch('/api/bom-planner/history', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            site_code: gBomSiteCode,
+            week_code: week.week_code,
+            week_label: week.week_label || week.week_code,
+            start_date: gStartDate,
+            buffer_pct: gBufferPct,
+            rule_name: snap.rule?.rule_name || 'Mặc định',
+            total_portions: snap.totalPortions,
+            total_items: snap.summaryRows.length,
+            total_amount: snap.totalAmount,
+            dish_details: snap.dishDetails,
+            items: snap.summaryRows,
+            trips: snap.tripExports
+          })
+        });
+        const histJson = await histResp.json().catch(() => ({}));
+        if (histResp.ok && histJson.success) {
+          gLastSavedHistoryHash = snap.hash;
+          if (typeof showToast === 'function') showToast(`Đã lưu số phần ăn & ghi nhận đơn ${histJson.order_code || ''} vào Lịch sử đặt hàng!`, 'success');
+          return;
+        }
+      }
+      if (typeof showToast === 'function') showToast('Đã lưu kế hoạch số phần ăn!', 'success');
+    } catch (err: any) {
+      if (typeof showToast === 'function') showToast('Lỗi lưu kế hoạch: ' + (err?.message || err), 'error');
+    }
+  });
 }
 
 export async function exportBomOrderFile(): Promise<void> {
   const week = getActiveWeek();
   if (!week) return;
-  const rule = getActiveRule();
-  const summaryRows = computeAggregatedRows(week, { bufferPct: gBufferPct });
-  if (!summaryRows.length) {
+  const snap = buildCurrentBomHistorySnapshot(week);
+  if (!snap.summaryRows.length) {
     if (typeof showToast === 'function') showToast('Vui lòng nhập số phần ăn (> 0) trước khi xuất file đặt hàng!', 'warning');
     return;
   }
-  const tripExports = computeTripExports(week, rule);
-  const totalAmount = summaryRows.reduce((s, r) => s + r.amount, 0);
 
-  // Thu thập chi tiết số lượng từng món theo từng ngày & bữa để lưu lịch sử
-  const dishDetails: BomOrderHistoryDishDetail[] = [];
-  const shiftMealTotals = new Map<string, number>();
-  for (const m of week.menu) {
-    const p = getPortionForEntry(m.day, m.shift, m.dishName);
-    if (p <= 0) continue;
-    dishDetails.push({
-      day: m.day,
-      shift: m.shift,
-      category: m.category || 'Món',
-      dishName: m.dishName,
-      portions: p
-    });
-    const sk = `${m.day}|${m.shift}`;
-    shiftMealTotals.set(sk, Math.max(shiftMealTotals.get(sk) || 0, p));
-  }
-  const totalPortions = Array.from(shiftMealTotals.values()).reduce((a, b) => a + b, 0);
+  await withButtonLoading('btnBomExportOrder', 'Đang xuất Excel...', async () => {
+    try {
+      await exportBomPurchaseOrderExcel({
+        siteCode: gBomSiteCode,
+        weekLabel: week.week_label || week.week_code,
+        startDate: gStartDate,
+        bufferPct: gBufferPct,
+        ruleName: snap.rule?.rule_name || 'Mặc định',
+        summaryRows: snap.summaryRows,
+        tripExports: snap.tripExports
+      });
 
-  try {
-    await exportBomPurchaseOrderExcel({
-      siteCode: gBomSiteCode,
-      weekLabel: week.week_label || week.week_code,
-      startDate: gStartDate,
-      bufferPct: gBufferPct,
-      ruleName: rule?.rule_name || 'Mặc định',
-      summaryRows,
-      tripExports
-    });
+      // Nếu người dùng chưa bấm Lưu số phần ăn cho trạng thái hiện tại, tự động lưu lịch sử 1 lần
+      if (gLastSavedHistoryHash !== snap.hash) {
+        fetch('/api/bom-planner/history', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            site_code: gBomSiteCode,
+            week_code: week.week_code,
+            week_label: week.week_label || week.week_code,
+            start_date: gStartDate,
+            buffer_pct: gBufferPct,
+            rule_name: snap.rule?.rule_name || 'Mặc định',
+            total_portions: snap.totalPortions,
+            total_items: snap.summaryRows.length,
+            total_amount: snap.totalAmount,
+            dish_details: snap.dishDetails,
+            items: snap.summaryRows,
+            trips: snap.tripExports
+          })
+        }).then(() => { gLastSavedHistoryHash = snap.hash; }).catch(() => {});
+      }
 
-    // Tự động lưu bản ghi vào Lịch sử đơn hàng BOM (không chặn tải file nếu mạng chập chờn)
-    fetch('/api/bom-planner/history', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        site_code: gBomSiteCode,
-        week_code: week.week_code,
-        week_label: week.week_label || week.week_code,
-        start_date: gStartDate,
-        buffer_pct: gBufferPct,
-        rule_name: rule?.rule_name || 'Mặc định',
-        total_portions: totalPortions,
-        total_items: summaryRows.length,
-        total_amount: totalAmount,
-        dish_details: dishDetails,
-        items: summaryRows,
-        trips: tripExports
-      })
-    }).catch(() => {});
-
-    if (typeof showToast === 'function') showToast('Đã xuất file Excel Đặt hàng & tự động lưu vào Lịch sử!', 'success');
-  } catch (err: any) {
-    if (typeof showToast === 'function') showToast('Lỗi xuất Excel: ' + (err?.message || err), 'error');
-  }
+      if (typeof showToast === 'function') showToast('Đã xuất file Excel Đặt hàng thành công!', 'success');
+    } catch (err: any) {
+      if (typeof showToast === 'function') showToast('Lỗi xuất Excel: ' + (err?.message || err), 'error');
+    }
+  });
 }
 
 // Daily actions
@@ -1560,73 +1632,79 @@ export async function exportBomDailyPickFile(): Promise<void> {
     if (typeof showToast === 'function') showToast('Chưa có số suất ăn cho ngày này để xuất phiếu kho!', 'warning');
     return;
   }
-  try {
-    await exportDailyWarehousePickExcel({
-      siteCode: gBomSiteCode,
-      weekLabel: week.week_label || week.week_code,
-      day: gDailySelectedDay,
-      shiftPortions: {
-        sang: getDailyShiftPortion(gDailySelectedDay, 'Sáng'),
-        trua: getDailyShiftPortion(gDailySelectedDay, 'Trưa'),
-        toi: getDailyShiftPortion(gDailySelectedDay, 'Tối')
-      },
-      rows
-    });
-    if (typeof showToast === 'function') showToast('Đã xuất Phiếu xuất kho KHSX thành công!', 'success');
-  } catch (err: any) {
-    if (typeof showToast === 'function') showToast('Lỗi xuất phiếu kho: ' + (err?.message || err), 'error');
-  }
+  await withButtonLoading('btnBomExportDaily', 'Đang xuất phiếu...', async () => {
+    try {
+      await exportDailyWarehousePickExcel({
+        siteCode: gBomSiteCode,
+        weekLabel: week.week_label || week.week_code,
+        day: gDailySelectedDay,
+        shiftPortions: {
+          sang: getDailyShiftPortion(gDailySelectedDay, 'Sáng'),
+          trua: getDailyShiftPortion(gDailySelectedDay, 'Trưa'),
+          toi: getDailyShiftPortion(gDailySelectedDay, 'Tối')
+        },
+        rows
+      });
+      if (typeof showToast === 'function') showToast('Đã xuất Phiếu xuất kho KHSX thành công!', 'success');
+    } catch (err: any) {
+      if (typeof showToast === 'function') showToast('Lỗi xuất phiếu kho: ' + (err?.message || err), 'error');
+    }
+  });
 }
 
 // BOM Config actions
 export async function triggerDownloadBomTemplate(): Promise<void> {
-  try {
-    await downloadBomImportTemplate(gBomSiteCode || getSelectedSiteCode());
-    if (typeof showToast === 'function') showToast('Đã tải File Mẫu BOMCOST (.xlsx) cho Chuyên viên dinh dưỡng!', 'success');
-  } catch (err: any) {
-    if (typeof showToast === 'function') showToast('Lỗi tạo file mẫu: ' + (err?.message || err), 'error');
-  }
+  await withButtonLoading('btnBomDownloadTpl', 'Đang tạo file mẫu...', async () => {
+    try {
+      await downloadBomImportTemplate(gBomSiteCode || getSelectedSiteCode());
+      if (typeof showToast === 'function') showToast('Đã tải File Mẫu BOMCOST (.xlsx) cho Chuyên viên dinh dưỡng!', 'success');
+    } catch (err: any) {
+      if (typeof showToast === 'function') showToast('Lỗi tạo file mẫu: ' + (err?.message || err), 'error');
+    }
+  });
 }
 
 export async function handleBomExcelImport(input: HTMLInputElement): Promise<void> {
   const file = input.files?.[0];
   if (!file) return;
-  try {
-    const labelInput = document.getElementById('bomImportWeekLabel') as HTMLInputElement | null;
-    const fallbackLabel = (labelInput?.value || '').trim() || file.name.replace(/\.(xlsx|xls)$/i, '').slice(0, 40);
-    const siteCode = gBomSiteCode || getSelectedSiteCode();
-    const weeksList = await parseBomExcelMultiWeek(file, siteCode, fallbackLabel);
+  await withButtonLoading('btnBomImportLabel', 'Đang import BOM...', async () => {
+    try {
+      const labelInput = document.getElementById('bomImportWeekLabel') as HTMLInputElement | null;
+      const fallbackLabel = (labelInput?.value || '').trim() || file.name.replace(/\.(xlsx|xls)$/i, '').slice(0, 40);
+      const siteCode = gBomSiteCode || getSelectedSiteCode();
+      const weeksList = await parseBomExcelMultiWeek(file, siteCode, fallbackLabel);
 
-    let okCount = 0;
-    const savedNames: string[] = [];
-    for (const wk of weeksList) {
-      const resp = await fetch('/api/bom-planner/weeks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(wk)
-      });
-      const json = await resp.json();
-      if (!resp.ok || !json.success) throw new Error(json.error || `Import ${wk.week_label} thất bại`);
-      okCount++;
-      savedNames.push(wk.week_label);
-      gActiveWeekCode = wk.week_code;
-    }
+      let okCount = 0;
+      const savedNames: string[] = [];
+      for (const wk of weeksList) {
+        const resp = await fetch('/api/bom-planner/weeks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(wk)
+        });
+        const json = await resp.json();
+        if (!resp.ok || !json.success) throw new Error(json.error || `Import ${wk.week_label} thất bại`);
+        okCount++;
+        savedNames.push(wk.week_label);
+        gActiveWeekCode = wk.week_code;
+      }
 
-    if (typeof showToast === 'function') {
-      showToast(
-        okCount > 1
-          ? `Đã import thành công ${okCount} tuần BOM (${savedNames.join(', ')}) cho site ${siteCode}!`
-          : `Đã import thành công BOM "${savedNames[0]}" cho site ${siteCode}!`,
-        'success'
-      );
+      if (typeof showToast === 'function') {
+        showToast(
+          okCount > 1
+            ? `Đã import thành công ${okCount} tuần BOM (${savedNames.join(', ')}) cho site ${siteCode}!`
+            : `Đã import thành công BOM "${savedNames[0]}" cho site ${siteCode}!`,
+          'success'
+        );
+      }
+      if (labelInput) labelInput.value = '';
+      await loadBomPlannerState(true);
+    } catch (err: any) {
+      if (typeof showToast === 'function') showToast('Lỗi import BOM: ' + (err?.message || err), 'error');
+    } finally {
+      input.value = '';
     }
-    if (labelInput) labelInput.value = '';
-    await loadBomPlannerState(true);
-  } catch (err: any) {
-    if (typeof showToast === 'function') showToast('Lỗi import BOM: ' + (err?.message || err), 'error');
-  } finally {
-    input.value = '';
-  }
+  });
 }
 
 export async function loadIaChiaSampleBom(): Promise<void> {
@@ -1715,40 +1793,32 @@ export function closeBomDeleteModal(): void {
 export async function executeBomDeleteConfirmed(): Promise<void> {
   if (!gPendingBomDeleteAction) return;
   const action = gPendingBomDeleteAction;
-  const btn = document.getElementById('btnBomConfirmDeleteExecute') as HTMLButtonElement | null;
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = 'Đang xóa...';
-  }
-  try {
-    if (action.type === 'weeks') {
-      for (const code of action.codes) {
-        const resp = await fetch(`/api/bom-planner/weeks?site_code=${encodeURIComponent(gBomSiteCode)}&week_code=${encodeURIComponent(code)}`, {
-          method: 'DELETE'
-        });
+  await withButtonLoading('btnBomConfirmDeleteExecute', 'Đang xóa...', async () => {
+    try {
+      if (action.type === 'weeks') {
+        for (const code of action.codes) {
+          const resp = await fetch(`/api/bom-planner/weeks?site_code=${encodeURIComponent(gBomSiteCode)}&week_code=${encodeURIComponent(code)}`, {
+            method: 'DELETE'
+          });
+          const json = await resp.json();
+          if (!resp.ok || !json.success) throw new Error(json.error || `Xóa ${code} thất bại`);
+          gSelectedBomWeekCodes.delete(code);
+        }
+        if (typeof showToast === 'function') {
+          showToast(action.codes.length > 1 ? `Đã xóa ${action.codes.length} tuần BOM thành công!` : `Đã xóa tuần BOM "${action.labels[0]}"!`, 'success');
+        }
+      } else {
+        const resp = await fetch(`/api/bom-planner/rules?id=${encodeURIComponent(action.id)}`, { method: 'DELETE' });
         const json = await resp.json();
-        if (!resp.ok || !json.success) throw new Error(json.error || `Xóa ${code} thất bại`);
-        gSelectedBomWeekCodes.delete(code);
+        if (!resp.ok || !json.success) throw new Error(json.error || 'Xóa Rule thất bại');
+        if (typeof showToast === 'function') showToast(`Đã xóa Rule "${action.label}"!`, 'success');
       }
-      if (typeof showToast === 'function') {
-        showToast(action.codes.length > 1 ? `Đã xóa ${action.codes.length} tuần BOM thành công!` : `Đã xóa tuần BOM "${action.labels[0]}"!`, 'success');
-      }
-    } else {
-      const resp = await fetch(`/api/bom-planner/rules?id=${encodeURIComponent(action.id)}`, { method: 'DELETE' });
-      const json = await resp.json();
-      if (!resp.ok || !json.success) throw new Error(json.error || 'Xóa Rule thất bại');
-      if (typeof showToast === 'function') showToast(`Đã xóa Rule "${action.label}"!`, 'success');
+      closeBomDeleteModal();
+      await loadBomPlannerState(true);
+    } catch (err: any) {
+      if (typeof showToast === 'function') showToast('Lỗi xóa: ' + (err?.message || err), 'error');
     }
-    closeBomDeleteModal();
-    await loadBomPlannerState(true);
-  } catch (err: any) {
-    if (typeof showToast === 'function') showToast('Lỗi xóa: ' + (err?.message || err), 'error');
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = 'Xác nhận xóa';
-    }
-  }
+  });
 }
 
 export function deleteBomWeek(weekCode: string): void {
@@ -1889,26 +1959,28 @@ export async function saveBomDeliveryRule(): Promise<void> {
     if (typeof showToast === 'function') showToast('Cần ít nhất 1 chuyến giao hàng!', 'warning');
     return;
   }
-  try {
-    const resp = await fetch('/api/bom-planner/rules', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        id: gEditingRuleId,
-        site_code: gBomSiteCode || getSelectedSiteCode(),
-        rule_name: name,
-        is_default: isDefault,
-        trips: gEditingTrips
-      })
-    });
-    const json = await resp.json();
-    if (!resp.ok || !json.success) throw new Error(json.error || 'Lưu Rule thất bại');
-    if (json.id) gActiveRuleId = String(json.id);
-    if (typeof showToast === 'function') showToast(json.message || 'Đã lưu Rule giao hàng!', 'success');
-    await loadBomPlannerState(true);
-  } catch (err: any) {
-    if (typeof showToast === 'function') showToast('Lỗi lưu Rule: ' + (err?.message || err), 'error');
-  }
+  await withButtonLoading('btnBomSaveRule', 'Đang lưu Rule...', async () => {
+    try {
+      const resp = await fetch('/api/bom-planner/rules', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: gEditingRuleId,
+          site_code: gBomSiteCode || getSelectedSiteCode(),
+          rule_name: name,
+          is_default: isDefault,
+          trips: gEditingTrips
+        })
+      });
+      const json = await resp.json();
+      if (!resp.ok || !json.success) throw new Error(json.error || 'Lưu Rule thất bại');
+      if (json.id) gActiveRuleId = String(json.id);
+      if (typeof showToast === 'function') showToast(json.message || 'Đã lưu Rule giao hàng!', 'success');
+      await loadBomPlannerState(true);
+    } catch (err: any) {
+      if (typeof showToast === 'function') showToast('Lỗi lưu Rule: ' + (err?.message || err), 'error');
+    }
+  });
 }
 
 export function deleteBomDeliveryRule(ruleId: string): void {

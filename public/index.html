@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261214_2220">
+  <link rel="stylesheet" href="/assets/app.css?v=20261214_2232">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261214_2220"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261214_2232"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -2927,15 +2927,15 @@
                   <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">File mẫu tinh gọn <b>chỉ 1 sheet duy nhất (BOM_Tuan)</b> — đồng thời vẫn hỗ trợ import trực tiếp file Google Sheet BOMCOST Ia Chia (.xlsx).</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <button type="button" onclick="triggerDownloadBomTemplate()" class="btn btn-secondary text-xs">
+                  <button id="btnBomDownloadTpl" type="button" onclick="triggerDownloadBomTemplate()" class="btn btn-secondary text-xs">
                     <i data-lucide="download" class="w-3.5 h-3.5"></i> Tải File Mẫu 1 Sheet
                   </button>
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-gray-100 dark:border-gray-800">
                 <input id="bomImportWeekLabel" type="text" placeholder="Tên tuần mới (VD: Tuần 2 - 21/12 đến 25/12)..." class="input-field flex-1 min-w-[220px] py-1.5 text-xs">
-                <label class="btn btn-primary text-xs cursor-pointer shrink-0">
-                  <i data-lucide="upload" class="w-3.5 h-3.5"></i> Chọn file Excel BOMCOST để Import
+                <label id="btnBomImportLabel" class="btn btn-primary text-xs cursor-pointer shrink-0">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i> <span>Chọn file Excel BOMCOST để Import</span>
                   <input type="file" accept=".xlsx,.xls" class="hidden" onchange="handleBomExcelImport(this)">
                 </label>
               </div>
@@ -3017,7 +3017,7 @@
                   <button type="button" onclick="addBomTripRow()" class="btn btn-secondary text-xs">
                     <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Thêm chuyến giao hàng
                   </button>
-                  <button type="button" onclick="saveBomDeliveryRule()" class="btn btn-primary text-xs">
+                  <button id="btnBomSaveRule" type="button" onclick="saveBomDeliveryRule()" class="btn btn-primary text-xs">
                     <i data-lucide="save" class="w-3.5 h-3.5"></i> Lưu Rule giao hàng
                   </button>
                 </div>
@@ -5972,10 +5972,10 @@
             <span>Dự kiến (-VAT): <b id="bomKpiAmount" class="text-emerald-600 dark:text-emerald-400 font-mono">—</b></span>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="saveBomPortionPlan()" class="btn btn-secondary text-xs h-9 px-3.5">
+            <button id="btnBomSavePlan" type="button" onclick="saveBomPortionPlan()" class="btn btn-secondary text-xs h-9 px-3.5">
               <i data-lucide="save" class="w-4 h-4"></i> Lưu số phần ăn
             </button>
-            <button type="button" onclick="exportBomOrderFile()" class="btn btn-primary text-xs h-9 px-4 font-bold">
+            <button id="btnBomExportOrder" type="button" onclick="exportBomOrderFile()" class="btn btn-primary text-xs h-9 px-4 font-bold">
               <i data-lucide="file-down" class="w-4 h-4"></i> Xuất File Đặt Hàng (.xlsx)
             </button>
           </div>
@@ -6038,7 +6038,7 @@
             <option value="Tối">Chỉ ca Tối</option>
           </select>
         </div>
-        <button type="button" onclick="exportBomDailyPickFile()" class="btn btn-primary text-xs py-1.5 shrink-0">
+        <button id="btnBomExportDaily" type="button" onclick="exportBomDailyPickFile()" class="btn btn-primary text-xs py-1.5 shrink-0">
           <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Xuất Excel Phiếu lấy kho
         </button>
       </div>
@@ -6120,7 +6120,7 @@
             <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
             <input id="bomHistorySearchInput" type="text" oninput="filterBomOrderHistory()" placeholder="Tìm mã đơn, tuần, người đặt..." class="input-field h-9 pl-8 text-xs w-56">
           </div>
-          <button type="button" onclick="loadBomOrderHistory()" class="btn btn-secondary text-xs h-9 shrink-0">
+          <button id="btnBomHistRefresh" type="button" onclick="loadBomOrderHistory()" class="btn btn-secondary text-xs h-9 shrink-0">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Tải lại
           </button>
         </div>
@@ -6161,7 +6161,7 @@
           <div id="bomHistDetailMeta" class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5"></div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <button type="button" onclick="redownloadBomHistoryExcel()" class="btn btn-primary text-xs py-1.5">
+          <button id="btnBomHistRedownload" type="button" onclick="redownloadBomHistoryExcel()" class="btn btn-primary text-xs py-1.5">
             <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Tải lại Excel
           </button>
           <button type="button" onclick="closeBomHistoryDetailModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800">
