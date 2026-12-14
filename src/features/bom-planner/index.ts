@@ -64,6 +64,7 @@ let gEditingTrips: DeliveryTrip[] = [];
 // Bulk delete & confirm modal state
 const gSelectedBomWeekCodes = new Set<string>();
 let gPendingBomDeleteAction: null | { type: 'weeks'; codes: string[]; labels: string[] } | { type: 'rule'; id: string; label: string } = null;
+let gQuickFillTargetShift = '';
 
 function esc(val: any): string {
   return String(val ?? '')
@@ -572,13 +573,16 @@ function renderOrderSubTab(): void {
       const hasAnyDishInShift = week.menu.some(m => m.shift === shift);
       if (!hasAnyDishInShift) continue;
 
+      const shiftIcon = shift === 'Sáng' ? '🌅' : (shift === 'Trưa' ? '☀️' : '🌙');
       rowsHtml.push(`
         <tr class="bg-gray-50/70 dark:bg-gray-900/40">
-          <td class="font-bold text-gray-900 dark:text-white whitespace-nowrap">${esc(shift)}</td>
+          <td class="font-bold text-gray-900 dark:text-white whitespace-nowrap">
+            <span class="mr-1">${shiftIcon}</span>Bữa ${esc(shift)}
+          </td>
           ${displayDays.map(day => {
             const dishesInCell = week.menu.filter(m => m.day === day && m.shift === shift);
             if (!dishesInCell.length) {
-              return `<td class="text-center text-gray-300 dark:text-gray-700 text-[11px]">—</td>`;
+              return `<td class="text-center text-gray-300 dark:text-gray-700 text-[11px]">Nghỉ</td>`;
             }
             const shiftKey = `${day}|${shift}`;
             const val = gPortions[shiftKey] ?? '';
@@ -586,13 +590,13 @@ function renderOrderSubTab(): void {
               <td class="p-1.5 text-center">
                 <input type="number" min="0" step="1" value="${esc(val)}" placeholder="0"
                   oninput="onBomShiftPortionInput('${esc(day)}','${esc(shift)}',this.value)"
-                  class="w-full text-center font-mono font-bold text-xs py-1.5 px-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50/60 dark:bg-amber-950/30 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500">
+                  class="w-full h-10 text-center font-mono font-extrabold text-sm px-2 rounded-xl border-2 border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/30 text-gray-900 dark:text-white focus:outline-none focus:border-brand-500">
                 <div class="text-[10px] text-gray-400 mt-0.5 truncate" title="${esc(dishesInCell.map(x => x.dishName).join(', '))}">${dishesInCell.length} món</div>
               </td>
             `;
           }).join('')}
           <td class="p-1.5 text-center">
-            <button type="button" onclick="quickFillBomShift('${esc(shift)}')" class="px-2 py-1 rounded-lg text-[10px] font-semibold border border-gray-200 dark:border-gray-700 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-950/40" title="Điền cùng 1 số phần cho tất cả các ngày của bữa ${esc(shift)}">Điền cả tuần</button>
+            <button type="button" onclick="quickFillBomShift('${esc(shift)}')" class="px-2.5 py-2 rounded-xl text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 cursor-pointer whitespace-nowrap transition-colors" title="Mở hộp thoại điền nhanh số phần cho cả tuần">✨ Điền cả tuần</button>
           </td>
         </tr>
       `);
@@ -1105,17 +1109,57 @@ export function onBomDishPortionInput(day: string, shift: string, dishName: stri
 }
 
 export function quickFillBomShift(shift: string): void {
-  const raw = prompt(`Nhập số phần ăn áp dụng cho tất cả các ngày của bữa ${shift}:`, '300');
-  if (raw === null) return;
-  const n = Math.max(0, Number(raw) || 0);
+  gQuickFillTargetShift = shift;
+  const modal = document.getElementById('bomQuickFillModal');
+  const titleEl = document.getElementById('bomQuickFillTitle');
+  const descEl = document.getElementById('bomQuickFillDesc');
+  const inputEl = document.getElementById('bomQuickFillInput') as HTMLInputElement | null;
+  if (titleEl) titleEl.textContent = `Điền nhanh số phần — Bữa ${shift}`;
+  if (descEl) descEl.textContent = `Nhập số suất ăn để tự động điền cho tất cả các ngày có phục vụ bữa ${shift} trong tuần này.`;
+  if (inputEl) {
+    const week = getActiveWeek();
+    const existingVal = week
+      ? DAYS_OF_WEEK.map(d => gPortions[`${d}|${shift}`]).find(v => Number(v) > 0)
+      : undefined;
+    inputEl.value = existingVal ? String(existingVal) : '';
+  }
+  modal?.classList.remove('hidden');
+  if (typeof lucide !== 'undefined' && lucide.createIcons && modal) lucide.createIcons({ root: modal });
+  setTimeout(() => { inputEl?.focus(); inputEl?.select(); }, 40);
+}
+
+export function setBomQuickFillValue(val: number): void {
+  const inputEl = document.getElementById('bomQuickFillInput') as HTMLInputElement | null;
+  if (inputEl) {
+    inputEl.value = String(val);
+    inputEl.focus();
+  }
+}
+
+export function closeBomQuickFillModal(): void {
+  gQuickFillTargetShift = '';
+  document.getElementById('bomQuickFillModal')?.classList.add('hidden');
+}
+
+export function applyBomQuickFillModal(): void {
+  const shift = gQuickFillTargetShift;
+  const inputEl = document.getElementById('bomQuickFillInput') as HTMLInputElement | null;
   const week = getActiveWeek();
-  if (!week) return;
+  if (!shift || !week) {
+    closeBomQuickFillModal();
+    return;
+  }
+  const n = Math.max(0, Number(inputEl?.value) || 0);
   DAYS_OF_WEEK.forEach(d => {
     if (week.menu.some(m => m.day === d && m.shift === shift)) {
       gPortions[`${d}|${shift}`] = n;
+      const prefix = `${d}|${shift}|`;
+      Object.keys(gPortions).forEach(k => { if (k.startsWith(prefix)) delete gPortions[k]; });
     }
   });
+  closeBomQuickFillModal();
   renderOrderSubTab();
+  if (typeof showToast === 'function') showToast(`Đã điền ${n.toLocaleString('vi-VN')} phần cho cả tuần bữa ${shift}!`, 'success');
 }
 
 export function toggleBomExpandPerDish(): void {
@@ -1589,6 +1633,9 @@ if (typeof window !== 'undefined') {
   w.onBomShiftPortionInput = onBomShiftPortionInput;
   w.onBomDishPortionInput = onBomDishPortionInput;
   w.quickFillBomShift = quickFillBomShift;
+  w.setBomQuickFillValue = setBomQuickFillValue;
+  w.closeBomQuickFillModal = closeBomQuickFillModal;
+  w.applyBomQuickFillModal = applyBomQuickFillModal;
   w.toggleBomExpandPerDish = toggleBomExpandPerDish;
   w.selectBomOrderTripFilter = selectBomOrderTripFilter;
   w.onBomOrderGroupFilterChange = onBomOrderGroupFilterChange;
