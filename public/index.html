@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261214_1555">
+  <link rel="stylesheet" href="/assets/app.css?v=20261214_1605">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261214_1555"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261214_1605"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -6061,6 +6061,7 @@
           <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
           <input id="bomMenuSearchInput" type="text" oninput="onBomMenuFilterChange()" placeholder="Tìm món ăn hoặc nguyên vật liệu..." class="input-field h-9 pl-8 text-xs w-full">
         </div>
+        <button id="btnBomMenuToggleIngs" type="button" onclick="toggleBomMenuIngredients()" class="btn btn-secondary text-xs h-9 shrink-0">Ẩn chi tiết NVL</button>
       </div>
 
       <div id="bomMenuWeeklyCards" class="space-y-4"></div>

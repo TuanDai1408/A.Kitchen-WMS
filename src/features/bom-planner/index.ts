@@ -42,6 +42,7 @@ let gBomRules: DeliveryRuleProfile[] = [];
 let gActiveWeekCode = '';
 let gActiveRuleId = '';
 let gActiveSubTab: 'order' | 'daily' | 'menu' = 'order';
+let gMenuShowIngredients = true;
 let gActiveOrderTripFilter = 'ALL'; // 'ALL' or trip.id
 let gActiveOrderGroupFilter = '';
 let gOrderExpandPerDish = false;
@@ -310,8 +311,16 @@ function renderActiveSubTab(): void {
 }
 
 // ============================================================================
-// SUB-TAB 3: MENU THEO TUẦN (MÓN CHÍNH & NGUYÊN VẬT LIỆU TỪNG MÓN)
+// SUB-TAB 3: MENU THEO TUẦN (MA TRẬN: CỘT = CÁC THỨ · HÀNG = LOẠI MÓN)
 // ============================================================================
+const CATEGORY_SORT_ORDER = ['món sáng', 'mặn', 'món chính', 'món phụ', 'rau', 'canh', 'cơm', 'tráng miệng', 'gia vị'];
+
+function getCategoryOrder(cat: string): number {
+  const c = (cat || '').toLowerCase();
+  const idx = CATEGORY_SORT_ORDER.findIndex(k => c.includes(k));
+  return idx >= 0 ? idx : 99;
+}
+
 function renderMenuSubTab(): void {
   const week = getActiveWeek();
   const emptyBox = document.getElementById('bomMenuEmptyState');
@@ -331,9 +340,13 @@ function renderMenuSubTab(): void {
   const q = ((document.getElementById('bomMenuSearchInput') as HTMLInputElement | null)?.value || '').trim().toLowerCase();
 
   const dishMap = new Map(week.dishes.map(d => [d.name.toLowerCase().trim(), d]));
+  const activeDays = DAYS_OF_WEEK.filter(d => (dayFilter === 'ALL' || d === dayFilter) && week.menu.some(m => m.day === d));
+  const displayDays = activeDays.length ? activeDays : (dayFilter === 'ALL' ? ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6'] : [dayFilter]);
+
   const catBadgeCls = (cat: string) => {
     const c = cat.toLowerCase();
     if (c.includes('mặn') || c.includes('chính')) return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800';
+    if (c.includes('phụ')) return 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-800';
     if (c.includes('rau')) return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800';
     if (c.includes('canh')) return 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800';
     if (c.includes('sáng')) return 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800';
@@ -341,84 +354,105 @@ function renderMenuSubTab(): void {
     return 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
   };
 
-  const daysToShow = DAYS_OF_WEEK.filter(d => (dayFilter === 'ALL' || d === dayFilter) && week.menu.some(m => m.day === d));
-  const dayCards: string[] = [];
+  const shiftTablesHtml: string[] = [];
 
-  for (const day of daysToShow) {
-    const shiftsHtml: string[] = [];
-    for (const shift of SHIFTS_OF_DAY) {
-      if (shiftFilter !== 'ALL' && shift !== shiftFilter) continue;
-      let entries = week.menu.filter(m => m.day === day && m.shift === shift);
-      if (q) {
-        entries = entries.filter(m => {
-          const dObj = dishMap.get(m.dishName.toLowerCase().trim());
-          const matchDish = m.dishName.toLowerCase().includes(q) || (m.category || '').toLowerCase().includes(q);
-          const matchIng = Boolean(dObj?.items.some(it => it.ingName.toLowerCase().includes(q) || (it.ingCode || '').toLowerCase().includes(q)));
-          return matchDish || matchIng;
-        });
-      }
-      if (!entries.length) continue;
-
-      const shiftTone = shift === 'Sáng' ? 'text-amber-700 dark:text-amber-400 bg-amber-50/70 dark:bg-amber-950/30 border-amber-200/70 dark:border-amber-900/50'
-        : shift === 'Trưa' ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200/70 dark:border-emerald-900/50'
-        : 'text-indigo-700 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/30 border-indigo-200/70 dark:border-indigo-900/50';
-
-      const rowsHtml = entries.map(m => {
+  for (const shift of SHIFTS_OF_DAY) {
+    if (shiftFilter !== 'ALL' && shift !== shiftFilter) continue;
+    let shiftEntries = week.menu.filter(m => m.shift === shift && displayDays.includes(m.day));
+    if (q) {
+      shiftEntries = shiftEntries.filter(m => {
         const dObj = dishMap.get(m.dishName.toLowerCase().trim());
-        const items = dObj?.items || [];
-        const costPerPortion = items.reduce((s, it) => s + (it.qtyPerPortion * it.price), 0);
-        const ingPills = items.length
-          ? items.map(it =>
-              `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] bg-gray-50 dark:bg-gray-800/80 border border-gray-200/80 dark:border-gray-700 text-gray-700 dark:text-gray-200">
-                <span class="font-medium">${esc(it.ingName)}</span>
-                <span class="font-mono text-[10px] text-gray-500 dark:text-gray-400">${it.cookedGram > 0 ? `${fmtNum(it.cookedGram, 1)}g · ` : ''}${fmtNum(it.qtyPerPortion, 4)} ${esc(it.unit)}</span>
-              </span>`
-            ).join('')
-          : `<span class="text-[11px] text-gray-400 italic">Chưa khai báo NVL</span>`;
+        const matchDish = m.dishName.toLowerCase().includes(q) || (m.category || '').toLowerCase().includes(q);
+        const matchIng = Boolean(dObj?.items.some(it => it.ingName.toLowerCase().includes(q) || (it.ingCode || '').toLowerCase().includes(q)));
+        return matchDish || matchIng;
+      });
+    }
+    if (!shiftEntries.length) continue;
 
-        return `
-          <div class="p-3 flex flex-col md:flex-row md:items-start gap-2.5 border-t border-gray-100 dark:border-gray-800/70">
-            <div class="md:w-64 shrink-0 space-y-1">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${catBadgeCls(m.category || dObj?.category || '')}">${esc(m.category || dObj?.category || 'Món')}</span>
-                ${costPerPortion > 0 ? `<span class="text-[10px] font-mono font-semibold text-emerald-700 dark:text-emerald-400">${fmtMoney(costPerPortion)} đ/phần</span>` : ''}
+    // Collect distinct categories in this shift, sorted cleanly (Món chính / Mặn -> Phụ -> Rau -> Canh -> Cơm -> Tráng miệng)
+    const categories = Array.from(new Set(shiftEntries.map(m => (m.category || dishMap.get(m.dishName.toLowerCase().trim())?.category || 'Món chính').trim())))
+      .sort((a, b) => getCategoryOrder(a) - getCategoryOrder(b) || a.localeCompare(b, 'vi'));
+
+    const shiftHeaderCls = shift === 'Sáng'
+      ? 'bg-amber-50/80 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border-amber-200/80 dark:border-amber-900/50'
+      : shift === 'Trưa'
+        ? 'bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-900/50'
+        : 'bg-indigo-50/80 dark:bg-indigo-950/30 text-indigo-800 dark:text-indigo-300 border-indigo-200/80 dark:border-indigo-900/50';
+
+    const bodyRows = categories.map(cat => {
+      const cells = displayDays.map(day => {
+        const cellEntries = shiftEntries.filter(m =>
+          m.day === day && ((m.category || dishMap.get(m.dishName.toLowerCase().trim())?.category || 'Món chính').trim() === cat)
+        );
+        if (!cellEntries.length) {
+          return `<td class="p-2.5 text-center text-gray-300 dark:text-gray-700 align-top border-l border-gray-100 dark:border-gray-800/70">—</td>`;
+        }
+        const dishesHtml = cellEntries.map(m => {
+          const dObj = dishMap.get(m.dishName.toLowerCase().trim());
+          const items = dObj?.items || [];
+          const cost = items.reduce((s, it) => s + (it.qtyPerPortion * it.price), 0);
+          const ingListHtml = gMenuShowIngredients && items.length
+            ? `<ul class="mt-1.5 space-y-0.5 text-[11px] text-gray-600 dark:text-gray-400">
+                ${items.map(it => `<li class="flex items-baseline justify-between gap-1.5 leading-snug"><span class="truncate" title="${esc(it.ingName)}">• ${esc(it.ingName)}</span><span class="font-mono text-[10px] text-gray-400 shrink-0">${it.cookedGram > 0 ? `${fmtNum(it.cookedGram, 0)}g` : `${fmtNum(it.qtyPerPortion, 3)} ${esc(it.unit)}`}</span></li>`).join('')}
+              </ul>`
+            : '';
+          return `
+            <div class="pb-2 last:pb-0 border-b last:border-b-0 border-dashed border-gray-200/70 dark:border-gray-800">
+              <div class="flex items-start justify-between gap-1.5">
+                <span class="text-xs font-bold text-gray-900 dark:text-white leading-snug">${esc(m.dishName)}</span>
+                ${cost > 0 ? `<span class="text-[10px] font-mono font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">${fmtMoney(cost)}đ</span>` : ''}
               </div>
-              <div class="text-xs font-bold text-gray-900 dark:text-white">${esc(m.dishName)}</div>
+              ${ingListHtml}
             </div>
-            <div class="flex-1 flex flex-wrap gap-1.5">
-              ${ingPills}
-            </div>
-          </div>
-        `;
+          `;
+        }).join('');
+
+        return `<td class="p-2.5 align-top border-l border-gray-100 dark:border-gray-800/70 min-w-[185px]">${dishesHtml}</td>`;
       }).join('');
 
-      shiftsHtml.push(`
-        <div class="rounded-xl border border-gray-200/80 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900/50">
-          <div class="px-3.5 py-2 border-b ${shiftTone} flex items-center justify-between">
-            <span class="text-xs font-bold">Bữa ${esc(shift)}</span>
-            <span class="text-[11px] font-medium opacity-80">${entries.length} món</span>
-          </div>
-          <div>${rowsHtml}</div>
-        </div>
-      `);
-    }
+      return `
+        <tr class="hover:bg-gray-50/50 dark:hover:bg-gray-800/20">
+          <td class="p-2.5 align-top sticky left-0 z-10 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 w-32 min-w-[120px]">
+            <span class="inline-flex px-2 py-0.5 rounded-md text-[11px] font-bold border ${catBadgeCls(cat)}">${esc(cat)}</span>
+          </td>
+          ${cells}
+        </tr>
+      `;
+    }).join('');
 
-    if (shiftsHtml.length) {
-      dayCards.push(`
-        <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-3 shadow-theme-xs">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-extrabold text-gray-900 dark:text-white">${esc(day)}</h3>
-            <span class="text-[11px] text-gray-400">${esc(week.week_label || week.week_code)}</span>
-          </div>
-          <div class="space-y-2.5">${shiftsHtml.join('')}</div>
+    shiftTablesHtml.push(`
+      <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden shadow-theme-xs">
+        <div class="px-4 py-2.5 border-b ${shiftHeaderCls} flex items-center justify-between">
+          <span class="text-xs font-extrabold uppercase tracking-wide">Bữa ${esc(shift)}</span>
+          <span class="text-[11px] font-medium opacity-80">${esc(week.week_label || week.week_code)} · ${categories.length} nhóm món</span>
         </div>
-      `);
-    }
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-gray-50/90 dark:bg-gray-800/60 border-b border-gray-200 dark:border-gray-800 text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <th class="p-2.5 sticky left-0 z-20 bg-gray-50 dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 w-32">Loại món</th>
+                ${displayDays.map(d => `<th class="p-2.5 text-center border-l border-gray-200/70 dark:border-gray-800 min-w-[185px]">${esc(d)}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+              ${bodyRows}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `);
   }
 
-  container.innerHTML = dayCards.length
-    ? dayCards.join('')
+  container.innerHTML = shiftTablesHtml.length
+    ? shiftTablesHtml.join('')
     : `<div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-8 text-center text-xs text-gray-400">Không tìm thấy món ăn hoặc nguyên vật liệu khớp bộ lọc.</div>`;
+}
+
+export function toggleBomMenuIngredients(): void {
+  gMenuShowIngredients = !gMenuShowIngredients;
+  const btn = document.getElementById('btnBomMenuToggleIngs');
+  if (btn) btn.textContent = gMenuShowIngredients ? 'Ẩn chi tiết NVL' : 'Hiện chi tiết NVL';
+  renderMenuSubTab();
 }
 
 export function onBomMenuFilterChange(): void {
@@ -1338,6 +1372,7 @@ if (typeof window !== 'undefined') {
   w.onBomDailyShiftInput = onBomDailyShiftInput;
   w.exportBomDailyPickFile = exportBomDailyPickFile;
   w.onBomMenuFilterChange = onBomMenuFilterChange;
+  w.toggleBomMenuIngredients = toggleBomMenuIngredients;
   w.triggerDownloadBomTemplate = triggerDownloadBomTemplate;
   w.handleBomExcelImport = handleBomExcelImport;
   w.loadIaChiaSampleBom = loadIaChiaSampleBom;
