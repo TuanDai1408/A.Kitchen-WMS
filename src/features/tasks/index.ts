@@ -2,6 +2,7 @@ import {
   loadOpsTasks,
   switchOpsTaskSubTab,
   setOpsTaskScope,
+  setOpsTaskStatusFilter,
   onOpsTaskSearchInput,
   quickAcknowledgeTask,
   quickApproveTask,
@@ -59,6 +60,7 @@ if (typeof window !== 'undefined') {
   w.loadOpsTasks = loadOpsTasks;
   w.switchOpsTaskSubTab = switchOpsTaskSubTab;
   w.setOpsTaskScope = setOpsTaskScope;
+  w.setOpsTaskStatusFilter = setOpsTaskStatusFilter;
   w.onOpsTaskSearchInput = onOpsTaskSearchInput;
   w.quickAcknowledgeTask = quickAcknowledgeTask;
   w.quickApproveTask = quickApproveTask;

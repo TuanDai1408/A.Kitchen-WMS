@@ -42,6 +42,7 @@ let gCachedPopupTasks: TaskRecord[] = [];
 let gHandledDeepLinkTask = false;
 let gHasShownInitialArrivalPopup = false;
 let gKnownNotifMaxId = 0;
+let gIsSubmittingCreateTask = false;
 const gDismissedPopupTaskIdsInSession = new Set<number>();
 
 function defaultDueAtInput(): string {
@@ -96,6 +97,11 @@ export async function openCreateTaskModal(templateKey?: TaskCategory): Promise<v
         <span class="truncate text-gray-500 dark:text-gray-400">${escapeHtml(s.name.replace(/^[A-Z0-9]+\s*-\s*/i, ''))}</span>
       </label>
     `).join('');
+  }
+
+  const allSitesBtn = document.getElementById('taskModeBtn-ALL_SITES');
+  if (allSitesBtn && state.sites.length > 0) {
+    allSitesBtn.textContent = `Tất cả (${state.sites.length} Site)`;
   }
 
   renderCreateModalAssigneeOptions('');
@@ -223,6 +229,7 @@ export function onTaskTargetModeChange(mode: 'SINGLE' | 'SITES' | 'ALL_SITES'): 
 }
 
 export async function submitCreateTask(): Promise<void> {
+  if (gIsSubmittingCreateTask) return;
   const title = ((document.getElementById('taskModalTitle') as HTMLInputElement | null)?.value || '').trim();
   const description = ((document.getElementById('taskModalDescription') as HTMLTextAreaElement | null)?.value || '').trim();
   const category = (document.getElementById('taskModalCategory') as HTMLSelectElement | null)?.value || 'OTHER';
@@ -263,6 +270,9 @@ export async function submitCreateTask(): Promise<void> {
     .filter(Boolean)
     .map(text => ({ text, done: false }));
 
+  gIsSubmittingCreateTask = true;
+  const submitBtn = document.getElementById('btnSubmitCreateTask') as HTMLButtonElement | null;
+  if (submitBtn) submitBtn.disabled = true;
   try {
     showLoading('Đang giao công việc & gửi thông báo...');
     const res = await createOpsTasks({
@@ -296,6 +306,8 @@ export async function submitCreateTask(): Promise<void> {
   } catch (e: any) {
     showToast(e?.message || 'Không thể giao công việc');
   } finally {
+    gIsSubmittingCreateTask = false;
+    if (submitBtn) submitBtn.disabled = false;
     hideLoading();
   }
 }

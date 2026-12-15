@@ -30,6 +30,7 @@ export let gOpsTasksState: {
   canManage: boolean;
   viewMode: 'kanban' | 'list' | 'analytics';
   scope: string;
+  statusFilter: 'ALL' | 'TODO' | 'IN_PROGRESS' | 'PENDING_REVIEW' | 'COMPLETED' | 'OVERDUE';
   mailConfigured: boolean;
   mailEnabled: boolean;
 } = {
@@ -41,6 +42,7 @@ export let gOpsTasksState: {
   canManage: false,
   viewMode: 'kanban',
   scope: 'all',
+  statusFilter: 'ALL',
   mailConfigured: false,
   mailEnabled: true
 };
@@ -121,6 +123,38 @@ export function setOpsTaskScope(scope: 'assigned_to_me' | 'created_by_me' | 'all
   loadOpsTasks();
 }
 
+export function setOpsTaskStatusFilter(filter: 'ALL' | 'TODO' | 'IN_PROGRESS' | 'PENDING_REVIEW' | 'COMPLETED' | 'OVERDUE'): void {
+  gOpsTasksState.statusFilter = filter;
+  (['ALL', 'TODO', 'IN_PROGRESS', 'PENDING_REVIEW', 'COMPLETED', 'OVERDUE'] as const).forEach((key) => {
+    const btn = document.getElementById(`opsStatusPill-${key}`);
+    if (!btn) return;
+    const isAct = key === filter;
+    btn.classList.toggle('bg-gray-900', isAct);
+    btn.classList.toggle('text-white', isAct);
+    btn.classList.toggle('dark:bg-white', isAct);
+    btn.classList.toggle('dark:text-gray-900', isAct);
+    btn.classList.toggle('font-bold', isAct);
+    btn.classList.toggle('shadow-2xs', isAct);
+    btn.classList.toggle('text-gray-600', !isAct && key !== 'OVERDUE');
+    btn.classList.toggle('dark:text-gray-300', !isAct && key !== 'OVERDUE');
+    btn.classList.toggle('font-medium', !isAct);
+  });
+  const filtered = getStatusFilteredTasks(gOpsTasksState.tasks);
+  renderOpsKanbanBoard(filtered);
+  renderOpsTaskTable(filtered);
+}
+
+function getStatusFilteredTasks(tasks: TaskRecord[]): TaskRecord[] {
+  const f = gOpsTasksState.statusFilter;
+  if (!f || f === 'ALL') return tasks;
+  if (f === 'TODO') return tasks.filter(t => ['NEW', 'ACKNOWLEDGED', 'REVISION_REQUESTED'].includes(t.status));
+  if (f === 'IN_PROGRESS') return tasks.filter(t => t.status === 'IN_PROGRESS');
+  if (f === 'PENDING_REVIEW') return tasks.filter(t => t.status === 'PENDING_REVIEW');
+  if (f === 'COMPLETED') return tasks.filter(t => t.status === 'COMPLETED');
+  if (f === 'OVERDUE') return tasks.filter(t => Boolean(t.is_overdue));
+  return tasks;
+}
+
 export function onOpsTaskSearchInput(): void {
   if (gSearchDebounceTimer) clearTimeout(gSearchDebounceTimer);
   gSearchDebounceTimer = setTimeout(() => {
@@ -181,6 +215,8 @@ export async function loadOpsTasks(opts: { silent?: boolean } = {}): Promise<voi
   if (btnCreate) btnCreate.classList.toggle('hidden', !canCreate);
   const btnMailCfg = document.getElementById('opsTaskMailConfigBtn');
   if (btnMailCfg) btnMailCfg.classList.toggle('hidden', !canManager);
+  const siteFilterEl = document.getElementById('opsTaskFilterSite');
+  if (siteFilterEl) siteFilterEl.classList.toggle('hidden', !canManager);
 
   const scopeCreatedBtn = document.getElementById('opsScopeBtn-created_by_me');
   const scopeAllBtn = document.getElementById('opsScopeBtn-all');
@@ -229,8 +265,9 @@ export async function loadOpsTasks(opts: { silent?: boolean } = {}): Promise<voi
     gOpsTasksState.canManage = Boolean(data.canManage);
 
     renderOpsTaskSummaryStrip(gOpsTasksState.tasks, gOpsTasksState.summary);
-    renderOpsKanbanBoard(gOpsTasksState.tasks);
-    renderOpsTaskTable(gOpsTasksState.tasks);
+    const filteredTasks = getStatusFilteredTasks(gOpsTasksState.tasks);
+    renderOpsKanbanBoard(filteredTasks);
+    renderOpsTaskTable(filteredTasks);
     renderOpsTaskAnalytics(gOpsTasksState.siteStats);
 
     // Sync mail status indicator quietly for managers
@@ -308,14 +345,14 @@ function renderKanbanCard(t: TaskRecord, stageKey: KanbanStageKey, canManage: bo
     subStatusLine = `<div class="text-[11px] text-sky-600 dark:text-sky-400 font-medium">Mới giao · Chờ nhận</div>`;
   }
 
-  // Quick 1-tap next-stage action for easy mobile & desktop workflow
+  // Quick 1-tap next-stage action button for effortless workflow without drag-and-drop
   let quickStepBtn = '';
   if (stageKey === 'TODO') {
-    quickStepBtn = `<button type="button" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'IN_PROGRESS')" class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline whitespace-nowrap shrink-0">Bắt đầu →</button>`;
+    quickStepBtn = `<button type="button" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'IN_PROGRESS')" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-950/60 dark:text-brand-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors">▶ Bắt đầu</button>`;
   } else if (stageKey === 'IN_PROGRESS') {
-    quickStepBtn = `<button type="button" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'PENDING_REVIEW')" class="text-[11px] font-semibold text-purple-600 dark:text-purple-400 hover:underline whitespace-nowrap shrink-0">Nộp duyệt →</button>`;
+    quickStepBtn = `<button type="button" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'PENDING_REVIEW')" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-950/60 dark:text-purple-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors">📤 Nộp duyệt</button>`;
   } else if (stageKey === 'PENDING_REVIEW' && canManage) {
-    quickStepBtn = `<button type="button" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'COMPLETED')" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0">Duyệt ✓</button>`;
+    quickStepBtn = `<button type="button" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'COMPLETED')" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors">✓ Duyệt</button>`;
   }
 
   return `
@@ -568,11 +605,18 @@ function renderOpsTaskTable(tasks: TaskRecord[]): void {
             <div class="font-mono tabular-nums text-xs ${t.is_overdue ? 'text-rose-600 dark:text-rose-400 font-semibold' : 'text-gray-700 dark:text-gray-300'}">${escapeHtml(dueStr)}</div>
             <div class="text-[11px] ${prMeta.textClass}">${escapeHtml(prMeta.label)}</div>
           </td>
-          <td class="px-3 py-3 align-middle whitespace-nowrap text-xs font-medium text-gray-700 dark:text-gray-200">${escapeHtml(stMeta.label)}</td>
+          <td class="px-3 py-3 align-middle whitespace-nowrap">
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${stMeta.badgeClass}">
+              <span class="w-1.5 h-1.5 rounded-full ${stMeta.dotClass}"></span>
+              <span>${escapeHtml(stMeta.label)}</span>
+            </span>
+          </td>
           <td class="px-3 py-3 align-middle whitespace-nowrap text-right" onclick="event.stopPropagation()">
-            <div class="inline-flex items-center justify-end gap-2">
-              ${t.target_tab ? `<button type="button" onclick="openTaskTargetTab('${escapeHtml(t.target_tab)}', ${t.id})" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline">Mở tab ↗</button>` : ''}
-              ${canManage && t.status === 'PENDING_REVIEW' ? `<button type="button" onclick="quickApproveTask(${t.id})" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">Duyệt</button>` : ''}
+            <div class="inline-flex items-center justify-end gap-1.5">
+              ${['NEW', 'ACKNOWLEDGED', 'REVISION_REQUESTED'].includes(t.status) ? `<button type="button" onclick="moveTaskToStage(${t.id}, 'IN_PROGRESS')" class="px-2 py-1 rounded-md text-[11px] font-bold bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-950/60 dark:text-brand-300 cursor-pointer">▶ Bắt đầu</button>` : ''}
+              ${t.status === 'IN_PROGRESS' ? `<button type="button" onclick="moveTaskToStage(${t.id}, 'PENDING_REVIEW')" class="px-2 py-1 rounded-md text-[11px] font-bold bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-950/60 dark:text-purple-300 cursor-pointer">📤 Nộp duyệt</button>` : ''}
+              ${canManage && t.status === 'PENDING_REVIEW' ? `<button type="button" onclick="quickApproveTask(${t.id})" class="px-2 py-1 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 cursor-pointer">✓ Duyệt</button>` : ''}
+              ${t.target_tab ? `<button type="button" onclick="openTaskTargetTab('${escapeHtml(t.target_tab)}', ${t.id})" class="px-2 py-1 rounded-md text-[11px] font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer" title="Mở tab thực hiện">↗</button>` : ''}
               ${canDel ? `<button type="button" onclick="deleteTaskAction(${t.id}, '${escapeHtml(t.task_code)}')" class="btn-action-delete p-1.5" title="Xóa"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
             </div>
           </td>

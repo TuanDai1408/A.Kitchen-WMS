@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261215_1150">
+  <link rel="stylesheet" href="/assets/app.css?v=20261215_1205">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261215_1150"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261215_1205"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -7360,14 +7360,14 @@
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div class="min-w-0">
             <h1 class="text-xl font-bold tracking-tight text-gray-900 dark:text-white">Giao Việc &amp; Điều Phối</h1>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Kéo thả thẻ để cập nhật tiến độ quy trình · Nhấp vào thẻ để xem chi tiết, nộp minh chứng &amp; gửi email tự động</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Nhấp vào thẻ để xem chi tiết &amp; nộp kết quả, hoặc bấm nút bước tiếp theo / kéo thả để cập nhật tiến độ</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
             <!-- View Mode Switcher -->
             <div class="inline-flex items-center p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80 border border-gray-200/80 dark:border-gray-700/80">
               <button type="button" id="opsTaskViewBtn-kanban" onclick="switchOpsTaskSubTab('kanban')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs whitespace-nowrap shrink-0 bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-2xs font-semibold transition-all">
                 <i data-lucide="kanban" class="w-3.5 h-3.5"></i>
-                <span>Bảng quy trình</span>
+                <span>Bảng tiến độ</span>
               </button>
               <button type="button" id="opsTaskViewBtn-list" onclick="switchOpsTaskSubTab('list')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs whitespace-nowrap shrink-0 text-gray-500 dark:text-gray-400 font-medium transition-all">
                 <i data-lucide="list" class="w-3.5 h-3.5"></i>
@@ -7381,45 +7381,47 @@
 
             <button type="button" id="opsTaskBtnCreate" onclick="openCreateTaskModal()" class="btn btn-primary btn-sm whitespace-nowrap shrink-0">
               <i data-lucide="plus" class="w-4 h-4"></i>
-              <span>Giao việc</span>
+              <span>Giao việc mới</span>
             </button>
           </div>
         </div>
 
-        <!-- Inline Process Summary Strip (Single Flat Elevation, Tabular Numerals) -->
-        <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 text-xs">
-          <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-            <div class="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
-              <span>Tổng</span>
-              <strong id="opsStatTotal" class="font-mono tabular-nums text-gray-900 dark:text-white">0</strong>
-            </div>
-            <div class="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
-              <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
+        <!-- Interactive Status Summary Strip (Click to quick-filter!) -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="opsStatusPill-ALL" onclick="setOpsTaskStatusFilter('ALL')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-900 text-white dark:bg-white dark:text-gray-900 font-bold transition-all cursor-pointer">
+              <span>Tất cả</span>
+              <strong id="opsStatTotal" class="font-mono tabular-nums">0</strong>
+            </button>
+            <button type="button" id="opsStatusPill-TODO" onclick="setOpsTaskStatusFilter('TODO')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-all cursor-pointer">
+              <span class="w-2 h-2 rounded-full bg-sky-500"></span>
               <span>Cần làm</span>
               <strong id="opsStatTodo" class="font-mono tabular-nums text-gray-900 dark:text-white">0</strong>
-            </div>
-            <div class="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
-              <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+            </button>
+            <button type="button" id="opsStatusPill-IN_PROGRESS" onclick="setOpsTaskStatusFilter('IN_PROGRESS')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-all cursor-pointer">
+              <span class="w-2 h-2 rounded-full bg-amber-500"></span>
               <span>Đang làm</span>
               <strong id="opsStatDoing" class="font-mono tabular-nums text-gray-900 dark:text-white">0</strong>
-            </div>
-            <div class="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
-              <span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span>
+            </button>
+            <button type="button" id="opsStatusPill-PENDING_REVIEW" onclick="setOpsTaskStatusFilter('PENDING_REVIEW')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-all cursor-pointer">
+              <span class="w-2 h-2 rounded-full bg-purple-500"></span>
               <span>Chờ duyệt</span>
               <strong id="opsStatReview" class="font-mono tabular-nums text-gray-900 dark:text-white">0</strong>
-            </div>
-            <div class="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            </button>
+            <button type="button" id="opsStatusPill-COMPLETED" onclick="setOpsTaskStatusFilter('COMPLETED')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-all cursor-pointer">
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
               <span>Hoàn thành</span>
               <strong id="opsStatDone" class="font-mono tabular-nums text-gray-900 dark:text-white">0</strong>
-            </div>
-            <div id="opsStatOverdueWrap" class="flex items-center gap-1.5 text-gray-400">
-              <span>Quá hạn</span>
-              <strong id="opsStatOverdue" class="font-mono tabular-nums">0</strong>
-            </div>
+            </button>
+            <button type="button" id="opsStatusPill-OVERDUE" onclick="setOpsTaskStatusFilter('OVERDUE')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-gray-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium transition-all cursor-pointer">
+              <span id="opsStatOverdueWrap" class="inline-flex items-center gap-1.5 text-gray-400">
+                <span>Quá hạn</span>
+                <strong id="opsStatOverdue" class="font-mono tabular-nums">0</strong>
+              </span>
+            </button>
           </div>
-          <div class="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
-            <span>Đúng hạn SLA</span>
+          <div class="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 px-1.5">
+            <span>Đúng hạn</span>
             <strong id="opsStatOnTime" class="font-mono tabular-nums text-brand-600 dark:text-brand-400">0%</strong>
           </div>
         </div>
@@ -10663,7 +10665,7 @@
           </div>
           <div>
             <h3 class="font-bold text-base text-gray-900 dark:text-white leading-tight">Giao Việc Xuống Site</h3>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Hỗ trợ giao cá nhân, nhiều site hoặc phát hành đồng loạt toàn chuỗi 14 điểm bán</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Chọn mẫu nhanh hoặc nhập tiêu đề, chọn người nhận và bấm Giao việc</p>
           </div>
         </div>
         <button type="button" onclick="closeCreateTaskModal()" class="p-2 rounded-full text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 bg-gray-100 dark:bg-gray-800 transition-colors">
@@ -10671,125 +10673,136 @@
         </button>
       </div>
 
-      <div class="p-4 sm:p-6 overflow-y-auto custom-scrollbar flex-1 space-y-4 text-xs">
+      <div class="p-4 sm:p-5 overflow-y-auto custom-scrollbar flex-1 space-y-4 text-xs">
         <!-- Quick 1-Tap Template Bar -->
         <div class="space-y-1.5">
-          <div class="text-[11px] font-semibold text-gray-500 dark:text-gray-400">Chọn nhanh mẫu công việc</div>
+          <div class="text-[11px] font-semibold text-gray-500 dark:text-gray-400">Mẫu việc nhanh</div>
           <div id="taskModalTemplateBar" class="flex flex-wrap items-center gap-1.5"></div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- Phần 1: Nội dung chính -->
+        <div class="space-y-3">
           <div class="field">
-            <label class="field-label">Nhóm nghiệp vụ</label>
-            <select id="taskModalCategory" onchange="onTaskTemplateSelect(this.value)" class="select text-xs"></select>
+            <label class="field-label">Tiêu đề công việc <span class="text-rose-500">*</span></label>
+            <input type="text" id="taskModalTitle" placeholder="VD: Xuất báo cáo tồn kho cuối ngày & đối soát SAP..." class="input text-xs font-semibold">
           </div>
           <div class="field">
-            <label class="field-label">Màn hình liên kết (Mở làm 1-click)</label>
-            <select id="taskModalTargetTab" class="select text-xs"></select>
-          </div>
-        </div>
-
-        <div class="field">
-          <label class="field-label">Tiêu đề công việc <span class="text-rose-500">*</span></label>
-          <input type="text" id="taskModalTitle" placeholder="VD: Xuất báo cáo tồn kho cuối ngày & đối soát SAP..." class="input text-xs font-semibold">
-        </div>
-
-        <div class="field">
-          <label class="field-label">Hướng dẫn / Yêu cầu chi tiết</label>
-          <textarea id="taskModalDescription" rows="3" class="textarea text-xs" placeholder="Mô tả rõ yêu cầu, tiêu chuẩn kiểm tra hoặc lưu ý cho nhân viên site..."></textarea>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="field">
-            <label class="field-label">Mức độ ưu tiên</label>
-            <select id="taskModalPriority" class="select text-xs">
-              <option value="URGENT">Khẩn cấp</option>
-              <option value="HIGH">Cao</option>
-              <option value="NORMAL" selected>Bình thường</option>
-              <option value="LOW">Thấp</option>
-            </select>
-          </div>
-          <div class="field">
-            <label class="field-label">Chu kỳ lặp lại</label>
-            <select id="taskModalRecurrence" class="select text-xs">
-              <option value="NONE" selected>Một lần (Không lặp)</option>
-              <option value="DAILY">Hằng ngày</option>
-              <option value="WEEKLY">Hằng tuần</option>
-              <option value="MONTHLY">Hằng tháng</option>
-            </select>
-          </div>
-          <div class="field">
-            <label class="field-label">Hạn hoàn thành (Deadline)</label>
-            <input type="datetime-local" id="taskModalDueAt" class="input font-mono text-xs">
+            <label class="field-label">Hướng dẫn / Yêu cầu (tùy chọn)</label>
+            <textarea id="taskModalDescription" rows="2" class="textarea text-xs" placeholder="Mô tả ngắn gọn yêu cầu hoặc lưu ý cho nhân viên..."></textarea>
           </div>
         </div>
 
-        <!-- Phạm vi giao việc -->
+        <!-- Phần 2: Giao cho ai & Hạn hoàn thành -->
         <div class="p-3.5 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/30 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="font-bold text-gray-800 dark:text-gray-200">Đối tượng nhận việc</span>
+            <span class="font-bold text-gray-800 dark:text-gray-200">Giao cho ai?</span>
             <input type="hidden" id="taskModalTargetMode" value="SINGLE">
-            <div class="flex items-center gap-1.5">
-              <button type="button" id="taskModeBtn-SINGLE" onclick="onTaskTargetModeChange('SINGLE')" class="px-2.5 py-1 rounded-lg border text-[11px] bg-brand-500 text-white font-bold border-brand-500 transition-colors">1 Nhân viên / 1 Site</button>
-              <button type="button" id="taskModeBtn-SITES" onclick="onTaskTargetModeChange('SITES')" class="px-2.5 py-1 rounded-lg border text-[11px] bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 transition-colors">Chọn nhiều Site</button>
-              <button type="button" id="taskModeBtn-ALL_SITES" onclick="onTaskTargetModeChange('ALL_SITES')" class="px-2.5 py-1 rounded-lg border text-[11px] bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 transition-colors">Tất cả 14 Site</button>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" id="taskModeBtn-SINGLE" onclick="onTaskTargetModeChange('SINGLE')" class="px-2.5 py-1 rounded-lg border text-[11px] bg-brand-500 text-white font-bold border-brand-500 transition-colors cursor-pointer">1 Nhân viên / 1 Site</button>
+              <button type="button" id="taskModeBtn-SITES" onclick="onTaskTargetModeChange('SITES')" class="px-2.5 py-1 rounded-lg border text-[11px] bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 transition-colors cursor-pointer">Chọn nhiều Site</button>
+              <button type="button" id="taskModeBtn-ALL_SITES" onclick="onTaskTargetModeChange('ALL_SITES')" class="px-2.5 py-1 rounded-lg border text-[11px] bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 transition-colors cursor-pointer">Tất cả Site</button>
             </div>
           </div>
 
           <div id="taskModalSingleTargetBox" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="field">
-              <label class="field-label">Chọn Site (tùy chọn lọc)</label>
+              <label class="field-label">Chọn Site</label>
               <select id="taskModalSingleSite" onchange="renderCreateModalAssigneeOptions(this.value)" class="select text-xs"></select>
             </div>
             <div class="field">
-              <label class="field-label">Nhân viên nhận việc</label>
+              <label class="field-label">Nhân viên phụ trách</label>
               <select id="taskModalAssigneeEmail" class="select text-xs"></select>
             </div>
           </div>
 
           <div id="taskModalMultiSitesBox" class="hidden space-y-2">
-            <div class="text-[11px] text-gray-500 dark:text-gray-400">Tick chọn các điểm bán cần giao đồng loạt (mỗi site tự động tạo 1 task riêng theo người phụ trách):</div>
-            <div id="taskModalMultiSitesGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-44 overflow-y-auto custom-scrollbar"></div>
+            <div class="text-[11px] text-gray-500 dark:text-gray-400">Tick chọn các điểm bán cần giao đồng loạt:</div>
+            <div id="taskModalMultiSitesGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-40 overflow-y-auto custom-scrollbar"></div>
           </div>
 
           <div id="taskModalAllSitesNote" class="hidden p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-[11px] text-amber-800 dark:text-amber-300">
-            Hệ thống sẽ tự động tạo công việc cho toàn bộ các điểm bán đang hoạt động và gửi thông báo cho nhân sự phụ trách từng site.
+            Hệ thống sẽ tự động tạo công việc cho toàn bộ các điểm bán đang hoạt động và thông báo cho nhân sự phụ trách từng site.
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div class="field">
+              <label class="field-label">Hạn hoàn thành</label>
+              <input type="datetime-local" id="taskModalDueAt" class="input font-mono text-xs bg-white dark:bg-gray-900">
+            </div>
+            <div class="field">
+              <label class="field-label">Mức độ ưu tiên</label>
+              <select id="taskModalPriority" class="select text-xs bg-white dark:bg-gray-900">
+                <option value="URGENT">🔴 Khẩn cấp</option>
+                <option value="HIGH">🟠 Cao</option>
+                <option value="NORMAL" selected>🟢 Bình thường</option>
+                <option value="LOW">⚪ Thấp</option>
+              </select>
+            </div>
           </div>
         </div>
 
-        <!-- Checklist các bước -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <label class="field-label">Checklist các bước thực hiện</label>
-            <button type="button" onclick="addCreateChecklistItem()" class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1">
-              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Thêm bước
-            </button>
-          </div>
-          <div id="taskModalChecklistItems" class="space-y-2"></div>
-        </div>
+        <!-- Phần 3: Tùy chọn nâng cao (thu gọn để giao diện nhẹ nhàng, mở ra khi cần) -->
+        <details class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/50 group">
+          <summary class="px-3.5 py-2.5 cursor-pointer select-none flex items-center justify-between text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-brand-600">
+            <span>⚙️ Tùy chọn nâng cao (Checklist, Lặp lại, Liên kết tab, Minh chứng &amp; Email)</span>
+            <span class="text-[11px] font-normal text-gray-400">Bấm để mở rộng</span>
+          </summary>
+          <div class="px-3.5 pb-3.5 pt-2 border-t border-gray-100 dark:border-gray-800 space-y-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="field">
+                <label class="field-label">Nhóm nghiệp vụ</label>
+                <select id="taskModalCategory" onchange="onTaskTemplateSelect(this.value)" class="select text-xs"></select>
+              </div>
+              <div class="field">
+                <label class="field-label">Liên kết mở nhanh tab</label>
+                <select id="taskModalTargetTab" class="select text-xs"></select>
+              </div>
+              <div class="field">
+                <label class="field-label">Chu kỳ lặp lại</label>
+                <select id="taskModalRecurrence" class="select text-xs">
+                  <option value="NONE" selected>Một lần (Không lặp)</option>
+                  <option value="DAILY">Hằng ngày</option>
+                  <option value="WEEKLY">Hằng tuần</option>
+                  <option value="MONTHLY">Hằng tháng</option>
+                </select>
+              </div>
+            </div>
 
-        <!-- Tùy chọn thông báo & minh chứng -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 cursor-pointer">
-            <input type="checkbox" id="taskModalRequireEvidence" class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
-            <span class="text-xs font-medium text-gray-700 dark:text-gray-200">Bắt buộc minh chứng / mã phiếu</span>
-          </label>
-          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 cursor-pointer">
-            <input type="checkbox" id="taskModalRequirePopup" checked class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
-            <span class="text-xs font-medium text-gray-700 dark:text-gray-200">Bật Popup khi nhân viên mở app</span>
-          </label>
-          <label class="flex items-center gap-2 p-2.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 cursor-pointer">
-            <input type="checkbox" id="taskModalSendEmail" checked class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
-            <span class="text-xs font-medium text-gray-700 dark:text-gray-200">Gửi thông báo qua Email</span>
-          </label>
-        </div>
+            <!-- Checklist các bước -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="field-label">Checklist các bước thực hiện</label>
+                <button type="button" onclick="addCreateChecklistItem()" class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1 cursor-pointer">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Thêm bước
+                </button>
+              </div>
+              <div id="taskModalChecklistItems" class="space-y-2"></div>
+            </div>
+
+            <!-- Tùy chọn thông báo & minh chứng -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <label class="flex items-center gap-2 p-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 cursor-pointer">
+                <input type="checkbox" id="taskModalRequireEvidence" class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                <span class="text-[11px] font-medium text-gray-700 dark:text-gray-200">Bắt buộc minh chứng</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 cursor-pointer">
+                <input type="checkbox" id="taskModalRequirePopup" checked class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                <span class="text-[11px] font-medium text-gray-700 dark:text-gray-200">Bật Popup khi mở app</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 cursor-pointer">
+                <input type="checkbox" id="taskModalSendEmail" checked class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                <span class="text-[11px] font-medium text-gray-700 dark:text-gray-200">Gửi thông báo Email</span>
+              </label>
+            </div>
+          </div>
+        </details>
       </div>
 
       <div class="p-4 sm:p-5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 flex items-center justify-end gap-2.5 shrink-0">
         <button type="button" onclick="closeCreateTaskModal()" class="btn btn-secondary btn-sm">Đóng</button>
-        <button type="button" onclick="submitCreateTask()" class="btn btn-primary btn-sm">
+        <button type="button" id="btnSubmitCreateTask" onclick="submitCreateTask()" class="btn btn-primary btn-sm">
           <i data-lucide="send" class="w-4 h-4"></i>
-          <span>Giao Việc &amp; Gửi Thông Báo</span>
+          <span>Giao Việc Ngay</span>
         </button>
       </div>
     </div>

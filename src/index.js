@@ -14169,9 +14169,12 @@ export default {
             const isOverdue = !isNaN(dueMs) && dueMs < nowMs && !['COMPLETED', 'CANCELLED'].includes(t.status);
             let checklist = [];
             try { checklist = t.checklist_json ? JSON.parse(t.checklist_json) : []; } catch (_) {}
+            let evidenceFiles = [];
+            try { evidenceFiles = t.evidence_files_json ? JSON.parse(t.evidence_files_json) : []; } catch (_) {}
             return {
               ...t,
               checklist,
+              evidence_files: Array.isArray(evidenceFiles) ? evidenceFiles : [],
               is_overdue: isOverdue,
               require_evidence: Number(t.require_evidence) === 1,
               require_popup_ack: Number(t.require_popup_ack) === 1

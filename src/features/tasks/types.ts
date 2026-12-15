@@ -9,7 +9,7 @@ export type TaskCategory =
   | 'HYGIENE_QA'
   | 'OTHER';
 
-export type TaskPriority = 'URGENT' | 'HIGH' | 'NORMAL';
+export type TaskPriority = 'URGENT' | 'HIGH' | 'NORMAL' | 'LOW';
 
 export type TaskStatus =
   | 'NEW'
@@ -427,11 +427,13 @@ export const TASK_STATUS_META: Record<TaskStatus, { label: string; badgeClass: s
 export const TASK_PRIORITY_META: Record<TaskPriority, { label: string; textClass: string }> = {
   URGENT: { label: 'Khẩn cấp', textClass: 'text-rose-600 dark:text-rose-400 font-bold' },
   HIGH: { label: 'Ưu tiên cao', textClass: 'text-amber-600 dark:text-amber-400 font-semibold' },
-  NORMAL: { label: 'Bình thường', textClass: 'text-gray-500 dark:text-gray-400 font-medium' }
+  NORMAL: { label: 'Bình thường', textClass: 'text-gray-500 dark:text-gray-400 font-medium' },
+  LOW: { label: 'Thấp', textClass: 'text-gray-400 dark:text-gray-500 font-normal' }
 };
 
 export const TARGET_TAB_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'Không liên kết tab (Thực hiện trực tiếp tại đây)' },
+  { value: 'bom-planner', label: 'BOM & Đặt Hàng Bếp' },
   { value: 'portal-kiemke', label: 'Kiểm Kê Tồn Kho Kỳ' },
   { value: 'wh-posap', label: 'Tồn Kho Hệ Thống (SAP) & Quản Lý Lô' },
   { value: 'fnb-counts', label: 'Kiểm Kê Hằng Ngày' },
