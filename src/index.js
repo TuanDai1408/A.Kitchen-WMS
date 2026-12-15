@@ -9789,23 +9789,99 @@ export default {
       // 2.11.4 YÊU CẦU CẤP QUYỀN TRUY CẬP (/api/auth/request-access)
       if (pathname === '/api/auth/request-access' && request.method === 'POST') {
         const { email, fullName, requestedRole, requestedFeature, requestedSite, reason } = await request.json();
-        if (!email) {
+        const cleanEmail = String(email || '').trim().toLowerCase();
+        if (!cleanEmail) {
           return new Response(JSON.stringify({ success: false, error: 'Thiếu email người yêu cầu' }), { status: 400, headers: corsHeaders });
         }
         await db.exec(env, `ALTER TABLE access_requests ADD COLUMN IF NOT EXISTS requested_site TEXT`).catch(() => {});
 
-        const cleanSite = (requestedSite || '').trim();
-        const featureText = requestedFeature || (cleanSite ? `Đổi Site → ${cleanSite}` : '');
+        const cleanSite = String(requestedSite || '').trim().toUpperCase();
+        const cleanRole = String(requestedRole || 'NHAN_VIEN').trim();
+        const featureText = String(requestedFeature || (cleanSite ? `Đổi Site → ${cleanSite}` : '')).trim();
+        const cleanReason = String(reason || '').trim();
+
+        // CHỐNG TRÙNG LẶP YÊU CẦU PENDING:
+        // 1) Với yêu cầu đổi site: mỗi user chỉ giữ duy nhất 1 bản ghi PENDING đổi site
+        if (cleanSite) {
+          const { rows: pendingSiteReqs } = await db.query(env, `
+            SELECT id, requested_site, requested_feature, reason
+            FROM access_requests
+            WHERE LOWER(user_email) = LOWER(?)
+              AND status = 'PENDING'
+              AND (
+                COALESCE(TRIM(requested_site), '') <> ''
+                OR COALESCE(requested_feature, '') LIKE '%Đổi Site%'
+              )
+            ORDER BY id DESC
+          `, [cleanEmail]).catch(() => ({ rows: [] }));
+
+          if (pendingSiteReqs && pendingSiteReqs.length > 0) {
+            const latest = pendingSiteReqs[0];
+            // Dọn các bản ghi PENDING đổi site dư thừa (nếu trước đó đã lỡ tạo trùng)
+            for (let i = 1; i < pendingSiteReqs.length; i++) {
+              await db.exec(env, `DELETE FROM access_requests WHERE id = ?`, [pendingSiteReqs[i].id]).catch(() => {});
+            }
+
+            const sameTarget = String(latest.requested_site || '').trim().toUpperCase() === cleanSite;
+            await db.exec(env, `
+              UPDATE access_requests
+              SET user_name = COALESCE(NULLIF(?, ''), user_name),
+                  requested_role = ?,
+                  requested_feature = ?,
+                  requested_site = ?,
+                  reason = COALESCE(NULLIF(?, ''), reason),
+                  created_at = CURRENT_TIMESTAMP
+              WHERE id = ?
+            `, [fullName || '', cleanRole, featureText, cleanSite, cleanReason, latest.id]).catch(() => {});
+
+            return new Response(JSON.stringify({
+              success: true,
+              alreadyPending: sameTarget,
+              updated: !sameTarget,
+              message: sameTarget
+                ? `Bạn đã gửi yêu cầu chuyển sang site [${cleanSite}] và đang chờ Quản trị viên duyệt (không tạo trùng).`
+                : `Đã cập nhật yêu cầu chờ duyệt sang site [${cleanSite}] cho Quản trị viên!`
+            }), { headers: corsHeaders });
+          }
+        } else {
+          // 2) Với yêu cầu cấp quyền chức năng/vai trò: chống trùng cùng (email + role + feature) đang PENDING
+          const existingFeatureReq = await db.queryOne(env, `
+            SELECT id FROM access_requests
+            WHERE LOWER(user_email) = LOWER(?)
+              AND status = 'PENDING'
+              AND COALESCE(TRIM(requested_site), '') = ''
+              AND LOWER(COALESCE(requested_role, '')) = LOWER(?)
+              AND LOWER(COALESCE(requested_feature, '')) = LOWER(?)
+            ORDER BY id DESC
+            LIMIT 1
+          `, [cleanEmail, cleanRole, featureText]).catch(() => null);
+
+          if (existingFeatureReq) {
+            await db.exec(env, `
+              UPDATE access_requests
+              SET reason = COALESCE(NULLIF(?, ''), reason),
+                  created_at = CURRENT_TIMESTAMP
+              WHERE id = ?
+            `, [cleanReason, existingFeatureReq.id]).catch(() => {});
+
+            return new Response(JSON.stringify({
+              success: true,
+              alreadyPending: true,
+              message: 'Yêu cầu cấp quyền này đã được gửi trước đó và đang chờ Quản trị viên duyệt!'
+            }), { headers: corsHeaders });
+          }
+        }
+
         try {
           await db.exec(env, `
             INSERT INTO access_requests (user_email, user_name, requested_role, requested_feature, requested_site, reason, status, created_at)
             VALUES (?, ?, ?, ?, ?, ?, 'PENDING', CURRENT_TIMESTAMP)
-          `, [email, fullName || '', requestedRole || 'NHAN_VIEN', featureText, cleanSite || null, reason || '']);
+          `, [cleanEmail, fullName || '', cleanRole, featureText, cleanSite || null, cleanReason]);
         } catch (_) {
           await db.exec(env, `
             INSERT INTO access_requests (user_email, user_name, requested_role, requested_feature, reason, status, created_at)
             VALUES (?, ?, ?, ?, ?, 'PENDING', CURRENT_TIMESTAMP)
-          `, [email, fullName || '', requestedRole || 'NHAN_VIEN', featureText, reason || '']);
+          `, [cleanEmail, fullName || '', cleanRole, featureText, cleanReason]);
         }
 
         return new Response(JSON.stringify({
@@ -9843,6 +9919,18 @@ export default {
           SET status = ?, reviewed_at = CURRENT_TIMESTAMP, reviewed_by = ?
           WHERE id = ?
         `, [newStatus, reviewedBy || 'Admin', requestId]);
+
+        // Nếu có các bản ghi PENDING trùng lặp cũ cùng email + cùng site đích, tự động đóng đồng bộ luôn để Admin không phải duyệt lặp lại
+        if (req.requested_site && String(req.requested_site).trim() !== '') {
+          await db.exec(env, `
+            UPDATE access_requests
+            SET status = ?, reviewed_at = CURRENT_TIMESTAMP, reviewed_by = ?
+            WHERE id <> ?
+              AND LOWER(user_email) = LOWER(?)
+              AND status = 'PENDING'
+              AND UPPER(COALESCE(TRIM(requested_site), '')) = UPPER(?)
+          `, [newStatus, reviewedBy || 'Admin', requestId, req.user_email, String(req.requested_site).trim()]).catch(() => {});
+        }
 
         let approvedSiteMsg = '';
         if (action === 'APPROVE') {

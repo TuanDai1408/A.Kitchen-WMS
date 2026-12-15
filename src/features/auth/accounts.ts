@@ -99,7 +99,7 @@ export function saveAccountToList(user: UserAccount | null): void {
     badgeColor: user.badgeColor || 'gray',
     status: user.status || 'ACTIVE',
     permissions: user.permissions || null,
-    assignedSite: user.assignedSite || getSavedSiteForEmail(user.email) || '',
+    assignedSite: String(user.assignedSite || '').trim() || (String(user.role || '').toUpperCase() === 'ADMIN' ? getSavedSiteForEmail(user.email) : '') || '',
     lastLogin: Date.now()
   };
 

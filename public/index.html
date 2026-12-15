@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261214_2315">
+  <link rel="stylesheet" href="/assets/app.css?v=20261215_1030">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261214_2315"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261215_1030"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -9046,7 +9046,7 @@
       </div>
       <div class="px-4 pt-3.5 pb-[max(env(safe-area-inset-bottom),16px)] sm:p-5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-white/2 flex items-center justify-between gap-3 shrink-0">
         <span id="selectedSiteLabel" class="text-xs font-semibold text-brand-500 dark:text-brand-400 truncate min-w-0 flex-1">Chưa chọn điểm bán</span>
-        <button onclick="saveSiteSelection()" class="min-h-[42px] px-4 sm:px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs flex items-center gap-2 shadow-theme-xs active:translate-y-px transition-all shrink-0">
+        <button id="siteSelectorSubmitBtn" type="button" onclick="saveSiteSelection()" class="min-h-[42px] px-4 sm:px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-xs flex items-center gap-2 shadow-theme-xs active:translate-y-px transition-all shrink-0">
           <i data-lucide="check" class="w-4 h-4"></i>
           <span id="siteSelectorSubmitLabel">Xác Nhận &amp; Tiếp Tục</span>
         </button>

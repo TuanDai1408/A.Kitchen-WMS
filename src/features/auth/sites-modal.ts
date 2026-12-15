@@ -4,6 +4,7 @@ import { gCurrentUser, saveAccountToList, getSavedSiteForEmail, setSavedSiteForE
 
 export let selectedModalRegion: string = 'ALL';
 export let tempSelectedSite: string = 'K001';
+let isSavingSiteSelection: boolean = false;
 
 declare const showLoading: (msg?: string) => void;
 declare const hideLoading: () => void;
@@ -187,14 +188,13 @@ export function checkAndPromptUserSite(forceOpen: boolean = false): void {
   const canSwitch = canUserSwitchSite(curUser);
 
   // User mới đăng nhập lần đầu chưa có assigned_site trong DB -> bắt buộc mở modal chọn site 1 lần duy nhất
+  // TUYỆT ĐỐI không gọi onGlobalBranchChange('K001') trước khi user chọn site, tránh tự gán K001 làm mất trạng thái lần đầu!
   if (curUser && curUser.email && !hasAssignedSite && !canSwitch) {
     try {
       localStorage.removeItem('orbit_user_site');
       localStorage.removeItem('orbit_pending_site_request');
+      curUser.assignedSite = '';
     } catch (e) {}
-    if (typeof onGlobalBranchChange === 'function') {
-      onGlobalBranchChange('K001');
-    }
     openSiteSelectorModal('K001');
     return;
   }
@@ -205,7 +205,7 @@ export function checkAndPromptUserSite(forceOpen: boolean = false): void {
   try {
     localStorage.setItem('orbit_user_site', savedSite);
     if (curUser?.email) setSavedSiteForEmail(curUser.email, savedSite);
-    if (curUser && !canSwitch) curUser.assignedSite = savedSite;
+    if (curUser && !canSwitch && hasAssignedSite) curUser.assignedSite = savedSite;
   } catch (e) {}
 
   if (forceOpen && canSwitch) {
@@ -267,7 +267,17 @@ export function openSiteSelectorModal(preselectSite?: string): void {
     if (subEl) subEl.textContent = `Site cố định hiện tại: ${assigned} • Chọn site mới để gửi Quản trị viên duyệt`;
     if (noticeEl) noticeEl.classList.remove('hidden');
     if (noticeTextEl) {
-      noticeTextEl.textContent = `Tài khoản của bạn đang cố định tại site [${assigned}]. Vui lòng chọn site bạn muốn chuyển bên dưới và nhấn "Gửi Yêu Cầu Đổi Site" để Quản trị viên xác nhận duyệt.`;
+      let pendingNote = '';
+      try {
+        const pendingRaw = localStorage.getItem('orbit_pending_site_request');
+        if (pendingRaw) {
+          const p = JSON.parse(pendingRaw);
+          if (p && p.site && String(p.site).toUpperCase() !== String(assigned).toUpperCase()) {
+            pendingNote = ` (Bạn đang có yêu cầu chờ duyệt sang [${p.site}]. Nếu chọn lại, hệ thống sẽ tự cập nhật yêu cầu cũ chứ không tạo trùng.)`;
+          }
+        }
+      } catch {}
+      noticeTextEl.textContent = `Tài khoản của bạn đang cố định tại site [${assigned}]. Vui lòng chọn site bạn muốn chuyển bên dưới và nhấn "Gửi Yêu Cầu Đổi Site" để Quản trị viên xác nhận duyệt.${pendingNote}`;
     }
     if (reasonWrap) reasonWrap.classList.remove('hidden');
     if (reasonInput) reasonInput.value = '';
@@ -288,9 +298,11 @@ export function closeSiteSelectorModal(): void {
  * Lưu điểm bán (lần đầu hoặc có quyền switch) hoặc gửi yêu cầu đổi site chờ Admin duyệt.
  */
 export async function saveSiteSelection(): Promise<void> {
+  if (isSavingSiteSelection) return;
   const curUser = (typeof window !== 'undefined' ? (window as any).gCurrentUser : null) || gCurrentUser;
   const site = tempSelectedSite || localStorage.getItem('orbit_user_site') || 'K001';
   const hasAssignedSite = Boolean(curUser && curUser.assignedSite && String(curUser.assignedSite).trim() !== '');
+  const submitBtn = document.getElementById('siteSelectorSubmitBtn') as HTMLButtonElement | null;
 
   if (!canUserSwitchSite(curUser)) {
     if (!curUser || !curUser.email) {
@@ -298,12 +310,14 @@ export async function saveSiteSelection(): Promise<void> {
       return;
     }
 
-    // Lần đăng nhập đầu tiên chưa có assignedSite -> Lưu cố định vào CSDL 1 lần duy nhất
+    // Lần đăng nhập đầu tiên chưa có assignedSite -> Lưu cố định vào CSDL 1 lần duy nhất (KHÔNG cần duyệt)
     if (!hasAssignedSite) {
       if (site.toUpperCase() === 'ALL') {
         if (typeof showToast === 'function') showToast('Vui lòng chọn một điểm bán cụ thể!', 'warning');
         return;
       }
+      isSavingSiteSelection = true;
+      if (submitBtn) submitBtn.disabled = true;
       try {
         if (typeof showLoading === 'function') showLoading(`Đang lưu điểm bán mặc định [${site}]...`);
         const resp = await fetch('/api/auth/set-initial-site', {
@@ -322,9 +336,10 @@ export async function saveSiteSelection(): Promise<void> {
         curUser.assignedSite = site;
         try {
           localStorage.setItem('orbit_user_site', site);
-  const activeUsr = (typeof window !== 'undefined' ? (window as any).gCurrentUser : null) || gCurrentUser;
-  if (activeUsr?.email) setSavedSiteForEmail(activeUsr.email, site);
+          const activeUsr = (typeof window !== 'undefined' ? (window as any).gCurrentUser : null) || gCurrentUser;
+          if (activeUsr?.email) setSavedSiteForEmail(activeUsr.email, site);
           localStorage.setItem('orbit_user', JSON.stringify(curUser));
+          saveAccountToList(curUser);
           if (typeof window !== 'undefined') (window as any).gCurrentUser = curUser;
         } catch (e) {}
 
@@ -340,6 +355,8 @@ export async function saveSiteSelection(): Promise<void> {
       } catch (err: any) {
         if (typeof showToast === 'function') showToast('Lỗi kết nối: ' + (err?.message || err), 'error');
       } finally {
+        isSavingSiteSelection = false;
+        if (submitBtn) submitBtn.disabled = false;
         if (typeof hideLoading === 'function') hideLoading();
       }
       return;
@@ -359,6 +376,8 @@ export async function saveSiteSelection(): Promise<void> {
     const siteLabel = siteObj ? `${site} (${siteObj.name})` : site;
     const finalReason = reasonInput || `Xin phê duyệt chuyển từ site ${currentSite} sang ${siteLabel}`;
 
+    isSavingSiteSelection = true;
+    if (submitBtn) submitBtn.disabled = true;
     try {
       if (typeof showLoading === 'function') showLoading(`Đang gửi yêu cầu chuyển sang site ${site}...`);
       const res = await fetch('/api/auth/request-access', {
@@ -382,12 +401,15 @@ export async function saveSiteSelection(): Promise<void> {
 
       closeSiteSelectorModal();
       if (typeof showToast === 'function') {
-        showToast(`Đã gửi yêu cầu đổi sang site [${site}]! Vui lòng chờ Quản trị viên xác nhận duyệt.`, 'success');
+        const toastMsg = json.message || `Đã gửi yêu cầu đổi sang site [${site}]! Vui lòng chờ Quản trị viên xác nhận duyệt.`;
+        showToast(toastMsg, json.alreadyPending ? 'info' : 'success');
       }
     } catch (err: any) {
       console.error('saveSiteSelection request error:', err);
       if (typeof showToast === 'function') showToast('Lỗi gửi yêu cầu: ' + err.message, 'error');
     } finally {
+      isSavingSiteSelection = false;
+      if (submitBtn) submitBtn.disabled = false;
       if (typeof hideLoading === 'function') hideLoading();
     }
     return;

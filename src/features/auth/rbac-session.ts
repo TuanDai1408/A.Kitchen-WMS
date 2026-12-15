@@ -512,11 +512,10 @@ export async function syncCurrentUserPermissions(isBackground: boolean = false):
       if (json.data.user && json.data.user.fullName) curUser.fullName = json.data.user.fullName;
       if (json.data.user && json.data.user.avatarUrl) curUser.avatarUrl = json.data.user.avatarUrl;
 
-      const serverSite = (json.data.user && json.data.user.assignedSite) || json.data.assignedSite;
+      const serverSite = String((json.data.user && json.data.user.assignedSite) || json.data.assignedSite || '').trim();
+      const canSwitch = typeof w.canUserSwitchSite === 'function' ? w.canUserSwitchSite(curUser) : false;
       if (serverSite) {
-        const prevSite = curUser.assignedSite || localStorage.getItem('orbit_user_site');
-        const w = typeof window !== 'undefined' ? (window as any) : {};
-        const canSwitch = typeof w.canUserSwitchSite === 'function' ? w.canUserSwitchSite(curUser) : false;
+        const prevSite = String(curUser.assignedSite || '').trim();
         if (!canSwitch && prevSite !== serverSite) {
           curUser.assignedSite = serverSite;
           try {
@@ -526,12 +525,16 @@ export async function syncCurrentUserPermissions(isBackground: boolean = false):
           if (typeof w.onGlobalBranchChange === 'function') {
             w.onGlobalBranchChange(serverSite);
           }
-          if (typeof showToast === 'function') {
+          if (prevSite && typeof showToast === 'function') {
             showToast(`Yêu cầu đổi sang site [${serverSite}] đã được Quản trị viên duyệt!`, 'success');
           }
         } else if (!curUser.assignedSite) {
           curUser.assignedSite = serverSite;
         }
+      } else if (!canSwitch) {
+        // User thường chưa có assigned_site trên DB -> đảm bảo không giữ nhầm site cũ trong bộ nhớ/localStorage
+        curUser.assignedSite = '';
+        try { localStorage.removeItem('orbit_user_site'); } catch (e) {}
       }
 
       try { localStorage.setItem('orbit_user', JSON.stringify(curUser)); } catch (e) {}

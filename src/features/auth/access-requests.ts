@@ -6,6 +6,7 @@ import { openSiteSelectorModal } from './sites-modal';
 export let cachedAccessRequests: AuthAccessRequest[] = [];
 export let pendingRequestFeature: string = '';
 export let pendingRequestFeatureName: string = '';
+let isSubmittingAccessRequest: boolean = false;
 
 declare const showLoading: (msg?: string) => void;
 declare const hideLoading: () => void;
@@ -60,12 +61,13 @@ export function openRequestAccessForSite(targetSite?: string): void {
 }
 
 export async function submitRequestAccess(): Promise<void> {
-  if (!gCurrentUser) return;
+  if (!gCurrentUser || isSubmittingAccessRequest) return;
   const roleSel = document.getElementById('reqRoleSelect') as HTMLSelectElement | null;
   const reasonEl = document.getElementById('reqReasonInput') as HTMLTextAreaElement | null;
   const requestedRole = roleSel?.value || 'BEP_TRUONG';
   const reason = reasonEl?.value || '';
 
+  isSubmittingAccessRequest = true;
   try {
     if (typeof showLoading === 'function') showLoading('Đang gửi yêu cầu cấp quyền đến Admin...');
     const res = await fetch('/api/auth/request-access', {
@@ -84,12 +86,13 @@ export async function submitRequestAccess(): Promise<void> {
 
     closeRequestAccessModal();
     if (typeof showToast === 'function') {
-      showToast('Đã gửi yêu cầu cấp quyền tới Quản Trị Viên! Vui lòng chờ phê duyệt.');
+      showToast(json.message || 'Đã gửi yêu cầu cấp quyền tới Quản Trị Viên! Vui lòng chờ phê duyệt.', json.alreadyPending ? 'info' : 'success');
     }
   } catch (err: any) {
     console.error('submitRequestAccess error:', err);
     if (typeof showToast === 'function') showToast('Lỗi: ' + err.message);
   } finally {
+    isSubmittingAccessRequest = false;
     if (typeof hideLoading === 'function') hideLoading();
   }
 }

@@ -160,9 +160,12 @@ export function switchTab(tabId: string, btn?: HTMLElement, forceReload: boolean
     requestAnimationFrame(() => {
       setTimeout(() => {
         const w = typeof window !== 'undefined' ? (window as any) : {};
-        const savedSite = (w.gCurrentUser && w.gCurrentUser.assignedSite) || localStorage.getItem('orbit_user_site') || 'K001';
+        const dbAssigned = String((w.gCurrentUser && w.gCurrentUser.assignedSite) || '').trim();
+        const savedSite = dbAssigned || localStorage.getItem('orbit_user_site') || '';
         const canSwitch = typeof w.canUserSwitchSite === 'function' ? w.canUserSwitchSite(w.gCurrentUser) : (w.gCurrentUser?.role === 'ADMIN');
-        if (!canSwitch && App.currentBranch !== savedSite.toLowerCase()) {
+        if (!canSwitch && dbAssigned && App.currentBranch !== dbAssigned.toLowerCase()) {
+          onGlobalBranchChange(dbAssigned);
+        } else if (canSwitch && savedSite && App.currentBranch !== savedSite.toLowerCase()) {
           onGlobalBranchChange(savedSite);
         }
 
@@ -556,7 +559,8 @@ export function onGlobalMonthChange(val: string): void {
 export function onGlobalBranchChange(code?: string): void {
   const w = typeof window !== 'undefined' ? (window as any) : {};
   const curUser = w.gCurrentUser;
-  const userAssignedSite = (curUser && curUser.assignedSite) || localStorage.getItem('orbit_user_site') || 'K001';
+  const dbAssignedSite = String((curUser && curUser.assignedSite) || '').trim();
+  const userAssignedSite = dbAssignedSite || localStorage.getItem('orbit_user_site') || 'K001';
 
   // Kiểm tra quyền hạn chuyển đổi cơ sở
   const canSwitch = typeof w.canUserSwitchSite === 'function' ? w.canUserSwitchSite(curUser) : (curUser?.role === 'ADMIN');
@@ -571,11 +575,12 @@ export function onGlobalBranchChange(code?: string): void {
 
   const isAll = targetCode.toUpperCase() === 'ALL';
 
-  // Luôn lưu bền vững site (bao gồm cả ALL cho Admin) vào localStorage
-  if (targetCode) {
+  // Chỉ lưu bền vững vào localStorage & curUser.assignedSite khi user có quyền đổi site
+  // hoặc đã được gán site cố định từ DB (tuyệt đối KHÔNG tự gán K001 cho user mới đăng nhập lần đầu!)
+  if (targetCode && (canSwitch || dbAssignedSite)) {
     try {
       localStorage.setItem('orbit_user_site', targetCode);
-      if (curUser) curUser.assignedSite = targetCode;
+      if (curUser && canSwitch) curUser.assignedSite = targetCode;
     } catch (e) {}
   }
 
