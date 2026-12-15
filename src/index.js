@@ -15486,6 +15486,91 @@ export default {
           }
         }
 
+        // CHUYỂN 1 HOẶC HÀNG LOẠT NVL SANG NHÓM MỚI TRONG TOÀN BỘ TUẦN BOM CỦA SITE
+        if (pathname === '/api/bom-planner/groups/move-items' && request.method === 'POST') {
+          try {
+            const body = await request.json();
+            const scoped = resolveScopedBomSite(body.site_code || '');
+            if (scoped.forbidden) {
+              return new Response(JSON.stringify({ success: false, error: `Bạn chỉ có quyền chuyển nhóm NVL cho site phụ trách (${scoped.siteCode}).` }), { status: 403, headers: corsHeaders });
+            }
+            const siteCode = scoped.siteCode;
+            const targetGroup = String(body.target_group || '').trim().slice(0, 120);
+            const rawItems = Array.isArray(body.items) ? body.items : [];
+            if (!siteCode || siteCode === 'ALL') {
+              return new Response(JSON.stringify({ success: false, error: 'Vui lòng chọn 1 Site cụ thể.' }), { status: 400, headers: corsHeaders });
+            }
+            if (!targetGroup) {
+              return new Response(JSON.stringify({ success: false, error: 'Vui lòng chọn nhóm NVL đích cần chuyển đến.' }), { status: 400, headers: corsHeaders });
+            }
+            if (!rawItems.length) {
+              return new Response(JSON.stringify({ success: false, error: 'Vui lòng chọn ít nhất 1 nguyên vật liệu để chuyển.' }), { status: 400, headers: corsHeaders });
+            }
+
+            const codeSet = new Set();
+            const nameSet = new Set();
+            rawItems.forEach(it => {
+              const c = String(it?.code || '').trim().toLowerCase();
+              const n = String(it?.name || '').trim().toLowerCase();
+              if (c) codeSet.add(c);
+              if (n) nameSet.add(n);
+            });
+            const matchesItem = (obj) => {
+              const c = String(obj?.code || obj?.ingCode || '').trim().toLowerCase();
+              const n = String(obj?.name || obj?.ingName || '').trim().toLowerCase();
+              return (c && codeSet.has(c)) || (n && nameSet.has(n));
+            };
+
+            const actor = String(request.headers.get('X-User-Email') || body.updated_by || 'user').trim().slice(0, 120);
+            const nowIso = new Date().toISOString();
+            let updatedWeeks = 0;
+
+            await db.withClient(env, async (conn) => {
+              await ensureBomPlannerTables(conn);
+              const wRes = await conn.query(
+                `SELECT id, ingredients_json, dishes_json FROM bom_planner_weeks WHERE UPPER(site_code) = UPPER(?)`,
+                [siteCode]
+              );
+              for (const wk of (wRes.rows || [])) {
+                let changed = false;
+                const ings = safeJsonParse(wk.ingredients_json, []);
+                for (const ing of ings) {
+                  if (matchesItem(ing) && String(ing.group || '').trim() !== targetGroup) {
+                    ing.group = targetGroup;
+                    changed = true;
+                  }
+                }
+                const dishes = safeJsonParse(wk.dishes_json, []);
+                for (const d of dishes) {
+                  if (!Array.isArray(d?.items)) continue;
+                  for (const it of d.items) {
+                    if (matchesItem(it) && String(it.group || '').trim() !== targetGroup) {
+                      it.group = targetGroup;
+                      changed = true;
+                    }
+                  }
+                }
+                if (changed) {
+                  await conn.exec(
+                    `UPDATE bom_planner_weeks SET ingredients_json = ?, dishes_json = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
+                    [JSON.stringify(ings), JSON.stringify(dishes), actor, nowIso, wk.id]
+                  );
+                  updatedWeeks++;
+                }
+              }
+            });
+
+            return new Response(JSON.stringify({
+              success: true,
+              movedCount: rawItems.length,
+              updatedWeeks,
+              message: `Đã chuyển ${rawItems.length} NVL sang nhóm "${targetGroup}" (đồng bộ ${updatedWeeks} tuần BOM)!`
+            }), { headers: corsHeaders });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+          }
+        }
+
         // LỊCH SỬ ĐƠN HÀNG ĐÃ ĐẶT THEO BOM (GET / POST / DELETE /api/bom-planner/history)
         if (pathname === '/api/bom-planner/history' && request.method === 'GET') {
           try {

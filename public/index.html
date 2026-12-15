@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261215_1135">
+  <link rel="stylesheet" href="/assets/app.css?v=20261215_1150">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261215_1135"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261215_1150"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -2978,96 +2978,58 @@
             </div>
           </div>
 
-          <!-- Panel 2: Cấu hình Rule giao hàng (Trực quan, thân thiện) -->
-          <div id="bomSubViewRules" class="hidden space-y-4">
-            <!-- Thanh danh sách các bộ Rule đã lưu của Site -->
-            <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-3 shadow-theme-xs">
+          <!-- Panel 2: Cấu hình Rule giao hàng (Tinh gọn, trực quan) -->
+          <div id="bomSubViewRules" class="hidden space-y-3">
+            <!-- Thanh chọn bộ Rule đã lưu gọn 1 hàng -->
+            <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3.5 shadow-theme-xs space-y-2.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 class="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                    <span>🚚 Các bộ Rule giao hàng của Site</span>
-                  </h3>
-                  <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Chọn 1 bộ Rule để chỉnh sửa hoặc tạo mới. Rule đánh dấu <b>Mặc định</b> sẽ tự áp dụng khi bếp đặt hàng.</p>
+                <div class="text-xs font-bold text-gray-800 dark:text-gray-200">Bộ Rule giao hàng của Site</div>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="createNewBomDeliveryRule()" class="btn btn-primary text-xs py-1.5">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tạo Rule mới
+                  </button>
                 </div>
-                <button type="button" onclick="createNewBomDeliveryRule()" class="btn btn-primary text-xs">
-                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tạo Rule mới
-                </button>
               </div>
-              <div id="bomRulesSavedList" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5"></div>
+              <div id="bomRulesSavedList" class="flex flex-wrap items-center gap-2"></div>
             </div>
 
-            <!-- Khu vực thiết lập trực quan toàn chiều rộng -->
-            <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-5 space-y-4 shadow-theme-xs">
-              <!-- Bước 1: Tên Rule & Mẫu nhanh -->
-              <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-gray-100 dark:border-gray-800">
-                <div class="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
-                  <div class="flex-1 min-w-[240px]">
-                    <label class="block text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">Tên bộ Rule giao hàng</label>
-                    <input id="bomRuleNameInput" type="text" oninput="onBomRuleNameInput(this.value)" placeholder="VD: Giao 2 chuyến/tuần (T2 & T5)..." class="input-field w-full py-2 text-sm font-bold">
-                  </div>
-                  <label class="inline-flex items-center gap-2 px-3 py-2 mt-4 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/30 text-xs font-bold text-emerald-800 dark:text-emerald-300 cursor-pointer select-none shrink-0">
-                    <input id="bomRuleDefaultCheck" type="checkbox" checked onchange="onBomRuleDefaultChange(this.checked)" class="w-4 h-4 rounded border-emerald-400 text-emerald-600">
-                    <span>⭐ Đặt làm Rule mặc định của Site</span>
-                  </label>
+            <!-- Khu vực chỉnh sửa tinh gọn -->
+            <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-4 shadow-theme-xs">
+              <!-- Hàng 1: Tên Rule + Mặc định + Mẫu nhanh inline -->
+              <div class="flex flex-wrap items-center gap-2.5 pb-3 border-b border-gray-100 dark:border-gray-800">
+                <input id="bomRuleNameInput" type="text" oninput="onBomRuleNameInput(this.value)" placeholder="Tên Rule giao hàng (VD: Giao 2 chuyến/tuần)..." class="input-field flex-1 min-w-[220px] py-1.5 text-xs font-bold">
+                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-xs font-semibold text-gray-700 dark:text-gray-300 cursor-pointer select-none shrink-0">
+                  <input id="bomRuleDefaultCheck" type="checkbox" checked onchange="onBomRuleDefaultChange(this.checked)" class="w-3.5 h-3.5 rounded border-gray-300 text-brand-500">
+                  <span>Mặc định</span>
+                </label>
+                <div class="flex flex-wrap items-center gap-1 text-[11px] shrink-0">
+                  <span class="text-gray-400 mr-0.5">Mẫu:</span>
+                  <button type="button" onclick="applyBomRuleQuickPreset('1trip')" class="px-2 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 hover:text-brand-600 font-semibold cursor-pointer">1 chuyến</button>
+                  <button type="button" onclick="applyBomRuleQuickPreset('2trips')" class="px-2 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 hover:text-brand-600 font-semibold cursor-pointer">2 chuyến</button>
+                  <button type="button" onclick="applyBomRuleQuickPreset('3trips')" class="px-2 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 hover:text-brand-600 font-semibold cursor-pointer">3 chuyến</button>
+                  <button type="button" onclick="applyBomRuleQuickPreset('split_fresh')" class="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 font-semibold cursor-pointer">Tách BTP/Rau</button>
                 </div>
               </div>
 
-              <!-- Chọn nhanh theo mẫu thực tế -->
-              <div class="space-y-2">
-                <div class="text-xs font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-                  <span>⚡ Chọn nhanh mẫu lịch giao phổ biến</span>
-                  <span class="text-[11px] font-normal text-gray-400">(bấm để điền sẵn, sau đó tùy chỉnh thêm bên dưới)</span>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                  <button type="button" onclick="applyBomRuleQuickPreset('1trip')" class="text-left p-3 rounded-xl border border-gray-200 dark:border-gray-800 hover:border-brand-500 hover:bg-brand-50/40 dark:hover:bg-brand-950/20 transition-all cursor-pointer group">
-                    <div class="text-xs font-bold text-gray-900 dark:text-white group-hover:text-brand-600">📦 1 chuyến / tuần</div>
-                    <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">Thứ 2 giao gom toàn bộ thực đơn cả tuần</div>
-                  </button>
-                  <button type="button" onclick="applyBomRuleQuickPreset('2trips')" class="text-left p-3 rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/30 dark:bg-emerald-950/15 hover:border-emerald-500 transition-all cursor-pointer group">
-                    <div class="flex items-center justify-between gap-1">
-                      <span class="text-xs font-bold text-gray-900 dark:text-white group-hover:text-emerald-700">🚚 2 chuyến / tuần</span>
-                      <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Phổ biến</span>
-                    </div>
-                    <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">T2 dùng T2–T4 · T5 dùng T5–CN</div>
-                  </button>
-                  <button type="button" onclick="applyBomRuleQuickPreset('3trips')" class="text-left p-3 rounded-xl border border-gray-200 dark:border-gray-800 hover:border-blue-500 hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition-all cursor-pointer group">
-                    <div class="text-xs font-bold text-gray-900 dark:text-white group-hover:text-blue-600">🔄 3 chuyến / tuần</div>
-                    <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">T2 · T4 · T6 — hàng luôn tươi mới</div>
-                  </button>
-                  <button type="button" onclick="applyBomRuleQuickPreset('split_fresh')" class="text-left p-3 rounded-xl border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/30 dark:bg-indigo-950/15 hover:border-indigo-500 transition-all cursor-pointer group">
-                    <div class="text-xs font-bold text-indigo-800 dark:text-indigo-300">🥬 Tách BTP &amp; Rau tươi</div>
-                    <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">BTP/Đạm giao 2 chuyến · Rau tươi giao 3 chuyến</div>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Lịch xem trước trực quan 7 ngày trong tuần -->
-              <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/40 p-3.5 space-y-2.5">
+              <!-- Dải lịch tuần 7 ngày siêu gọn -->
+              <div class="space-y-1.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="text-xs font-bold text-gray-800 dark:text-gray-200">📅 Xem trước lịch giao &amp; nấu trong tuần (T2 → CN)</div>
-                  <div id="bomRuleCoverageInfo" class="text-xs"></div>
+                  <span class="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Lịch tuần (T2 → CN)</span>
+                  <div id="bomRuleCoverageInfo" class="text-[11px]"></div>
                 </div>
-                <div id="bomRuleTimelinePreview" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2"></div>
+                <div id="bomRuleTimelinePreview" class="grid grid-cols-7 gap-1.5"></div>
               </div>
 
-              <!-- Chi tiết từng chuyến giao hàng -->
-              <div class="space-y-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="text-xs font-bold text-gray-800 dark:text-gray-200">🛠️ Cấu hình chi tiết từng chuyến giao hàng</div>
-                  <button type="button" onclick="switchSysBomInnerPanel('groups')" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">
-                    ⚙️ Quản lý Master Data Nhóm NVL →
-                  </button>
-                </div>
-                <div id="bomRuleTripsEditor" class="space-y-3"></div>
-              </div>
+              <!-- Danh sách chuyến giao hàng tinh gọn -->
+              <div id="bomRuleTripsEditor" class="space-y-2.5"></div>
 
-              <!-- Thanh nút hành động cuối -->
+              <!-- Thanh lưu cuối -->
               <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-gray-100 dark:border-gray-800">
                 <button type="button" onclick="addBomTripRow()" class="btn btn-secondary text-xs">
-                  <i data-lucide="plus-circle" class="w-4 h-4"></i> Thêm chuyến giao hàng
+                  <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Thêm chuyến
                 </button>
                 <button id="btnBomSaveRule" type="button" onclick="saveBomDeliveryRule()" class="btn btn-primary text-xs px-5">
-                  <i data-lucide="save" class="w-4 h-4"></i> Lưu Rule giao hàng
+                  <i data-lucide="save" class="w-3.5 h-3.5"></i> Lưu Rule giao hàng
                 </button>
               </div>
             </div>
@@ -3160,13 +3122,14 @@
                 <input id="bomMasterGroupSearchInput" type="text" oninput="renderBomMasterGroupsSubTab()" placeholder="🔍 Tìm tên nhóm NVL..." class="input-field py-1.5 text-xs w-full sm:w-60">
               </div>
 
-              <!-- Bảng danh sách Master Data Nhóm NVL -->
+              <!-- Bảng danh sách Master Data Nhóm NVL (click vào từng nhóm để xem & chuyển NVL) -->
               <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
                 <table class="data-table w-full text-xs">
                   <thead>
                     <tr>
                       <th class="w-12 text-center">STT</th>
-                      <th>Tên nhóm nguyên vật liệu</th>
+                      <th>Tên nhóm nguyên vật liệu <span class="font-normal text-gray-400">(click để xem danh sách NVL)</span></th>
+                      <th class="w-24 text-center">Số NVL</th>
                       <th class="w-44">Nguồn cung cấp</th>
                       <th>Ghi chú / Quy cách</th>
                       <th class="w-28 text-center">Trạng thái</th>
@@ -3175,6 +3138,53 @@
                   </thead>
                   <tbody id="bomMasterGroupsBody"></tbody>
                 </table>
+              </div>
+
+              <!-- Panel chi tiết danh sách NVL trong nhóm đang chọn + Chuyển 1 / hàng loạt sang nhóm khác -->
+              <div id="bomGroupItemsPanel" class="hidden rounded-2xl border-2 border-brand-200 dark:border-brand-800 bg-brand-50/20 dark:bg-brand-950/15 p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-gray-200 dark:border-gray-800">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span id="bomGroupItemsTitle" class="text-sm font-bold text-gray-900 dark:text-white">Danh sách NVL trong nhóm</span>
+                    <span id="bomGroupItemsCountBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-100 text-brand-700 dark:bg-brand-950 dark:text-brand-300">0 NVL</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <input id="bomGroupItemsSearchInput" type="text" oninput="renderBomGroupItemsPanel()" placeholder="🔍 Tìm mã / tên NVL..." class="input-field py-1 text-xs w-48">
+                    <button type="button" onclick="closeBomGroupItemsPanel()" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer">✕ Đóng</button>
+                  </div>
+                </div>
+
+                <!-- Thanh chuyển hàng loạt -->
+                <div id="bomGroupBulkMoveBar" class="flex flex-wrap items-center justify-between gap-2.5 p-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800">
+                  <label class="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+                    <input id="bomGroupItemsSelectAllChk" type="checkbox" onchange="toggleSelectAllBomGroupItems(this.checked)" class="w-4 h-4 rounded border-gray-300 text-brand-500">
+                    <span id="bomGroupSelectedItemsLabel">Chọn tất cả (0 đã chọn)</span>
+                  </label>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-semibold text-gray-600 dark:text-gray-400">Chuyển sang nhóm:</span>
+                    <select id="bomGroupBulkTargetSelect" class="input-field py-1 text-xs font-bold min-w-[200px]"></select>
+                    <button id="btnBomBulkMoveItems" type="button" onclick="executeBulkMoveBomGroupItems()" class="btn btn-primary text-xs py-1.5">
+                      <i data-lucide="arrow-right-left" class="w-3.5 h-3.5"></i> Chuyển hàng loạt
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Bảng NVL trong nhóm -->
+                <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 max-h-[420px] overflow-y-auto">
+                  <table class="data-table w-full text-xs">
+                    <thead class="sticky top-0 bg-gray-50 dark:bg-gray-800 z-10">
+                      <tr>
+                        <th class="w-10 text-center">Chọn</th>
+                        <th class="w-28">Mã NVL</th>
+                        <th>Tên nguyên vật liệu</th>
+                        <th class="w-20 text-center">ĐVT</th>
+                        <th class="w-28 text-right">Đơn giá</th>
+                        <th class="w-24 text-center">Số tuần</th>
+                        <th class="w-56 text-center">Chuyển nhanh 1 NVL</th>
+                      </tr>
+                    </thead>
+                    <tbody id="bomGroupItemsBody"></tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </div>
