@@ -14965,8 +14965,38 @@ export default {
               created_at ${tsCol}
             )
           `);
+          await conn.exec(`
+            CREATE TABLE IF NOT EXISTS bom_planner_item_groups (
+              id ${idCol},
+              site_code TEXT NOT NULL,
+              group_name TEXT NOT NULL,
+              source_type TEXT DEFAULT 'BTT',
+              color_tag TEXT DEFAULT 'indigo',
+              sort_order INTEGER DEFAULT 0,
+              is_active INTEGER DEFAULT 1,
+              notes TEXT DEFAULT '',
+              updated_by TEXT DEFAULT '',
+              updated_at ${tsCol},
+              UNIQUE(site_code, group_name)
+            )
+          `);
           _bomPlannerEnsured = true;
         };
+
+        const defaultItemGroupsFor = () => ([
+          { group_name: 'BTP đạm từ BTT', source_type: 'BTT', color_tag: 'indigo', sort_order: 1, notes: 'Bán thành phẩm đạm do Bếp Trung Tâm sản xuất & giao' },
+          { group_name: 'BTP đạm mua ngoài', source_type: 'MUA_NGOAI', color_tag: 'amber', sort_order: 2, notes: 'Bán thành phẩm đạm đặt mua từ NCC ngoài' },
+          { group_name: 'BTP sốt từ BTT', source_type: 'BTT', color_tag: 'violet', sort_order: 3, notes: 'Nước sốt / xốt chế biến sẵn từ Bếp Trung Tâm' },
+          { group_name: 'BTP món mặn', source_type: 'BTT', color_tag: 'blue', sort_order: 4, notes: 'BTP món mặn đã sơ chế / tẩm ướp sẵn' },
+          { group_name: 'Gia vị từ BTT', source_type: 'BTT', color_tag: 'sky', sort_order: 5, notes: 'Gia vị pha sẵn do Bếp Trung Tâm cung cấp' },
+          { group_name: 'Rau củ (site tự mua)', source_type: 'SITE_TU_MUA', color_tag: 'emerald', sort_order: 6, notes: 'Rau củ quả tươi site chủ động nhập gần ngày nấu' },
+          { group_name: 'NVL site tự nhập', source_type: 'SITE_TU_MUA', color_tag: 'teal', sort_order: 7, notes: 'Nguyên vật liệu tươi / phụ site tự nhập tại địa phương' },
+          { group_name: 'NVL bữa sáng', source_type: 'MUA_NGOAI', color_tag: 'orange', sort_order: 8, notes: 'Nguyên liệu chuyên dùng cho thực đơn bữa sáng' },
+          { group_name: 'NVL hàng khô', source_type: 'KHO_TONG', color_tag: 'slate', sort_order: 9, notes: 'Hàng khô bảo quản lâu, giao từ kho tổng / NCC' },
+          { group_name: 'Gia vị', source_type: 'KHO_TONG', color_tag: 'cyan', sort_order: 10, notes: 'Gia vị cơ bản (muối, đường, nước mắm, dầu ăn...)' },
+          { group_name: 'Tinh bột', source_type: 'KHO_TONG', color_tag: 'yellow', sort_order: 11, notes: 'Gạo, bún, mì, phở, nếp...' },
+          { group_name: 'Combo SACN', source_type: 'BTT', color_tag: 'rose', sort_order: 12, notes: 'Combo suất ăn công nghiệp đóng gói sẵn' }
+        ]);
 
         const defaultDeliveryRulesFor = (siteCode) => ([
           {
@@ -15045,6 +15075,25 @@ export default {
                 `SELECT * FROM bom_planner_delivery_rules WHERE UPPER(site_code) = UPPER(?) ORDER BY is_default DESC, id ASC`,
                 [siteCode]
               );
+              let gRes = await conn.query(
+                `SELECT * FROM bom_planner_item_groups WHERE UPPER(site_code) = UPPER(?) ORDER BY sort_order ASC, id ASC`,
+                [siteCode]
+              ).catch(() => ({ rows: [] }));
+              if (!gRes.rows || gRes.rows.length === 0) {
+                const defaults = defaultItemGroupsFor();
+                const nowIso = new Date().toISOString();
+                for (const d of defaults) {
+                  await conn.exec(`
+                    INSERT INTO bom_planner_item_groups (site_code, group_name, source_type, color_tag, sort_order, is_active, notes, updated_by, updated_at)
+                    VALUES (?, ?, ?, ?, ?, 1, ?, 'system', ?)
+                    ON CONFLICT (site_code, group_name) DO NOTHING
+                  `, [siteCode, d.group_name, d.source_type, d.color_tag, d.sort_order, d.notes, nowIso]).catch(() => {});
+                }
+                gRes = await conn.query(
+                  `SELECT * FROM bom_planner_item_groups WHERE UPPER(site_code) = UPPER(?) ORDER BY sort_order ASC, id ASC`,
+                  [siteCode]
+                ).catch(() => ({ rows: [] }));
+              }
               return {
                 weeks: (wRes.rows || []).map(w => ({
                   id: w.id,
@@ -15078,7 +15127,19 @@ export default {
                       updated_by: r.updated_by || '',
                       updated_at: r.updated_at || ''
                     }))
-                  : defaultDeliveryRulesFor(siteCode)
+                  : defaultDeliveryRulesFor(siteCode),
+                itemGroups: (gRes.rows || []).map(g => ({
+                  id: Number(g.id),
+                  site_code: g.site_code,
+                  group_name: g.group_name,
+                  source_type: g.source_type || 'BTT',
+                  color_tag: g.color_tag || 'indigo',
+                  sort_order: Number(g.sort_order) || 0,
+                  is_active: Number(g.is_active) !== 0,
+                  notes: g.notes || '',
+                  updated_by: g.updated_by || '',
+                  updated_at: g.updated_at || ''
+                }))
               };
             });
             return new Response(JSON.stringify({ success: true, data }), { headers: corsHeaders });
@@ -15300,6 +15361,126 @@ export default {
               await conn.exec(`DELETE FROM bom_planner_delivery_rules WHERE id = ?`, [Number(idParam)]);
             });
             return new Response(JSON.stringify({ success: true, message: 'Đã xóa Rule giao hàng!' }), { headers: corsHeaders });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+          }
+        }
+
+        // MASTER DATA NHÓM DANH MỤC NVL (POST / DELETE /api/bom-planner/groups)
+        if (pathname === '/api/bom-planner/groups' && request.method === 'POST') {
+          try {
+            const body = await request.json();
+            const scoped = resolveScopedBomSite(body.site_code || '');
+            if (scoped.forbidden) {
+              return new Response(JSON.stringify({ success: false, error: `Bạn chỉ có quyền cấu hình Master Data NVL cho site phụ trách (${scoped.siteCode}).` }), { status: 403, headers: corsHeaders });
+            }
+            const siteCode = scoped.siteCode;
+            if (!siteCode || siteCode === 'ALL') {
+              return new Response(JSON.stringify({ success: false, error: 'Vui lòng chọn 1 Site cụ thể trước khi lưu Master Data nhóm NVL.' }), { status: 400, headers: corsHeaders });
+            }
+            const actor = String(request.headers.get('X-User-Email') || body.updated_by || 'user').trim().slice(0, 120);
+            const nowIso = new Date().toISOString();
+
+            // Action 1: Đồng bộ tự động các nhóm NVL từ các tuần BOM đã import
+            if (body.action === 'sync_from_bom') {
+              let addedCount = 0;
+              await db.withClient(env, async (conn) => {
+                await ensureBomPlannerTables(conn);
+                const wRes = await conn.query(`SELECT ingredients_json, dishes_json FROM bom_planner_weeks WHERE UPPER(site_code) = UPPER(?)`, [siteCode]);
+                const existingRes = await conn.query(`SELECT LOWER(group_name) as gn FROM bom_planner_item_groups WHERE UPPER(site_code) = UPPER(?)`, [siteCode]);
+                const existingSet = new Set((existingRes.rows || []).map(r => String(r.gn || '').trim()));
+                const found = new Set();
+                (wRes.rows || []).forEach(w => {
+                  const ings = safeJsonParse(w.ingredients_json, []);
+                  ings.forEach(i => { const g = String(i?.group || '').trim(); if (g) found.add(g); });
+                  const dishes = safeJsonParse(w.dishes_json, []);
+                  dishes.forEach(d => (d?.items || []).forEach(it => { const g = String(it?.group || '').trim(); if (g) found.add(g); }));
+                });
+                let nextOrder = existingSet.size + 1;
+                for (const gName of found) {
+                  if (existingSet.has(gName.toLowerCase())) continue;
+                  const src = /btt/i.test(gName) ? 'BTT'
+                    : /site tự|rau củ|tươi/i.test(gName) ? 'SITE_TU_MUA'
+                    : /mua ngoài|bữa sáng/i.test(gName) ? 'MUA_NGOAI'
+                    : 'KHO_TONG';
+                  const color = src === 'BTT' ? 'indigo' : src === 'SITE_TU_MUA' ? 'emerald' : src === 'MUA_NGOAI' ? 'amber' : 'slate';
+                  await conn.exec(`
+                    INSERT INTO bom_planner_item_groups (site_code, group_name, source_type, color_tag, sort_order, is_active, notes, updated_by, updated_at)
+                    VALUES (?, ?, ?, ?, ?, 1, 'Đồng bộ tự động từ file BOM', ?, ?)
+                    ON CONFLICT (site_code, group_name) DO NOTHING
+                  `, [siteCode, gName, src, color, nextOrder++, actor, nowIso]);
+                  addedCount++;
+                }
+              });
+              return new Response(JSON.stringify({
+                success: true,
+                addedCount,
+                message: addedCount > 0 ? `Đã đồng bộ thêm ${addedCount} nhóm NVL mới từ dữ liệu BOM!` : 'Tất cả nhóm NVL trong BOM đã có đầy đủ trong Master Data!'
+              }), { headers: corsHeaders });
+            }
+
+            // Action 2: Tạo mới hoặc cập nhật 1 nhóm NVL
+            const groupName = String(body.group_name || '').trim().slice(0, 120);
+            if (!groupName) {
+              return new Response(JSON.stringify({ success: false, error: 'Vui lòng nhập tên nhóm nguyên vật liệu!' }), { status: 400, headers: corsHeaders });
+            }
+            const sourceType = ['BTT', 'MUA_NGOAI', 'SITE_TU_MUA', 'KHO_TONG', 'KHAC'].includes(String(body.source_type || '').toUpperCase())
+              ? String(body.source_type).toUpperCase()
+              : 'BTT';
+            const colorTag = String(body.color_tag || 'indigo').trim().slice(0, 24);
+            const sortOrder = Number.isFinite(Number(body.sort_order)) ? Number(body.sort_order) : 50;
+            const isActive = body.is_active === false || body.is_active === 0 ? 0 : 1;
+            const notes = String(body.notes || '').trim().slice(0, 300);
+            const numericId = body.id && /^\d+$/.test(String(body.id)) ? Number(body.id) : null;
+
+            await db.withClient(env, async (conn) => {
+              await ensureBomPlannerTables(conn);
+              if (numericId) {
+                await conn.exec(`
+                  UPDATE bom_planner_item_groups
+                  SET group_name = ?, source_type = ?, color_tag = ?, sort_order = ?, is_active = ?, notes = ?, updated_by = ?, updated_at = ?
+                  WHERE id = ? AND UPPER(site_code) = UPPER(?)
+                `, [groupName, sourceType, colorTag, sortOrder, isActive, notes, actor, nowIso, numericId, siteCode]);
+              } else {
+                await conn.exec(`
+                  INSERT INTO bom_planner_item_groups (site_code, group_name, source_type, color_tag, sort_order, is_active, notes, updated_by, updated_at)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                  ON CONFLICT (site_code, group_name) DO UPDATE SET
+                    source_type = EXCLUDED.source_type,
+                    color_tag = EXCLUDED.color_tag,
+                    sort_order = EXCLUDED.sort_order,
+                    is_active = EXCLUDED.is_active,
+                    notes = EXCLUDED.notes,
+                    updated_by = EXCLUDED.updated_by,
+                    updated_at = EXCLUDED.updated_at
+                `, [siteCode, groupName, sourceType, colorTag, sortOrder, isActive, notes, actor, nowIso]);
+              }
+            });
+
+            return new Response(JSON.stringify({
+              success: true,
+              message: numericId ? `Đã cập nhật nhóm NVL "${groupName}"!` : `Đã thêm nhóm NVL "${groupName}" vào Master Data!`
+            }), { headers: corsHeaders });
+          } catch (err) {
+            return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
+          }
+        }
+
+        if (pathname === '/api/bom-planner/groups' && request.method === 'DELETE') {
+          try {
+            const idParam = searchParams.get('id');
+            if (!idParam || !/^\d+$/.test(idParam)) {
+              return new Response(JSON.stringify({ success: false, error: 'Thiếu ID nhóm NVL cần xóa.' }), { status: 400, headers: corsHeaders });
+            }
+            const scoped = resolveScopedBomSite(searchParams.get('site_code') || '');
+            if (scoped.forbidden) {
+              return new Response(JSON.stringify({ success: false, error: `Bạn chỉ có quyền xóa Master Data NVL của site phụ trách (${scoped.siteCode}).` }), { status: 403, headers: corsHeaders });
+            }
+            await db.withClient(env, async (conn) => {
+              await ensureBomPlannerTables(conn);
+              await conn.exec(`DELETE FROM bom_planner_item_groups WHERE id = ?`, [Number(idParam)]);
+            });
+            return new Response(JSON.stringify({ success: true, message: 'Đã xóa nhóm NVL khỏi Master Data!' }), { headers: corsHeaders });
           } catch (err) {
             return new Response(JSON.stringify({ success: false, error: err?.message || String(err) }), { status: 500, headers: corsHeaders });
           }

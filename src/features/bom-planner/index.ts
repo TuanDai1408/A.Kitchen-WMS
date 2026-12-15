@@ -151,8 +151,58 @@ let gPendingBomDeleteAction:
   | null
   | { type: 'weeks'; codes: string[]; labels: string[] }
   | { type: 'rule'; id: string; label: string }
-  | { type: 'history'; id: number; label: string } = null;
+  | { type: 'history'; id: number; label: string }
+  | { type: 'group'; id: number; label: string } = null;
 let gQuickFillTargetShift = '';
+
+// Master Data Nhóm danh mục NVL state
+interface BomItemGroupMaster {
+  id: number;
+  site_code: string;
+  group_name: string;
+  source_type: 'BTT' | 'MUA_NGOAI' | 'SITE_TU_MUA' | 'KHO_TONG' | 'KHAC' | string;
+  color_tag: string;
+  sort_order: number;
+  is_active: boolean;
+  notes: string;
+  updated_by?: string;
+  updated_at?: string;
+}
+let gBomItemGroups: BomItemGroupMaster[] = [];
+let gMasterGroupSourceFilter: string = 'ALL';
+let gEditingMasterGroupId: number | null = null;
+let gEditingMasterGroupColor: string = 'indigo';
+
+const MASTER_GROUP_SOURCES: Record<string, { label: string; short: string; cls: string }> = {
+  BTT: { label: '🏭 Bếp Trung Tâm (BTT)', short: 'BTT', cls: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800' },
+  MUA_NGOAI: { label: '🛒 Mua ngoài NCC', short: 'Mua ngoài', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border-amber-200 dark:border-amber-800' },
+  SITE_TU_MUA: { label: '🥬 Site tự mua', short: 'Site tự mua', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' },
+  KHO_TONG: { label: '📦 Kho tổng / Đồ khô', short: 'Kho tổng', cls: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700' },
+  KHAC: { label: '🏷️ Khác', short: 'Khác', cls: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 border-gray-200 dark:border-gray-700' }
+};
+
+const MASTER_GROUP_COLORS: Record<string, { dot: string; label: string }> = {
+  indigo: { dot: 'bg-indigo-500', label: 'Chàm' },
+  emerald: { dot: 'bg-emerald-500', label: 'Xanh lá' },
+  amber: { dot: 'bg-amber-500', label: 'Vàng cam' },
+  blue: { dot: 'bg-blue-500', label: 'Xanh dương' },
+  violet: { dot: 'bg-violet-500', label: 'Tím' },
+  rose: { dot: 'bg-rose-500', label: 'Đỏ hồng' },
+  teal: { dot: 'bg-teal-500', label: 'Xanh ngọc' },
+  orange: { dot: 'bg-orange-500', label: 'Cam' },
+  sky: { dot: 'bg-sky-500', label: 'Xanh trời' },
+  cyan: { dot: 'bg-cyan-500', label: 'Xanh lơ' },
+  yellow: { dot: 'bg-yellow-500', label: 'Vàng' },
+  slate: { dot: 'bg-slate-500', label: 'Xám đậm' }
+};
+
+const TRIP_ACCENTS = [
+  { border: 'border-emerald-300 dark:border-emerald-800', bg: 'bg-emerald-50/40 dark:bg-emerald-950/20', badge: 'bg-emerald-600 text-white', pill: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300' },
+  { border: 'border-blue-300 dark:border-blue-800', bg: 'bg-blue-50/40 dark:bg-blue-950/20', badge: 'bg-blue-600 text-white', pill: 'bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300' },
+  { border: 'border-violet-300 dark:border-violet-800', bg: 'bg-violet-50/40 dark:bg-violet-950/20', badge: 'bg-violet-600 text-white', pill: 'bg-violet-100 text-violet-800 dark:bg-violet-950/80 dark:text-violet-300' },
+  { border: 'border-amber-300 dark:border-amber-800', bg: 'bg-amber-50/40 dark:bg-amber-950/20', badge: 'bg-amber-600 text-white', pill: 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300' },
+  { border: 'border-rose-300 dark:border-rose-800', bg: 'bg-rose-50/40 dark:bg-rose-950/20', badge: 'bg-rose-600 text-white', pill: 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300' }
+];
 
 function esc(val: any): string {
   return String(val ?? '')
@@ -261,13 +311,25 @@ function getActiveRule(): DeliveryRuleProfile | null {
 }
 
 function getAllIngredientGroups(): string[] {
+  const ordered: string[] = [];
+  const seen = new Set<string>();
+  const add = (g: string) => {
+    const clean = String(g || '').trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    ordered.push(clean);
+  };
+  // Ưu tiên danh sách Master Data đang bật (giữ đúng thứ tự sort_order)
+  gBomItemGroups.filter(g => g.is_active !== false).forEach(g => add(g.group_name));
+  // Bổ sung thêm các nhóm có trong tuần BOM đang chọn (nếu chưa có trong Master Data)
   const week = getActiveWeek();
-  const set = new Set<string>();
   if (week) {
-    week.ingredients.forEach(i => { if (i.group) set.add(i.group); });
-    week.dishes.forEach(d => d.items.forEach(it => { if (it.group) set.add(it.group); }));
+    week.ingredients.forEach(i => { if (i.group) add(i.group); });
+    week.dishes.forEach(d => d.items.forEach(it => { if (it.group) add(it.group); }));
   }
-  return Array.from(set).sort((a, b) => a.localeCompare(b, 'vi'));
+  return ordered;
 }
 
 function getPortionForEntry(day: string, shift: string, dishName: string): number {
@@ -366,6 +428,7 @@ export async function loadBomPlannerState(force = false): Promise<void> {
     gBomWeeks = Array.isArray(json.data?.weeks) ? json.data.weeks : [];
     gBomPlans = Array.isArray(json.data?.plans) ? json.data.plans : [];
     gBomRules = Array.isArray(json.data?.rules) ? json.data.rules : [];
+    gBomItemGroups = Array.isArray(json.data?.itemGroups) ? json.data.itemGroups : [];
 
     if (!gBomWeeks.some(w => w.week_code === gActiveWeekCode)) {
       gActiveWeekCode = gBomWeeks[0]?.week_code || '';
@@ -375,6 +438,7 @@ export async function loadBomPlannerState(force = false): Promise<void> {
     renderActiveSubTab();
     renderBomConfigSubTab();
     renderRulesSubTab();
+    renderBomMasterGroupsSubTab();
   } catch (err: any) {
     if (typeof showToast === 'function') showToast('Lỗi tải BOM Planner: ' + (err?.message || err), 'error');
   }
@@ -449,20 +513,28 @@ export function switchBomPlannerSubTab(tab: 'order' | 'daily' | 'menu' | 'histor
   }
 }
 
-export function switchSysBomInnerPanel(panel: 'bom' | 'rules'): void {
+export function switchSysBomInnerPanel(panel: 'bom' | 'rules' | 'groups'): void {
   document.getElementById('bomSubViewConfig')?.classList.toggle('hidden', panel !== 'bom');
   document.getElementById('bomSubViewRules')?.classList.toggle('hidden', panel !== 'rules');
+  document.getElementById('bomSubViewGroups')?.classList.toggle('hidden', panel !== 'groups');
   const btnBom = document.getElementById('btnSysBomInnerBom');
   const btnRules = document.getElementById('btnSysBomInnerRules');
+  const btnGroups = document.getElementById('btnSysBomInnerGroups');
   const onCls = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-brand-500 text-white shadow-xs transition-all';
   const offCls = 'px-3.5 py-1.5 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-200/70 dark:hover:bg-gray-800 transition-all';
   if (btnBom) btnBom.className = panel === 'bom' ? onCls : offCls;
   if (btnRules) btnRules.className = panel === 'rules' ? onCls : offCls;
+  if (btnGroups) btnGroups.className = panel === 'groups' ? onCls : offCls;
   if (panel === 'bom') renderBomConfigSubTab();
-  else renderRulesSubTab();
+  else if (panel === 'rules') renderRulesSubTab();
+  else renderBomMasterGroupsSubTab();
+  if (typeof lucide !== 'undefined' && lucide.createIcons) {
+    const root = document.getElementById('sysConfigBomContainer');
+    if (root) lucide.createIcons({ root });
+  }
 }
 
-export function openSysConfigBomSetup(panel: 'bom' | 'rules' = 'bom'): void {
+export function openSysConfigBomSetup(panel: 'bom' | 'rules' | 'groups' = 'bom'): void {
   const w = window as any;
   if (typeof w.switchTab === 'function') w.switchTab('sys-config');
   setTimeout(() => {
@@ -1304,24 +1376,42 @@ function startEditingRule(rule: DeliveryRuleProfile | null): void {
 function renderRulesSubTab(): void {
   const listEl = document.getElementById('bomRulesSavedList');
   if (listEl) {
-    listEl.innerHTML = gBomRules.map(r => `
-      <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border ${r.id === gActiveRuleId ? 'border-brand-500 bg-brand-50/40 dark:bg-brand-950/20' : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/40'}">
-        <div class="min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-xs font-bold text-gray-900 dark:text-white">${esc(r.rule_name)}</span>
-            ${r.is_default ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Mặc định</span>' : ''}
-            ${r.is_preset ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">Mẫu sẵn</span>' : ''}
+    if (!gBomRules.length) {
+      listEl.innerHTML = `<div class="col-span-full text-center py-6 text-xs text-gray-400">Chưa có bộ Rule nào. Bấm <b>Tạo Rule mới</b> hoặc chọn mẫu bên dưới.</div>`;
+    } else {
+      listEl.innerHTML = gBomRules.map(r => {
+        const isEditing = (gEditingRuleId && gEditingRuleId === r.id) || (!gEditingRuleId && r.id === gActiveRuleId);
+        return `
+        <div class="flex flex-col justify-between gap-2.5 p-3.5 rounded-xl border-2 transition-all ${isEditing ? 'border-brand-500 bg-brand-50/40 dark:bg-brand-950/25 shadow-xs' : 'border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-900/40 hover:border-gray-300 dark:hover:border-gray-700'}">
+          <div class="min-w-0 space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-xs font-bold text-gray-900 dark:text-white leading-snug">${esc(r.rule_name)}</div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-200/80 dark:bg-gray-800 text-gray-700 dark:text-gray-300 shrink-0">${r.trips.length} chuyến</span>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${r.is_default ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">⭐ Mặc định</span>' : ''}
+              ${r.is_preset ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">Mẫu gợi ý</span>' : ''}
+            </div>
+            <div class="space-y-1 pt-1">
+              ${r.trips.slice(0, 3).map((t, i) => {
+                const acc = TRIP_ACCENTS[i % TRIP_ACCENTS.length];
+                return `<div class="text-[11px] text-gray-600 dark:text-gray-300 flex items-center gap-1.5 flex-wrap">
+                  <span class="px-1.5 py-0.2 rounded text-[10px] font-bold ${acc.pill}">🚚 ${esc(t.deliveryDay)}</span>
+                  <span class="text-gray-400">→</span>
+                  <span>${t.coverDays.map(d => d.replace('Thứ ', 'T').replace('Chủ nhật', 'CN')).join(', ')}</span>
+                </div>`;
+              }).join('')}
+              ${r.trips.length > 3 ? `<div class="text-[10px] text-gray-400 italic">+ ${r.trips.length - 3} chuyến khác...</div>` : ''}
+            </div>
           </div>
-          <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-            ${r.trips.map(t => `<b>${esc(t.name)}</b> (Giao ${esc(t.deliveryDay)} → ${t.coverDays.map(d => d.replace('Thứ ', 'T').replace('Chủ nhật', 'CN')).join(',')})`).join(' · ')}
+          <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-gray-200/70 dark:border-gray-800">
+            <button type="button" onclick="editBomDeliveryRule('${esc(r.id)}')" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-brand-500 hover:text-brand-600 cursor-pointer">✏️ Chỉnh sửa</button>
+            ${!r.is_preset ? `<button type="button" onclick="deleteBomDeliveryRule('${esc(r.id)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 dark:border-rose-800 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer">Xóa</button>` : ''}
           </div>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" onclick="editBomDeliveryRule('${esc(r.id)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">Tùy chỉnh</button>
-          ${!r.is_preset ? `<button type="button" onclick="deleteBomDeliveryRule('${esc(r.id)}')" class="px-2 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 dark:border-rose-800 text-rose-600 hover:bg-rose-50">Xóa</button>` : ''}
-        </div>
-      </div>
-    `).join('');
+      `;
+      }).join('');
+    }
   }
 
   if (!gEditingTrips.length) {
@@ -1331,13 +1421,56 @@ function renderRulesSubTab(): void {
   }
 }
 
+function renderRuleTimelinePreview(): void {
+  const el = document.getElementById('bomRuleTimelinePreview');
+  if (!el) return;
+  el.innerHTML = DAYS_OF_WEEK.map(day => {
+    const shortDay = day.replace('Thứ ', 'Thứ ');
+    const deliveringTrips = gEditingTrips
+      .map((t, i) => ({ t, i }))
+      .filter(({ t }) => t.deliveryDay === day);
+    const coveringTrips = gEditingTrips
+      .map((t, i) => ({ t, i }))
+      .filter(({ t }) => (t.coverDays || []).includes(day));
+    const isWeekday = !['Thứ 7', 'Chủ nhật'].includes(day);
+    const uncovered = coveringTrips.length === 0;
+
+    return `
+      <div class="rounded-xl border p-2.5 flex flex-col gap-1.5 ${uncovered && isWeekday ? 'border-amber-300 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20' : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900'}">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-xs font-extrabold text-gray-900 dark:text-white">${esc(shortDay)}</span>
+          ${deliveringTrips.length ? `<span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">🚚 Giao</span>` : ''}
+        </div>
+        ${deliveringTrips.length ? `
+          <div class="flex flex-wrap gap-1">
+            ${deliveringTrips.map(({ t, i }) => {
+              const acc = TRIP_ACCENTS[i % TRIP_ACCENTS.length];
+              return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${acc.badge} truncate max-w-full" title="${esc(t.name)}">Xe #${i + 1}</span>`;
+            }).join('')}
+          </div>
+        ` : ''}
+        <div class="pt-1 border-t border-gray-100 dark:border-gray-800/80 space-y-1">
+          ${coveringTrips.length ? coveringTrips.map(({ t, i }) => {
+            const acc = TRIP_ACCENTS[i % TRIP_ACCENTS.length];
+            const grpNote = t.itemGroups?.length ? ` (${t.itemGroups.length} nhóm)` : '';
+            return `<div class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${acc.pill} truncate" title="${esc(t.name)}${esc(grpNote)}">🍽️ Chuyến ${i + 1}${esc(grpNote)}</div>`;
+          }).join('') : `<div class="text-[10px] ${isWeekday ? 'text-amber-700 dark:text-amber-300 font-semibold' : 'text-gray-400'}">${isWeekday ? '⚠️ Chưa có hàng' : 'Nghỉ / Không nấu'}</div>`}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 function renderRuleEditorForm(): void {
   const nameEl = document.getElementById('bomRuleNameInput') as HTMLInputElement | null;
   const defEl = document.getElementById('bomRuleDefaultCheck') as HTMLInputElement | null;
   if (nameEl && document.activeElement !== nameEl) nameEl.value = gEditingRuleName;
   if (defEl) defEl.checked = gEditingRuleDefault;
 
+  renderRuleTimelinePreview();
+
   const allGroups = getAllIngredientGroups();
+  const groupMetaMap = new Map(gBomItemGroups.map(g => [g.group_name.toLowerCase(), g]));
   const container = document.getElementById('bomRuleTripsEditor');
   if (!container) return;
 
@@ -1353,67 +1486,109 @@ function renderRuleEditorForm(): void {
       const val = btn.dataset.val || '';
       if (!Number.isFinite(idx)) return;
       if (action === 'toggle-day') toggleBomTripDay(idx, val);
+      else if (action === 'quick-days') setBomTripQuickDays(idx, val);
       else if (action === 'toggle-shift') toggleBomTripShift(idx, val);
       else if (action === 'toggle-group') toggleBomTripGroup(idx, val);
+      else if (action === 'select-source') selectBomTripGroupsBySource(idx, val);
+      else if (action === 'clear-groups') clearBomTripGroups(idx);
+      else if (action === 'duplicate-trip') duplicateBomTripRow(idx);
       else if (action === 'remove-trip') removeBomTripRow(idx);
     });
   }
 
+  const shiftIcons: Record<string, string> = { 'Sáng': '🌅 Sáng', 'Trưa': '☀️ Trưa', 'Tối': '🌙 Tối' };
+
   container.innerHTML = gEditingTrips.map((trip, idx) => {
+    const acc = TRIP_ACCENTS[idx % TRIP_ACCENTS.length];
     const coverDays = Array.isArray(trip.coverDays) ? trip.coverDays : [];
     const coverShifts = Array.isArray(trip.coverShifts) ? trip.coverShifts : [];
     const itemGroups = Array.isArray(trip.itemGroups) ? trip.itemGroups : [];
+    const isAllGroups = itemGroups.length === 0;
 
     return `
-    <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40 p-3.5 space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-2 flex-1">
-          <span class="w-6 h-6 rounded-full bg-brand-500 text-white text-[11px] font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+    <div class="rounded-2xl border-2 ${acc.border} ${acc.bg} p-4 space-y-3.5 transition-all">
+      <!-- Header chuyến giao -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-gray-200/70 dark:border-gray-800/80">
+        <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[260px]">
+          <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${acc.badge} shrink-0 shadow-xs">Chuyến ${idx + 1}</span>
           <input type="text" value="${esc(trip.name)}" oninput="updateBomTripField(${idx}, 'name', this.value)"
             placeholder="Tên chuyến (VD: Chuyến 1 - Đầu tuần)"
-            class="input-field py-1 text-xs font-bold flex-1 min-w-[160px]">
-          <div class="flex items-center gap-1.5">
-            <span class="text-[11px] text-gray-500 whitespace-nowrap">Ngày giao:</span>
-            <select onchange="updateBomTripField(${idx}, 'deliveryDay', this.value)" class="input-field py-1 text-xs">
+            class="input-field py-1.5 text-xs font-bold flex-1 min-w-[180px] bg-white dark:bg-gray-900">
+          <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+            <span class="text-xs font-bold text-gray-700 dark:text-gray-300 whitespace-nowrap">🚚 Ngày xe giao:</span>
+            <select onchange="updateBomTripField(${idx}, 'deliveryDay', this.value)" class="bg-transparent text-xs font-extrabold text-brand-600 dark:text-brand-400 outline-none cursor-pointer">
               ${DAYS_OF_WEEK.map(d => `<option value="${esc(d)}" ${trip.deliveryDay === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}
             </select>
           </div>
         </div>
-        ${gEditingTrips.length > 1 ? `<button type="button" data-bom-action="remove-trip" data-trip-idx="${idx}" class="px-2 py-1 rounded-lg text-[11px] text-rose-600 border border-rose-200 hover:bg-rose-50 cursor-pointer">Xóa chuyến</button>` : ''}
-      </div>
-
-      <div class="space-y-1.5">
-        <div class="text-[11px] font-semibold text-gray-600 dark:text-gray-400">Phục vụ món ăn của các ngày nào?</div>
-        <div class="flex flex-wrap gap-1.5">
-          ${DAYS_OF_WEEK.map(d => {
-            const on = coverDays.includes(d);
-            return `<button type="button" data-bom-action="toggle-day" data-trip-idx="${idx}" data-val="${esc(d)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-all ${on ? 'bg-brand-500 text-white border-brand-500' : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-brand-400'}">${esc(d)}</button>`;
-          }).join('')}
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" data-bom-action="duplicate-trip" data-trip-idx="${idx}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:border-brand-400 cursor-pointer" title="Nhân bản chuyến này">📋 Nhân bản</button>
+          ${gEditingTrips.length > 1 ? `<button type="button" data-bom-action="remove-trip" data-trip-idx="${idx}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-gray-900 text-rose-600 border border-rose-200 dark:border-rose-800 hover:bg-rose-50 cursor-pointer">🗑️ Xóa</button>` : ''}
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-4">
-        <div class="space-y-1">
-          <div class="text-[11px] font-semibold text-gray-600 dark:text-gray-400">Bữa áp dụng:</div>
+      <!-- Bước A & B: Ngày phục vụ + Bữa áp dụng -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-3.5">
+        <div class="xl:col-span-8 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-bold text-gray-800 dark:text-gray-200">🍽️ Hàng chuyến này dùng nấu cho các ngày nào?</div>
+            <div class="flex items-center gap-1 text-[10px]">
+              <span class="text-gray-400">Chọn nhanh:</span>
+              <button type="button" data-bom-action="quick-days" data-trip-idx="${idx}" data-val="t2_t4" class="px-2 py-0.5 rounded bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 hover:border-brand-500 font-semibold cursor-pointer">T2–T4</button>
+              <button type="button" data-bom-action="quick-days" data-trip-idx="${idx}" data-val="t5_cn" class="px-2 py-0.5 rounded bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 hover:border-brand-500 font-semibold cursor-pointer">T5–CN</button>
+              <button type="button" data-bom-action="quick-days" data-trip-idx="${idx}" data-val="t2_t6" class="px-2 py-0.5 rounded bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 hover:border-brand-500 font-semibold cursor-pointer">T2–T6</button>
+              <button type="button" data-bom-action="quick-days" data-trip-idx="${idx}" data-val="all" class="px-2 py-0.5 rounded bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 hover:border-brand-500 font-semibold cursor-pointer">Cả tuần</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${DAYS_OF_WEEK.map(d => {
+              const on = coverDays.includes(d);
+              return `<button type="button" data-bom-action="toggle-day" data-trip-idx="${idx}" data-val="${esc(d)}" class="px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-all ${on ? 'bg-brand-500 text-white border-brand-500 shadow-xs' : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-brand-400'}">${on ? '✓ ' : ''}${esc(d)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="xl:col-span-4 space-y-2">
+          <div class="text-xs font-bold text-gray-800 dark:text-gray-200">⏰ Bữa ăn áp dụng</div>
           <div class="flex flex-wrap gap-1.5">
             ${SHIFTS_OF_DAY.map(s => {
               const on = !coverShifts.length || coverShifts.includes(s);
-              return `<button type="button" data-bom-action="toggle-shift" data-trip-idx="${idx}" data-val="${esc(s)}" class="px-2 py-0.5 rounded-md text-[11px] font-semibold border cursor-pointer ${on ? 'bg-emerald-500 text-white border-emerald-500' : 'bg-white dark:bg-gray-900 text-gray-500 border-gray-200 dark:border-gray-700 hover:border-emerald-400'}">${esc(s)}</button>`;
+              return `<button type="button" data-bom-action="toggle-shift" data-trip-idx="${idx}" data-val="${esc(s)}" class="px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-all ${on ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white dark:bg-gray-900 text-gray-500 border-gray-200 dark:border-gray-700 hover:border-emerald-400'}">${esc(shiftIcons[s] || s)}</button>`;
             }).join('')}
           </div>
         </div>
-
-        ${allGroups.length ? `
-        <div class="space-y-1 flex-1 min-w-[220px]">
-          <div class="text-[11px] font-semibold text-gray-600 dark:text-gray-400">Nhóm NVL áp dụng <span class="font-normal text-gray-400">(không chọn = tất cả nhóm)</span>:</div>
-          <div class="flex flex-wrap gap-1.5">
-            ${allGroups.map(g => {
-              const on = itemGroups.includes(g);
-              return `<button type="button" data-bom-action="toggle-group" data-trip-idx="${idx}" data-val="${esc(g)}" class="px-2 py-0.5 rounded-md text-[10px] font-semibold border cursor-pointer ${on ? 'bg-indigo-500 text-white border-indigo-500' : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-indigo-400'}">${esc(g)}</button>`;
-            }).join('')}
-          </div>
-        </div>` : ''}
       </div>
+
+      <!-- Bước C: Nhóm NVL áp dụng (kết nối trực tiếp Master Data Nhóm NVL) -->
+      ${allGroups.length ? `
+      <div class="space-y-2 pt-2.5 border-t border-gray-200/70 dark:border-gray-800/80">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-bold text-gray-800 dark:text-gray-200 flex items-center gap-2 flex-wrap">
+            <span>🏷️ Nhóm NVL áp dụng cho chuyến này:</span>
+            ${isAllGroups
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">✅ Đang áp dụng TẤT CẢ nhóm NVL</span>'
+              : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">🎯 Chỉ áp dụng ${itemGroups.length} nhóm đã chọn</span>`}
+          </div>
+          <div class="flex flex-wrap items-center gap-1 text-[10px]">
+            <span class="text-gray-400">Chọn nhanh theo nguồn:</span>
+            <button type="button" data-bom-action="select-source" data-trip-idx="${idx}" data-val="BTT" class="px-2 py-0.5 rounded bg-white dark:bg-gray-900 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-semibold hover:bg-indigo-50 cursor-pointer">+ BTT</button>
+            <button type="button" data-bom-action="select-source" data-trip-idx="${idx}" data-val="MUA_NGOAI" class="px-2 py-0.5 rounded bg-white dark:bg-gray-900 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 font-semibold hover:bg-amber-50 cursor-pointer">+ Mua ngoài</button>
+            <button type="button" data-bom-action="select-source" data-trip-idx="${idx}" data-val="SITE_TU_MUA" class="px-2 py-0.5 rounded bg-white dark:bg-gray-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-semibold hover:bg-emerald-50 cursor-pointer">+ Site tự mua</button>
+            ${!isAllGroups ? `<button type="button" data-bom-action="clear-groups" data-trip-idx="${idx}" class="px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-semibold hover:bg-gray-200 cursor-pointer">↺ Tất cả nhóm</button>` : ''}
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          ${allGroups.map(g => {
+            const on = itemGroups.includes(g);
+            const meta = groupMetaMap.get(g.toLowerCase());
+            const dotCls = MASTER_GROUP_COLORS[meta?.color_tag || 'indigo']?.dot || 'bg-indigo-500';
+            return `<button type="button" data-bom-action="toggle-group" data-trip-idx="${idx}" data-val="${esc(g)}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-all ${on ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-indigo-400'}">
+              <span class="w-2 h-2 rounded-full ${on ? 'bg-white' : dotCls} shrink-0"></span>
+              <span>${esc(g)}</span>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>` : ''}
     </div>
   `;
   }).join('');
@@ -1425,11 +1600,230 @@ function renderRuleEditorForm(): void {
     gEditingTrips.forEach(t => (t.coverDays || []).forEach(d => covered.add(d)));
     const missing = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6'].filter(d => !covered.has(d));
     if (missing.length) {
-      covEl.innerHTML = `<span class="text-amber-700 dark:text-amber-300">⚠️ Lưu ý: Các ngày hành chính chưa có chuyến giao phủ: <b>${missing.join(', ')}</b></span>`;
+      covEl.innerHTML = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold text-[11px]">⚠️ Chưa phủ ngày: ${missing.join(', ')}</span>`;
     } else {
-      covEl.innerHTML = `<span class="text-emerald-700 dark:text-emerald-400">✅ Đã phủ đủ các ngày Thứ 2 → Thứ 6 (${gEditingTrips.length} chuyến giao/tuần).</span>`;
+      covEl.innerHTML = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold text-[11px]">✅ Đã phủ đủ Thứ 2 → Thứ 6 (${gEditingTrips.length} chuyến/tuần)</span>`;
     }
   }
+}
+
+// ============================================================================
+// MASTER DATA NHÓM DANH MỤC NGUYÊN VẬT LIỆU
+// ============================================================================
+function renderMasterGroupColorSwatches(): void {
+  const wrap = document.getElementById('bomGroupColorSwatches');
+  if (!wrap) return;
+  wrap.innerHTML = Object.entries(MASTER_GROUP_COLORS).map(([key, info]) => {
+    const active = gEditingMasterGroupColor === key;
+    return `<button type="button" onclick="selectBomMasterGroupColor('${key}')" title="${info.label}" class="w-6 h-6 rounded-full ${info.dot} cursor-pointer transition-all flex items-center justify-center ${active ? 'ring-2 ring-offset-2 ring-gray-900 dark:ring-white scale-110' : 'opacity-75 hover:opacity-100'}">${active ? '<span class="text-[10px] text-white font-bold">✓</span>' : ''}</button>`;
+  }).join('');
+}
+
+export function selectBomMasterGroupColor(colorKey: string): void {
+  gEditingMasterGroupColor = colorKey;
+  renderMasterGroupColorSwatches();
+}
+
+export function filterBomMasterGroupSource(src: string): void {
+  gMasterGroupSourceFilter = src || 'ALL';
+  const wrap = document.getElementById('bomMasterGroupSourceFilters');
+  if (wrap) {
+    wrap.querySelectorAll('button[data-src]').forEach(btn => {
+      const b = btn as HTMLButtonElement;
+      const isActive = b.dataset.src === gMasterGroupSourceFilter;
+      b.className = isActive
+        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-500 text-white shadow-xs cursor-pointer'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 cursor-pointer';
+    });
+  }
+  renderBomMasterGroupsSubTab();
+}
+
+export function openBomMasterGroupForm(groupId?: number): void {
+  const card = document.getElementById('bomGroupFormCard');
+  const titleEl = document.getElementById('bomGroupFormTitle');
+  const nameEl = document.getElementById('bomGroupNameInput') as HTMLInputElement | null;
+  const srcEl = document.getElementById('bomGroupSourceSelect') as HTMLSelectElement | null;
+  const orderEl = document.getElementById('bomGroupOrderInput') as HTMLInputElement | null;
+  const notesEl = document.getElementById('bomGroupNotesInput') as HTMLInputElement | null;
+  const activeEl = document.getElementById('bomGroupActiveCheck') as HTMLInputElement | null;
+
+  const existing = groupId ? gBomItemGroups.find(g => g.id === groupId) : null;
+  if (existing) {
+    gEditingMasterGroupId = existing.id;
+    gEditingMasterGroupColor = existing.color_tag || 'indigo';
+    if (titleEl) titleEl.textContent = `✏️ Chỉnh sửa nhóm NVL: ${existing.group_name}`;
+    if (nameEl) nameEl.value = existing.group_name;
+    if (srcEl) srcEl.value = existing.source_type || 'BTT';
+    if (orderEl) orderEl.value = String(existing.sort_order || 10);
+    if (notesEl) notesEl.value = existing.notes || '';
+    if (activeEl) activeEl.checked = existing.is_active !== false;
+  } else {
+    gEditingMasterGroupId = null;
+    gEditingMasterGroupColor = 'indigo';
+    if (titleEl) titleEl.textContent = '➕ Thêm nhóm nguyên vật liệu mới';
+    if (nameEl) nameEl.value = '';
+    if (srcEl) srcEl.value = 'BTT';
+    if (orderEl) orderEl.value = String(gBomItemGroups.length + 1);
+    if (notesEl) notesEl.value = '';
+    if (activeEl) activeEl.checked = true;
+  }
+  renderMasterGroupColorSwatches();
+  card?.classList.remove('hidden');
+  setTimeout(() => nameEl?.focus(), 40);
+}
+
+export function closeBomMasterGroupForm(): void {
+  gEditingMasterGroupId = null;
+  document.getElementById('bomGroupFormCard')?.classList.add('hidden');
+}
+
+export function renderBomMasterGroupsSubTab(): void {
+  const tbody = document.getElementById('bomMasterGroupsBody');
+  if (!tbody) return;
+  const q = ((document.getElementById('bomMasterGroupSearchInput') as HTMLInputElement | null)?.value || '').trim().toLowerCase();
+
+  const rows = gBomItemGroups.filter(g => {
+    if (gMasterGroupSourceFilter !== 'ALL' && g.source_type !== gMasterGroupSourceFilter) return false;
+    if (q && !g.group_name.toLowerCase().includes(q) && !(g.notes || '').toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-gray-400">Không tìm thấy nhóm NVL nào phù hợp. Bấm <b>+ Thêm nhóm NVL mới</b> hoặc <b>Đồng bộ từ BOM</b>.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.map((g, idx) => {
+    const srcMeta = MASTER_GROUP_SOURCES[g.source_type] || MASTER_GROUP_SOURCES.KHAC;
+    const dotCls = MASTER_GROUP_COLORS[g.color_tag || 'indigo']?.dot || 'bg-indigo-500';
+    return `
+      <tr class="hover:bg-gray-50/80 dark:hover:bg-gray-800/30 ${g.is_active === false ? 'opacity-55' : ''}">
+        <td class="text-center font-mono text-gray-400">${idx + 1}</td>
+        <td>
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full ${dotCls} shrink-0 shadow-xs"></span>
+            <span class="font-bold text-gray-900 dark:text-white">${esc(g.group_name)}</span>
+          </div>
+        </td>
+        <td>
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${srcMeta.cls}">${srcMeta.label}</span>
+        </td>
+        <td class="text-gray-600 dark:text-gray-400">${esc(g.notes || '—')}</td>
+        <td class="text-center">
+          <button type="button" onclick="toggleBomMasterGroupActive(${g.id})" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold cursor-pointer transition-all ${g.is_active !== false ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 hover:bg-emerald-200' : 'bg-gray-200 text-gray-600 dark:bg-gray-800 dark:text-gray-400 hover:bg-gray-300'}">
+            ${g.is_active !== false ? '● Đang dùng' : '○ Tạm ẩn'}
+          </button>
+        </td>
+        <td class="text-center">
+          <div class="inline-flex items-center gap-1">
+            <button type="button" onclick="openBomMasterGroupForm(${g.id})" class="px-2 py-1 rounded-lg text-[11px] font-semibold border border-gray-200 dark:border-gray-700 hover:border-brand-500 hover:text-brand-600 cursor-pointer">Sửa</button>
+            <button type="button" onclick="deleteBomMasterGroup(${g.id})" class="px-2 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 dark:border-rose-800 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer">Xóa</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+export async function saveBomMasterGroup(): Promise<void> {
+  const name = ((document.getElementById('bomGroupNameInput') as HTMLInputElement | null)?.value || '').trim();
+  const sourceType = ((document.getElementById('bomGroupSourceSelect') as HTMLSelectElement | null)?.value || 'BTT').trim();
+  const sortOrder = Number((document.getElementById('bomGroupOrderInput') as HTMLInputElement | null)?.value) || 10;
+  const notes = ((document.getElementById('bomGroupNotesInput') as HTMLInputElement | null)?.value || '').trim();
+  const isActive = Boolean((document.getElementById('bomGroupActiveCheck') as HTMLInputElement | null)?.checked);
+
+  if (!name) {
+    if (typeof showToast === 'function') showToast('Vui lòng nhập tên nhóm nguyên vật liệu!', 'warning');
+    return;
+  }
+
+  await withButtonLoading('btnBomSaveMasterGroup', 'Đang lưu...', async () => {
+    try {
+      const resp = await fetch('/api/bom-planner/groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: gEditingMasterGroupId,
+          site_code: gBomSiteCode || getSelectedSiteCode(),
+          group_name: name,
+          source_type: sourceType,
+          color_tag: gEditingMasterGroupColor,
+          sort_order: sortOrder,
+          is_active: isActive,
+          notes
+        })
+      });
+      const json = await resp.json();
+      if (!resp.ok || !json.success) throw new Error(json.error || 'Lưu nhóm NVL thất bại');
+      closeBomMasterGroupForm();
+      if (typeof showToast === 'function') showToast(json.message || 'Đã lưu nhóm NVL!', 'success');
+      await loadBomPlannerState(true);
+    } catch (err: any) {
+      if (typeof showToast === 'function') showToast('Lỗi lưu nhóm NVL: ' + (err?.message || err), 'error');
+    }
+  });
+}
+
+export async function toggleBomMasterGroupActive(groupId: number): Promise<void> {
+  const g = gBomItemGroups.find(x => x.id === groupId);
+  if (!g) return;
+  try {
+    const resp = await fetch('/api/bom-planner/groups', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: g.id,
+        site_code: gBomSiteCode || getSelectedSiteCode(),
+        group_name: g.group_name,
+        source_type: g.source_type,
+        color_tag: g.color_tag,
+        sort_order: g.sort_order,
+        is_active: !g.is_active,
+        notes: g.notes
+      })
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) throw new Error(json.error || 'Cập nhật thất bại');
+    g.is_active = !g.is_active;
+    renderBomMasterGroupsSubTab();
+    renderRuleEditorForm();
+    if (typeof showToast === 'function') showToast(`Đã ${g.is_active ? 'bật' : 'tạm ẩn'} nhóm "${g.group_name}"!`, 'success');
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast('Lỗi cập nhật: ' + (err?.message || err), 'error');
+  }
+}
+
+export function deleteBomMasterGroup(groupId: number): void {
+  const g = gBomItemGroups.find(x => x.id === groupId);
+  const label = g?.group_name || `#${groupId}`;
+  gPendingBomDeleteAction = { type: 'group', id: groupId, label };
+  openBomDeleteModal(
+    'Xác nhận xóa nhóm NVL',
+    `Bạn có chắc chắn muốn xóa nhóm nguyên vật liệu này khỏi Master Data của site ${gBomSiteCode}?`,
+    [label]
+  );
+}
+
+export async function syncBomMasterGroupsFromBom(): Promise<void> {
+  await withButtonLoading('btnBomSyncGroupsFromBom', 'Đang đồng bộ...', async () => {
+    try {
+      const resp = await fetch('/api/bom-planner/groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'sync_from_bom',
+          site_code: gBomSiteCode || getSelectedSiteCode()
+        })
+      });
+      const json = await resp.json();
+      if (!resp.ok || !json.success) throw new Error(json.error || 'Đồng bộ thất bại');
+      if (typeof showToast === 'function') showToast(json.message || 'Đã đồng bộ nhóm NVL từ BOM!', 'success');
+      await loadBomPlannerState(true);
+    } catch (err: any) {
+      if (typeof showToast === 'function') showToast('Lỗi đồng bộ: ' + (err?.message || err), 'error');
+    }
+  });
 }
 
 // ============================================================================
@@ -1868,6 +2262,13 @@ export async function executeBomDeleteConfirmed(): Promise<void> {
         closeBomDeleteModal();
         await loadBomOrderHistory();
         return;
+      } else if (action.type === 'group') {
+        const resp = await fetch(`/api/bom-planner/groups?id=${encodeURIComponent(String(action.id))}&site_code=${encodeURIComponent(gBomSiteCode || getSelectedSiteCode())}`, {
+          method: 'DELETE'
+        });
+        const json = await resp.json();
+        if (!resp.ok || !json.success) throw new Error(json.error || 'Xóa nhóm NVL thất bại');
+        if (typeof showToast === 'function') showToast(`Đã xóa nhóm NVL "${action.label}"!`, 'success');
       } else {
         const resp = await fetch(`/api/bom-planner/rules?id=${encodeURIComponent(action.id)}`, { method: 'DELETE' });
         const json = await resp.json();
@@ -1979,6 +2380,54 @@ export function removeBomTripRow(idx: number): void {
 export function updateBomTripField(idx: number, field: 'name' | 'deliveryDay', val: string): void {
   if (!gEditingTrips[idx]) return;
   gEditingTrips[idx][field] = val;
+  renderRuleTimelinePreview();
+}
+
+export function setBomTripQuickDays(idx: number, preset: string): void {
+  const t = gEditingTrips[idx];
+  if (!t) return;
+  if (preset === 't2_t4') t.coverDays = ['Thứ 2', 'Thứ 3', 'Thứ 4'];
+  else if (preset === 't5_cn') t.coverDays = ['Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
+  else if (preset === 't2_t6') t.coverDays = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6'];
+  else t.coverDays = [...DAYS_OF_WEEK];
+  renderRuleEditorForm();
+}
+
+export function selectBomTripGroupsBySource(idx: number, sourceType: string): void {
+  const t = gEditingTrips[idx];
+  if (!t) return;
+  const matched = gBomItemGroups
+    .filter(g => g.is_active !== false && g.source_type === sourceType)
+    .map(g => g.group_name);
+  if (!matched.length) {
+    if (typeof showToast === 'function') showToast('Chưa có nhóm NVL nào thuộc nguồn này trong Master Data.', 'warning');
+    return;
+  }
+  const set = new Set(t.itemGroups || []);
+  matched.forEach(m => set.add(m));
+  t.itemGroups = Array.from(set);
+  renderRuleEditorForm();
+}
+
+export function clearBomTripGroups(idx: number): void {
+  const t = gEditingTrips[idx];
+  if (!t) return;
+  t.itemGroups = [];
+  renderRuleEditorForm();
+}
+
+export function duplicateBomTripRow(idx: number): void {
+  const src = gEditingTrips[idx];
+  if (!src) return;
+  gEditingTrips.splice(idx + 1, 0, {
+    id: 'trip_' + Date.now() + '_' + gEditingTrips.length,
+    name: `${src.name} (Bản sao)`,
+    deliveryDay: src.deliveryDay,
+    coverDays: [...(src.coverDays || [])],
+    coverShifts: [...(src.coverShifts || [])],
+    itemGroups: [...(src.itemGroups || [])]
+  });
+  renderRuleEditorForm();
 }
 
 export function toggleBomTripDay(idx: number, day: string): void {
@@ -2109,9 +2558,22 @@ if (typeof window !== 'undefined') {
   w.addBomTripRow = addBomTripRow;
   w.removeBomTripRow = removeBomTripRow;
   w.updateBomTripField = updateBomTripField;
+  w.setBomTripQuickDays = setBomTripQuickDays;
+  w.selectBomTripGroupsBySource = selectBomTripGroupsBySource;
+  w.clearBomTripGroups = clearBomTripGroups;
+  w.duplicateBomTripRow = duplicateBomTripRow;
   w.toggleBomTripDay = toggleBomTripDay;
   w.toggleBomTripShift = toggleBomTripShift;
   w.toggleBomTripGroup = toggleBomTripGroup;
   w.saveBomDeliveryRule = saveBomDeliveryRule;
   w.deleteBomDeliveryRule = deleteBomDeliveryRule;
+  w.renderBomMasterGroupsSubTab = renderBomMasterGroupsSubTab;
+  w.filterBomMasterGroupSource = filterBomMasterGroupSource;
+  w.openBomMasterGroupForm = openBomMasterGroupForm;
+  w.closeBomMasterGroupForm = closeBomMasterGroupForm;
+  w.selectBomMasterGroupColor = selectBomMasterGroupColor;
+  w.saveBomMasterGroup = saveBomMasterGroup;
+  w.toggleBomMasterGroupActive = toggleBomMasterGroupActive;
+  w.deleteBomMasterGroup = deleteBomMasterGroup;
+  w.syncBomMasterGroupsFromBom = syncBomMasterGroupsFromBom;
 }
