@@ -629,7 +629,8 @@ export function onGlobalBranchChange(code?: string): void {
   const filterSiteSelectIds = [
     'fnbStockFilterSite', 'fnbCountSiteSelect', 'fnbReceiptFilterSite',
     'fnbWasteFilterSite', 'whInvSiteSelect', 'whReceivedOrdersSiteFilter',
-    'kitchenIssueSiteSelect', 'plSiteSelector', 'hrCostSiteFilter'
+    'kitchenIssueSiteSelect', 'plSiteSelector', 'hrCostSiteFilter',
+    'opsTaskFilterSite'
   ];
   filterSiteSelectIds.forEach(id => {
     const el = document.getElementById(id) as HTMLSelectElement | null;

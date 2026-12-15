@@ -164,11 +164,16 @@ export function onOpsTaskSearchInput(): void {
 
 function populateOpsTasksFilters(): void {
   const siteSel = document.getElementById('opsTaskFilterSite') as HTMLSelectElement | null;
-  if (siteSel && gOpsTasksState.sites.length > 0 && siteSel.options.length <= 1) {
-    const prev = siteSel.value || 'ALL';
+  if (siteSel && gOpsTasksState.sites.length > 0 && siteSel.dataset.populated !== '1') {
+    const headerSite = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value
+      || localStorage.getItem('orbit_user_site')
+      || 'ALL';
+    const currentVal = (siteSel.value && siteSel.value !== 'ALL') ? siteSel.value : headerSite;
     siteSel.innerHTML = `<option value="ALL">Tất cả site (${gOpsTasksState.sites.length})</option>` +
       gOpsTasksState.sites.map(s => `<option value="${escapeHtml(s.code)}">${escapeHtml(s.code)} — ${escapeHtml(s.name.replace(/^[A-Z0-9]+\s*-\s*/i, ''))}</option>`).join('');
-    siteSel.value = prev;
+    const matchedOpt = Array.from(siteSel.options).find(o => o.value.toUpperCase() === String(currentVal || 'ALL').toUpperCase());
+    siteSel.value = matchedOpt ? matchedOpt.value : 'ALL';
+    siteSel.dataset.populated = '1';
   }
 
   const catSel = document.getElementById('opsTaskFilterCategory') as HTMLSelectElement | null;
