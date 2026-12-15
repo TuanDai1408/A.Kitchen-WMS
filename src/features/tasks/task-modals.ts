@@ -15,7 +15,7 @@ import {
   sendTaskTestEmail,
   updateOpsTask
 } from './api';
-import { getTasksSharedContext, loadOpsTasks, updateMailConfigButtonIndicator } from './task-board';
+import { getTasksSharedContext, loadOpsTasks, setOpsTaskStatusFilter, updateMailConfigButtonIndicator } from './task-board';
 import {
   TARGET_TAB_OPTIONS,
   TASK_CATEGORY_META,
@@ -587,8 +587,20 @@ export async function submitTaskStatusAction(nextStatus: string): Promise<void> 
     showToast(res.message);
     const revBox = document.getElementById('taskDetailRevisionInputBox');
     if (revBox) revBox.classList.add('hidden');
-    await openTaskDetailModal(gActiveDetailTaskId);
-    await loadOpsTasks();
+    const movedId = gActiveDetailTaskId;
+    closeTaskDetailModal();
+    const st = getTasksSharedContext();
+    if (st.statusFilter !== 'ALL') {
+      setOpsTaskStatusFilter('ALL');
+    }
+    await loadOpsTasks({ silent: true });
+    if (movedId) {
+      const movedCard = document.querySelector(`article[data-task-id="${movedId}"]`) as HTMLElement | null;
+      if (movedCard) {
+        movedCard.classList.add('ring-2', 'ring-brand-500');
+        setTimeout(() => movedCard.classList.remove('ring-2', 'ring-brand-500'), 1800);
+      }
+    }
     await checkTaskNotificationsAndPopup({ silentPopup: true, force: true });
   } catch (e: any) {
     showToast(e?.message || 'Lỗi cập nhật công việc');

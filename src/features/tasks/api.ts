@@ -50,8 +50,12 @@ export async function fetchTasksList(params: {
   if (params.category && params.category !== 'ALL') qs.set('category', params.category);
   if (params.priority && params.priority !== 'ALL') qs.set('priority', params.priority);
   if (params.q) qs.set('q', params.q);
+  qs.set('_t', String(Date.now()));
 
-  const res = await fetch(`/api/tasks?${qs.toString()}`, { headers: getAuthHeaders() });
+  const res = await fetch(`/api/tasks?${qs.toString()}`, {
+    headers: getAuthHeaders(),
+    cache: 'no-store'
+  });
   const json = await res.json();
   if (!res.ok || !json.success) throw new Error(json.error || 'Không tải được danh sách công việc');
   return json.data;

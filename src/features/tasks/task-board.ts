@@ -351,13 +351,14 @@ function renderKanbanCard(t: TaskRecord, stageKey: KanbanStageKey, canManage: bo
   }
 
   // Quick 1-tap next-stage action button for effortless workflow without drag-and-drop
+  // draggable="false" + onmousedown stopPropagation prevents draggable parent <article> from swallowing clicks
   let quickStepBtn = '';
   if (stageKey === 'TODO') {
-    quickStepBtn = `<button type="button" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'IN_PROGRESS')" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-950/60 dark:text-brand-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors">▶ Bắt đầu</button>`;
+    quickStepBtn = `<button type="button" draggable="false" onmousedown="event.stopPropagation()" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'IN_PROGRESS')" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-950/60 dark:text-brand-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors">▶ Bắt đầu</button>`;
   } else if (stageKey === 'IN_PROGRESS') {
-    quickStepBtn = `<button type="button" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'PENDING_REVIEW')" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-950/60 dark:text-purple-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors">📤 Nộp duyệt</button>`;
+    quickStepBtn = `<button type="button" draggable="false" onmousedown="event.stopPropagation()" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'PENDING_REVIEW')" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-950/60 dark:text-purple-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors">📤 Nộp duyệt</button>`;
   } else if (stageKey === 'PENDING_REVIEW' && canManage) {
-    quickStepBtn = `<button type="button" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'COMPLETED')" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors">✓ Duyệt</button>`;
+    quickStepBtn = `<button type="button" draggable="false" onmousedown="event.stopPropagation()" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'COMPLETED')" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors">✓ Duyệt</button>`;
   }
 
   return `
@@ -518,7 +519,7 @@ export async function moveTaskToStage(taskId: number, stageKey: KanbanStageKey):
   const stage = KANBAN_STAGES.find(s => s.key === stageKey);
   if (!stage) return;
 
-  const task = gOpsTasksState.tasks.find(t => t.id === taskId);
+  const task = gOpsTasksState.tasks.find(t => Number(t.id) === Number(taskId));
   if (!task) return;
 
   // Already in this column
@@ -550,21 +551,34 @@ export async function moveTaskToStage(taskId: number, stageKey: KanbanStageKey):
   const prevStatus: TaskStatus = task.status;
   const nextStatus: TaskStatus = stage.dropStatus;
 
+  // Nếu đang bật bộ lọc trạng thái khác (VD: chỉ xem "Cần làm"), tự chuyển về "Tất cả" để thấy ngay thẻ vừa di chuyển sang cột mới
+  if (gOpsTasksState.statusFilter !== 'ALL' && gOpsTasksState.statusFilter !== stageKey) {
+    setOpsTaskStatusFilter('ALL');
+  }
+
   // Optimistic UI update for instant feedback
   task.status = nextStatus;
   renderOpsTaskSummaryStrip(gOpsTasksState.tasks, gOpsTasksState.summary);
-  renderOpsKanbanBoard(gOpsTasksState.tasks);
-  renderOpsTaskTable(gOpsTasksState.tasks);
+  const visibleNow = getStatusFilteredTasks(gOpsTasksState.tasks);
+  renderOpsKanbanBoard(visibleNow);
+  renderOpsTaskTable(visibleNow);
 
   try {
-    await updateOpsTask({ id: task.id, status: nextStatus });
+    await updateOpsTask({ id: Number(task.id), status: nextStatus });
     showToast(`Đã chuyển [${task.task_code}] sang "${stage.title}"`);
     await loadOpsTasks({ silent: true });
+    // Highlight briefly the moved card so user clearly sees its new column
+    const movedCard = document.querySelector(`article[data-task-id="${task.id}"]`) as HTMLElement | null;
+    if (movedCard) {
+      movedCard.classList.add('ring-2', 'ring-brand-500');
+      setTimeout(() => movedCard.classList.remove('ring-2', 'ring-brand-500'), 1800);
+    }
   } catch (err: any) {
     task.status = prevStatus;
     renderOpsTaskSummaryStrip(gOpsTasksState.tasks, gOpsTasksState.summary);
-    renderOpsKanbanBoard(gOpsTasksState.tasks);
-    renderOpsTaskTable(gOpsTasksState.tasks);
+    const reverted = getStatusFilteredTasks(gOpsTasksState.tasks);
+    renderOpsKanbanBoard(reverted);
+    renderOpsTaskTable(reverted);
     showToast(err?.message || 'Không thể cập nhật trạng thái công việc');
   }
 }
