@@ -133,14 +133,48 @@ export function renderKpi(id: string, opts: KpiRenderOptions = {}): void {
   }
 }
 
-export function showToast(msg: string): void {
+let gToastHideTimer: ReturnType<typeof setTimeout> | null = null;
+let gToastHoverBound = false;
+
+export function showToast(msg: string, type?: string, durationMs?: number): void {
   const t = document.getElementById('toast');
   const msgEl = document.getElementById('toastMsg');
   if (msgEl) msgEl.textContent = msg;
-  if (t) {
-    t.classList.remove('hidden');
-    setTimeout(() => t.classList.add('hidden'), 3500);
+  if (!t) return;
+
+  if (gToastHideTimer) {
+    clearTimeout(gToastHideTimer);
+    gToastHideTimer = null;
   }
+
+  // Tính thời gian hiển thị hợp lý để người dùng kịp đọc: mặc định 6 giây, tin dài hoặc lỗi/cảnh báo 8 giây
+  const isImportant = type === 'error' || type === 'warning' || String(msg || '').length > 75;
+  const delay = typeof durationMs === 'number' && durationMs > 0 ? durationMs : (isImportant ? 8000 : 6000);
+
+  if (!gToastHoverBound) {
+    gToastHoverBound = true;
+    t.addEventListener('mouseenter', () => {
+      if (gToastHideTimer) {
+        clearTimeout(gToastHideTimer);
+        gToastHideTimer = null;
+      }
+    });
+    t.addEventListener('mouseleave', () => {
+      if (!t.classList.contains('hidden')) {
+        if (gToastHideTimer) clearTimeout(gToastHideTimer);
+        gToastHideTimer = setTimeout(() => {
+          t.classList.add('hidden');
+          gToastHideTimer = null;
+        }, 2500);
+      }
+    });
+  }
+
+  t.classList.remove('hidden');
+  gToastHideTimer = setTimeout(() => {
+    t.classList.add('hidden');
+    gToastHideTimer = null;
+  }, delay);
 }
 
 export function showLoading(msg: string = 'Đang đồng bộ dữ liệu hệ thống...'): void {

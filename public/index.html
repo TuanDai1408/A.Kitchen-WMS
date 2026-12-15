@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="/assets/app.css?v=20261215_1335">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261215_1345"></script></script>
+  <script type="module" src="/assets/wms-core.js?v=20261215_1410"></script></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -11400,9 +11400,10 @@
   </div>
 
   <!-- Toast Notification -->
-  <div id="toast" style="z-index: 100040;" class="fixed bottom-5 right-5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold hidden flex items-center gap-2 border border-slate-700 transition-all">
-    <i data-lucide="info" class="w-4 h-4 text-emerald-400"></i>
-    <span id="toastMsg">Thông báo</span>
+  <div id="toast" style="z-index: 100040;" class="fixed bottom-5 right-5 max-w-md bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold hidden flex items-start gap-2.5 border border-slate-700 transition-all">
+    <i data-lucide="info" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+    <span id="toastMsg" class="leading-relaxed flex-1">Thông báo</span>
+    <button type="button" onclick="document.getElementById('toast')?.classList.add('hidden')" class="text-slate-400 hover:text-white leading-none pl-1 cursor-pointer shrink-0" aria-label="Đóng thông báo">✕</button>
   </div>
 
   <!-- Loading Overlay -->
