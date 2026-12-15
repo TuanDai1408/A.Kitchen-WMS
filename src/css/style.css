@@ -1524,6 +1524,10 @@ section.tab-panel > div.w-fit:has(> button[onclick^="switchTab("]) {
 .kpi-sub {
   @apply text-xs font-normal text-gray-500 truncate;
 }
+.kpi-card .kpi-sub,
+.kpi-card-hero .kpi-sub {
+  display: none !important;
+}
 :is(.dark *) .kpi-sub,
 .dark .kpi-sub {
   color: #9ca3af;
