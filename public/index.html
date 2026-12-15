@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261215_1330">
+  <link rel="stylesheet" href="/assets/app.css?v=20261215_1335">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261215_1320"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261215_1335"></script></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -7355,113 +7355,107 @@
       <!-- ====================================================================
            PHÂN HỆ PORTAL: GIAO VIỆC & ĐIỀU PHỐI SITE (OPS TASKS - KANBAN)
            ==================================================================== -->
-      <section id="ops-tasks" class="tab-panel space-y-4">
-        <!-- Minimalist Workspace Header -->
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <div class="min-w-0">
-            <h1 class="text-xl font-bold tracking-tight text-gray-900 dark:text-white">Giao Việc &amp; Điều Phối</h1>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Nhấp vào thẻ để xem chi tiết &amp; nộp kết quả, hoặc bấm nút bước tiếp theo / kéo thả để cập nhật tiến độ</p>
-          </div>
+      <section id="ops-tasks" class="tab-panel space-y-3.5">
+        <!-- Clean Workspace Header -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-lg font-bold tracking-tight text-gray-900 dark:text-white">Giao việc &amp; Điều phối</h1>
+
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <!-- View Mode Switcher -->
-            <div class="inline-flex items-center p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80 border border-gray-200/80 dark:border-gray-700/80">
-              <button type="button" id="opsTaskViewBtn-kanban" onclick="switchOpsTaskSubTab('kanban')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs whitespace-nowrap shrink-0 bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-2xs font-semibold transition-all">
+            <!-- View Switcher -->
+            <div class="inline-flex items-center p-0.5 rounded-lg bg-gray-100 dark:bg-gray-800/90 border border-gray-200/80 dark:border-gray-700/80">
+              <button type="button" id="opsTaskViewBtn-kanban" onclick="switchOpsTaskSubTab('kanban')" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs whitespace-nowrap bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-2xs font-semibold transition-all cursor-pointer">
                 <i data-lucide="kanban" class="w-3.5 h-3.5"></i>
-                <span>Bảng tiến độ</span>
+                <span>Bảng</span>
               </button>
-              <button type="button" id="opsTaskViewBtn-list" onclick="switchOpsTaskSubTab('list')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs whitespace-nowrap shrink-0 text-gray-500 dark:text-gray-400 font-medium transition-all">
+              <button type="button" id="opsTaskViewBtn-list" onclick="switchOpsTaskSubTab('list')" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs whitespace-nowrap text-gray-500 dark:text-gray-400 font-medium transition-all cursor-pointer">
                 <i data-lucide="list" class="w-3.5 h-3.5"></i>
                 <span>Danh sách</span>
               </button>
-              <button type="button" id="opsTaskViewBtn-analytics" onclick="switchOpsTaskSubTab('analytics')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs whitespace-nowrap shrink-0 text-gray-500 dark:text-gray-400 font-medium transition-all">
+              <button type="button" id="opsTaskViewBtn-analytics" onclick="switchOpsTaskSubTab('analytics')" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs whitespace-nowrap text-gray-500 dark:text-gray-400 font-medium transition-all cursor-pointer">
                 <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
                 <span>Theo Site</span>
               </button>
             </div>
 
-            <button type="button" id="opsTaskBtnCreate" onclick="openCreateTaskModal()" class="btn btn-primary btn-sm whitespace-nowrap shrink-0">
-              <i data-lucide="plus" class="w-4 h-4"></i>
-              <span>Giao việc mới</span>
+            <button type="button" onclick="exportOpsTasksReport()" title="Xuất Excel" aria-label="Xuất Excel" class="btn btn-secondary btn-sm">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
             </button>
-          </div>
-        </div>
-
-        <!-- Interactive Status Summary Strip (Click to quick-filter!) -->
-        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 text-xs">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" id="opsStatusPill-ALL" onclick="setOpsTaskStatusFilter('ALL')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-900 text-white dark:bg-white dark:text-gray-900 font-bold transition-all cursor-pointer">
-              <span>Tất cả</span>
-              <strong id="opsStatTotal" class="font-mono tabular-nums">0</strong>
-            </button>
-            <button type="button" id="opsStatusPill-TODO" onclick="setOpsTaskStatusFilter('TODO')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-all cursor-pointer">
-              <span class="w-2 h-2 rounded-full bg-sky-500"></span>
-              <span>Cần làm</span>
-              <strong id="opsStatTodo" class="font-mono tabular-nums text-gray-900 dark:text-white">0</strong>
-            </button>
-            <button type="button" id="opsStatusPill-IN_PROGRESS" onclick="setOpsTaskStatusFilter('IN_PROGRESS')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-all cursor-pointer">
-              <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-              <span>Đang làm</span>
-              <strong id="opsStatDoing" class="font-mono tabular-nums text-gray-900 dark:text-white">0</strong>
-            </button>
-            <button type="button" id="opsStatusPill-PENDING_REVIEW" onclick="setOpsTaskStatusFilter('PENDING_REVIEW')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-all cursor-pointer">
-              <span class="w-2 h-2 rounded-full bg-purple-500"></span>
-              <span>Chờ duyệt</span>
-              <strong id="opsStatReview" class="font-mono tabular-nums text-gray-900 dark:text-white">0</strong>
-            </button>
-            <button type="button" id="opsStatusPill-COMPLETED" onclick="setOpsTaskStatusFilter('COMPLETED')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-all cursor-pointer">
-              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-              <span>Hoàn thành</span>
-              <strong id="opsStatDone" class="font-mono tabular-nums text-gray-900 dark:text-white">0</strong>
-            </button>
-            <button type="button" id="opsStatusPill-OVERDUE" onclick="setOpsTaskStatusFilter('OVERDUE')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-gray-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium transition-all cursor-pointer">
-              <span id="opsStatOverdueWrap" class="inline-flex items-center gap-1.5 text-gray-400">
-                <span>Quá hạn</span>
-                <strong id="opsStatOverdue" class="font-mono tabular-nums">0</strong>
-              </span>
-            </button>
-          </div>
-          <div class="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 px-1.5">
-            <span>Đúng hạn</span>
-            <strong id="opsStatOnTime" class="font-mono tabular-nums text-brand-600 dark:text-brand-400">0%</strong>
-          </div>
-        </div>
-
-        <!-- Single-Row Filter Bar -->
-        <div class="flex flex-col lg:flex-row lg:items-center gap-2.5">
-          <!-- Scope Switcher -->
-          <div class="inline-flex items-center p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80 border border-gray-200/80 dark:border-gray-700/80 shrink-0 self-start lg:self-auto">
-            <button type="button" id="opsScopeBtn-all" onclick="setOpsTaskScope('all')" class="px-3 py-1.5 rounded-lg text-xs whitespace-nowrap bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-semibold shadow-2xs transition-all">Tất cả</button>
-            <button type="button" id="opsScopeBtn-assigned_to_me" onclick="setOpsTaskScope('assigned_to_me')" class="px-3 py-1.5 rounded-lg text-xs whitespace-nowrap text-gray-500 dark:text-gray-400 font-medium transition-all">Việc của tôi</button>
-            <button type="button" id="opsScopeBtn-created_by_me" onclick="setOpsTaskScope('created_by_me')" class="px-3 py-1.5 rounded-lg text-xs whitespace-nowrap text-gray-500 dark:text-gray-400 font-medium transition-all">Tôi giao</button>
-          </div>
-
-          <!-- Search + Site + Category -->
-          <div class="flex flex-1 flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
-            <div class="relative flex-1 min-w-[180px]">
-              <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-              <input type="text" id="opsTaskSearchInput" oninput="onOpsTaskSearchInput()" placeholder="Tìm tiêu đề, mã việc, nhân viên..." class="input pl-8 py-2 text-xs">
-            </div>
-            <select id="opsTaskFilterSite" onchange="loadOpsTasks()" class="select py-2 text-xs w-full sm:w-44 shrink-0">
-              <option value="ALL">Tất cả site</option>
-            </select>
-            <select id="opsTaskFilterCategory" onchange="loadOpsTasks()" class="select py-2 text-xs w-full sm:w-44 shrink-0">
-              <option value="ALL">Tất cả loại việc</option>
-            </select>
-          </div>
-
-          <!-- Utility Actions -->
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="exportOpsTasksReport()" title="Xuất Excel báo cáo" class="btn btn-secondary btn-sm whitespace-nowrap">
-              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i>
-              <span class="hidden sm:inline">Excel</span>
-            </button>
-            <button type="button" onclick="loadOpsTasks()" title="Làm mới dữ liệu" aria-label="Làm mới dữ liệu" class="btn btn-secondary btn-sm">
+            <button type="button" onclick="loadOpsTasks()" title="Làm mới" aria-label="Làm mới" class="btn btn-secondary btn-sm">
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
             </button>
-            <button type="button" id="opsTaskMailConfigBtn" onclick="openEmailConfigModal()" title="Cấu hình Email thông báo" aria-label="Cấu hình Email thông báo" class="hidden relative btn btn-secondary btn-sm">
-              <i data-lucide="mail-check" class="w-3.5 h-3.5 text-gray-600 dark:text-gray-300"></i>
+            <button type="button" id="opsTaskMailConfigBtn" onclick="openEmailConfigModal()" title="Cấu hình Email" aria-label="Cấu hình Email" class="hidden relative btn btn-secondary btn-sm">
+              <i data-lucide="mail" class="w-3.5 h-3.5"></i>
               <span id="opsTaskMailStatusDot" class="hidden absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
             </button>
+            <button type="button" id="opsTaskBtnCreate" onclick="openCreateTaskModal()" class="btn btn-primary btn-sm whitespace-nowrap shrink-0">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Giao việc</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Unified Calm Toolbar (Status Tabs + Filters in 1 clean container) -->
+        <div class="rounded-xl bg-white dark:bg-gray-900 border border-gray-200/85 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800/80">
+          <!-- Row 1: Status Quick Filters -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
+            <div class="flex flex-wrap items-center gap-1">
+              <button type="button" id="opsStatusPill-ALL" onclick="setOpsTaskStatusFilter('ALL')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-gray-900 text-white dark:bg-white dark:text-gray-900 font-semibold transition-colors cursor-pointer">
+                <span>Tất cả</span>
+                <strong id="opsStatTotal" class="font-mono tabular-nums text-[11px] opacity-80">0</strong>
+              </button>
+              <button type="button" id="opsStatusPill-TODO" onclick="setOpsTaskStatusFilter('TODO')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-colors cursor-pointer">
+                <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
+                <span>Cần làm</span>
+                <strong id="opsStatTodo" class="font-mono tabular-nums text-[11px] text-gray-500 dark:text-gray-400">0</strong>
+              </button>
+              <button type="button" id="opsStatusPill-IN_PROGRESS" onclick="setOpsTaskStatusFilter('IN_PROGRESS')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-colors cursor-pointer">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                <span>Đang làm</span>
+                <strong id="opsStatDoing" class="font-mono tabular-nums text-[11px] text-gray-500 dark:text-gray-400">0</strong>
+              </button>
+              <button type="button" id="opsStatusPill-PENDING_REVIEW" onclick="setOpsTaskStatusFilter('PENDING_REVIEW')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-colors cursor-pointer">
+                <span class="w-1.5 h-1.5 rounded-full bg-violet-500"></span>
+                <span>Chờ duyệt</span>
+                <strong id="opsStatReview" class="font-mono tabular-nums text-[11px] text-gray-500 dark:text-gray-400">0</strong>
+              </button>
+              <button type="button" id="opsStatusPill-COMPLETED" onclick="setOpsTaskStatusFilter('COMPLETED')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-colors cursor-pointer">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                <span>Hoàn thành</span>
+                <strong id="opsStatDone" class="font-mono tabular-nums text-[11px] text-gray-500 dark:text-gray-400">0</strong>
+              </button>
+              <button type="button" id="opsStatusPill-OVERDUE" onclick="setOpsTaskStatusFilter('OVERDUE')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-gray-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium transition-colors cursor-pointer">
+                <span id="opsStatOverdueWrap" class="inline-flex items-center gap-1.5 text-gray-400">
+                  <span>Quá hạn</span>
+                  <strong id="opsStatOverdue" class="font-mono tabular-nums text-[11px]">0</strong>
+                </span>
+              </button>
+            </div>
+            <div class="hidden sm:flex items-center gap-1.5 text-[11px] text-gray-500 dark:text-gray-400 pr-1">
+              <span>Đúng hạn</span>
+              <strong id="opsStatOnTime" class="font-mono tabular-nums font-semibold text-gray-900 dark:text-white">0%</strong>
+            </div>
+          </div>
+
+          <!-- Row 2: Scope + Search + Filters -->
+          <div class="flex flex-col lg:flex-row lg:items-center gap-2 px-3 py-2">
+            <div class="inline-flex items-center p-0.5 rounded-lg bg-gray-100 dark:bg-gray-800/80 shrink-0 self-start lg:self-auto">
+              <button type="button" id="opsScopeBtn-all" onclick="setOpsTaskScope('all')" class="px-2.5 py-1 rounded-md text-xs whitespace-nowrap bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-semibold shadow-2xs transition-all cursor-pointer">Tất cả</button>
+              <button type="button" id="opsScopeBtn-assigned_to_me" onclick="setOpsTaskScope('assigned_to_me')" class="px-2.5 py-1 rounded-md text-xs whitespace-nowrap text-gray-500 dark:text-gray-400 font-medium transition-all cursor-pointer">Việc của tôi</button>
+              <button type="button" id="opsScopeBtn-created_by_me" onclick="setOpsTaskScope('created_by_me')" class="px-2.5 py-1 rounded-md text-xs whitespace-nowrap text-gray-500 dark:text-gray-400 font-medium transition-all cursor-pointer">Tôi giao</button>
+            </div>
+
+            <div class="flex flex-1 flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
+              <div class="relative flex-1 min-w-[180px]">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" id="opsTaskSearchInput" oninput="onOpsTaskSearchInput()" placeholder="Tìm công việc, mã việc, nhân viên..." class="input pl-8 py-1.5 text-xs">
+              </div>
+              <select id="opsTaskFilterSite" onchange="loadOpsTasks()" class="select py-1.5 text-xs w-full sm:w-44 shrink-0">
+                <option value="ALL">Tất cả site</option>
+              </select>
+              <select id="opsTaskFilterCategory" onchange="loadOpsTasks()" class="select py-1.5 text-xs w-full sm:w-40 shrink-0">
+                <option value="ALL">Tất cả loại việc</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -10732,20 +10726,20 @@
             <div class="field">
               <label class="field-label">Mức độ ưu tiên</label>
               <select id="taskModalPriority" class="select text-xs bg-white dark:bg-gray-900">
-                <option value="URGENT">🔴 Khẩn cấp</option>
-                <option value="HIGH">🟠 Cao</option>
-                <option value="NORMAL" selected>🟢 Bình thường</option>
-                <option value="LOW">⚪ Thấp</option>
+                <option value="URGENT">Khẩn cấp</option>
+                <option value="HIGH">Cao</option>
+                <option value="NORMAL" selected>Bình thường</option>
+                <option value="LOW">Thấp</option>
               </select>
             </div>
           </div>
         </div>
 
         <!-- Phần 3: Tùy chọn nâng cao (thu gọn để giao diện nhẹ nhàng, mở ra khi cần) -->
-        <details class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/50 group">
-          <summary class="px-3.5 py-2.5 cursor-pointer select-none flex items-center justify-between text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-brand-600">
-            <span>⚙️ Tùy chọn nâng cao (Checklist, Lặp lại, Liên kết tab, Minh chứng &amp; Email)</span>
-            <span class="text-[11px] font-normal text-gray-400">Bấm để mở rộng</span>
+        <details class="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/50 group">
+          <summary class="px-3.5 py-2.5 cursor-pointer select-none list-none flex items-center justify-between text-xs font-semibold text-gray-700 dark:text-gray-300 hover:text-brand-600">
+            <span>Tùy chọn nâng cao (Checklist, Lặp lại, Liên kết tab, Minh chứng)</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400 transition-transform group-open:rotate-180"></i>
           </summary>
           <div class="px-3.5 pb-3.5 pt-2 border-t border-gray-100 dark:border-gray-800 space-y-3.5">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">

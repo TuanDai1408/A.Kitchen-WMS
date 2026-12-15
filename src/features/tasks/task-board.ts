@@ -350,15 +350,14 @@ function renderKanbanCard(t: TaskRecord, stageKey: KanbanStageKey, canManage: bo
     subStatusLine = `<div class="text-[11px] text-sky-600 dark:text-sky-400 font-medium">Mới giao · Chờ nhận</div>`;
   }
 
-  // Quick 1-tap next-stage action button for effortless workflow without drag-and-drop
-  // draggable="false" + onmousedown stopPropagation prevents draggable parent <article> from swallowing clicks
+  // Clean, human-crafted 1-click next-stage button (zero emojis)
   let quickStepBtn = '';
   if (stageKey === 'TODO') {
-    quickStepBtn = `<button type="button" draggable="false" onmousedown="event.stopPropagation()" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'IN_PROGRESS')" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-950/60 dark:text-brand-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors">▶ Bắt đầu</button>`;
+    quickStepBtn = `<button type="button" draggable="false" onmousedown="event.stopPropagation()" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'IN_PROGRESS')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-gray-900 text-white hover:bg-brand-600 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-brand-500 dark:hover:text-white whitespace-nowrap shrink-0 cursor-pointer transition-colors">Bắt đầu</button>`;
   } else if (stageKey === 'IN_PROGRESS') {
-    quickStepBtn = `<button type="button" draggable="false" onmousedown="event.stopPropagation()" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'PENDING_REVIEW')" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-950/60 dark:text-purple-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors">📤 Nộp duyệt</button>`;
+    quickStepBtn = `<button type="button" draggable="false" onmousedown="event.stopPropagation()" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'PENDING_REVIEW')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-brand-600 text-white hover:bg-brand-700 whitespace-nowrap shrink-0 cursor-pointer transition-colors">Nộp duyệt</button>`;
   } else if (stageKey === 'PENDING_REVIEW' && canManage) {
-    quickStepBtn = `<button type="button" draggable="false" onmousedown="event.stopPropagation()" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'COMPLETED')" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors">✓ Duyệt</button>`;
+    quickStepBtn = `<button type="button" draggable="false" onmousedown="event.stopPropagation()" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'COMPLETED')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-700 whitespace-nowrap shrink-0 cursor-pointer transition-colors">Duyệt</button>`;
   }
 
   return `
@@ -421,6 +420,13 @@ export function renderOpsKanbanBoard(tasks: TaskRecord[]): void {
   const canManage = gOpsTasksState.canManage || canUserEdit('ops-tasks');
   const visibleTasks = (tasks || []).filter(t => t.status !== 'CANCELLED');
 
+  const stageDotMap: Record<KanbanStageKey, string> = {
+    TODO: 'bg-sky-500',
+    IN_PROGRESS: 'bg-amber-500',
+    PENDING_REVIEW: 'bg-violet-500',
+    COMPLETED: 'bg-emerald-500'
+  };
+
   board.innerHTML = KANBAN_STAGES.map((col) => {
     const colTasks = visibleTasks.filter(t => col.statuses.includes(t.status));
     const isLockedForStaff = Boolean(col.managerOnly && !canManage);
@@ -432,25 +438,23 @@ export function renderOpsKanbanBoard(tasks: TaskRecord[]): void {
         ondragover="onTaskColDragOver(event, '${col.key}')"
         ondragleave="onTaskColDragLeave(event, '${col.key}')"
         ondrop="onTaskColDrop(event, '${col.key}')"
-        class="ops-kanban-col flex flex-col rounded-2xl bg-gray-100/75 dark:bg-white/[0.03] border border-gray-200/80 dark:border-gray-800/80 p-3 min-h-[440px] transition-all"
+        class="ops-kanban-col flex flex-col rounded-xl bg-gray-50/90 dark:bg-white/[0.02] border border-gray-200/80 dark:border-gray-800/80 p-2.5 min-h-[420px] transition-all"
       >
-        <div class="flex items-center justify-between gap-2 px-1 pb-2.5 mb-2.5 border-b border-gray-200/70 dark:border-gray-800/80">
-          <div class="min-w-0">
-            <div class="flex items-center gap-2">
-              <h3 class="text-xs font-bold tracking-tight ${col.headerAccentClass}">${escapeHtml(col.title)}</h3>
-              <span class="text-xs font-mono tabular-nums text-gray-500 dark:text-gray-400">${colTasks.length}</span>
-            </div>
-            <p class="text-[11px] text-gray-400 dark:text-gray-500 truncate mt-0.5">${escapeHtml(col.subtitle)}</p>
+        <div class="flex items-center justify-between gap-2 px-1.5 py-1.5 mb-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full ${stageDotMap[col.key]} shrink-0"></span>
+            <h3 class="text-xs font-semibold text-gray-800 dark:text-gray-100 truncate">${escapeHtml(col.title)}</h3>
+            <span class="text-[11px] font-mono tabular-nums text-gray-400 dark:text-gray-500">${colTasks.length}</span>
           </div>
-          ${isLockedForStaff ? `<span class="text-[10px] text-gray-400 shrink-0" title="Chỉ quản lý mới được kéo sang Hoàn thành"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>` : ''}
+          ${isLockedForStaff ? `<span class="text-gray-400 shrink-0" title="Chỉ quản lý mới được duyệt hoàn thành"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>` : ''}
         </div>
 
-        <div class="flex-1 space-y-2.5 overflow-y-auto max-h-[620px] pr-0.5 custom-scrollbar">
+        <div class="flex-1 space-y-2 overflow-y-auto max-h-[640px] pr-0.5 custom-scrollbar">
           ${colTasks.length > 0
             ? colTasks.map(t => renderKanbanCard(t, col.key, canManage)).join('')
             : `
-              <div class="h-28 rounded-xl border border-dashed border-gray-200 dark:border-gray-800 flex flex-col items-center justify-center text-center px-3 text-[11px] text-gray-400 dark:text-gray-500">
-                <span>Kéo thẻ công việc vào đây</span>
+              <div class="py-10 text-center text-[11px] text-gray-400 dark:text-gray-600">
+                Chưa có công việc
               </div>
             `
           }
@@ -632,10 +636,10 @@ function renderOpsTaskTable(tasks: TaskRecord[]): void {
           </td>
           <td class="px-3 py-3 align-middle whitespace-nowrap text-right" onclick="event.stopPropagation()">
             <div class="inline-flex items-center justify-end gap-1.5">
-              ${['NEW', 'ACKNOWLEDGED', 'REVISION_REQUESTED'].includes(t.status) ? `<button type="button" onclick="moveTaskToStage(${t.id}, 'IN_PROGRESS')" class="px-2 py-1 rounded-md text-[11px] font-bold bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-950/60 dark:text-brand-300 cursor-pointer">▶ Bắt đầu</button>` : ''}
-              ${t.status === 'IN_PROGRESS' ? `<button type="button" onclick="moveTaskToStage(${t.id}, 'PENDING_REVIEW')" class="px-2 py-1 rounded-md text-[11px] font-bold bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-950/60 dark:text-purple-300 cursor-pointer">📤 Nộp duyệt</button>` : ''}
-              ${canManage && t.status === 'PENDING_REVIEW' ? `<button type="button" onclick="quickApproveTask(${t.id})" class="px-2 py-1 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 cursor-pointer">✓ Duyệt</button>` : ''}
-              ${t.target_tab ? `<button type="button" onclick="openTaskTargetTab('${escapeHtml(t.target_tab)}', ${t.id})" class="px-2 py-1 rounded-md text-[11px] font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer" title="Mở tab thực hiện">↗</button>` : ''}
+              ${['NEW', 'ACKNOWLEDGED', 'REVISION_REQUESTED'].includes(t.status) ? `<button type="button" onclick="moveTaskToStage(${t.id}, 'IN_PROGRESS')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-gray-900 text-white hover:bg-brand-600 dark:bg-gray-100 dark:text-gray-900 cursor-pointer transition-colors">Bắt đầu</button>` : ''}
+              ${t.status === 'IN_PROGRESS' ? `<button type="button" onclick="moveTaskToStage(${t.id}, 'PENDING_REVIEW')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-brand-600 text-white hover:bg-brand-700 cursor-pointer transition-colors">Nộp duyệt</button>` : ''}
+              ${canManage && t.status === 'PENDING_REVIEW' ? `<button type="button" onclick="quickApproveTask(${t.id})" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer transition-colors">Duyệt</button>` : ''}
+              ${t.target_tab ? `<button type="button" onclick="openTaskTargetTab('${escapeHtml(t.target_tab)}', ${t.id})" class="p-1.5 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer" title="Mở tab thực hiện"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></button>` : ''}
               ${canDel ? `<button type="button" onclick="deleteTaskAction(${t.id}, '${escapeHtml(t.task_code)}')" class="btn-action-delete p-1.5" title="Xóa"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
             </div>
           </td>
