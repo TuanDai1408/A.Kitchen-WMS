@@ -944,6 +944,7 @@ let _auditLogsEnsured = false;
 let _activityLogsEnsured = false;
 let _teamsSentMsgsEnsured = false;
 let _bomPlannerEnsured = false;
+let _tasksTablesEnsured = false;
 async function ensureAuditLogsTable(env) {
   if (_auditLogsEnsured) return;
   try {
@@ -13375,99 +13376,103 @@ export default {
         const idType = isPg ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
 
         async function ensureTasksTables() {
-          await db.exec(env, `
-            CREATE TABLE IF NOT EXISTS ops_tasks (
-              id ${idType},
-              task_code TEXT NOT NULL UNIQUE,
-              batch_code TEXT,
-              title TEXT NOT NULL,
-              description TEXT,
-              category TEXT NOT NULL DEFAULT 'OTHER',
-              target_tab TEXT,
-              priority TEXT NOT NULL DEFAULT 'NORMAL',
-              status TEXT NOT NULL DEFAULT 'NEW',
-              site_code TEXT NOT NULL,
-              assignee_email TEXT,
-              assignee_name TEXT,
-              created_by_email TEXT NOT NULL,
-              created_by_name TEXT,
-              due_at TEXT,
-              recurrence TEXT DEFAULT 'NONE',
-              require_evidence INTEGER DEFAULT 0,
-              require_popup_ack INTEGER DEFAULT 1,
-              checklist_json TEXT,
-              linked_doc_code TEXT,
-              evidence_notes TEXT,
-              evidence_files_json TEXT,
-              review_note TEXT,
-              acknowledged_at TEXT,
-              submitted_at TEXT,
-              completed_at TEXT,
-              completed_by_email TEXT,
-              last_reminded_at TEXT,
-              created_at TEXT,
-              updated_at TEXT
-            )
-          `);
-          await db.exec(env, `
-            CREATE TABLE IF NOT EXISTS ops_task_comments (
-              id ${idType},
-              task_id INTEGER NOT NULL,
-              author_email TEXT NOT NULL,
-              author_name TEXT,
-              author_role TEXT,
-              comment_type TEXT DEFAULT 'COMMENT',
-              message TEXT NOT NULL,
-              created_at TEXT
-            )
-          `);
-          await db.exec(env, `
-            CREATE TABLE IF NOT EXISTS ops_task_notifications (
-              id ${idType},
-              task_id INTEGER NOT NULL,
-              recipient_email TEXT NOT NULL,
-              notif_type TEXT NOT NULL,
-              title TEXT NOT NULL,
-              message TEXT,
-              is_read INTEGER DEFAULT 0,
-              popup_dismissed INTEGER DEFAULT 0,
-              email_status TEXT DEFAULT 'PENDING',
-              email_error TEXT,
-              created_at TEXT,
-              read_at TEXT
-            )
-          `);
-          await db.exec(env, `
-            CREATE TABLE IF NOT EXISTS ops_task_email_config (
-              id INTEGER PRIMARY KEY,
-              enabled INTEGER DEFAULT 1,
-              sender_name TEXT DEFAULT 'A.Kitchen Ops',
-              sender_email TEXT DEFAULT '',
-              reply_to_email TEXT DEFAULT '',
-              default_cc_emails TEXT DEFAULT '',
-              subject_prefix TEXT DEFAULT '[A.Kitchen]',
-              app_public_url TEXT DEFAULT 'https://ops.akitchen.site',
-              notify_on_assign INTEGER DEFAULT 1,
-              notify_on_status_change INTEGER DEFAULT 0,
-              notify_on_submit INTEGER DEFAULT 1,
-              notify_on_revision INTEGER DEFAULT 1,
-              notify_on_approved INTEGER DEFAULT 0,
-              notify_on_remind INTEGER DEFAULT 1,
-              updated_by TEXT,
-              updated_at TEXT
-            )
-          `);
-          await db.exec(env, `CREATE INDEX IF NOT EXISTS idx_ops_tasks_assignee ON ops_tasks(assignee_email)`).catch(() => {});
-          await db.exec(env, `CREATE INDEX IF NOT EXISTS idx_ops_tasks_site ON ops_tasks(site_code)`).catch(() => {});
-          await db.exec(env, `CREATE INDEX IF NOT EXISTS idx_ops_tasks_status ON ops_tasks(status)`).catch(() => {});
-          await db.exec(env, `CREATE INDEX IF NOT EXISTS idx_ops_notif_recipient ON ops_task_notifications(recipient_email)`).catch(() => {});
+          if (_tasksTablesEnsured) return;
+          await db.withClient(env, async (conn) => {
+            await conn.exec(`
+              CREATE TABLE IF NOT EXISTS ops_tasks (
+                id ${idType},
+                task_code TEXT NOT NULL UNIQUE,
+                batch_code TEXT,
+                title TEXT NOT NULL,
+                description TEXT,
+                category TEXT NOT NULL DEFAULT 'OTHER',
+                target_tab TEXT,
+                priority TEXT NOT NULL DEFAULT 'NORMAL',
+                status TEXT NOT NULL DEFAULT 'NEW',
+                site_code TEXT NOT NULL,
+                assignee_email TEXT,
+                assignee_name TEXT,
+                created_by_email TEXT NOT NULL,
+                created_by_name TEXT,
+                due_at TEXT,
+                recurrence TEXT DEFAULT 'NONE',
+                require_evidence INTEGER DEFAULT 0,
+                require_popup_ack INTEGER DEFAULT 1,
+                checklist_json TEXT,
+                linked_doc_code TEXT,
+                evidence_notes TEXT,
+                evidence_files_json TEXT,
+                review_note TEXT,
+                acknowledged_at TEXT,
+                submitted_at TEXT,
+                completed_at TEXT,
+                completed_by_email TEXT,
+                last_reminded_at TEXT,
+                created_at TEXT,
+                updated_at TEXT
+              )
+            `);
+            await conn.exec(`
+              CREATE TABLE IF NOT EXISTS ops_task_comments (
+                id ${idType},
+                task_id INTEGER NOT NULL,
+                author_email TEXT NOT NULL,
+                author_name TEXT,
+                author_role TEXT,
+                comment_type TEXT DEFAULT 'COMMENT',
+                message TEXT NOT NULL,
+                created_at TEXT
+              )
+            `);
+            await conn.exec(`
+              CREATE TABLE IF NOT EXISTS ops_task_notifications (
+                id ${idType},
+                task_id INTEGER NOT NULL,
+                recipient_email TEXT NOT NULL,
+                notif_type TEXT NOT NULL,
+                title TEXT NOT NULL,
+                message TEXT,
+                is_read INTEGER DEFAULT 0,
+                popup_dismissed INTEGER DEFAULT 0,
+                email_status TEXT DEFAULT 'PENDING',
+                email_error TEXT,
+                created_at TEXT,
+                read_at TEXT
+              )
+            `);
+            await conn.exec(`
+              CREATE TABLE IF NOT EXISTS ops_task_email_config (
+                id INTEGER PRIMARY KEY,
+                enabled INTEGER DEFAULT 1,
+                sender_name TEXT DEFAULT 'A.Kitchen Ops',
+                sender_email TEXT DEFAULT '',
+                reply_to_email TEXT DEFAULT '',
+                default_cc_emails TEXT DEFAULT '',
+                subject_prefix TEXT DEFAULT '[A.Kitchen]',
+                app_public_url TEXT DEFAULT 'https://ops.akitchen.site',
+                notify_on_assign INTEGER DEFAULT 1,
+                notify_on_status_change INTEGER DEFAULT 0,
+                notify_on_submit INTEGER DEFAULT 1,
+                notify_on_revision INTEGER DEFAULT 1,
+                notify_on_approved INTEGER DEFAULT 0,
+                notify_on_remind INTEGER DEFAULT 1,
+                updated_by TEXT,
+                updated_at TEXT
+              )
+            `);
+            await conn.exec(`CREATE INDEX IF NOT EXISTS idx_ops_tasks_assignee ON ops_tasks(assignee_email)`).catch(() => {});
+            await conn.exec(`CREATE INDEX IF NOT EXISTS idx_ops_tasks_site ON ops_tasks(site_code)`).catch(() => {});
+            await conn.exec(`CREATE INDEX IF NOT EXISTS idx_ops_tasks_status ON ops_tasks(status)`).catch(() => {});
+            await conn.exec(`CREATE INDEX IF NOT EXISTS idx_ops_notif_recipient ON ops_task_notifications(recipient_email)`).catch(() => {});
+          });
+          _tasksTablesEnsured = true;
         }
 
         const VALID_CATEGORIES = new Set([
           'INVENTORY_COUNT', 'WASTE_REPORT', 'HR_SCHEDULE', 'RECEIPT_CHECK',
           'FEFO_CHECK', 'ORDER_CHECK', 'CATERING_REPORT', 'HYGIENE_QA', 'OTHER'
         ]);
-        const VALID_PRIORITIES = new Set(['URGENT', 'HIGH', 'NORMAL']);
+        const VALID_PRIORITIES = new Set(['URGENT', 'HIGH', 'NORMAL', 'LOW']);
         const VALID_STATUSES = new Set([
           'NEW', 'ACKNOWLEDGED', 'IN_PROGRESS', 'PENDING_REVIEW',
           'COMPLETED', 'REVISION_REQUESTED', 'CANCELLED'
@@ -14087,16 +14092,22 @@ export default {
             return new Response(JSON.stringify({ success: false, error: 'Thiếu mã ID công việc' }), { status: 400, headers: corsHeaders });
           }
 
-          const task = await db.queryOne(env, `SELECT * FROM ops_tasks WHERE id = ?`, [id]);
-          if (!task) {
+          const detailData = await db.withClient(env, async (conn) => {
+            const task = await conn.queryOne(`SELECT * FROM ops_tasks WHERE id = ?`, [id]);
+            if (!task) return { status: 404 };
+            if (!canAccessSingleTask(auth.caller, task)) return { status: 403 };
+            const commentsRes = await conn.query(`SELECT * FROM ops_task_comments WHERE task_id = ? ORDER BY id ASC`, [id]);
+            const notifsRes = await conn.query(`SELECT id, recipient_email, notif_type, email_status, email_error, is_read, created_at, read_at FROM ops_task_notifications WHERE task_id = ? ORDER BY id DESC LIMIT 20`, [id]);
+            return { status: 200, task, comments: commentsRes.rows || [], notifications: notifsRes.rows || [] };
+          });
+
+          if (detailData.status === 404) {
             return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy công việc' }), { status: 404, headers: corsHeaders });
           }
-          if (!canAccessSingleTask(auth.caller, task)) {
+          if (detailData.status === 403) {
             return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền xem công việc này' }), { status: 403, headers: corsHeaders });
           }
-
-          const { rows: comments } = await db.query(env, `SELECT * FROM ops_task_comments WHERE task_id = ? ORDER BY id ASC`, [id]);
-          const { rows: notifications } = await db.query(env, `SELECT id, recipient_email, notif_type, email_status, email_error, is_read, created_at, read_at FROM ops_task_notifications WHERE task_id = ? ORDER BY id DESC LIMIT 20`, [id]);
+          const { task, comments, notifications } = detailData;
 
           let checklist = [];
           let evidenceFiles = [];
@@ -14473,22 +14484,6 @@ export default {
           const completedAt = nextStatus === 'COMPLETED' ? ts : existing.completed_at;
           const completedByEmail = nextStatus === 'COMPLETED' ? callerEmail : existing.completed_by_email;
 
-          await db.exec(env, `
-            UPDATE ops_tasks
-            SET title = ?, description = ?, priority = ?, due_at = ?, target_tab = ?,
-                status = ?, linked_doc_code = ?, evidence_notes = ?, evidence_files_json = ?,
-                checklist_json = ?, review_note = ?,
-                acknowledged_at = ?, submitted_at = ?, completed_at = ?, completed_by_email = ?,
-                updated_at = ?
-            WHERE id = ?
-          `, [
-            nextTitle, nextDesc, nextPriority, nextDueAt, nextTargetTab,
-            nextStatus, linkedDocCode, evidenceNotes, evidenceFilesJson,
-            checklistJson, reviewNote,
-            acknowledgedAt, submittedAt, completedAt, completedByEmail,
-            ts, taskId
-          ]);
-
           const statusLabels = {
             NEW: 'Mới giao',
             ACKNOWLEDGED: 'Đã tiếp nhận',
@@ -14499,124 +14494,162 @@ export default {
             CANCELLED: 'Đã hủy'
           };
 
-          if (nextStatus !== existing.status) {
-            const logMsg = nextStatus === 'REVISION_REQUESTED'
-              ? `Yêu cầu làm lại: ${reviewNote}`
-              : (nextStatus === 'PENDING_REVIEW'
-                ? `Đã nộp kết quả chờ duyệt${linkedDocCode ? ` (Mã phiếu: ${linkedDocCode})` : ''}. ${evidenceNotes || ''}`.trim()
-                : `Chuyển trạng thái sang [${statusLabels[nextStatus] || nextStatus}].`);
+          await db.withClient(env, async (conn) => {
+            await conn.exec(`
+              UPDATE ops_tasks
+              SET title = ?, description = ?, priority = ?, due_at = ?, target_tab = ?,
+                  status = ?, linked_doc_code = ?, evidence_notes = ?, evidence_files_json = ?,
+                  checklist_json = ?, review_note = ?,
+                  acknowledged_at = ?, submitted_at = ?, completed_at = ?, completed_by_email = ?,
+                  updated_at = ?
+              WHERE id = ?
+            `, [
+              nextTitle, nextDesc, nextPriority, nextDueAt, nextTargetTab,
+              nextStatus, linkedDocCode, evidenceNotes, evidenceFilesJson,
+              checklistJson, reviewNote,
+              acknowledgedAt, submittedAt, completedAt, completedByEmail,
+              ts, taskId
+            ]);
 
-            await db.exec(env, `
-              INSERT INTO ops_task_comments (task_id, author_email, author_name, author_role, comment_type, message, created_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?)
-            `, [taskId, callerEmail, callerName, callerRole, nextStatus === 'REVISION_REQUESTED' ? 'REVISION' : 'STATUS_CHANGE', logMsg, ts]);
+            if (nextStatus !== existing.status) {
+              const logMsg = nextStatus === 'REVISION_REQUESTED'
+                ? `Yêu cầu làm lại: ${reviewNote}`
+                : (nextStatus === 'PENDING_REVIEW'
+                  ? `Đã nộp kết quả chờ duyệt${linkedDocCode ? ` (Mã phiếu: ${linkedDocCode})` : ''}. ${evidenceNotes || ''}`.trim()
+                  : `Chuyển trạng thái sang [${statusLabels[nextStatus] || nextStatus}].`);
+
+              await conn.exec(`
+                INSERT INTO ops_task_comments (task_id, author_email, author_name, author_role, comment_type, message, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+              `, [taskId, callerEmail, callerName, callerRole, nextStatus === 'REVISION_REQUESTED' ? 'REVISION' : 'STATUS_CHANGE', logMsg, ts]);
+            }
+          });
+
+          // Trigger Notifications & Emails asynchronously (ctx.waitUntil) so PUT /api/tasks responds instantly
+          const updatedTask = { ...existing, title: nextTitle, description: nextDesc, priority: nextPriority, due_at: nextDueAt, status: nextStatus };
+          const runBackgroundNotifications = async () => {
+            try {
+              const emailCfg = await getTaskEmailConfig();
+              if (nextStatus === 'PENDING_REVIEW' && existing.status !== 'PENDING_REVIEW') {
+                if (existing.created_by_email && existing.created_by_email.toLowerCase() !== callerEmail) {
+                  await notifyUsersForTask(
+                    updatedTask,
+                    'SUBMITTED',
+                    `${existing.site_code} đã nộp kết quả: ${nextTitle}`,
+                    `${callerName} đã nộp báo cáo hoàn thành công việc "${nextTitle}" để bạn kiểm tra & nghiệm thu.`,
+                    [{ email: existing.created_by_email, name: existing.created_by_name || existing.created_by_email }],
+                    { sendEmail: emailCfg.notify_on_submit, actorName: callerName, actorEmail: callerEmail }
+                  );
+                }
+              } else if (nextStatus === 'REVISION_REQUESTED' && existing.status !== 'REVISION_REQUESTED') {
+                const recipients = await resolveRecipientsForTask(updatedTask);
+                await notifyUsersForTask(
+                  updatedTask,
+                  'REVISION',
+                  `Cần làm lại (${existing.site_code}): ${nextTitle}`,
+                  `${callerName} yêu cầu chỉnh sửa công việc "${nextTitle}". Lý do: ${reviewNote}`,
+                  recipients,
+                  { sendEmail: emailCfg.notify_on_revision, actorName: callerName, actorEmail: callerEmail }
+                );
+              } else if (nextStatus === 'COMPLETED' && existing.status !== 'COMPLETED') {
+                const recipients = await resolveRecipientsForTask(updatedTask);
+                await notifyUsersForTask(
+                  updatedTask,
+                  'APPROVED',
+                  `Đã nghiệm thu (${existing.site_code}): ${nextTitle}`,
+                  `${callerName} đã duyệt hoàn thành công việc "${nextTitle}".`,
+                  recipients.filter(r => r.email !== callerEmail),
+                  { sendEmail: emailCfg.notify_on_approved, actorName: callerName, actorEmail: callerEmail }
+                );
+              } else if (nextStatus !== existing.status && emailCfg.notify_on_status_change) {
+                const targetList = [];
+                if (existing.created_by_email && existing.created_by_email.toLowerCase() !== callerEmail) {
+                  targetList.push({ email: existing.created_by_email.toLowerCase(), name: existing.created_by_name || existing.created_by_email });
+                }
+                const assignedList = await resolveRecipientsForTask(updatedTask);
+                for (const r of assignedList) {
+                  if (r.email && r.email !== callerEmail && !targetList.some(x => x.email === r.email)) {
+                    targetList.push(r);
+                  }
+                }
+                if (targetList.length > 0) {
+                  await notifyUsersForTask(
+                    updatedTask,
+                    'STATUS_CHANGE',
+                    `Cập nhật tiến độ (${existing.site_code}): ${nextTitle}`,
+                    `${callerName} đã chuyển công việc "${nextTitle}" sang trạng thái "${statusLabels[nextStatus] || nextStatus}".`,
+                    targetList,
+                    { sendEmail: true, actorName: callerName, actorEmail: callerEmail }
+                  );
+                }
+              }
+            } catch (notifErr) {
+              console.warn('[Tasks] Background notification error:', notifErr?.message || notifErr);
+            }
+          };
+
+          let spawnedNextTask = null;
+          if (nextStatus === 'COMPLETED' && existing.status !== 'COMPLETED' && existing.recurrence && existing.recurrence !== 'NONE') {
+            const pad = (n) => String(n).padStart(2, '0');
+            const d = new Date();
+            const dateSlug = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+            const nextCode = `TASK-${dateSlug}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+            const nextDue = computeNextDueAt(existing.due_at || ts, existing.recurrence);
+            const resetChecklist = (() => {
+              try {
+                const arr = JSON.parse(existing.checklist_json || '[]');
+                return JSON.stringify(arr.map(x => ({ text: x.text, done: false })));
+              } catch (_) { return '[]'; }
+            })();
+            const nextIns = await db.exec(env, {
+              d1: `INSERT INTO ops_tasks (task_code, batch_code, title, description, category, target_tab, priority, status, site_code, assignee_email, assignee_name, created_by_email, created_by_name, due_at, recurrence, require_evidence, require_popup_ack, checklist_json, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              pg: `INSERT INTO ops_tasks (task_code, batch_code, title, description, category, target_tab, priority, status, site_code, assignee_email, assignee_name, created_by_email, created_by_name, due_at, recurrence, require_evidence, require_popup_ack, checklist_json, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
+            }, [
+              nextCode, existing.batch_code || '', nextTitle, nextDesc, existing.category, existing.target_tab,
+              existing.priority, existing.site_code, existing.assignee_email || '', existing.assignee_name || '',
+              existing.created_by_email, existing.created_by_name || '', nextDue, existing.recurrence,
+              Number(existing.require_evidence) === 1 ? 1 : 0, Number(existing.require_popup_ack) === 1 ? 1 : 0,
+              resetChecklist, ts, ts
+            ]);
+            const nextId = nextIns.lastRowId || nextIns.rows?.[0]?.id;
+            if (nextId) {
+              spawnedNextTask = { id: nextId, task_code: nextCode, title: nextTitle, site_code: existing.site_code, due_at: nextDue };
+              await db.exec(env, `
+                INSERT INTO ops_task_comments (task_id, author_email, author_name, author_role, comment_type, message, created_at)
+                VALUES (?, ?, ?, ?, 'STATUS_CHANGE', ?, ?)
+              `, [nextId, callerEmail, callerName, callerRole, `Tự động tạo chu kỳ định kỳ (${existing.recurrence}) từ ${existing.task_code}.`, ts]);
+              const spawnNotify = async () => {
+                try {
+                  const recipients = await resolveRecipientsForTask(updatedTask);
+                  await notifyUsersForTask(
+                    { ...updatedTask, id: nextId, task_code: nextCode, due_at: nextDue },
+                    'ASSIGNED',
+                    `[A.Kitchen] Chu kỳ định kỳ mới (${existing.site_code}): ${nextTitle}`,
+                    `Hệ thống tự động tạo công việc chu kỳ tiếp theo từ ${existing.task_code}.`,
+                    recipients,
+                    { sendEmail: false, actorName: callerName, actorEmail: callerEmail }
+                  );
+                } catch (_) {}
+              };
+              if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(spawnNotify());
+              else await spawnNotify();
+            }
           }
 
-          // Trigger Notifications & Emails on key transitions (honoring saved Email Config)
-          const emailCfg = await getTaskEmailConfig();
-          const updatedTask = { ...existing, title: nextTitle, description: nextDesc, priority: nextPriority, due_at: nextDueAt, status: nextStatus };
-          if (nextStatus === 'PENDING_REVIEW' && existing.status !== 'PENDING_REVIEW') {
-            if (existing.created_by_email && existing.created_by_email.toLowerCase() !== callerEmail) {
-              await notifyUsersForTask(
-                updatedTask,
-                'SUBMITTED',
-                `${existing.site_code} đã nộp kết quả: ${nextTitle}`,
-                `${callerName} đã nộp báo cáo hoàn thành công việc "${nextTitle}" để bạn kiểm tra & nghiệm thu.`,
-                [{ email: existing.created_by_email, name: existing.created_by_name || existing.created_by_email }],
-                { sendEmail: emailCfg.notify_on_submit, actorName: callerName, actorEmail: callerEmail }
-              );
-            }
-          } else if (nextStatus === 'REVISION_REQUESTED' && existing.status !== 'REVISION_REQUESTED') {
-            const recipients = await resolveRecipientsForTask(updatedTask);
-            await notifyUsersForTask(
-              updatedTask,
-              'REVISION',
-              `Cần làm lại (${existing.site_code}): ${nextTitle}`,
-              `${callerName} yêu cầu chỉnh sửa công việc "${nextTitle}". Lý do: ${reviewNote}`,
-              recipients,
-              { sendEmail: emailCfg.notify_on_revision, actorName: callerName, actorEmail: callerEmail }
-            );
-          } else if (nextStatus === 'COMPLETED' && existing.status !== 'COMPLETED') {
-            const recipients = await resolveRecipientsForTask(updatedTask);
-            await notifyUsersForTask(
-              updatedTask,
-              'APPROVED',
-              `Đã nghiệm thu (${existing.site_code}): ${nextTitle}`,
-              `${callerName} đã duyệt hoàn thành công việc "${nextTitle}".`,
-              recipients.filter(r => r.email !== callerEmail),
-              { sendEmail: emailCfg.notify_on_approved, actorName: callerName, actorEmail: callerEmail }
-            );
+          if (ctx && typeof ctx.waitUntil === 'function') {
+            ctx.waitUntil(runBackgroundNotifications());
+          } else {
+            await runBackgroundNotifications();
+          }
 
-            // Auto-create next recurring cycle if applicable
-            let spawnedNextTask = null;
-            if (existing.recurrence && existing.recurrence !== 'NONE') {
-              const pad = (n) => String(n).padStart(2, '0');
-              const d = new Date();
-              const dateSlug = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
-              const nextCode = `TASK-${dateSlug}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
-              const nextDue = computeNextDueAt(existing.due_at || ts, existing.recurrence);
-              const resetChecklist = (() => {
-                try {
-                  const arr = JSON.parse(existing.checklist_json || '[]');
-                  return JSON.stringify(arr.map(x => ({ text: x.text, done: false })));
-                } catch (_) { return '[]'; }
-              })();
-              const nextIns = await db.exec(env, {
-                d1: `INSERT INTO ops_tasks (task_code, batch_code, title, description, category, target_tab, priority, status, site_code, assignee_email, assignee_name, created_by_email, created_by_name, due_at, recurrence, require_evidence, require_popup_ack, checklist_json, created_at, updated_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                pg: `INSERT INTO ops_tasks (task_code, batch_code, title, description, category, target_tab, priority, status, site_code, assignee_email, assignee_name, created_by_email, created_by_name, due_at, recurrence, require_evidence, require_popup_ack, checklist_json, created_at, updated_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
-              }, [
-                nextCode, existing.batch_code || '', nextTitle, nextDesc, existing.category, existing.target_tab,
-                existing.priority, existing.site_code, existing.assignee_email || '', existing.assignee_name || '',
-                existing.created_by_email, existing.created_by_name || '', nextDue, existing.recurrence,
-                Number(existing.require_evidence) === 1 ? 1 : 0, Number(existing.require_popup_ack) === 1 ? 1 : 0,
-                resetChecklist, ts, ts
-              ]);
-              const nextId = nextIns.lastRowId || nextIns.rows?.[0]?.id;
-              if (nextId) {
-                spawnedNextTask = { id: nextId, task_code: nextCode, title: nextTitle, site_code: existing.site_code, due_at: nextDue };
-                await db.exec(env, `
-                  INSERT INTO ops_task_comments (task_id, author_email, author_name, author_role, comment_type, message, created_at)
-                  VALUES (?, ?, ?, ?, 'STATUS_CHANGE', ?, ?)
-                `, [nextId, callerEmail, callerName, callerRole, `Tự động tạo chu kỳ định kỳ (${existing.recurrence}) từ ${existing.task_code}.`, ts]);
-                await notifyUsersForTask(
-                  { ...updatedTask, id: nextId, task_code: nextCode, due_at: nextDue },
-                  'ASSIGNED',
-                  `[A.Kitchen] Chu kỳ định kỳ mới (${existing.site_code}): ${nextTitle}`,
-                  `Hệ thống tự động tạo công việc chu kỳ tiếp theo từ ${existing.task_code}.`,
-                  recipients,
-                  { sendEmail: false, actorName: callerName, actorEmail: callerEmail }
-                );
-              }
-            }
-
+          if (spawnedNextTask) {
             return new Response(JSON.stringify({
               success: true,
               message: `Đã cập nhật công việc [${existing.task_code}] thành công!`,
-              data: spawnedNextTask ? { nextTask: spawnedNextTask } : undefined
+              data: { nextTask: spawnedNextTask }
             }), { headers: corsHeaders });
-          } else if (nextStatus !== existing.status && emailCfg.notify_on_status_change) {
-            const targetList = [];
-            if (existing.created_by_email && existing.created_by_email.toLowerCase() !== callerEmail) {
-              targetList.push({ email: existing.created_by_email.toLowerCase(), name: existing.created_by_name || existing.created_by_email });
-            }
-            const assignedList = await resolveRecipientsForTask(updatedTask);
-            for (const r of assignedList) {
-              if (r.email && r.email !== callerEmail && !targetList.some(x => x.email === r.email)) {
-                targetList.push(r);
-              }
-            }
-            if (targetList.length > 0) {
-              await notifyUsersForTask(
-                updatedTask,
-                'STATUS_CHANGE',
-                `Cập nhật tiến độ (${existing.site_code}): ${nextTitle}`,
-                `${callerName} đã chuyển công việc "${nextTitle}" sang trạng thái "${statusLabels[nextStatus] || nextStatus}".`,
-                targetList,
-                { sendEmail: true, actorName: callerName, actorEmail: callerEmail }
-              );
-            }
           }
 
           return new Response(JSON.stringify({

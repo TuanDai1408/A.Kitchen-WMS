@@ -589,11 +589,15 @@ export async function submitTaskStatusAction(nextStatus: string): Promise<void> 
     if (revBox) revBox.classList.add('hidden');
     const movedId = gActiveDetailTaskId;
     closeTaskDetailModal();
+    hideLoading();
     const st = getTasksSharedContext();
     if (st.statusFilter !== 'ALL') {
       setOpsTaskStatusFilter('ALL');
     }
-    await loadOpsTasks({ silent: true });
+    await Promise.all([
+      loadOpsTasks({ silent: true }),
+      checkTaskNotificationsAndPopup({ silentPopup: true, force: true })
+    ]);
     if (movedId) {
       const movedCard = document.querySelector(`article[data-task-id="${movedId}"]`) as HTMLElement | null;
       if (movedCard) {
@@ -601,7 +605,6 @@ export async function submitTaskStatusAction(nextStatus: string): Promise<void> 
         setTimeout(() => movedCard.classList.remove('ring-2', 'ring-brand-500'), 1800);
       }
     }
-    await checkTaskNotificationsAndPopup({ silentPopup: true, force: true });
   } catch (e: any) {
     showToast(e?.message || 'Lỗi cập nhật công việc');
   } finally {
