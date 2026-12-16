@@ -154,6 +154,7 @@ let gPendingBomDeleteAction:
   | { type: 'history'; id: number; label: string }
   | { type: 'group'; id: number; label: string } = null;
 let gQuickFillTargetShift = '';
+let gRenamingBomWeekCode = '';
 
 // Master Data Nhóm danh mục NVL state
 interface BomItemGroupMaster {
@@ -2397,36 +2398,62 @@ export function selectBomWeek(weekCode: string): void {
   renderBomConfigSubTab();
 }
 
-export async function renameBomWeek(weekCode: string): Promise<void> {
+export function renameBomWeek(weekCode: string): void {
   const wk = gBomWeeks.find(w => w.week_code === weekCode);
   if (!wk) return;
-  const newLabel = prompt('Nhập tên mới cho tuần thực đơn BOM:', wk.week_label || wk.week_code);
-  if (newLabel === null) return;
-  const trimmed = newLabel.trim();
-  if (!trimmed) {
-    if (typeof showToast === 'function') showToast('Tên tuần không được để trống!', 'warning');
+  gRenamingBomWeekCode = weekCode;
+  const modal = document.getElementById('bomRenameWeekModal');
+  const codeEl = document.getElementById('bomRenameWeekCodeLabel');
+  const inputEl = document.getElementById('bomRenameWeekInput') as HTMLInputElement | null;
+  if (codeEl) codeEl.textContent = weekCode;
+  if (inputEl) inputEl.value = wk.week_label || wk.week_code;
+  modal?.classList.remove('hidden');
+  if (typeof lucide !== 'undefined' && lucide.createIcons && modal) lucide.createIcons({ root: modal });
+  setTimeout(() => { inputEl?.focus(); inputEl?.select(); }, 40);
+}
+
+export function closeBomRenameWeekModal(): void {
+  gRenamingBomWeekCode = '';
+  document.getElementById('bomRenameWeekModal')?.classList.add('hidden');
+}
+
+export async function confirmRenameBomWeek(): Promise<void> {
+  const weekCode = gRenamingBomWeekCode;
+  const wk = gBomWeeks.find(w => w.week_code === weekCode);
+  if (!weekCode || !wk) {
+    closeBomRenameWeekModal();
     return;
   }
-  try {
-    const resp = await fetch('/api/bom-planner/weeks', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        site_code: gBomSiteCode || getSelectedSiteCode(),
-        week_code: weekCode,
-        week_label: trimmed
-      })
-    });
-    const json = await resp.json();
-    if (!resp.ok || !json.success) throw new Error(json.error || 'Đổi tên tuần thất bại');
-    wk.week_label = trimmed;
-    renderAllSelectors();
-    renderActiveSubTab();
-    renderBomConfigSubTab();
-    if (typeof showToast === 'function') showToast(`Đã đổi tên tuần thành "${trimmed}"!`, 'success');
-  } catch (err: any) {
-    if (typeof showToast === 'function') showToast('Lỗi đổi tên tuần: ' + (err?.message || err), 'error');
+  const inputEl = document.getElementById('bomRenameWeekInput') as HTMLInputElement | null;
+  const trimmed = (inputEl?.value || '').trim();
+  if (!trimmed) {
+    if (typeof showToast === 'function') showToast('Tên tuần không được để trống!', 'warning');
+    inputEl?.focus();
+    return;
   }
+  await withButtonLoading('btnBomConfirmRenameWeek', 'Đang lưu...', async () => {
+    try {
+      const resp = await fetch('/api/bom-planner/weeks', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          site_code: gBomSiteCode || getSelectedSiteCode(),
+          week_code: weekCode,
+          week_label: trimmed
+        })
+      });
+      const json = await resp.json();
+      if (!resp.ok || !json.success) throw new Error(json.error || 'Đổi tên tuần thất bại');
+      wk.week_label = trimmed;
+      closeBomRenameWeekModal();
+      renderAllSelectors();
+      renderActiveSubTab();
+      renderBomConfigSubTab();
+      if (typeof showToast === 'function') showToast(`Đã đổi tên tuần thành "${trimmed}"!`, 'success');
+    } catch (err: any) {
+      if (typeof showToast === 'function') showToast('Lỗi đổi tên tuần: ' + (err?.message || err), 'error');
+    }
+  });
 }
 
 function openBomDeleteModal(title: string, desc: string, items: string[]): void {
@@ -2757,6 +2784,8 @@ if (typeof window !== 'undefined') {
   w.loadIaChiaSampleBom = loadIaChiaSampleBom;
   w.selectBomWeek = selectBomWeek;
   w.renameBomWeek = renameBomWeek;
+  w.closeBomRenameWeekModal = closeBomRenameWeekModal;
+  w.confirmRenameBomWeek = confirmRenameBomWeek;
   w.deleteBomWeek = deleteBomWeek;
   w.toggleBomWeekSelect = toggleBomWeekSelect;
   w.toggleSelectAllBomWeeks = toggleSelectAllBomWeeks;

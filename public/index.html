@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261215_1335">
+  <link rel="stylesheet" href="/assets/app.css?v=20261216_0820">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261215_1410"></script></script>
+  <script type="module" src="/assets/wms-core.js?v=20261216_0820"></script></script></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -11395,6 +11395,39 @@
       <div class="px-5 py-3 bg-gray-50 dark:bg-gray-800/60 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-2">
         <button type="button" onclick="closeBomQuickFillModal()" class="px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50">Hủy</button>
         <button type="button" onclick="applyBomQuickFillModal()" class="px-4 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-xs">Áp dụng cả tuần</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Đổi tên tuần thực đơn BOM (đặt ngoài .tab-panel để không bị contain:layout cắt) -->
+  <div id="bomRenameWeekModal" style="z-index: 100020;" class="hidden fixed inset-0 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4" onclick="if(event.target===this) closeBomRenameWeekModal()">
+    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="p-5 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+              <i data-lucide="pencil" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-gray-900 dark:text-white">Đổi tên tuần thực đơn BOM</h3>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Mã tuần: <span id="bomRenameWeekCodeLabel" class="font-mono font-semibold text-gray-700 dark:text-gray-300">—</span></p>
+            </div>
+          </div>
+          <button type="button" onclick="closeBomRenameWeekModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="bomRenameWeekInput" class="block text-xs font-semibold text-gray-700 dark:text-gray-300">Tên hiển thị mới <span class="text-rose-500">*</span></label>
+          <input id="bomRenameWeekInput" type="text" maxlength="120" placeholder="VD: Tuần 1 (16/12 - 20/12)..."
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); confirmRenameBomWeek(); } else if(event.key==='Escape'){ closeBomRenameWeekModal(); }"
+            class="input-field w-full py-2 text-xs font-semibold">
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-gray-50 dark:bg-gray-800/60 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeBomRenameWeekModal()" class="px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 cursor-pointer">Hủy</button>
+        <button id="btnBomConfirmRenameWeek" type="button" onclick="confirmRenameBomWeek()" class="px-4 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-xs cursor-pointer">Lưu tên mới</button>
       </div>
     </div>
   </div>
