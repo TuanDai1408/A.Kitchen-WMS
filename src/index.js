@@ -8906,6 +8906,11 @@ export default {
             const siteFilter = extractSiteCode(searchParams.get('site') || '');
             const rawMonth = String(searchParams.get('month') || '').trim();
             const targetMonth = /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : defaultMonth;
+            const hrSalCacheKey = `hr_salaries_${siteFilter || 'ALL'}_${targetMonth}`;
+            if (!isNoCache) {
+              const cachedSal = getMemoryCache(hrSalCacheKey);
+              if (cachedSal) return new Response(JSON.stringify(cachedSal), { headers: corsHeaders });
+            }
 
             const { siteFullName, rows, monthlyRows } = await db.withClient(env, async (conn) => {
               let sName = '';
@@ -8981,7 +8986,9 @@ export default {
               ? enriched.filter(r => matchHrWorkLocationToSite(r.work_location, siteFilter, siteFullName))
               : enriched;
 
-            return new Response(JSON.stringify({ success: true, month: targetMonth, data: filtered }), { headers: corsHeaders });
+            const salPayload = { success: true, month: targetMonth, data: filtered };
+            setMemoryCache(hrSalCacheKey, salPayload, 30);
+            return new Response(JSON.stringify(salPayload), { headers: corsHeaders });
           }
 
           if (request.method === 'POST' || request.method === 'PUT') {
@@ -9092,6 +9099,7 @@ export default {
               }
             });
 
+            invalidateMemoryCache('hr_salaries_');
             return new Response(JSON.stringify({ success: true, saved, historyLogged, month: bodyMonth }), { headers: corsHeaders });
           }
         } catch (err) {
@@ -14223,7 +14231,13 @@ export default {
           const priorityFilter = String(searchParams.get('priority') || '').trim().toUpperCase();
           const keyword = String(searchParams.get('q') || '').trim().toLowerCase();
 
-          let sql = `SELECT * FROM ops_tasks WHERE 1=1`;
+          let sql = `SELECT id, task_code, batch_code, title, description, category, target_tab, priority, status,
+                            site_code, assignee_email, assignee_name, created_by_email, created_by_name, due_at,
+                            recurrence, require_evidence, require_popup_ack, checklist_json, linked_doc_code,
+                            evidence_notes, review_note, acknowledged_at, submitted_at, completed_at,
+                            completed_by_email, last_reminded_at, created_at, updated_at,
+                            CASE WHEN evidence_files_json IS NOT NULL AND TRIM(evidence_files_json) NOT IN ('', '[]') THEN 1 ELSE 0 END AS has_evidence_files
+                     FROM ops_tasks WHERE 1=1`;
           const params = [];
 
           if (!manager) {
@@ -14262,12 +14276,10 @@ export default {
             const isOverdue = !isNaN(dueMs) && dueMs < nowMs && !['COMPLETED', 'CANCELLED'].includes(t.status);
             let checklist = [];
             try { checklist = t.checklist_json ? JSON.parse(t.checklist_json) : []; } catch (_) {}
-            let evidenceFiles = [];
-            try { evidenceFiles = t.evidence_files_json ? JSON.parse(t.evidence_files_json) : []; } catch (_) {}
-            const lightEvidenceFiles = Array.isArray(evidenceFiles)
-              ? evidenceFiles.map(f => ({ name: f?.name || '', type: f?.type || '', size: Number(f?.size) || 0 }))
+            const lightEvidenceFiles = Number(t.has_evidence_files) === 1
+              ? [{ name: 'attached', type: 'file', size: 1 }]
               : [];
-            const { evidence_files_json: _omitEvJson, ...restTask } = t;
+            const { has_evidence_files: _omitHasEv, ...restTask } = t;
             return {
               ...restTask,
               checklist,
