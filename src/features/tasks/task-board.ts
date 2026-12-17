@@ -652,16 +652,29 @@ function renderOpsTaskTable(tasks: TaskRecord[]): void {
     mobList.innerHTML = tasks.map((t) => {
       const stMeta = TASK_STATUS_META[t.status] || TASK_STATUS_META.NEW;
       const assigneeDisplay = t.assignee_name || t.assignee_email || `Site ${t.site_code}`;
+      const nextActionBtn = ['NEW', 'ACKNOWLEDGED', 'REVISION_REQUESTED'].includes(t.status)
+        ? `<button type="button" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'IN_PROGRESS')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900 cursor-pointer">Bắt đầu</button>`
+        : t.status === 'IN_PROGRESS'
+        ? `<button type="button" onclick="event.stopPropagation(); moveTaskToStage(${t.id}, 'PENDING_REVIEW')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-brand-600 text-white cursor-pointer">Nộp duyệt</button>`
+        : (canManage && t.status === 'PENDING_REVIEW'
+          ? `<button type="button" onclick="event.stopPropagation(); quickApproveTask(${t.id})" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 text-white cursor-pointer">Duyệt</button>`
+          : '');
       return `
-        <div onclick="openTaskDetailModal(${t.id})" class="p-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 space-y-1.5 cursor-pointer">
-          <div class="flex items-center justify-between gap-2 text-[11px] text-gray-500">
+        <div onclick="openTaskDetailModal(${t.id})" class="p-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 space-y-2 cursor-pointer">
+          <div class="flex items-center justify-between gap-2 text-[11px]">
             <span class="font-mono font-semibold text-gray-800 dark:text-gray-200">${escapeHtml(t.site_code)} · ${escapeHtml(t.task_code)}</span>
-            <span class="font-semibold text-gray-700 dark:text-gray-300">${escapeHtml(stMeta.label)}</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${stMeta.badgeClass}">
+              <span class="w-1.5 h-1.5 rounded-full ${stMeta.dotClass}"></span>
+              <span>${escapeHtml(stMeta.label)}</span>
+            </span>
           </div>
           <div class="font-semibold text-xs text-gray-900 dark:text-white leading-snug">${escapeHtml(t.title)}</div>
-          <div class="flex items-center justify-between text-[11px] text-gray-500">
-            <span class="truncate">${escapeHtml(assigneeDisplay)}</span>
-            <span class="font-mono tabular-nums ${t.is_overdue ? 'text-rose-600 font-semibold' : ''}">${escapeHtml(fmtDueShort(t.due_at) || '—')}</span>
+          <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-gray-100 dark:border-gray-800 text-[11px] text-gray-500">
+            <div class="min-w-0 flex items-center gap-2 truncate">
+              <span class="truncate">${escapeHtml(assigneeDisplay)}</span>
+              <span class="font-mono tabular-nums shrink-0 ${t.is_overdue ? 'text-rose-600 font-semibold' : ''}">${escapeHtml(fmtDueShort(t.due_at) || '—')}</span>
+            </div>
+            ${nextActionBtn ? `<div class="shrink-0">${nextActionBtn}</div>` : ''}
           </div>
         </div>
       `;

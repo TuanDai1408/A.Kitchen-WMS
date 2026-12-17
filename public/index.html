@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261216_0820">
+  <link rel="stylesheet" href="/assets/app.css?v=20261217_0830">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261216_0820"></script></script></script>
+  <script type="module" src="/assets/wms-core.js?v=20261217_0830"></script></script></script></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -2911,9 +2911,9 @@
                 <button id="btnSysBomInnerRules" type="button" onclick="switchSysBomInnerPanel('rules')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-200/70 dark:hover:bg-gray-800 transition-all">2. Cấu hình Rule giao hàng</button>
                 <button id="btnSysBomInnerGroups" type="button" onclick="switchSysBomInnerPanel('groups')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-200/70 dark:hover:bg-gray-800 transition-all">3. Master Data Nhóm NVL</button>
               </div>
-              <div class="flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
                 <span class="text-[11px] font-semibold text-gray-500 whitespace-nowrap">Cấu hình cho Site:</span>
-                <select id="sysBomSiteSelect" onchange="onSysBomSiteChange(this.value)" class="input-field py-1 text-xs font-bold min-w-[210px] border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/30 text-indigo-800 dark:text-indigo-200"></select>
+                <select id="sysBomSiteSelect" onchange="onSysBomSiteChange(this.value)" class="input-field py-1 text-xs font-bold w-full sm:w-auto sm:min-w-[210px] border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/30 text-indigo-800 dark:text-indigo-200"></select>
               </div>
             </div>
             <span class="text-[11px] text-gray-500 dark:text-gray-400">Rule mặc định cài ở đây sẽ tự động áp dụng cho màn hình <b>Đặt hàng theo BOM</b> của site.</span>
@@ -3017,7 +3017,7 @@
                   <span class="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Lịch tuần (T2 → CN)</span>
                   <div id="bomRuleCoverageInfo" class="text-[11px]"></div>
                 </div>
-                <div id="bomRuleTimelinePreview" class="grid grid-cols-7 gap-1.5"></div>
+                <div id="bomRuleTimelinePreview" class="grid grid-cols-4 sm:grid-cols-7 gap-1.5"></div>
               </div>
 
               <!-- Danh sách chuyến giao hàng tinh gọn -->
@@ -3161,7 +3161,7 @@
                   </label>
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="text-xs font-semibold text-gray-600 dark:text-gray-400">Chuyển sang nhóm:</span>
-                    <select id="bomGroupBulkTargetSelect" class="input-field py-1 text-xs font-bold min-w-[200px]"></select>
+                    <select id="bomGroupBulkTargetSelect" class="input-field py-1 text-xs font-bold w-full sm:w-auto sm:min-w-[200px]"></select>
                     <button id="btnBomBulkMoveItems" type="button" onclick="executeBulkMoveBomGroupItems()" class="btn btn-primary text-xs py-1.5">
                       <i data-lucide="arrow-right-left" class="w-3.5 h-3.5"></i> Chuyển hàng loạt
                     </button>
@@ -6131,7 +6131,7 @@
             <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-extrabold shrink-0">3</span>
             <span class="text-sm font-bold text-gray-900 dark:text-white">Danh sách nguyên vật liệu cần đặt (tự động chia theo chuyến giao)</span>
           </div>
-          <select id="bomOrderGroupFilter" onchange="onBomOrderGroupFilterChange(this.value)" class="input-field h-9 text-xs min-w-[180px]"></select>
+          <select id="bomOrderGroupFilter" onchange="onBomOrderGroupFilterChange(this.value)" class="input-field h-9 text-xs w-full sm:w-auto sm:min-w-[180px]"></select>
         </div>
         <div id="bomOrderTripPills" class="flex flex-wrap items-center gap-1.5"></div>
         <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
@@ -6167,11 +6167,11 @@
           <label class="block text-[11px] font-semibold text-gray-500 mb-1">Tuần thực đơn</label>
           <select id="bomDailyWeekSelect" onchange="onBomWeekChange(this.value)" class="input-field w-full py-1.5 text-xs"></select>
         </div>
-        <div class="w-36">
+        <div class="w-full sm:w-36">
           <label class="block text-[11px] font-semibold text-gray-500 mb-1">Chọn ngày sản xuất</label>
           <select id="bomDailyDaySelect" onchange="onBomDailyDayChange(this.value)" class="input-field w-full py-1.5 text-xs"></select>
         </div>
-        <div class="w-36">
+        <div class="w-full sm:w-36">
           <label class="block text-[11px] font-semibold text-gray-500 mb-1">Lọc theo ca</label>
           <select onchange="onBomDailyShiftFilterChange(this.value)" class="input-field w-full py-1.5 text-xs">
             <option value="ALL">Cả ngày (3 ca)</option>
@@ -6221,8 +6221,8 @@
 
     <div id="bomMenuMainWorkspace" class="space-y-4">
       <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3.5 flex flex-wrap items-center gap-2.5 shadow-theme-xs">
-        <select id="bomMenuWeekSelect" onchange="onBomWeekChange(this.value)" class="input-field h-9 text-xs min-w-[200px]"></select>
-        <select id="bomMenuDayFilter" onchange="onBomMenuFilterChange()" class="input-field h-9 text-xs w-32">
+        <select id="bomMenuWeekSelect" onchange="onBomWeekChange(this.value)" class="input-field h-9 text-xs w-full sm:w-auto sm:min-w-[200px]"></select>
+        <select id="bomMenuDayFilter" onchange="onBomMenuFilterChange()" class="input-field h-9 text-xs flex-1 sm:flex-none sm:w-32">
           <option value="ALL">Tất cả các thứ</option>
           <option value="Thứ 2">Thứ 2</option>
           <option value="Thứ 3">Thứ 3</option>
@@ -7877,6 +7877,15 @@
                 <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Hồ sơ &amp; tài liệu OneDrive</div>
               </div>
             </button>
+            <button onclick="switchFromHub('bom-planner')" data-tab="bom-planner" class="hub-item flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-800/50 text-left active:translate-y-px transition-all hover:border-brand-500 min-h-[64px]">
+              <div class="hub-icon-wrap w-8.5 h-8.5 sm:w-9 sm:h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0 transition-colors">
+                <i data-lucide="chef-hat" class="w-4.5 h-4.5 sm:w-5 sm:h-5"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">BOM &amp; Đặt Hàng Bếp</div>
+                <div class="text-xs text-emerald-700 dark:text-emerald-400 leading-tight line-clamp-1 mt-0.5">Định lượng, KHSX &amp; đặt hàng</div>
+              </div>
+            </button>
             <button onclick="switchFromHub('portal-order')" data-tab="portal-order" class="hub-item flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/70 dark:border-gray-700/60 text-left active:translate-y-px transition-all hover:border-brand-500 min-h-[64px]">
               <div class="hub-icon-wrap w-8.5 h-8.5 sm:w-9 sm:h-9 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 flex items-center justify-center shrink-0 transition-colors">
                 <i data-lucide="shopping-cart" class="w-4.5 h-4.5 sm:w-5 sm:h-5"></i>
@@ -7919,8 +7928,8 @@
                 <i data-lucide="building-2" class="w-4.5 h-4.5 sm:w-5 sm:h-5"></i>
               </div>
               <div class="min-w-0 flex-1">
-                <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Danh Mục 14 Điểm Bán</div>
-                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">14 Điểm bán SAP ERP</div>
+                <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Danh Mục Điểm Bán</div>
+                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Danh sách Site SAP ERP</div>
               </div>
             </button>
             <button onclick="switchFromHub('ops-tasks')" data-tab="ops-tasks" class="hub-item flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/70 dark:border-gray-700/60 text-left active:translate-y-px transition-all hover:border-brand-500 min-h-[64px]">
@@ -11327,20 +11336,20 @@
   </div>
 
   <!-- 2) Popup Xem Chi Tiết Đơn Hàng BOM (To, rộng, trực quan & thân thiện) -->
-  <div id="bomHistoryDetailModal" style="z-index: 100020;" class="hidden fixed inset-0 bg-black/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5" onclick="if(event.target===this) closeBomHistoryDetailModal()">
-    <div class="w-[96vw] max-w-6xl h-[90vh] flex flex-col rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl overflow-hidden">
+  <div id="bomHistoryDetailModal" style="z-index: 100020;" class="hidden fixed inset-0 bg-black/55 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5" onclick="if(event.target===this) closeBomHistoryDetailModal()">
+    <div class="w-full max-w-6xl h-[92dvh] sm:h-[90vh] flex flex-col rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl overflow-hidden">
       <!-- Header -->
-      <div class="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-between gap-3 bg-gray-50/70 dark:bg-gray-900 shrink-0">
+      <div class="px-3.5 sm:px-6 py-3 sm:py-4 border-b border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-between gap-2.5 bg-gray-50/70 dark:bg-gray-900 shrink-0">
         <div class="min-w-0">
-          <div class="flex items-center gap-2.5 flex-wrap">
-            <h3 id="bomHistDetailTitle" class="text-base font-extrabold text-gray-900 dark:text-white">Chi tiết đơn đặt hàng BOM</h3>
-            <span id="bomHistDetailCode" class="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-brand-100 text-brand-800 dark:bg-brand-950/70 dark:text-brand-300 border border-brand-200 dark:border-brand-800"></span>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 id="bomHistDetailTitle" class="text-sm sm:text-base font-extrabold text-gray-900 dark:text-white">Chi tiết đơn đặt hàng BOM</h3>
+            <span id="bomHistDetailCode" class="px-2 py-0.5 rounded-lg text-[11px] sm:text-xs font-mono font-bold bg-brand-100 text-brand-800 dark:bg-brand-950/70 dark:text-brand-300 border border-brand-200 dark:border-brand-800"></span>
           </div>
-          <div id="bomHistDetailMeta" class="text-xs text-gray-500 dark:text-gray-400 mt-1"></div>
+          <div id="bomHistDetailMeta" class="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 mt-1"></div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <button id="btnBomHistRedownload" type="button" onclick="redownloadBomHistoryExcel()" class="btn btn-primary text-xs h-9 px-4 font-bold">
-            <i data-lucide="file-down" class="w-4 h-4"></i> Tải lại File Excel (.xlsx)
+          <button id="btnBomHistRedownload" type="button" onclick="redownloadBomHistoryExcel()" class="btn btn-primary text-xs h-9 px-3 sm:px-4 font-bold">
+            <i data-lucide="file-down" class="w-4 h-4"></i> <span class="hidden sm:inline">Tải lại File Excel (.xlsx)</span><span class="sm:hidden">Tải Excel</span>
           </button>
           <button type="button" onclick="closeBomHistoryDetailModal()" class="p-2 rounded-xl text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-200/70 dark:hover:bg-gray-800 cursor-pointer" title="Đóng">
             <i data-lucide="x" class="w-5 h-5"></i>
@@ -11349,15 +11358,15 @@
       </div>
 
       <!-- 4 KPI Cards tóm tắt nhanh -->
-      <div id="bomHistDetailKpis" class="px-6 py-3 border-b border-gray-100 dark:border-gray-800 grid grid-cols-2 lg:grid-cols-4 gap-3 bg-white dark:bg-gray-900 shrink-0"></div>
+      <div id="bomHistDetailKpis" class="px-3.5 sm:px-6 py-2.5 sm:py-3 border-b border-gray-100 dark:border-gray-800 grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 bg-white dark:bg-gray-900 shrink-0"></div>
 
       <!-- 2 tab con rõ ràng -->
-      <div class="px-6 pt-2 border-b border-gray-100 dark:border-gray-800 flex items-center gap-3 shrink-0 bg-white dark:bg-gray-900">
-        <button id="btnBomHistTabDishes" type="button" onclick="switchBomHistDetailTab('dishes')" class="px-4 py-2.5 text-xs font-bold border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 cursor-pointer">🍽️ Chi tiết số lượng từng món từng ngày</button>
-        <button id="btnBomHistTabItems" type="button" onclick="switchBomHistDetailTab('items')" class="px-4 py-2.5 text-xs font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 cursor-pointer">📦 Danh sách nguyên vật liệu đã đặt</button>
+      <div class="px-3.5 sm:px-6 pt-1.5 border-b border-gray-100 dark:border-gray-800 flex items-center gap-2 sm:gap-3 overflow-x-auto no-scrollbar shrink-0 bg-white dark:bg-gray-900">
+        <button id="btnBomHistTabDishes" type="button" onclick="switchBomHistDetailTab('dishes')" class="px-3 sm:px-4 py-2.5 text-xs font-bold border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 whitespace-nowrap shrink-0 cursor-pointer">Chi tiết từng món theo ngày</button>
+        <button id="btnBomHistTabItems" type="button" onclick="switchBomHistDetailTab('items')" class="px-3 sm:px-4 py-2.5 text-xs font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 whitespace-nowrap shrink-0 cursor-pointer">Danh sách NVL đã đặt</button>
       </div>
 
-      <div class="p-5 overflow-y-auto min-h-0 flex-1 custom-scrollbar bg-gray-50/40 dark:bg-gray-950/30">
+      <div class="p-3.5 sm:p-5 overflow-y-auto min-h-0 flex-1 custom-scrollbar bg-gray-50/40 dark:bg-gray-950/30">
         <div id="bomHistDetailDishesPane" class="space-y-4"></div>
         <div id="bomHistDetailItemsPane" class="hidden"></div>
       </div>
@@ -11432,8 +11441,8 @@
     </div>
   </div>
 
-  <!-- Toast Notification -->
-  <div id="toast" style="z-index: 100040;" class="fixed bottom-5 right-5 max-w-md bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold hidden flex items-start gap-2.5 border border-slate-700 transition-all">
+  <!-- Toast Notification (nằm trên mobileBottomNav ở màn nhỏ để không bị che) -->
+  <div id="toast" style="z-index: 100040;" class="fixed bottom-24 xl:bottom-5 left-3 right-3 sm:left-auto sm:right-5 sm:max-w-md bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold hidden flex items-start gap-2.5 border border-slate-700 transition-all">
     <i data-lucide="info" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
     <span id="toastMsg" class="leading-relaxed flex-1">Thông báo</span>
     <button type="button" onclick="document.getElementById('toast')?.classList.add('hidden')" class="text-slate-400 hover:text-white leading-none pl-1 cursor-pointer shrink-0" aria-label="Đóng thông báo">✕</button>

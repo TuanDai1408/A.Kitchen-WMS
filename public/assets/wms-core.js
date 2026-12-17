@@ -5651,16 +5651,22 @@ Nh\u1EADp l\xFD do thu h\u1ED3i (\u0111\u1EC3 tr\u1ED1ng n\u1EBFu d\xF9ng m\u1EB
             </div>
           </td>
         </tr>
-      `}).join("")),n&&(n.innerHTML=e.map(r=>{let i=on[r.status]||on.NEW,s=r.assignee_name||r.assignee_email||`Site ${r.site_code}`;return`
-        <div onclick="openTaskDetailModal(${r.id})" class="p-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 space-y-1.5 cursor-pointer">
-          <div class="flex items-center justify-between gap-2 text-[11px] text-gray-500">
+      `}).join("")),n&&(n.innerHTML=e.map(r=>{let i=on[r.status]||on.NEW,s=r.assignee_name||r.assignee_email||`Site ${r.site_code}`,l=["NEW","ACKNOWLEDGED","REVISION_REQUESTED"].includes(r.status)?`<button type="button" onclick="event.stopPropagation(); moveTaskToStage(${r.id}, 'IN_PROGRESS')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900 cursor-pointer">B\u1EAFt \u0111\u1EA7u</button>`:r.status==="IN_PROGRESS"?`<button type="button" onclick="event.stopPropagation(); moveTaskToStage(${r.id}, 'PENDING_REVIEW')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-brand-600 text-white cursor-pointer">N\u1ED9p duy\u1EC7t</button>`:o&&r.status==="PENDING_REVIEW"?`<button type="button" onclick="event.stopPropagation(); quickApproveTask(${r.id})" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 text-white cursor-pointer">Duy\u1EC7t</button>`:"";return`
+        <div onclick="openTaskDetailModal(${r.id})" class="p-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 space-y-2 cursor-pointer">
+          <div class="flex items-center justify-between gap-2 text-[11px]">
             <span class="font-mono font-semibold text-gray-800 dark:text-gray-200">${h(r.site_code)} \xB7 ${h(r.task_code)}</span>
-            <span class="font-semibold text-gray-700 dark:text-gray-300">${h(i.label)}</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${i.badgeClass}">
+              <span class="w-1.5 h-1.5 rounded-full ${i.dotClass}"></span>
+              <span>${h(i.label)}</span>
+            </span>
           </div>
           <div class="font-semibold text-xs text-gray-900 dark:text-white leading-snug">${h(r.title)}</div>
-          <div class="flex items-center justify-between text-[11px] text-gray-500">
-            <span class="truncate">${h(s)}</span>
-            <span class="font-mono tabular-nums ${r.is_overdue?"text-rose-600 font-semibold":""}">${h(Bm(r.due_at)||"\u2014")}</span>
+          <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-gray-100 dark:border-gray-800 text-[11px] text-gray-500">
+            <div class="min-w-0 flex items-center gap-2 truncate">
+              <span class="truncate">${h(s)}</span>
+              <span class="font-mono tabular-nums shrink-0 ${r.is_overdue?"text-rose-600 font-semibold":""}">${h(Bm(r.due_at)||"\u2014")}</span>
+            </div>
+            ${l?`<div class="shrink-0">${l}</div>`:""}
           </div>
         </div>
       `}).join(""))}function $L(e){let t=document.getElementById("opsSiteComplianceBody"),n=document.getElementById("opsTaskTemplatesGrid"),o=yt("ops-tasks");t&&(!e||e.length===0?t.innerHTML='<tr><td colspan="7" class="py-8 text-center text-xs text-gray-400">Ch\u01B0a c\xF3 d\u1EEF li\u1EC7u th\u1ED1ng k\xEA theo site.</td></tr>':t.innerHTML=e.map(a=>{let r=a.completion_rate>=80?"bg-emerald-500":a.completion_rate>=50?"bg-amber-500":"bg-rose-500";return`
