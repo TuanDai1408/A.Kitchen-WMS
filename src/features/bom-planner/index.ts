@@ -1070,6 +1070,92 @@ function renderOrderSubTab(): void {
     gridBody.innerHTML = rowsHtml.join('') || `<tr><td colspan="${displayDays.length + 2}" class="p-6 text-center text-gray-400 text-xs">Tuần menu chưa có món ăn.</td></tr>`;
   }
 
+  // 1b) Render mobile-native card layout (< md) — 0 cuộn ngang, ô nhập lớn dễ bấm
+  const mobileWrap = document.getElementById('bomPortionMobileCards');
+  if (mobileWrap) {
+    const shiftCardsHtml: string[] = [];
+    for (const shift of SHIFTS_OF_DAY) {
+      const hasAnyDishInShift = week.menu.some(m => m.shift === shift);
+      if (!hasAnyDishInShift) continue;
+
+      const dayTilesHtml = displayDays.map(day => {
+        const dishesInCell = week.menu.filter(m => m.day === day && m.shift === shift);
+        if (!dishesInCell.length) {
+          return `
+            <div class="p-2.5 rounded-xl border border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30 flex flex-col justify-between opacity-60">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold text-gray-500">${esc(day)}</span>
+                <span class="text-[10px] text-gray-400">Nghỉ</span>
+              </div>
+              <div class="h-10 flex items-center justify-center text-xs text-gray-300 dark:text-gray-700">—</div>
+            </div>
+          `;
+        }
+        const shiftKey = `${day}|${shift}`;
+        const val = gPortions[shiftKey] ?? '';
+        return `
+          <div class="p-2.5 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/30 dark:bg-amber-950/15 space-y-1.5">
+            <div class="flex items-center justify-between gap-1 text-xs">
+              <span class="font-bold text-gray-900 dark:text-white">${esc(day)}</span>
+              <span class="text-[10px] text-gray-500 dark:text-gray-400">${dishesInCell.length} món</span>
+            </div>
+            <input type="number" inputmode="numeric" min="0" step="1" value="${esc(val)}" placeholder="0"
+              oninput="onBomShiftPortionInput('${esc(day)}','${esc(shift)}',this.value)"
+              class="w-full h-10 text-center font-mono font-extrabold px-2 rounded-lg border-2 border-amber-300 dark:border-amber-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:border-brand-500">
+          </div>
+        `;
+      }).join('');
+
+      let perDishMobileHtml = '';
+      if (gOrderExpandPerDish) {
+        const perDayBlocks = displayDays.map(day => {
+          const dishesInCell = week.menu.filter(m => m.day === day && m.shift === shift);
+          if (!dishesInCell.length) return '';
+          return `
+            <div class="space-y-1.5">
+              <div class="text-[11px] font-bold text-gray-600 dark:text-gray-300">${esc(day)}</div>
+              ${dishesInCell.map(m => {
+                const dishKey = `${day}|${shift}|${m.dishName}`;
+                const val = gPortions[dishKey] !== undefined ? gPortions[dishKey] : (gPortions[`${day}|${shift}`] ?? '');
+                return `
+                  <div class="flex items-center justify-between gap-2 py-1 border-b border-gray-100 dark:border-gray-800 last:border-0">
+                    <span class="text-xs text-gray-700 dark:text-gray-300 truncate flex-1">${esc(m.dishName)}</span>
+                    <input type="number" inputmode="numeric" min="0" step="1" value="${esc(val)}" placeholder="0"
+                      oninput="onBomDishPortionInput('${esc(day)}','${esc(shift)}','${esc(m.dishName)}',this.value)"
+                      class="w-24 h-9 text-center font-mono font-bold px-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white shrink-0">
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }).filter(Boolean).join('');
+
+        if (perDayBlocks) {
+          perDishMobileHtml = `
+            <div class="pt-3 mt-2 border-t border-gray-100 dark:border-gray-800 space-y-3">
+              <div class="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">Chỉnh lẻ từng món</div>
+              ${perDayBlocks}
+            </div>
+          `;
+        }
+      }
+
+      shiftCardsHtml.push(`
+        <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/70 p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-sm font-bold text-gray-900 dark:text-white">Bữa ${esc(shift)}</div>
+            <button type="button" onclick="quickFillBomShift('${esc(shift)}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 active:scale-[0.98] cursor-pointer">Điền cả tuần</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            ${dayTilesHtml}
+          </div>
+          ${perDishMobileHtml}
+        </div>
+      `);
+    }
+    mobileWrap.innerHTML = shiftCardsHtml.join('') || `<div class="p-6 text-center text-gray-400 text-xs rounded-xl border border-dashed border-gray-200 dark:border-gray-800">Tuần menu chưa có món ăn.</div>`;
+  }
+
   renderOrderOutputTable();
 }
 

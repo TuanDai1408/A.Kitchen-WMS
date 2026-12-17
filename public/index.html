@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261217_1505">
+  <link rel="stylesheet" href="/assets/app.css?v=20261217_1510">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261217_1505"></script></script></script></script></script>
+  <script type="module" src="/assets/wms-core.js?v=20261217_1510"></script></script></script></script></script></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -6097,12 +6097,15 @@
           </div>
           <button id="btnBomToggleExpandDish" type="button" onclick="toggleBomExpandPerDish()" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer">Chỉnh lẻ từng món</button>
         </div>
-        <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+        <!-- Desktop Matrix Table (md+) -->
+        <div class="hidden md:block overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
           <table class="data-table w-full text-xs">
             <thead id="bomPortionGridHead"></thead>
             <tbody id="bomPortionGridBody"></tbody>
           </table>
         </div>
+        <!-- Mobile Card Grid (< md: 0 cuộn ngang, gõ số suất dễ bằng 1 tay) -->
+        <div id="bomPortionMobileCards" class="md:hidden space-y-3"></div>
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
           <div class="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
             <span>Món: <b id="bomKpiDishes" class="text-gray-900 dark:text-white font-mono">—</b></span>
