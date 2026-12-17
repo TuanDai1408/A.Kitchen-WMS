@@ -945,6 +945,11 @@ let _activityLogsEnsured = false;
 let _teamsSentMsgsEnsured = false;
 let _bomPlannerEnsured = false;
 let _tasksTablesEnsured = false;
+let _laborTablesEnsured = false;
+let _siteDocsEnsured = false;
+let _mealAcceptanceEnsured = false;
+let _hrEmployeesEnsured = false;
+let _kitchenIssuesEnsured = false;
 async function ensureAuditLogsTable(env) {
   if (_auditLogsEnsured) return;
   try {
@@ -1396,8 +1401,13 @@ export default {
 
       // 1.2 GET /api/dashboard-summary - Dữ liệu thực tế cho Tổng Quan Kho Vận
       if (pathname === '/api/dashboard-summary' && request.method === 'GET') {
-        const branchCode = searchParams.get('branch') || 'ALL';
+        const branchCode = searchParams.get('branch') || searchParams.get('site') || 'ALL';
         const upperCode = isAllSites(branchCode) ? 'ALL' : extractSiteCode(branchCode);
+        const dashCacheKey = `dash_summary_${upperCode}`;
+        if (!isNoCache) {
+          const cachedDash = getMemoryCache(dashCacheKey);
+          if (cachedDash) return new Response(JSON.stringify(cachedDash), { headers: corsHeaders });
+        }
         const isPostgres = db.isPg(env);
         const sysCfg = await getSystemConfig(env);
         const cfgSafety = Number(sysCfg.rop_safety_stock) || 5.0;
@@ -1419,102 +1429,100 @@ export default {
 
         if (isPostgres) {
           try {
-            // 1. Stock Metrics
-            stockRow = (await db.queryOne(env, `
-              SELECT 
-                COUNT(DISTINCT item_code) as total_skus, 
-                ROUND(COALESCE(SUM(book_qty), 0)::numeric, 1) as total_qty,
-                ROUND(COALESCE(SUM(total_value), 0)::numeric, 0) as total_value
-              FROM fnb_stock_balances
-              WHERE (? = 'ALL' OR site_code = ?)
-            `, [upperCode, upperCode])) || { total_skus: 0, total_qty: 0, total_value: 0 };
-
-            // 2. ROP (Hết hàng hoặc dưới định mức an toàn / ngưỡng ROP)
-            ropRow = (await db.queryOne(env, `
-              SELECT COUNT(*) as rop_count
-              FROM fnb_stock_balances
-              WHERE (? = 'ALL' OR site_code = ?) AND book_qty <= ?
-            `, [upperCode, upperCode, cfgSafety])) || { rop_count: 0 };
-
-            // 3. Critical (Tồn âm hoặc chưa có tồn đầu)
-            critRow = (await db.queryOne(env, `
-              SELECT COUNT(*) as critical_count
-              FROM fnb_stock_balances
-              WHERE (? = 'ALL' OR site_code = ?) AND (no_opening = true OR book_qty < 0)
-            `, [upperCode, upperCode])) || { critical_count: 0 };
-
-            // 4. Slow moving (Không có nhập hoặc xuất)
-            slowRow = (await db.queryOne(env, `
-              SELECT COUNT(*) as slow_count
-              FROM fnb_stock_balances
-              WHERE (? = 'ALL' OR site_code = ?) AND receipt_qty = 0 AND sales_bom_qty = 0
-            `, [upperCode, upperCode])) || { slow_count: 0 };
-
-            // 5. Lead time & PO từ sap_po_items
-            leadRow = (await db.queryOne(env, `
-              SELECT 
-                COUNT(DISTINCT po_number) as total_orders,
-                ROUND(AVG(CASE WHEN status = 'COMPLETED' THEN ?::numeric ELSE ?::numeric END)::numeric, 1) as avg_lead_time
-              FROM sap_po_items
-              WHERE (? = 'ALL' OR site = ?)
-            `, [cfgFreshHours, cfgLeadHours, upperCode, upperCode])) || { total_orders: 0, avg_lead_time: cfgFreshHours };
-
-            // 6. Stock alerts thực tế từ fnb_stock_balances
-            const alertsRes = await db.query(env, `
-              SELECT 
-                b.id,
-                b.item_code as sku,
-                COALESCE(d.material_desc, p.article_desc, b.item_code) as item_name,
-                COALESCE(d.nhom_hang, p.merch_category, 'Hàng hóa') as category,
-                COALESCE(d.entry_unit, p.order_unit, 'Phần') as unit,
-                b.site_code as batch_code,
-                COALESCE(b.last_count_date::text, CURRENT_DATE::text) as exp_date,
-                ROUND(b.book_qty::numeric, 1) as qty,
-                CASE 
-                  WHEN b.no_opening = true THEN 3
-                  WHEN b.book_qty <= 0 THEN 0
-                  ELSE 7
-                END as days_left,
-                ? as safety_stock,
-                CASE 
-                  WHEN b.book_qty < 0 THEN 'OUT_OF_STOCK'
-                  WHEN b.book_qty <= ? THEN 'LOW_STOCK'
-                  WHEN b.no_opening = true THEN 'NEAR_EXPIRY'
-                  ELSE 'NORMAL'
-                END as alert_level
-              FROM fnb_stock_balances b
-              LEFT JOIN (SELECT DISTINCT ON (material) material, material_desc, nhom_hang, entry_unit FROM dim_article_stock) d ON b.item_code = d.material
-              LEFT JOIN (SELECT DISTINCT ON (article) article, article_desc, merch_category, order_unit FROM sap_po_items) p ON b.item_code = p.article
-              WHERE (? = 'ALL' OR b.site_code = ?) AND (b.book_qty <= ? OR b.no_opening = true)
-              ORDER BY b.book_qty ASC, b.item_code ASC
-              LIMIT 10
-            `, [cfgSafety, cfgSafety, upperCode, upperCode, cfgSafety]);
-            alertsRows = alertsRes.rows || [];
-
-            // 7. Monthly chart thực tế từ sap_po_items & transactions
-            const inbRes = await db.query(env, `
-              SELECT to_char(doc_date, 'MM') as m_code, 'T' || to_char(doc_date, 'MM') as m_name, ROUND(SUM(order_qty * net_price) / 1e6, 1) as val
-              FROM sap_po_items
-              WHERE doc_date >= '2026-06-01'
-              GROUP BY 1, 2
-              ORDER BY 1
-            `);
-
-            const outRes = await db.query(env, `
-              SELECT to_char(billing_date, 'MM') as m_code, 'T' || to_char(billing_date, 'MM') as m_name, ROUND(SUM(so_luong * don_gia_khong_thue) / 1e6, 1) as val
-              FROM transactions
-              WHERE billing_date >= '2026-06-01'
-              GROUP BY 1, 2
-              ORDER BY 1
-            `);
-
-            if (inbRes.rows && inbRes.rows.length) {
-              chartData = {
-                categories: inbRes.rows.map(r => r.m_name),
-                inbound: inbRes.rows.map(r => Number(r.val)),
-                outbound: (outRes.rows || []).map(r => Number(r.val))
+            // Tối ưu: Gom 8 truy vấn nối tiếp thành 1 kết nối PG duy nhất + gộp 4 câu query fnb_stock_balances thành 1 câu
+            await db.withClient(env, async (conn) => {
+              const combinedMetrics = (await conn.queryOne(`
+                SELECT
+                  COUNT(DISTINCT item_code) as total_skus,
+                  ROUND(COALESCE(SUM(book_qty), 0)::numeric, 1) as total_qty,
+                  ROUND(COALESCE(SUM(total_value), 0)::numeric, 0) as total_value,
+                  COUNT(*) FILTER (WHERE book_qty <= ?) as rop_count,
+                  COUNT(*) FILTER (WHERE no_opening = true OR book_qty < 0) as critical_count,
+                  COUNT(*) FILTER (WHERE receipt_qty = 0 AND sales_bom_qty = 0) as slow_count
+                FROM fnb_stock_balances
+                WHERE (? = 'ALL' OR site_code = ?)
+              `, [cfgSafety, upperCode, upperCode])) || {};
+              stockRow = {
+                total_skus: combinedMetrics.total_skus || 0,
+                total_qty: combinedMetrics.total_qty || 0,
+                total_value: combinedMetrics.total_value || 0
               };
-            }
+              ropRow = { rop_count: combinedMetrics.rop_count || 0 };
+              critRow = { critical_count: combinedMetrics.critical_count || 0 };
+              slowRow = { slow_count: combinedMetrics.slow_count || 0 };
+
+              leadRow = (await conn.queryOne(`
+                SELECT
+                  COUNT(DISTINCT po_number) as total_orders,
+                  ROUND(AVG(CASE WHEN status = 'COMPLETED' THEN ?::numeric ELSE ?::numeric END)::numeric, 1) as avg_lead_time
+                FROM sap_po_items
+                WHERE (? = 'ALL' OR site = ?)
+              `, [cfgFreshHours, cfgLeadHours, upperCode, upperCode])) || { total_orders: 0, avg_lead_time: cfgFreshHours };
+
+              const alertsRes = await conn.query(`
+                SELECT
+                  b.id,
+                  b.item_code as sku,
+                  COALESCE(d.material_desc, p.article_desc, b.item_code) as item_name,
+                  COALESCE(d.nhom_hang, p.merch_category, 'Hàng hóa') as category,
+                  COALESCE(d.entry_unit, p.order_unit, 'Phần') as unit,
+                  b.site_code as batch_code,
+                  COALESCE(b.last_count_date::text, CURRENT_DATE::text) as exp_date,
+                  ROUND(b.book_qty::numeric, 1) as qty,
+                  CASE
+                    WHEN b.no_opening = true THEN 3
+                    WHEN b.book_qty <= 0 THEN 0
+                    ELSE 7
+                  END as days_left,
+                  ? as safety_stock,
+                  CASE
+                    WHEN b.book_qty < 0 THEN 'OUT_OF_STOCK'
+                    WHEN b.book_qty <= ? THEN 'LOW_STOCK'
+                    WHEN b.no_opening = true THEN 'NEAR_EXPIRY'
+                    ELSE 'NORMAL'
+                  END as alert_level
+                FROM (
+                  SELECT id, item_code, site_code, last_count_date, book_qty, no_opening
+                  FROM fnb_stock_balances
+                  WHERE (? = 'ALL' OR site_code = ?) AND (book_qty <= ? OR no_opening = true)
+                  ORDER BY book_qty ASC, item_code ASC
+                  LIMIT 10
+                ) b
+                LEFT JOIN LATERAL (
+                  SELECT material_desc, nhom_hang, entry_unit
+                  FROM dim_article_stock WHERE material = b.item_code LIMIT 1
+                ) d ON true
+                LEFT JOIN LATERAL (
+                  SELECT article_desc, merch_category, order_unit
+                  FROM sap_po_items WHERE article = b.item_code LIMIT 1
+                ) p ON true
+              `, [cfgSafety, cfgSafety, upperCode, upperCode, cfgSafety]);
+              alertsRows = alertsRes.rows || [];
+
+              const inbRes = await conn.query(`
+                SELECT to_char(doc_date, 'MM') as m_code, 'T' || to_char(doc_date, 'MM') as m_name, ROUND(SUM(order_qty * net_price) / 1e6, 1) as val
+                FROM sap_po_items
+                WHERE doc_date >= '2026-06-01'
+                GROUP BY 1, 2
+                ORDER BY 1
+              `);
+
+              const outRes = await conn.query(`
+                SELECT to_char(billing_date, 'MM') as m_code, 'T' || to_char(billing_date, 'MM') as m_name, ROUND(SUM(so_luong * don_gia_khong_thue) / 1e6, 1) as val
+                FROM transactions
+                WHERE billing_date >= '2026-06-01'
+                GROUP BY 1, 2
+                ORDER BY 1
+              `);
+
+              if (inbRes.rows && inbRes.rows.length) {
+                chartData = {
+                  categories: inbRes.rows.map(r => r.m_name),
+                  inbound: inbRes.rows.map(r => Number(r.val)),
+                  outbound: (outRes.rows || []).map(r => Number(r.val))
+                };
+              }
+            });
           } catch (err) {
             console.error('Error fetching real postgres dashboard summary:', err);
           }
@@ -1558,6 +1566,7 @@ export default {
             chart_inbound_outbound: chartData
           }
         };
+        setMemoryCache(dashCacheKey, dashSummaryData, 30);
         return createCachedResponse(dashSummaryData, 60, corsHeaders, isNoCache, url, request, ctx, url.toString());
       }
 
@@ -2285,99 +2294,106 @@ export default {
           }), { headers: corsHeaders });
         }
 
+        const sapCacheKey = `wh_sap_stock_${siteParam}_${requestedDate || 'latest'}`;
+        if (!isNoCache) {
+          const cachedSap = getMemoryCache(sapCacheKey);
+          if (cachedSap) return new Response(JSON.stringify(cachedSap), { headers: corsHeaders });
+        }
+
         try {
-          // 1. Tìm ngày mới nhất trong bảng wms.mb52_stock_daily (theo site hoặc toàn chuỗi)
-          let maxDateRow = null;
-          if (siteParam !== 'ALL') {
-            maxDateRow = await db.queryOne(
-              env,
-              `SELECT MAX(stock_date)::text AS max_date FROM wms.mb52_stock_daily WHERE UPPER(site) = UPPER(?)`,
-              [siteParam]
-            );
-          }
-          if (!maxDateRow?.max_date) {
-            maxDateRow = await db.queryOne(
-              env,
-              `SELECT MAX(stock_date)::text AS max_date FROM wms.mb52_stock_daily`
-            );
-          }
-
-          const latestDate = maxDateRow?.max_date ? String(maxDateRow.max_date).slice(0, 10) : null;
-          if (!latestDate) {
-            return createCachedResponse({
-              success: true,
-              data: [],
-              meta: { site: siteParam, active_date: null, latest_date: null, min_date_30d: null, available_dates: [], total_rows: 0 }
-            }, 60, corsHeaders, isNoCache, url, request, ctx);
-          }
-
-          // 2. Chỉ lấy danh sách các thời điểm (ngày) trong 1 tháng gần nhất (30 ngày) để tối ưu tốc độ load
-          const datesSql = siteParam !== 'ALL'
-            ? `SELECT stock_date::text AS stock_date,
-                      MAX(updated_at) AS last_synced_at,
-                      COUNT(*)::int AS total_rows,
-                      SUM(CASE WHEN qty_unrestricted > 0 THEN 1 ELSE 0 END)::int AS in_stock_rows
-               FROM wms.mb52_stock_daily
-               WHERE stock_date >= (?::date - INTERVAL '30 days')
-                 AND stock_date <= ?::date
-                 AND UPPER(site) = UPPER(?)
-               GROUP BY stock_date
-               ORDER BY stock_date DESC`
-            : `SELECT stock_date::text AS stock_date,
-                      MAX(updated_at) AS last_synced_at,
-                      COUNT(*)::int AS total_rows,
-                      SUM(CASE WHEN qty_unrestricted > 0 THEN 1 ELSE 0 END)::int AS in_stock_rows
-               FROM wms.mb52_stock_daily
-               WHERE stock_date >= (?::date - INTERVAL '30 days')
-                 AND stock_date <= ?::date
-               GROUP BY stock_date
-               ORDER BY stock_date DESC`;
-          const datesParams = siteParam !== 'ALL' ? [latestDate, latestDate, siteParam] : [latestDate, latestDate];
-          const { rows: availableDates } = await db.query(env, datesSql, datesParams);
-
-          const validDateStrings = new Set((availableDates || []).map((d) => String(d.stock_date).slice(0, 10)));
-          const activeDate = (requestedDate && validDateStrings.has(requestedDate))
-            ? requestedDate
-            : (availableDates?.[0]?.stock_date ? String(availableDates[0].stock_date).slice(0, 10) : latestDate);
-
-          const minDate30d = availableDates?.length
-            ? String(availableDates[availableDates.length - 1].stock_date).slice(0, 10)
-            : latestDate;
-
-          // 3. Lấy chi tiết tồn kho SAP đúng thời điểm activeDate (1 ngày duy nhất => cực nhanh)
-          const rowsSql = siteParam !== 'ALL'
-            ? `SELECT id, site, site_name, stock_date::text AS stock_date,
-                      slinh, slinh_desc, article, article_desc,
-                      qty_unrestricted, base_uom, value_unrestricted,
-                      material_group, merch_category_desc, description_2,
-                      updated_at
-               FROM wms.mb52_stock_daily
-               WHERE stock_date = ?::date
-                 AND UPPER(site) = UPPER(?)
-               ORDER BY slinh ASC, article ASC`
-            : `SELECT id, site, site_name, stock_date::text AS stock_date,
-                      slinh, slinh_desc, article, article_desc,
-                      qty_unrestricted, base_uom, value_unrestricted,
-                      material_group, merch_category_desc, description_2,
-                      updated_at
-               FROM wms.mb52_stock_daily
-               WHERE stock_date = ?::date
-               ORDER BY site ASC, slinh ASC, article ASC`;
-          const rowsParams = siteParam !== 'ALL' ? [activeDate, siteParam] : [activeDate];
-          const { rows } = await db.query(env, rowsSql, rowsParams);
-
-          const payload = {
-            success: true,
-            data: rows || [],
-            meta: {
-              site: siteParam,
-              active_date: activeDate,
-              latest_date: latestDate,
-              min_date_30d: minDate30d,
-              available_dates: availableDates || [],
-              total_rows: (rows || []).length
+          const payload = await db.withClient(env, async (conn) => {
+            // 1. Tìm ngày mới nhất trong bảng wms.mb52_stock_daily (theo site hoặc toàn chuỗi)
+            let maxDateRow = null;
+            if (siteParam !== 'ALL') {
+              maxDateRow = await conn.queryOne(
+                `SELECT MAX(stock_date)::text AS max_date FROM wms.mb52_stock_daily WHERE UPPER(site) = UPPER(?)`,
+                [siteParam]
+              );
             }
-          };
+            if (!maxDateRow?.max_date) {
+              maxDateRow = await conn.queryOne(
+                `SELECT MAX(stock_date)::text AS max_date FROM wms.mb52_stock_daily`
+              );
+            }
+
+            const latestDate = maxDateRow?.max_date ? String(maxDateRow.max_date).slice(0, 10) : null;
+            if (!latestDate) {
+              return {
+                success: true,
+                data: [],
+                meta: { site: siteParam, active_date: null, latest_date: null, min_date_30d: null, available_dates: [], total_rows: 0 }
+              };
+            }
+
+            // 2. Chỉ lấy danh sách các thời điểm (ngày) trong 1 tháng gần nhất (30 ngày)
+            const datesSql = siteParam !== 'ALL'
+              ? `SELECT stock_date::text AS stock_date,
+                        MAX(updated_at) AS last_synced_at,
+                        COUNT(*)::int AS total_rows,
+                        SUM(CASE WHEN qty_unrestricted > 0 THEN 1 ELSE 0 END)::int AS in_stock_rows
+                 FROM wms.mb52_stock_daily
+                 WHERE stock_date >= (?::date - INTERVAL '30 days')
+                   AND stock_date <= ?::date
+                   AND UPPER(site) = UPPER(?)
+                 GROUP BY stock_date
+                 ORDER BY stock_date DESC`
+              : `SELECT stock_date::text AS stock_date,
+                        MAX(updated_at) AS last_synced_at,
+                        COUNT(*)::int AS total_rows,
+                        SUM(CASE WHEN qty_unrestricted > 0 THEN 1 ELSE 0 END)::int AS in_stock_rows
+                 FROM wms.mb52_stock_daily
+                 WHERE stock_date >= (?::date - INTERVAL '30 days')
+                   AND stock_date <= ?::date
+                 GROUP BY stock_date
+                 ORDER BY stock_date DESC`;
+            const datesParams = siteParam !== 'ALL' ? [latestDate, latestDate, siteParam] : [latestDate, latestDate];
+            const { rows: availableDates } = await conn.query(datesSql, datesParams);
+
+            const validDateStrings = new Set((availableDates || []).map((d) => String(d.stock_date).slice(0, 10)));
+            const activeDate = (requestedDate && validDateStrings.has(requestedDate))
+              ? requestedDate
+              : (availableDates?.[0]?.stock_date ? String(availableDates[0].stock_date).slice(0, 10) : latestDate);
+
+            const minDate30d = availableDates?.length
+              ? String(availableDates[availableDates.length - 1].stock_date).slice(0, 10)
+              : latestDate;
+
+            // 3. Lấy chi tiết tồn kho SAP đúng thời điểm activeDate (trên cùng 1 kết nối DB)
+            const rowsSql = siteParam !== 'ALL'
+              ? `SELECT id, site, site_name, stock_date::text AS stock_date,
+                        slinh, slinh_desc, article, article_desc,
+                        qty_unrestricted, base_uom, value_unrestricted,
+                        material_group, merch_category_desc, description_2,
+                        updated_at
+                 FROM wms.mb52_stock_daily
+                 WHERE stock_date = ?::date
+                   AND UPPER(site) = UPPER(?)
+                 ORDER BY slinh ASC, article ASC`
+              : `SELECT id, site, site_name, stock_date::text AS stock_date,
+                        slinh, slinh_desc, article, article_desc,
+                        qty_unrestricted, base_uom, value_unrestricted,
+                        material_group, merch_category_desc, description_2,
+                        updated_at
+                 FROM wms.mb52_stock_daily
+                 WHERE stock_date = ?::date
+                 ORDER BY site ASC, slinh ASC, article ASC`;
+            const rowsParams = siteParam !== 'ALL' ? [activeDate, siteParam] : [activeDate];
+            const { rows } = await conn.query(rowsSql, rowsParams);
+
+            return {
+              success: true,
+              data: rows || [],
+              meta: {
+                site: siteParam,
+                active_date: activeDate,
+                latest_date: latestDate,
+                min_date_30d: minDate30d,
+                available_dates: availableDates || [],
+                total_rows: (rows || []).length
+              }
+            };
+          });
+          setMemoryCache(sapCacheKey, payload, 45);
           return createCachedResponse(payload, 120, corsHeaders, isNoCache, url, request, ctx);
         } catch (err) {
           console.error('GET /api/wh/sap-stock error:', err);
@@ -5978,77 +5994,81 @@ export default {
 
       // 2.10a Helper: Đảm bảo bảng chấm công ca bếp & bảng lương nhân sự tồn tại
       async function ensureLaborTables(envRef) {
+        if (_laborTablesEnsured) return;
         const isPgBackend = db.isPg(envRef);
         const idCol = isPgBackend ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
         const numCol = (p, s) => (isPgBackend ? `NUMERIC(${p},${s})` : 'REAL');
         const tsCol = isPgBackend ? 'TIMESTAMPTZ DEFAULT NOW()' : 'DATETIME DEFAULT CURRENT_TIMESTAMP';
-        await db.exec(envRef, `
-          CREATE TABLE IF NOT EXISTS catering_staff_attendance (
-            id ${idCol},
-            report_id TEXT NOT NULL,
-            site_code TEXT NOT NULL,
-            report_date TEXT NOT NULL,
-            shift_code TEXT DEFAULT 'CA_HC',
-            emp_code TEXT NOT NULL,
-            full_name TEXT NOT NULL,
-            job_title TEXT,
-            work_days ${numCol(6, 2)} DEFAULT 0,
-            ot_hours ${numCol(6, 2)} DEFAULT 0,
-            created_at ${tsCol}
-          )
-        `).catch(() => {});
-        await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_catering_att_date_site ON catering_staff_attendance(report_date, site_code)`).catch(() => {});
-        await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_catering_att_report ON catering_staff_attendance(report_id)`).catch(() => {});
-        await db.exec(envRef, `
-          CREATE TABLE IF NOT EXISTS hr_employee_salaries (
-            id ${idCol},
-            emp_code TEXT UNIQUE NOT NULL,
-            base_monthly_salary ${numCol(18, 2)} DEFAULT 0,
-            standard_work_days ${numCol(6, 2)} DEFAULT 26,
-            daily_rate ${numCol(18, 2)} DEFAULT 0,
-            ot_hourly_rate ${numCol(18, 2)} DEFAULT 0,
-            allowance_daily ${numCol(18, 2)} DEFAULT 0,
-            notes TEXT,
-            updated_by TEXT,
-            updated_at ${tsCol}
-          )
-        `).catch(() => {});
-        await db.exec(envRef, `
-          CREATE TABLE IF NOT EXISTS hr_employee_salary_monthly (
-            emp_code TEXT NOT NULL,
-            salary_month TEXT NOT NULL,
-            base_monthly_salary ${numCol(18, 2)} DEFAULT 0,
-            standard_work_days ${numCol(6, 2)} DEFAULT 26,
-            daily_rate ${numCol(18, 2)} DEFAULT 0,
-            ot_hourly_rate ${numCol(18, 2)} DEFAULT 0,
-            allowance_daily ${numCol(18, 2)} DEFAULT 0,
-            notes TEXT,
-            updated_by TEXT,
-            updated_at ${tsCol},
-            PRIMARY KEY (emp_code, salary_month)
-          )
-        `).catch(() => {});
-        await db.exec(envRef, `
-          CREATE TABLE IF NOT EXISTS hr_employee_salary_history (
-            id ${idCol},
-            emp_code TEXT NOT NULL,
-            full_name TEXT DEFAULT '',
-            salary_month TEXT NOT NULL,
-            old_base_salary ${numCol(18, 2)} DEFAULT 0,
-            new_base_salary ${numCol(18, 2)} DEFAULT 0,
-            old_daily_rate ${numCol(18, 2)} DEFAULT 0,
-            new_daily_rate ${numCol(18, 2)} DEFAULT 0,
-            old_ot_rate ${numCol(18, 2)} DEFAULT 0,
-            new_ot_rate ${numCol(18, 2)} DEFAULT 0,
-            old_allowance ${numCol(18, 2)} DEFAULT 0,
-            new_allowance ${numCol(18, 2)} DEFAULT 0,
-            change_source TEXT DEFAULT 'MANUAL',
-            change_note TEXT DEFAULT '',
-            changed_by TEXT DEFAULT '',
-            changed_at ${tsCol}
-          )
-        `).catch(() => {});
-        await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_hr_sal_hist_emp_month ON hr_employee_salary_history(emp_code, salary_month)`).catch(() => {});
+        await db.withClient(envRef, async (conn) => {
+          await conn.exec(`
+            CREATE TABLE IF NOT EXISTS catering_staff_attendance (
+              id ${idCol},
+              report_id TEXT NOT NULL,
+              site_code TEXT NOT NULL,
+              report_date TEXT NOT NULL,
+              shift_code TEXT DEFAULT 'CA_HC',
+              emp_code TEXT NOT NULL,
+              full_name TEXT NOT NULL,
+              job_title TEXT,
+              work_days ${numCol(6, 2)} DEFAULT 0,
+              ot_hours ${numCol(6, 2)} DEFAULT 0,
+              created_at ${tsCol}
+            )
+          `).catch(() => {});
+          await conn.exec(`CREATE INDEX IF NOT EXISTS idx_catering_att_date_site ON catering_staff_attendance(report_date, site_code)`).catch(() => {});
+          await conn.exec(`CREATE INDEX IF NOT EXISTS idx_catering_att_report ON catering_staff_attendance(report_id)`).catch(() => {});
+          await conn.exec(`
+            CREATE TABLE IF NOT EXISTS hr_employee_salaries (
+              id ${idCol},
+              emp_code TEXT UNIQUE NOT NULL,
+              base_monthly_salary ${numCol(18, 2)} DEFAULT 0,
+              standard_work_days ${numCol(6, 2)} DEFAULT 26,
+              daily_rate ${numCol(18, 2)} DEFAULT 0,
+              ot_hourly_rate ${numCol(18, 2)} DEFAULT 0,
+              allowance_daily ${numCol(18, 2)} DEFAULT 0,
+              notes TEXT,
+              updated_by TEXT,
+              updated_at ${tsCol}
+            )
+          `).catch(() => {});
+          await conn.exec(`
+            CREATE TABLE IF NOT EXISTS hr_employee_salary_monthly (
+              emp_code TEXT NOT NULL,
+              salary_month TEXT NOT NULL,
+              base_monthly_salary ${numCol(18, 2)} DEFAULT 0,
+              standard_work_days ${numCol(6, 2)} DEFAULT 26,
+              daily_rate ${numCol(18, 2)} DEFAULT 0,
+              ot_hourly_rate ${numCol(18, 2)} DEFAULT 0,
+              allowance_daily ${numCol(18, 2)} DEFAULT 0,
+              notes TEXT,
+              updated_by TEXT,
+              updated_at ${tsCol},
+              PRIMARY KEY (emp_code, salary_month)
+            )
+          `).catch(() => {});
+          await conn.exec(`
+            CREATE TABLE IF NOT EXISTS hr_employee_salary_history (
+              id ${idCol},
+              emp_code TEXT NOT NULL,
+              full_name TEXT DEFAULT '',
+              salary_month TEXT NOT NULL,
+              old_base_salary ${numCol(18, 2)} DEFAULT 0,
+              new_base_salary ${numCol(18, 2)} DEFAULT 0,
+              old_daily_rate ${numCol(18, 2)} DEFAULT 0,
+              new_daily_rate ${numCol(18, 2)} DEFAULT 0,
+              old_ot_rate ${numCol(18, 2)} DEFAULT 0,
+              new_ot_rate ${numCol(18, 2)} DEFAULT 0,
+              old_allowance ${numCol(18, 2)} DEFAULT 0,
+              new_allowance ${numCol(18, 2)} DEFAULT 0,
+              change_source TEXT DEFAULT 'MANUAL',
+              change_note TEXT DEFAULT '',
+              changed_by TEXT DEFAULT '',
+              changed_at ${tsCol}
+            )
+          `).catch(() => {});
+          await conn.exec(`CREATE INDEX IF NOT EXISTS idx_hr_sal_hist_emp_month ON hr_employee_salary_history(emp_code, salary_month)`).catch(() => {});
+        }).catch(() => {});
+        _laborTablesEnsured = true;
       }
 
       function matchHrWorkLocationToSite(workLocation, targetSiteCode, siteFullName) {
@@ -6460,53 +6480,57 @@ export default {
 
       // 2.10d KHO TÀI LIỆU SITE (ONEDRIVE + POWER AUTOMATE METADATA INDEX)
       async function ensureSiteDocumentsTables(envRef) {
+        if (_siteDocsEnsured) return;
         const isPgBackend = db.isPg(envRef);
         const tsCol = isPgBackend ? 'timestamptz DEFAULT now()' : 'DATETIME DEFAULT CURRENT_TIMESTAMP';
         const sizeCol = isPgBackend ? 'bigint DEFAULT 0' : 'INTEGER DEFAULT 0';
-        await db.exec(envRef, `
-          CREATE TABLE IF NOT EXISTS site_doc_folders (
-            site_code TEXT PRIMARY KEY,
-            folder_name TEXT DEFAULT '',
-            onedrive_url TEXT DEFAULT '',
-            note TEXT DEFAULT '',
-            updated_by TEXT DEFAULT '',
-            updated_at ${tsCol}
-          )
-        `).catch(() => {});
-        await db.exec(envRef, `
-          CREATE TABLE IF NOT EXISTS site_documents (
-            id TEXT PRIMARY KEY,
-            site_code TEXT NOT NULL,
-            folder_path TEXT DEFAULT '',
-            file_name TEXT NOT NULL,
-            is_folder INTEGER DEFAULT 0,
-            file_ext TEXT DEFAULT '',
-            file_size ${sizeCol},
-            onedrive_url TEXT DEFAULT '',
-            source TEXT DEFAULT 'power_automate',
-            modified_by TEXT DEFAULT '',
-            modified_at TEXT DEFAULT '',
-            synced_at ${tsCol}
-          )
-        `).catch(() => {});
-        await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_site_docs_site_path ON site_documents(site_code, folder_path)`).catch(() => {});
-        await db.exec(envRef, `
-          CREATE TABLE IF NOT EXISTS site_doc_outbox (
-            id TEXT PRIMARY KEY,
-            action TEXT NOT NULL,
-            site_code TEXT NOT NULL,
-            folder_path TEXT DEFAULT '',
-            file_name TEXT NOT NULL,
-            file_ext TEXT DEFAULT '',
-            file_size ${sizeCol},
-            file_base64 TEXT,
-            status TEXT DEFAULT 'PENDING',
-            error_msg TEXT DEFAULT '',
-            created_by TEXT DEFAULT '',
-            created_at ${tsCol},
-            synced_at ${isPgBackend ? 'timestamptz' : 'DATETIME'}
-          )
-        `).catch(() => {});
+        await db.withClient(envRef, async (conn) => {
+          await conn.exec(`
+            CREATE TABLE IF NOT EXISTS site_doc_folders (
+              site_code TEXT PRIMARY KEY,
+              folder_name TEXT DEFAULT '',
+              onedrive_url TEXT DEFAULT '',
+              note TEXT DEFAULT '',
+              updated_by TEXT DEFAULT '',
+              updated_at ${tsCol}
+            )
+          `).catch(() => {});
+          await conn.exec(`
+            CREATE TABLE IF NOT EXISTS site_documents (
+              id TEXT PRIMARY KEY,
+              site_code TEXT NOT NULL,
+              folder_path TEXT DEFAULT '',
+              file_name TEXT NOT NULL,
+              is_folder INTEGER DEFAULT 0,
+              file_ext TEXT DEFAULT '',
+              file_size ${sizeCol},
+              onedrive_url TEXT DEFAULT '',
+              source TEXT DEFAULT 'power_automate',
+              modified_by TEXT DEFAULT '',
+              modified_at TEXT DEFAULT '',
+              synced_at ${tsCol}
+            )
+          `).catch(() => {});
+          await conn.exec(`CREATE INDEX IF NOT EXISTS idx_site_docs_site_path ON site_documents(site_code, folder_path)`).catch(() => {});
+          await conn.exec(`
+            CREATE TABLE IF NOT EXISTS site_doc_outbox (
+              id TEXT PRIMARY KEY,
+              action TEXT NOT NULL,
+              site_code TEXT NOT NULL,
+              folder_path TEXT DEFAULT '',
+              file_name TEXT NOT NULL,
+              file_ext TEXT DEFAULT '',
+              file_size ${sizeCol},
+              file_base64 TEXT,
+              status TEXT DEFAULT 'PENDING',
+              error_msg TEXT DEFAULT '',
+              created_by TEXT DEFAULT '',
+              created_at ${tsCol},
+              synced_at ${isPgBackend ? 'timestamptz' : 'DATETIME'}
+            )
+          `).catch(() => {});
+        }).catch(() => {});
+        _siteDocsEnsured = true;
       }
 
       function parseOneDriveSitePath(rawPath, explicitSiteCode, explicitFolderPath, explicitFileName) {
@@ -7072,50 +7096,54 @@ export default {
 
       // 2.10c BIÊN BẢN NGHIỆM THU SUẤT ĂN (/api/meal-acceptance)
       async function ensureMealAcceptanceTable(envRef) {
+        if (_mealAcceptanceEnsured) return;
         const isPgBackend = db.isPg(envRef);
         const intCol = isPgBackend ? 'INTEGER' : 'INTEGER';
-        await db.exec(envRef, `
-          CREATE TABLE IF NOT EXISTS meal_acceptance_records (
-            id TEXT PRIMARY KEY,
-            doc_code TEXT NOT NULL,
-            site_code TEXT NOT NULL,
-            site_name TEXT NOT NULL,
-            doc_date TEXT NOT NULL,
-            meal_shift TEXT NOT NULL DEFAULT 'Trưa',
-            student_meals ${intCol} DEFAULT 0,
-            teacher_meals ${intCol} DEFAULT 0,
-            sample_meals ${intCol} DEFAULT 0,
-            total_meals ${intCol} DEFAULT 0,
-            trays_count TEXT DEFAULT '',
-            red_boxes_count TEXT DEFAULT '',
-            inox_pots_count TEXT DEFAULT '',
-            milk_boxes_text TEXT DEFAULT '',
-            qty_status TEXT DEFAULT 'UNSET',
-            start_time TEXT DEFAULT '',
-            end_time TEXT DEFAULT '',
-            cnsb_rep_name TEXT DEFAULT '',
-            cnsb_sign_date TEXT DEFAULT '',
-            customer_rep_name TEXT DEFAULT '',
-            customer_sign_date TEXT DEFAULT '',
-            driver_name TEXT DEFAULT '',
-            driver_plate TEXT DEFAULT '',
-            driver_receive_time TEXT DEFAULT '',
-            driver_sign_date TEXT DEFAULT '',
-            rows_detail_json TEXT DEFAULT '{}',
-            signed_files_json TEXT DEFAULT '[]',
-            signed_files_count ${intCol} DEFAULT 0,
-            status TEXT DEFAULT 'DRAFT',
-            teams_forwarded_at TEXT DEFAULT '',
-            teams_forwarded_channel TEXT DEFAULT '',
-            created_by TEXT DEFAULT '',
-            created_at TEXT,
-            updated_at TEXT
-          )
-        `).catch(() => {});
-        await db.exec(envRef, `ALTER TABLE meal_acceptance_records ADD COLUMN teams_forwarded_at TEXT DEFAULT ''`).catch(() => {});
-        await db.exec(envRef, `ALTER TABLE meal_acceptance_records ADD COLUMN teams_forwarded_channel TEXT DEFAULT ''`).catch(() => {});
-        await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_meal_acc_site_date ON meal_acceptance_records(site_code, doc_date)`).catch(() => {});
-        await db.exec(envRef, `CREATE INDEX IF NOT EXISTS idx_meal_acc_status ON meal_acceptance_records(status)`).catch(() => {});
+        await db.withClient(envRef, async (conn) => {
+          await conn.exec(`
+            CREATE TABLE IF NOT EXISTS meal_acceptance_records (
+              id TEXT PRIMARY KEY,
+              doc_code TEXT NOT NULL,
+              site_code TEXT NOT NULL,
+              site_name TEXT NOT NULL,
+              doc_date TEXT NOT NULL,
+              meal_shift TEXT NOT NULL DEFAULT 'Trưa',
+              student_meals ${intCol} DEFAULT 0,
+              teacher_meals ${intCol} DEFAULT 0,
+              sample_meals ${intCol} DEFAULT 0,
+              total_meals ${intCol} DEFAULT 0,
+              trays_count TEXT DEFAULT '',
+              red_boxes_count TEXT DEFAULT '',
+              inox_pots_count TEXT DEFAULT '',
+              milk_boxes_text TEXT DEFAULT '',
+              qty_status TEXT DEFAULT 'UNSET',
+              start_time TEXT DEFAULT '',
+              end_time TEXT DEFAULT '',
+              cnsb_rep_name TEXT DEFAULT '',
+              cnsb_sign_date TEXT DEFAULT '',
+              customer_rep_name TEXT DEFAULT '',
+              customer_sign_date TEXT DEFAULT '',
+              driver_name TEXT DEFAULT '',
+              driver_plate TEXT DEFAULT '',
+              driver_receive_time TEXT DEFAULT '',
+              driver_sign_date TEXT DEFAULT '',
+              rows_detail_json TEXT DEFAULT '{}',
+              signed_files_json TEXT DEFAULT '[]',
+              signed_files_count ${intCol} DEFAULT 0,
+              status TEXT DEFAULT 'DRAFT',
+              teams_forwarded_at TEXT DEFAULT '',
+              teams_forwarded_channel TEXT DEFAULT '',
+              created_by TEXT DEFAULT '',
+              created_at TEXT,
+              updated_at TEXT
+            )
+          `).catch(() => {});
+          await conn.exec(`ALTER TABLE meal_acceptance_records ADD COLUMN teams_forwarded_at TEXT DEFAULT ''`).catch(() => {});
+          await conn.exec(`ALTER TABLE meal_acceptance_records ADD COLUMN teams_forwarded_channel TEXT DEFAULT ''`).catch(() => {});
+          await conn.exec(`CREATE INDEX IF NOT EXISTS idx_meal_acc_site_date ON meal_acceptance_records(site_code, doc_date)`).catch(() => {});
+          await conn.exec(`CREATE INDEX IF NOT EXISTS idx_meal_acc_status ON meal_acceptance_records(status)`).catch(() => {});
+        }).catch(() => {});
+        _mealAcceptanceEnsured = true;
       }
 
       function sanitizeMealAcceptanceFiles(rawFiles) {
@@ -8685,27 +8713,30 @@ export default {
       // 2.11.4a QUẢN LÝ NHÂN SỰ (HR EMPLOYEES): GET / POST / PUT / DELETE /api/hr/employees
       if (pathname === '/api/hr/employees') {
         try {
-          await db.exec(env, `
-            CREATE TABLE IF NOT EXISTS hr_employees (
-              id SERIAL PRIMARY KEY,
-              emp_code TEXT UNIQUE NOT NULL,
-              full_name TEXT NOT NULL,
-              job_title TEXT,
-              gender TEXT,
-              hire_date DATE,
-              birth_date DATE,
-              age INTEGER,
-              status TEXT DEFAULT 'Đang làm việc',
-              work_location TEXT,
-              emp_type TEXT DEFAULT 'Fulltime',
-              phone TEXT,
-              company_email TEXT,
-              resign_date DATE,
-              notes TEXT,
-              created_at TIMESTAMPTZ DEFAULT NOW(),
-              updated_at TIMESTAMPTZ DEFAULT NOW()
-            )
-          `).catch(() => {});
+          if (!_hrEmployeesEnsured) {
+            await db.exec(env, `
+              CREATE TABLE IF NOT EXISTS hr_employees (
+                id SERIAL PRIMARY KEY,
+                emp_code TEXT UNIQUE NOT NULL,
+                full_name TEXT NOT NULL,
+                job_title TEXT,
+                gender TEXT,
+                hire_date DATE,
+                birth_date DATE,
+                age INTEGER,
+                status TEXT DEFAULT 'Đang làm việc',
+                work_location TEXT,
+                emp_type TEXT DEFAULT 'Fulltime',
+                phone TEXT,
+                company_email TEXT,
+                resign_date DATE,
+                notes TEXT,
+                created_at TIMESTAMPTZ DEFAULT NOW(),
+                updated_at TIMESTAMPTZ DEFAULT NOW()
+              )
+            `).catch(() => {});
+            _hrEmployeesEnsured = true;
+          }
 
           if (request.method === 'GET') {
             const auth = await requireCallerPermission(env, request, 'hr-employees', 'view', 'Bạn không có quyền xem danh sách nhân sự');
@@ -10640,75 +10671,120 @@ export default {
       if ((pathname === '/api/fnb/stock' || pathname === '/fnb/stock') && request.method === 'GET') {
         const regionParam = searchParams.get('regionId') || 'all';
         const groupParam = searchParams.get('group') || 'all';
-
-        // 1. Lấy danh sách điểm bán từ bảng sites
-        let sitesQuery = `SELECT site_code as id, site_code as code, site_name as name, region FROM sites`;
-        let sitesBinds = [];
-        if (regionParam && regionParam.toLowerCase() !== 'all') {
-          const regionName = regionParam === 'MN' ? 'Miền Nam' : (regionParam === 'MB' ? 'Miền Bắc' : regionParam);
-          sitesQuery += ` WHERE region = ?`;
-          sitesBinds.push(regionName);
+        const rawSiteParam = searchParams.get('site_code') || searchParams.get('site') || 'ALL';
+        const siteCodeFilter = isAllSites(rawSiteParam) ? 'ALL' : extractSiteCode(rawSiteParam).toUpperCase();
+        const stockCacheKey = `fnb_stock_${siteCodeFilter}_${regionParam}_${groupParam}`;
+        if (!isNoCache && searchParams.get('refresh') !== 'true') {
+          const cachedStock = getMemoryCache(stockCacheKey);
+          if (cachedStock) return new Response(JSON.stringify(cachedStock), { headers: corsHeaders });
         }
-        sitesQuery += ` ORDER BY site_code`;
-        const { rows: sites } = await db.query(env, sitesQuery, sitesBinds);
 
-        // 2. Lấy danh mục mặt hàng F&B (kết hợp fnb_stock_items + số dư tồn fnb_stock_balances + dim_article_stock)
         const isPostgres = db.isPg(env);
+        let sites = [];
         let itemsList = [];
-        if (isPostgres) {
-          try {
-            const combinedQuery = `
-              SELECT 
-                COALESCE(i.id, 900000 + (ROW_NUMBER() OVER (ORDER BY b.item_code))) as id,
-                b.item_code as code,
-                COALESCE(i.name, d.material_desc, p.article_desc, b.item_code) as name,
-                COALESCE(i.item_group, d.nhom_hang, p.merch_category, 'HANG_HOA') as item_group,
-                COALESCE(i.unit, d.entry_unit, p.order_unit, 'Phần') as unit,
-                COALESCE(i.unit_price, d.price, p.net_price, 0) as unit_price,
-                COALESCE(i.min_stock, 0) as min_stock
-              FROM (
-                SELECT DISTINCT item_code FROM fnb_stock_balances
-                UNION
-                SELECT code as item_code FROM fnb_stock_items WHERE is_active = true
-              ) b
-              LEFT JOIN fnb_stock_items i ON b.item_code = i.code
-              LEFT JOIN (
-                SELECT material, MAX(material_desc) as material_desc, MAX(nhom_hang) as nhom_hang, MAX(entry_unit) as entry_unit, MAX(price) as price 
-                FROM dim_article_stock
-                GROUP BY material
-              ) d ON b.item_code = d.material
-              LEFT JOIN (
-                SELECT article, MAX(article_desc) as article_desc, MAX(merch_category) as merch_category, MAX(order_unit) as order_unit, MAX(net_price) as net_price 
-                FROM sap_po_items
-                GROUP BY article
-              ) p ON b.item_code = p.article
-              ORDER BY item_group, code
-            `;
-            const res = await db.query(env, combinedQuery);
-            itemsList = res.rows || [];
-          } catch (e) {
-            console.warn('Fallback fnb_stock_items query:', e.message);
-            const res = await db.query(env, `SELECT * FROM fnb_stock_items WHERE is_active = true ORDER BY item_group, code`);
-            itemsList = res.rows || [];
+        let balances = [];
+
+        // Tối ưu: Gom toàn bộ truy vấn vào 1 kết nối DB duy nhất & lọc đúng site_code khi xem 1 site
+        await db.withClient(env, async (conn) => {
+          let sitesQuery = `SELECT site_code as id, site_code as code, site_name as name, region FROM sites`;
+          let sitesBinds = [];
+          if (siteCodeFilter !== 'ALL') {
+            sitesQuery += ` WHERE UPPER(site_code) = UPPER(?)`;
+            sitesBinds.push(siteCodeFilter);
+          } else if (regionParam && regionParam.toLowerCase() !== 'all') {
+            const regionName = regionParam === 'MN' ? 'Miền Nam' : (regionParam === 'MB' ? 'Miền Bắc' : regionParam);
+            sitesQuery += ` WHERE region = ?`;
+            sitesBinds.push(regionName);
           }
-        } else {
-          try {
-            const res = await db.query(env, `SELECT * FROM fnb_stock_items WHERE is_active = 1 ORDER BY item_group, code`);
-            itemsList = res.rows || [];
-          } catch (e) {
-            console.warn('SQLite items error:', e.message);
+          sitesQuery += ` ORDER BY site_code`;
+          const sitesRes = await conn.query(sitesQuery, sitesBinds);
+          sites = sitesRes.rows || [];
+
+          if (isPostgres) {
+            try {
+              const combinedQuery = siteCodeFilter !== 'ALL' ? `
+                SELECT
+                  COALESCE(i.id, 900000 + (ROW_NUMBER() OVER (ORDER BY b.item_code))) as id,
+                  b.item_code as code,
+                  COALESCE(i.name, d.material_desc, p.article_desc, b.item_code) as name,
+                  COALESCE(i.item_group, d.nhom_hang, p.merch_category, 'HANG_HOA') as item_group,
+                  COALESCE(i.unit, d.entry_unit, p.order_unit, 'Phần') as unit,
+                  COALESCE(i.unit_price, d.price, p.net_price, 0) as unit_price,
+                  COALESCE(i.min_stock, 0) as min_stock
+                FROM (
+                  SELECT DISTINCT item_code FROM fnb_stock_balances WHERE UPPER(site_code) = UPPER(?)
+                ) b
+                LEFT JOIN fnb_stock_items i ON b.item_code = i.code
+                LEFT JOIN (
+                  SELECT material, MAX(material_desc) as material_desc, MAX(nhom_hang) as nhom_hang, MAX(entry_unit) as entry_unit, MAX(price) as price
+                  FROM dim_article_stock
+                  GROUP BY material
+                ) d ON b.item_code = d.material
+                LEFT JOIN (
+                  SELECT article, MAX(article_desc) as article_desc, MAX(merch_category) as merch_category, MAX(order_unit) as order_unit, MAX(net_price) as net_price
+                  FROM sap_po_items
+                  GROUP BY article
+                ) p ON b.item_code = p.article
+                ORDER BY item_group, code
+              ` : `
+                SELECT
+                  COALESCE(i.id, 900000 + (ROW_NUMBER() OVER (ORDER BY b.item_code))) as id,
+                  b.item_code as code,
+                  COALESCE(i.name, d.material_desc, p.article_desc, b.item_code) as name,
+                  COALESCE(i.item_group, d.nhom_hang, p.merch_category, 'HANG_HOA') as item_group,
+                  COALESCE(i.unit, d.entry_unit, p.order_unit, 'Phần') as unit,
+                  COALESCE(i.unit_price, d.price, p.net_price, 0) as unit_price,
+                  COALESCE(i.min_stock, 0) as min_stock
+                FROM (
+                  SELECT DISTINCT item_code FROM fnb_stock_balances
+                  UNION
+                  SELECT code as item_code FROM fnb_stock_items WHERE is_active = true
+                ) b
+                LEFT JOIN fnb_stock_items i ON b.item_code = i.code
+                LEFT JOIN (
+                  SELECT material, MAX(material_desc) as material_desc, MAX(nhom_hang) as nhom_hang, MAX(entry_unit) as entry_unit, MAX(price) as price
+                  FROM dim_article_stock
+                  GROUP BY material
+                ) d ON b.item_code = d.material
+                LEFT JOIN (
+                  SELECT article, MAX(article_desc) as article_desc, MAX(merch_category) as merch_category, MAX(order_unit) as order_unit, MAX(net_price) as net_price
+                  FROM sap_po_items
+                  GROUP BY article
+                ) p ON b.item_code = p.article
+                ORDER BY item_group, code
+              `;
+              const res = await conn.query(combinedQuery, siteCodeFilter !== 'ALL' ? [siteCodeFilter] : []);
+              itemsList = res.rows || [];
+            } catch (e) {
+              console.warn('Fallback fnb_stock_items query:', e.message);
+              const res = await conn.query(`SELECT * FROM fnb_stock_items WHERE is_active = true ORDER BY item_group, code`);
+              itemsList = res.rows || [];
+            }
+          } else {
+            try {
+              const res = await conn.query(`SELECT * FROM fnb_stock_items WHERE is_active = 1 ORDER BY item_group, code`);
+              itemsList = res.rows || [];
+            } catch (e) {
+              console.warn('SQLite items error:', e.message);
+            }
           }
-        }
+
+          const balRes = siteCodeFilter !== 'ALL'
+            ? await conn.query(`
+                SELECT item_code, site_code, region, opening_qty, receipt_qty, sales_bom_qty, waste_qty, book_qty, last_count_qty, last_count_date, no_opening, total_value
+                FROM fnb_stock_balances
+                WHERE UPPER(site_code) = UPPER(?)
+              `, [siteCodeFilter])
+            : await conn.query(`
+                SELECT item_code, site_code, region, opening_qty, receipt_qty, sales_bom_qty, waste_qty, book_qty, last_count_qty, last_count_date, no_opening, total_value
+                FROM fnb_stock_balances
+              `);
+          balances = balRes.rows || [];
+        });
 
         if (groupParam && groupParam.toLowerCase() !== 'all') {
           itemsList = itemsList.filter(item => item.item_group === groupParam || (item.item_group && item.item_group.includes(groupParam)));
         }
-
-        // 3. Lấy toàn bộ số dư tồn kho
-        const { rows: balances } = await db.query(env, `
-          SELECT item_code, site_code, region, opening_qty, receipt_qty, sales_bom_qty, waste_qty, book_qty, last_count_qty, last_count_date, no_opening, total_value
-          FROM fnb_stock_balances
-        `);
 
         // Tạo map (item_code -> site_code -> cell) với parse Number an toàn tuyệt đối
         const cellMap = {};
@@ -10776,6 +10852,7 @@ export default {
             rows
           }
         };
+        setMemoryCache(stockCacheKey, fnbStockResponseData, 30);
         return createCachedResponse(fnbStockResponseData, 180, corsHeaders, isNoCache, url, request, ctx);
       }
 
@@ -12894,45 +12971,50 @@ export default {
         const idType = isPostgres ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
         const timeType = isPostgres ? 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP' : 'DATETIME DEFAULT CURRENT_TIMESTAMP';
 
-        try {
-          await db.exec(env, `
-            CREATE TABLE IF NOT EXISTS fnb_kitchen_issues (
-              id ${idType},
-              issue_code TEXT UNIQUE NOT NULL,
-              site_code TEXT NOT NULL,
-              issue_date TEXT NOT NULL,
-              meal_shift TEXT DEFAULT 'Nấu ăn ca trưa',
-              issuer_name TEXT NOT NULL,
-              receiver_name TEXT NOT NULL,
-              total_items INTEGER DEFAULT 0,
-              total_qty REAL DEFAULT 0,
-              total_amount REAL DEFAULT 0,
-              notes TEXT,
-              created_at ${timeType}
-            )
-          `).catch(() => {});
+        if (!_kitchenIssuesEnsured) {
+          try {
+            await db.withClient(env, async (conn) => {
+              await conn.exec(`
+                CREATE TABLE IF NOT EXISTS fnb_kitchen_issues (
+                  id ${idType},
+                  issue_code TEXT UNIQUE NOT NULL,
+                  site_code TEXT NOT NULL,
+                  issue_date TEXT NOT NULL,
+                  meal_shift TEXT DEFAULT 'Nấu ăn ca trưa',
+                  issuer_name TEXT NOT NULL,
+                  receiver_name TEXT NOT NULL,
+                  total_items INTEGER DEFAULT 0,
+                  total_qty REAL DEFAULT 0,
+                  total_amount REAL DEFAULT 0,
+                  notes TEXT,
+                  created_at ${timeType}
+                )
+              `).catch(() => {});
 
-          await db.exec(env, `
-            CREATE TABLE IF NOT EXISTS fnb_kitchen_issue_lines (
-              id ${idType},
-              issue_id INTEGER NOT NULL,
-              item_code TEXT NOT NULL,
-              item_name TEXT NOT NULL,
-              unit TEXT NOT NULL,
-              stock_before REAL DEFAULT 0,
-              qty REAL NOT NULL,
-              unit_price REAL DEFAULT 0,
-              amount REAL DEFAULT 0,
-              batch_hsd TEXT,
-              notes TEXT,
-              created_at ${timeType}
-            )
-          `).catch(() => {});
+              await conn.exec(`
+                CREATE TABLE IF NOT EXISTS fnb_kitchen_issue_lines (
+                  id ${idType},
+                  issue_id INTEGER NOT NULL,
+                  item_code TEXT NOT NULL,
+                  item_name TEXT NOT NULL,
+                  unit TEXT NOT NULL,
+                  stock_before REAL DEFAULT 0,
+                  qty REAL NOT NULL,
+                  unit_price REAL DEFAULT 0,
+                  amount REAL DEFAULT 0,
+                  batch_hsd TEXT,
+                  notes TEXT,
+                  created_at ${timeType}
+                )
+              `).catch(() => {});
 
-          await db.exec(env, 'ALTER TABLE fnb_kitchen_issue_lines ADD COLUMN batch_hsd TEXT').catch(() => {});
-          await db.exec(env, 'CREATE INDEX IF NOT EXISTS idx_kissue_site_date ON fnb_kitchen_issues(site_code, issue_date)').catch(() => {});
-          await db.exec(env, 'CREATE INDEX IF NOT EXISTS idx_kissue_lines_iid ON fnb_kitchen_issue_lines(issue_id)').catch(() => {});
-        } catch (e) {}
+              await conn.exec('ALTER TABLE fnb_kitchen_issue_lines ADD COLUMN batch_hsd TEXT').catch(() => {});
+              await conn.exec('CREATE INDEX IF NOT EXISTS idx_kissue_site_date ON fnb_kitchen_issues(site_code, issue_date)').catch(() => {});
+              await conn.exec('CREATE INDEX IF NOT EXISTS idx_kissue_lines_iid ON fnb_kitchen_issue_lines(issue_id)').catch(() => {});
+            });
+            _kitchenIssuesEnsured = true;
+          } catch (e) {}
+        }
 
         if (request.method === 'GET') {
           const siteCode = searchParams.get('site_code');
@@ -14182,10 +14264,14 @@ export default {
             try { checklist = t.checklist_json ? JSON.parse(t.checklist_json) : []; } catch (_) {}
             let evidenceFiles = [];
             try { evidenceFiles = t.evidence_files_json ? JSON.parse(t.evidence_files_json) : []; } catch (_) {}
+            const lightEvidenceFiles = Array.isArray(evidenceFiles)
+              ? evidenceFiles.map(f => ({ name: f?.name || '', type: f?.type || '', size: Number(f?.size) || 0 }))
+              : [];
+            const { evidence_files_json: _omitEvJson, ...restTask } = t;
             return {
-              ...t,
+              ...restTask,
               checklist,
-              evidence_files: Array.isArray(evidenceFiles) ? evidenceFiles : [],
+              evidence_files: lightEvidenceFiles,
               is_overdue: isOverdue,
               require_evidence: Number(t.require_evidence) === 1,
               require_popup_ack: Number(t.require_popup_ack) === 1
