@@ -5597,7 +5597,7 @@ Nh\u1EADp l\xFD do thu h\u1ED3i (\u0111\u1EC3 tr\u1ED1ng n\u1EBFu d\xF9ng m\u1EB
         ondragover="onTaskColDragOver(event, '${r.key}')"
         ondragleave="onTaskColDragLeave(event, '${r.key}')"
         ondrop="onTaskColDrop(event, '${r.key}')"
-        class="ops-kanban-col flex flex-col rounded-xl bg-gray-50/90 dark:bg-white/[0.02] border border-gray-200/80 dark:border-gray-800/80 p-2.5 min-h-[420px] transition-all"
+        class="ops-kanban-col flex flex-col rounded-xl bg-gray-50/90 dark:bg-white/[0.02] border border-gray-200/80 dark:border-gray-800/80 p-2.5 min-h-[120px] md:min-h-[420px] transition-all"
       >
         <div class="flex items-center justify-between gap-2 px-1.5 py-1.5 mb-2">
           <div class="flex items-center gap-2 min-w-0">

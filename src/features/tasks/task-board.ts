@@ -438,7 +438,7 @@ export function renderOpsKanbanBoard(tasks: TaskRecord[]): void {
         ondragover="onTaskColDragOver(event, '${col.key}')"
         ondragleave="onTaskColDragLeave(event, '${col.key}')"
         ondrop="onTaskColDrop(event, '${col.key}')"
-        class="ops-kanban-col flex flex-col rounded-xl bg-gray-50/90 dark:bg-white/[0.02] border border-gray-200/80 dark:border-gray-800/80 p-2.5 min-h-[420px] transition-all"
+        class="ops-kanban-col flex flex-col rounded-xl bg-gray-50/90 dark:bg-white/[0.02] border border-gray-200/80 dark:border-gray-800/80 p-2.5 min-h-[120px] md:min-h-[420px] transition-all"
       >
         <div class="flex items-center justify-between gap-2 px-1.5 py-1.5 mb-2">
           <div class="flex items-center gap-2 min-w-0">
