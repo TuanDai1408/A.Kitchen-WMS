@@ -574,13 +574,17 @@ function fmtHistoryTimeVn(iso: string): string {
 
 function renderBomOrderHistoryTable(rows: BomOrderHistoryRecord[]): void {
   const tbody = document.getElementById('bomHistoryTableBody');
-  if (!tbody) return;
+  const mobileWrap = document.getElementById('bomHistoryMobileCards');
+  if (!tbody && !mobileWrap) return;
   if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-gray-400 text-xs">Chưa có đơn hàng BOM nào được lưu cho site ${esc(gBomSiteCode)}. Khi bấm <b>Xuất File Đặt Hàng (.xlsx)</b>, đơn sẽ tự động lưu tại đây.</td></tr>`;
+    const emptyMsg = `Chưa có đơn hàng BOM nào được lưu cho site ${esc(gBomSiteCode)}. Khi bấm <b>Xuất File Đặt Hàng (.xlsx)</b>, đơn sẽ tự động lưu tại đây.`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-gray-400 text-xs">${emptyMsg}</td></tr>`;
+    if (mobileWrap) mobileWrap.innerHTML = `<div class="p-6 text-center text-gray-400 text-xs rounded-xl border border-gray-200 dark:border-gray-800">${emptyMsg}</div>`;
     return;
   }
 
-  tbody.innerHTML = rows.map(r => `
+  if (tbody) {
+    tbody.innerHTML = rows.map(r => `
     <tr class="hover:bg-gray-50/80 dark:hover:bg-gray-800/40 transition-colors">
       <td class="font-mono font-bold text-brand-600 dark:text-brand-400 whitespace-nowrap">${esc(r.order_code)}</td>
       <td class="whitespace-nowrap font-mono text-[11px] text-gray-500 dark:text-gray-400">${esc(fmtHistoryTimeVn(r.created_at))}</td>
@@ -598,6 +602,46 @@ function renderBomOrderHistoryTable(rows: BomOrderHistoryRecord[]): void {
       </td>
     </tr>
   `).join('');
+  }
+
+  if (mobileWrap) {
+    mobileWrap.innerHTML = rows.map(r => `
+      <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-950/40 p-3 space-y-2.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-mono font-bold text-xs text-brand-600 dark:text-brand-400 truncate">${esc(r.order_code)}</div>
+            <div class="text-xs font-semibold text-gray-900 dark:text-white mt-0.5">${esc(r.week_label || r.week_code)}</div>
+          </div>
+          <span class="font-mono text-[10px] text-gray-500 dark:text-gray-400 shrink-0">${esc(fmtHistoryTimeVn(r.created_at))}</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-2 text-center">
+          <div>
+            <div class="text-[10px] text-gray-400 uppercase font-semibold">Tổng suất</div>
+            <div class="font-mono font-bold text-xs text-gray-900 dark:text-white mt-0.5">${fmtMoney(r.total_portions)}</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-gray-400 uppercase font-semibold">Mã NVL</div>
+            <div class="font-mono font-bold text-xs text-gray-900 dark:text-white mt-0.5">${r.total_items}</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-gray-400 uppercase font-semibold">Tổng tiền</div>
+            <div class="font-mono font-bold text-xs text-emerald-700 dark:text-emerald-400 mt-0.5 truncate">${fmtMoney(r.total_amount)} đ</div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-0.5">
+          <div class="text-[11px] text-gray-500 dark:text-gray-400 truncate min-w-0">
+            <span>T2: <b class="font-mono text-gray-700 dark:text-gray-300">${esc(r.start_date || '—')}</b></span>
+            <span class="mx-1">·</span>
+            <span>${esc(r.created_by || '—')}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="openBomHistoryDetailModal(${Number(r.id)})" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 active:scale-95 transition-transform">Chi tiết</button>
+            <button type="button" onclick="deleteBomOrderHistory(${Number(r.id)})" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-200 dark:border-rose-800 text-rose-600 active:scale-95 transition-transform">Xóa</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
 }
 
 export function filterBomOrderHistory(): void {
@@ -619,8 +663,12 @@ export async function loadBomOrderHistory(): Promise<void> {
   await withButtonLoading('btnBomHistRefresh', 'Đang tải...', async () => {
     const siteCode = gBomSiteCode || getSelectedSiteCode();
     const tbody = document.getElementById('bomHistoryTableBody');
+    const mobileWrap = document.getElementById('bomHistoryMobileCards');
     if (tbody) {
       tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-gray-400 text-xs">Đang tải lịch sử đặt hàng BOM...</td></tr>`;
+    }
+    if (mobileWrap) {
+      mobileWrap.innerHTML = `<div class="p-6 text-center text-gray-400 text-xs rounded-xl border border-gray-200 dark:border-gray-800">Đang tải lịch sử đặt hàng BOM...</div>`;
     }
     try {
       const resp = await fetch(`/api/bom-planner/history?site_code=${encodeURIComponent(siteCode)}`, { cache: 'no-store' });
@@ -629,8 +677,12 @@ export async function loadBomOrderHistory(): Promise<void> {
       gBomOrderHistoryCache = Array.isArray(json.data) ? json.data : [];
       filterBomOrderHistory();
     } catch (err: any) {
+      const errMsg = esc(err?.message || 'Lỗi tải lịch sử');
       if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-rose-500 text-xs">${esc(err?.message || 'Lỗi tải lịch sử')}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-rose-500 text-xs">${errMsg}</td></tr>`;
+      }
+      if (mobileWrap) {
+        mobileWrap.innerHTML = `<div class="p-6 text-center text-rose-500 text-xs rounded-xl border border-rose-200 dark:border-rose-800">${errMsg}</div>`;
       }
     }
   });
@@ -1013,11 +1065,10 @@ function renderOrderSubTab(): void {
       const hasAnyDishInShift = week.menu.some(m => m.shift === shift);
       if (!hasAnyDishInShift) continue;
 
-      const shiftIcon = shift === 'Sáng' ? '🌅' : (shift === 'Trưa' ? '☀️' : '🌙');
       rowsHtml.push(`
         <tr class="bg-gray-50/70 dark:bg-gray-900/40">
           <td class="font-bold text-gray-900 dark:text-white whitespace-nowrap">
-            <span class="mr-1">${shiftIcon}</span>Bữa ${esc(shift)}
+            Bữa ${esc(shift)}
           </td>
           ${displayDays.map(day => {
             const dishesInCell = week.menu.filter(m => m.day === day && m.shift === shift);
@@ -1036,7 +1087,7 @@ function renderOrderSubTab(): void {
             `;
           }).join('')}
           <td class="p-1.5 text-center">
-            <button type="button" onclick="quickFillBomShift('${esc(shift)}')" class="px-2.5 py-2 rounded-xl text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 cursor-pointer whitespace-nowrap transition-colors" title="Mở hộp thoại điền nhanh số phần cho cả tuần">✨ Điền cả tuần</button>
+            <button type="button" onclick="quickFillBomShift('${esc(shift)}')" class="px-2.5 py-2 rounded-xl text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 cursor-pointer whitespace-nowrap transition-colors" title="Mở hộp thoại điền nhanh số phần cho cả tuần">Điền cả tuần</button>
           </td>
         </tr>
       `);

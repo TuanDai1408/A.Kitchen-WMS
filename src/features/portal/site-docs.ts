@@ -274,7 +274,7 @@ export function renderSiteDocumentsView(): void {
   // Render Breadcrumb
   const bcEl = document.getElementById('siteDocsBreadcrumb');
   if (bcEl) {
-    const rootLabel = sdCurrentSite === 'ALL' ? 'Tất cả 14 Điểm bán' : `Site ${sdCurrentSite}`;
+    const rootLabel = sdCurrentSite === 'ALL' ? 'Tất cả Điểm bán' : `Site ${sdCurrentSite}`;
     const parts = sdCurrentPath ? sdCurrentPath.split('/').filter(Boolean) : [];
     const crumbs: string[] = [
       `<button type="button" onclick="navigateSiteDocsPath('')" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-semibold ${parts.length === 0 ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'} transition-colors">

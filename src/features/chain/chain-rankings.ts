@@ -72,7 +72,7 @@ export async function loadFnbChain(): Promise<void> {
       if (typeof renderKpi === 'function') {
         renderKpi('chainTotalRevenue', {
           value: d.totalChainRevenue,
-          sub: '14 Điểm bán toàn hệ thống A.Kitchen'
+          sub: 'Toàn hệ thống điểm bán A.Kitchen'
         });
         renderKpi('chainTotalProfit', {
           value: d.totalChainProfit,

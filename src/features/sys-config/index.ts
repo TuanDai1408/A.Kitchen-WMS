@@ -1,6 +1,7 @@
 import { isMasterAccount, ALL_TAB_GROUPS, TAB_SUB_VIEWS } from '@/features/auth/constants';
 import { getCurrentAppUser } from '@/features/auth/action-guards';
 import { getDefaultTabLabels, gCustomTabLabels, setCustomTabLabels } from '@/features/auth/rbac-session';
+import { showAppConfirmModal } from '@/features/app-shell/ui-feedback';
 
 declare const showToast: (msg: string, type?: string) => void;
 declare const lucide: any;
@@ -856,7 +857,12 @@ export async function saveCustomTabLabels(): Promise<void> {
 }
 
 export async function resetAllCustomTabLabels(): Promise<void> {
-  if (!confirm('Khôi phục toàn bộ tên Tab & Mục con về mặc định ban đầu?')) return;
+  const ok = await showAppConfirmModal('Khôi phục toàn bộ tên Tab & Mục con về mặc định ban đầu?', {
+    title: 'Khôi phục tên Tab mặc định',
+    confirmText: 'Khôi phục',
+    danger: false
+  });
+  if (!ok) return;
   gDraftTabLabels = {};
   await saveCustomTabLabels();
 }
@@ -1140,7 +1146,12 @@ export async function pruneSysActivityLogs(keepDays = 30): Promise<void> {
     if (typeof showToast === 'function') showToast('Chỉ Master Owner được dọn nhật ký!', 'error');
     return;
   }
-  if (!confirm(`Xóa toàn bộ nhật ký thao tác cũ hơn ${keepDays} ngày để giải phóng bộ nhớ DB?`)) return;
+  const ok = await showAppConfirmModal(`Xóa toàn bộ nhật ký thao tác cũ hơn ${keepDays} ngày để giải phóng bộ nhớ DB?`, {
+    title: 'Dọn nhật ký thao tác cũ',
+    confirmText: 'Xác nhận xóa',
+    danger: true
+  });
+  if (!ok) return;
 
   try {
     const resp = await fetch('/api/system/activity-logs/prune', {
@@ -1340,7 +1351,12 @@ export async function recallSysTeamsMessage(id: number): Promise<void> {
 export async function deleteSysTeamsMessage(id: number): Promise<void> {
   const user = getCurrentAppUser();
   if (!user || !isMasterAccount(user)) return;
-  if (!confirm('Xóa bản ghi tin nhắn này khỏi danh sách lịch sử trên WebApp?')) return;
+  const ok = await showAppConfirmModal('Xóa bản ghi tin nhắn này khỏi danh sách lịch sử trên WebApp?', {
+    title: 'Xóa lịch sử tin nhắn Teams',
+    confirmText: 'Xóa bản ghi',
+    danger: true
+  });
+  if (!ok) return;
 
   try {
     const resp = await fetch(`/api/system/teams-messages?id=${encodeURIComponent(String(id))}`, {
@@ -1365,7 +1381,12 @@ export async function deleteSysTeamsMessagesBulk(mode: 'recalled' | 'all'): Prom
   const msg = mode === 'all'
     ? 'Xóa TOÀN BỘ lịch sử tin nhắn đã gửi Teams khỏi WebApp?'
     : 'Dọn toàn bộ các bản ghi tin nhắn đã thu hồi khỏi WebApp?';
-  if (!confirm(msg)) return;
+  const ok = await showAppConfirmModal(msg, {
+    title: 'Dọn lịch sử tin nhắn Teams',
+    confirmText: 'Xác nhận xóa',
+    danger: true
+  });
+  if (!ok) return;
 
   try {
     const resp = await fetch(`/api/system/teams-messages?mode=${encodeURIComponent(mode)}`, {

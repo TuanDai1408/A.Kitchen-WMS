@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261217_1510">
+  <link rel="stylesheet" href="/assets/app.css?v=20261218_1135">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261217_1510"></script></script></script></script></script></script>
+  <script type="module" src="/assets/wms-core.js?v=20261218_1135"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -613,7 +613,7 @@
         <div class="page-header">
           <div>
             <h1 class="page-title">Hiệu quả &amp; xếp hạng toàn chuỗi</h1>
-            <p class="page-subtitle">Theo dõi doanh thu, tỷ suất EBITDA, Food Cost &amp; Labor Cost trên toàn hệ thống 14 điểm bán</p>
+            <p class="page-subtitle">Theo dõi doanh thu, tỷ suất EBITDA, Food Cost &amp; Labor Cost trên toàn hệ thống điểm bán</p>
           </div>
           <div class="flex items-center gap-2">
             <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-xs text-gray-600 dark:text-gray-300 font-medium shadow-xs">
@@ -634,7 +634,7 @@
             <div class="kpi-header">
               <div>
                 <span class="kpi-label">Tổng doanh thu chuỗi</span>
-                <p class="kpi-sub mt-0.5">14 điểm bán toàn hệ thống</p>
+                <p class="kpi-sub mt-0.5">Toàn hệ thống điểm bán</p>
               </div>
               <div class="kpi-icon"><i data-lucide="bar-chart-3" class="size-5"></i></div>
             </div>
@@ -744,7 +744,7 @@
           <div class="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-800 mb-4">
             <div class="flex items-center gap-2">
               <i data-lucide="list-ordered" class="w-4 h-4 text-brand-600"></i>
-              <h2 class="font-semibold text-sm text-gray-900 dark:text-white">Bảng xếp hạng 14 điểm bán theo doanh thu &amp; hiệu quả chi phí</h2>
+              <h2 class="font-semibold text-sm text-gray-900 dark:text-white">Bảng xếp hạng điểm bán theo doanh thu &amp; hiệu quả chi phí</h2>
             </div>
             <span class="text-xs text-gray-400">Dữ liệu cập nhật thời gian thực</span>
           </div>
@@ -1281,8 +1281,8 @@
           <div>
             <div class="flex items-center gap-2 mb-1">
               <span class="badge badge-brand">Master Data</span>
-              <h1 class="page-title">Danh mục 14 điểm bán / bếp ăn vận hành</h1>
-              <span id="fnbSitesCountBadge" class="badge badge-neutral num">14 điểm bán</span>
+              <h1 class="page-title">Danh mục điểm bán / bếp ăn vận hành</h1>
+              <span id="fnbSitesCountBadge" class="badge badge-neutral num">Toàn chuỗi</span>
             </div>
             <p class="page-subtitle">Danh mục chính thức liên kết mã SAP, khu vực địa lý và hạn mức ngân sách vật tư tháng</p>
           </div>
@@ -6260,10 +6260,10 @@
           <h3 class="text-sm font-bold text-gray-900 dark:text-white">Lịch sử đơn hàng đã đặt theo BOM</h3>
           <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Mỗi lần bấm <b>Xuất File Đặt Hàng (.xlsx)</b> hệ thống tự động lưu lại lịch sử kèm chi tiết số phần từng món theo từng ngày.</p>
         </div>
-        <div class="flex items-center gap-2">
-          <div class="relative">
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <div class="relative flex-1 sm:flex-initial">
             <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-            <input id="bomHistorySearchInput" type="text" oninput="filterBomOrderHistory()" placeholder="Tìm mã đơn, tuần, người đặt..." class="input-field h-9 pl-8 text-xs w-56">
+            <input id="bomHistorySearchInput" type="text" oninput="filterBomOrderHistory()" placeholder="Tìm mã đơn, tuần, người đặt..." class="input-field h-9 pl-8 text-xs w-full sm:w-56">
           </div>
           <button id="btnBomHistRefresh" type="button" onclick="loadBomOrderHistory()" class="btn btn-secondary text-xs h-9 shrink-0">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Tải lại
@@ -6271,7 +6271,13 @@
         </div>
       </div>
 
-      <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+      <!-- Mobile Card View (Lịch sử đơn hàng BOM) -->
+      <div id="bomHistoryMobileCards" class="md:hidden space-y-2.5">
+        <div class="p-6 text-center text-gray-400 text-xs rounded-xl border border-gray-200 dark:border-gray-800">Đang tải lịch sử đặt hàng BOM...</div>
+      </div>
+
+      <!-- Desktop Table View -->
+      <div class="hidden md:block overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
         <table class="data-table w-full text-xs">
           <thead>
             <tr>
@@ -7730,7 +7736,7 @@
               </div>
               <div class="min-w-0 flex-1">
                 <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Toàn Chuỗi &amp; Xếp Hạng</div>
-                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">14 Điểm bán toàn chuỗi</div>
+                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Toàn chuỗi điểm bán</div>
               </div>
             </button>
             <button onclick="switchFromHub('fnb-pl')" data-tab="fnb-pl" class="hub-item flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/70 dark:border-gray-700/60 text-left active:translate-y-px transition-all hover:border-brand-500 min-h-[64px]">

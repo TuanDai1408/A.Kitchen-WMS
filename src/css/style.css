@@ -2229,3 +2229,26 @@ table td {
   display: block !important;
   border-radius: 9999px !important;
 }
+
+/* 7. Mobile Horizontal Table Scroll Cue */
+@media (max-width: 767px) {
+  .overflow-x-auto,
+  .table-scroll {
+    -webkit-overflow-scrolling: touch;
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0) 100%),
+      linear-gradient(to left, rgba(15, 23, 42, 0.08) 0%, rgba(15, 23, 42, 0) 100%);
+    background-position: left center, right center;
+    background-repeat: no-repeat;
+    background-size: 0 100%, 14px 100%;
+    background-attachment: scroll, scroll;
+  }
+  :is(.dark *) .overflow-x-auto,
+  :is(.dark *) .table-scroll,
+  .dark .overflow-x-auto,
+  .dark .table-scroll {
+    background-image:
+      linear-gradient(to right, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 100%),
+      linear-gradient(to left, rgba(0, 0, 0, 0.32) 0%, rgba(0, 0, 0, 0) 100%);
+  }
+}
