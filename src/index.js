@@ -7725,8 +7725,8 @@ export default {
 
           // Xóa cache phân quyền cũ của email này để tránh trả trạng thái cũ khi vừa chuyển tài khoản
           try {
-            if (typeof RAM_CACHE !== 'undefined' && RAM_CACHE?.delete) {
-              RAM_CACHE.delete(`auth_me_caller_${email}`);
+            if (typeof MEMORY_CACHE !== 'undefined' && MEMORY_CACHE?.delete) {
+              MEMORY_CACHE.delete(`auth_me_caller_${email}`);
             }
           } catch (_) {}
 
@@ -8140,8 +8140,8 @@ export default {
           });
 
           // Clear RAM caches so updated role permissions apply immediately
-          if (typeof RAM_CACHE !== 'undefined' && RAM_CACHE?.clear) {
-            RAM_CACHE.clear();
+          if (typeof MEMORY_CACHE !== 'undefined' && MEMORY_CACHE?.clear) {
+            MEMORY_CACHE.clear();
           }
 
           return new Response(JSON.stringify({
