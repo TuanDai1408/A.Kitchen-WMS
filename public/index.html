@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261218_1135">
+  <link rel="stylesheet" href="/assets/app.css?v=20261220_0210">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261218_1135"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261220_0210"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -2961,22 +2961,40 @@
               <div id="bomConfigWeeksList" class="space-y-2"></div>
             </div>
 
-            <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-2.5 shadow-theme-xs">
-              <div class="text-xs font-bold text-gray-900 dark:text-white">Chi tiết định lượng &amp; Foodcost từng món (Tuần đang chọn)</div>
-              <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-                <table class="data-table w-full text-xs">
-                  <thead>
-                    <tr>
-                      <th class="w-20">Mã món</th>
-                      <th>Tên món</th>
-                      <th class="w-28">Loại món</th>
-                      <th>Định lượng NVL / 1 phần</th>
-                      <th class="text-right w-28">Cost / phần</th>
-                    </tr>
-                  </thead>
-                  <tbody id="bomConfigDishesBody"></tbody>
-                </table>
+            <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-3.5 shadow-theme-xs">
+              <!-- Header + Tổng quan nhanh -->
+              <div class="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-gray-100 dark:border-gray-800">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                  <h4 class="text-sm font-bold text-gray-900 dark:text-white">Chi tiết định lượng &amp; Foodcost từng món</h4>
+                  <span id="bomDishActiveWeekBadge" class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200/80 dark:border-brand-800/80">Tuần đang chọn</span>
+                </div>
+                <div id="bomDishSummaryStats" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
               </div>
+
+              <!-- Thanh tìm kiếm, lọc loại món & sắp xếp -->
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="relative flex-1 min-w-[200px] sm:max-w-xs">
+                  <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                  <input id="bomDishSearchInput" type="text" oninput="onBomDishSearchInput(this.value)" placeholder="Tìm tên món, mã món hoặc NVL..." class="input-field h-9 pl-8 text-xs w-full">
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <select id="bomDishSortSelect" onchange="onBomDishSortChange(this.value)" class="input-field h-9 text-xs py-0 pr-7 font-medium">
+                    <option value="default">Sắp xếp: Mặc định</option>
+                    <option value="cost_desc">Foodcost: Cao → Thấp</option>
+                    <option value="cost_asc">Foodcost: Thấp → Cao</option>
+                    <option value="name_asc">Tên món: A → Z</option>
+                  </select>
+                  <button id="btnBomDishToggleAll" type="button" onclick="toggleAllBomDishCards()" class="btn btn-secondary text-xs h-9 px-3 shrink-0">
+                    Mở rộng tất cả
+                  </button>
+                </div>
+              </div>
+
+              <!-- Filter pills theo loại món -->
+              <div id="bomDishCategoryPills" class="flex flex-wrap items-center gap-1.5"></div>
+
+              <!-- Danh sách món dạng Accordion trực quan -->
+              <div id="bomConfigDishesBody" class="space-y-2"></div>
             </div>
           </div>
 

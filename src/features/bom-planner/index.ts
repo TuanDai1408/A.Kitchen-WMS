@@ -1471,25 +1471,303 @@ function renderBomConfigSubTab(): void {
   }
   updateBomWeeksBulkBar();
 
-  // Dish preview table for active week
+  // Dish preview list for active week
+  renderBomConfigDishesList();
+}
+
+let gBomDishSearch = '';
+let gBomDishCategory = 'ALL';
+let gBomDishSort: 'default' | 'cost_desc' | 'cost_asc' | 'name_asc' = 'default';
+const gBomExpandedDishKeys = new Set<string>();
+
+function getBomDishCategoryStyle(cat: string): string {
+  const c = String(cat || '').toLowerCase();
+  if (c.includes('chính') || c.includes('mặn')) {
+    return 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200/80 dark:border-blue-800/70';
+  }
+  if (c.includes('canh') || c.includes('súp')) {
+    return 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/70';
+  }
+  if (c.includes('xào') || c.includes('rau') || c.includes('phụ')) {
+    return 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/70';
+  }
+  if (c.includes('sáng') || c.includes('bún') || c.includes('phở')) {
+    return 'bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 border-violet-200/80 dark:border-violet-800/70';
+  }
+  if (c.includes('tráng miệng') || c.includes('trái cây') || c.includes('chè')) {
+    return 'bg-pink-50 dark:bg-pink-950/50 text-pink-700 dark:text-pink-300 border-pink-200/80 dark:border-pink-800/70';
+  }
+  return 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700';
+}
+
+function formatSmartPortionQty(qty: number, unit: string): { primary: string; sub?: string } {
+  const n = Number(qty) || 0;
+  const u = String(unit || '').trim();
+  const uUp = u.toUpperCase();
+  const cleanQty = Number(n.toFixed(4)).toLocaleString('vi-VN', { maximumFractionDigits: 4 });
+  if (uUp === 'KG' && n > 0 && n < 1) {
+    const grams = Math.round(n * 1000 * 10) / 10;
+    return {
+      primary: `${grams.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} g`,
+      sub: `${cleanQty} KG`
+    };
+  }
+  if ((uUp === 'L' || uUp === 'LÍT' || uUp === 'LIT') && n > 0 && n < 1) {
+    const ml = Math.round(n * 1000 * 10) / 10;
+    return {
+      primary: `${ml.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} ml`,
+      sub: `${cleanQty} ${u}`
+    };
+  }
+  return { primary: `${cleanQty} ${u}`.trim() };
+}
+
+function getDishKey(weekCode: string, dishCode: string, dishName: string, idx: number): string {
+  return `${weekCode}::${dishCode || dishName || idx}`;
+}
+
+export function onBomDishSearchInput(val: string): void {
+  gBomDishSearch = String(val || '').trim().toLowerCase();
+  renderBomConfigDishesList();
+}
+
+export function selectBomDishCategory(cat: string): void {
+  gBomDishCategory = cat || 'ALL';
+  renderBomConfigDishesList();
+}
+
+export function onBomDishSortChange(val: string): void {
+  const allowed = ['default', 'cost_desc', 'cost_asc', 'name_asc'] as const;
+  gBomDishSort = (allowed as readonly string[]).includes(val) ? (val as typeof gBomDishSort) : 'default';
+  renderBomConfigDishesList();
+}
+
+export function toggleBomDishCard(dishKey: string): void {
+  if (gBomExpandedDishKeys.has(dishKey)) {
+    gBomExpandedDishKeys.delete(dishKey);
+  } else {
+    gBomExpandedDishKeys.add(dishKey);
+  }
+  renderBomConfigDishesList();
+}
+
+export function toggleAllBomDishCards(): void {
   const week = getActiveWeek();
-  const tbody = document.getElementById('bomConfigDishesBody');
-  if (!tbody) return;
+  if (!week || !week.dishes.length) return;
+  const visibleKeys = getFilteredBomDishes(week).map(x => x.key);
+  const allExpanded = visibleKeys.length > 0 && visibleKeys.every(k => gBomExpandedDishKeys.has(k));
+  if (allExpanded) {
+    visibleKeys.forEach(k => gBomExpandedDishKeys.delete(k));
+  } else {
+    visibleKeys.forEach(k => gBomExpandedDishKeys.add(k));
+  }
+  renderBomConfigDishesList();
+}
+
+function getFilteredBomDishes(week: BomWeekData) {
+  const enriched = week.dishes.map((d, idx) => {
+    const costPerPortion = d.items.reduce((s, it) => s + ((Number(it.qtyPerPortion) || 0) * (Number(it.price) || 0)), 0);
+    return {
+      dish: d,
+      idx,
+      key: getDishKey(week.week_code, d.code, d.name, idx),
+      costPerPortion
+    };
+  });
+
+  const filtered = enriched.filter(({ dish }) => {
+    if (gBomDishCategory !== 'ALL' && (dish.category || 'Khác') !== gBomDishCategory) return false;
+    if (!gBomDishSearch) return true;
+    const inName = String(dish.name || '').toLowerCase().includes(gBomDishSearch);
+    const inCode = String(dish.code || '').toLowerCase().includes(gBomDishSearch);
+    const inCat = String(dish.category || '').toLowerCase().includes(gBomDishSearch);
+    const inIng = dish.items.some(it =>
+      String(it.ingName || '').toLowerCase().includes(gBomDishSearch) ||
+      String(it.ingCode || '').toLowerCase().includes(gBomDishSearch)
+    );
+    return inName || inCode || inCat || inIng;
+  });
+
+  if (gBomDishSort === 'cost_desc') filtered.sort((a, b) => b.costPerPortion - a.costPerPortion);
+  else if (gBomDishSort === 'cost_asc') filtered.sort((a, b) => a.costPerPortion - b.costPerPortion);
+  else if (gBomDishSort === 'name_asc') filtered.sort((a, b) => String(a.dish.name || '').localeCompare(String(b.dish.name || ''), 'vi'));
+
+  return filtered;
+}
+
+function renderBomConfigDishesList(): void {
+  const container = document.getElementById('bomConfigDishesBody');
+  const weekBadge = document.getElementById('bomDishActiveWeekBadge');
+  const statsEl = document.getElementById('bomDishSummaryStats');
+  const pillsEl = document.getElementById('bomDishCategoryPills');
+  const toggleAllBtn = document.getElementById('btnBomDishToggleAll');
+  if (!container) return;
+
+  const week = getActiveWeek();
   if (!week || !week.dishes.length) {
-    tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-gray-400 text-xs">Chưa có dữ liệu món ăn.</td></tr>`;
+    if (weekBadge) weekBadge.textContent = week ? (week.week_label || week.week_code) : 'Chưa chọn tuần';
+    if (statsEl) statsEl.innerHTML = '';
+    if (pillsEl) pillsEl.innerHTML = '';
+    if (toggleAllBtn) toggleAllBtn.classList.add('hidden');
+    container.innerHTML = `<div class="p-8 text-center text-gray-400 text-xs rounded-xl border border-dashed border-gray-200 dark:border-gray-800">Chưa có dữ liệu món ăn trong tuần này.</div>`;
     return;
   }
 
-  tbody.innerHTML = week.dishes.map(d => {
-    const costPerPortion = d.items.reduce((s, it) => s + (it.qtyPerPortion * it.price), 0);
+  if (weekBadge) weekBadge.textContent = week.week_label || week.week_code;
+  if (toggleAllBtn) toggleAllBtn.classList.remove('hidden');
+
+  // All-week stats & categories
+  const allCosts = week.dishes.map(d => d.items.reduce((s, it) => s + ((Number(it.qtyPerPortion) || 0) * (Number(it.price) || 0)), 0));
+  const maxCost = Math.max(...allCosts, 1);
+  const avgCost = allCosts.length ? allCosts.reduce((a, b) => a + b, 0) / allCosts.length : 0;
+
+  if (statsEl) {
+    statsEl.innerHTML = `
+      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold">
+        <span class="text-gray-400 font-normal">Tổng:</span>
+        <b class="font-mono text-gray-900 dark:text-white">${week.dishes.length}</b> món
+      </span>
+      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 font-semibold">
+        <span class="font-normal opacity-80">Cost TB:</span>
+        <b class="font-mono">${fmtMoney(avgCost)} đ</b>
+      </span>
+      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60 font-semibold">
+        <span class="font-normal opacity-80">Cao nhất:</span>
+        <b class="font-mono">${fmtMoney(maxCost)} đ</b>
+      </span>
+    `;
+  }
+
+  // Category counts & pills
+  const catCounts = new Map<string, number>();
+  week.dishes.forEach(d => {
+    const c = d.category || 'Khác';
+    catCounts.set(c, (catCounts.get(c) || 0) + 1);
+  });
+  if (gBomDishCategory !== 'ALL' && !catCounts.has(gBomDishCategory)) {
+    gBomDishCategory = 'ALL';
+  }
+  if (pillsEl) {
+    const pills: string[] = [];
+    const mkPill = (cat: string, label: string, count: number) => {
+      const active = gBomDishCategory === cat;
+      return `<button type="button" onclick="selectBomDishCategory('${esc(cat)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border ${active ? 'bg-brand-500 text-white border-brand-500 shadow-xs' : 'bg-gray-50 dark:bg-gray-800/70 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-brand-400'}">${esc(label)} <span class="opacity-75 font-mono">(${count})</span></button>`;
+    };
+    pills.push(mkPill('ALL', 'Tất cả', week.dishes.length));
+    Array.from(catCounts.entries()).forEach(([c, cnt]) => pills.push(mkPill(c, c, cnt)));
+    pillsEl.innerHTML = pills.join('');
+  }
+
+  const list = getFilteredBomDishes(week);
+  if (toggleAllBtn) {
+    const allExpanded = list.length > 0 && list.every(x => gBomExpandedDishKeys.has(x.key));
+    toggleAllBtn.textContent = allExpanded ? 'Thu gọn tất cả' : 'Mở rộng tất cả';
+  }
+
+  if (!list.length) {
+    container.innerHTML = `<div class="p-8 text-center text-gray-400 text-xs rounded-xl border border-dashed border-gray-200 dark:border-gray-800">Không tìm thấy món ăn nào khớp bộ lọc hiện tại.</div>`;
+    return;
+  }
+
+  container.innerHTML = list.map(({ dish, key, costPerPortion }) => {
+    const isOpen = gBomExpandedDishKeys.has(key);
+    const barPct = Math.max(4, Math.min(100, Math.round((costPerPortion / maxCost) * 100)));
+    const catStyle = getBomDishCategoryStyle(dish.category);
+    const sortedItems = [...dish.items]
+      .map(it => ({
+        ...it,
+        lineCost: (Number(it.qtyPerPortion) || 0) * (Number(it.price) || 0)
+      }))
+      .sort((a, b) => b.lineCost - a.lineCost);
+
+    const previewTags = sortedItems.slice(0, 4).map(it => {
+      const q = formatSmartPortionQty(it.qtyPerPortion, it.unit);
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-100/90 dark:bg-gray-800 text-[11px] text-gray-600 dark:text-gray-300"><span class="truncate max-w-[140px]">${esc(it.ingName)}</span><span class="font-mono text-[10px] text-gray-400">${esc(q.primary)}</span></span>`;
+    }).join('');
+    const extraCount = sortedItems.length > 4 ? `<span class="text-[11px] text-gray-400 font-medium">+${sortedItems.length - 4} NVL</span>` : '';
+
     return `
-      <tr class="hover:bg-gray-50/80 dark:hover:bg-gray-800/40">
-        <td class="font-mono text-[11px] text-gray-500">${esc(d.code)}</td>
-        <td class="font-semibold text-gray-900 dark:text-gray-100">${esc(d.name)}</td>
-        <td class="text-[11px] text-gray-500">${esc(d.category)}</td>
-        <td class="text-[11px] text-gray-600 dark:text-gray-300">${d.items.map(it => `${esc(it.ingName)} (${fmtNum(it.qtyPerPortion, 4)} ${esc(it.unit)})`).join(' · ')}</td>
-        <td class="text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">${fmtMoney(costPerPortion)} đ</td>
-      </tr>
+      <div class="rounded-xl border transition-all overflow-hidden ${isOpen ? 'border-brand-300 dark:border-brand-700 bg-white dark:bg-gray-900 shadow-xs' : 'border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-900/40 hover:border-gray-300 dark:hover:border-gray-700'}">
+        <button type="button" onclick="toggleBomDishCard('${esc(key)}')" class="w-full text-left px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 cursor-pointer">
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <svg class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-150 ${isOpen ? 'rotate-90 text-brand-500' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              <span class="text-xs sm:text-[13px] font-bold text-gray-900 dark:text-white">${esc(dish.name)}</span>
+              ${dish.category ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border ${catStyle}">${esc(dish.category)}</span>` : ''}
+              ${dish.code ? `<span class="font-mono text-[10px] text-gray-400">${esc(dish.code)}</span>` : ''}
+              <span class="text-[11px] text-gray-400">· ${sortedItems.length} NVL</span>
+            </div>
+            ${!isOpen ? `<div class="pl-6 flex flex-wrap items-center gap-1.5">${previewTags}${extraCount}</div>` : ''}
+          </div>
+          <div class="pl-6 sm:pl-0 flex items-center sm:flex-col sm:items-end justify-between gap-1.5 shrink-0 sm:min-w-[130px]">
+            <div class="font-mono text-sm font-extrabold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">${fmtMoney(costPerPortion)} đ<span class="text-[10px] font-normal text-gray-400">/phần</span></div>
+            <div class="w-24 sm:w-28 h-1.5 rounded-full bg-gray-200 dark:bg-gray-800 overflow-hidden" title="Tỷ lệ so với món có cost cao nhất (${barPct}%)">
+              <div class="h-full rounded-full bg-emerald-500 dark:bg-emerald-400" style="width:${barPct}%"></div>
+            </div>
+          </div>
+        </button>
+
+        ${isOpen ? `
+          <div class="border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-950/30 px-3.5 py-3">
+            <div class="overflow-x-auto rounded-lg border border-gray-200/80 dark:border-gray-800">
+              <table class="w-full text-xs">
+                <thead>
+                  <tr class="bg-gray-50 dark:bg-gray-900/80 text-[10px] uppercase tracking-wider text-gray-500 dark:text-gray-400 border-b border-gray-200/80 dark:border-gray-800">
+                    <th class="text-left py-2 px-3 font-bold">Nguyên vật liệu</th>
+                    <th class="text-right py-2 px-3 font-bold whitespace-nowrap">Định lượng / phần</th>
+                    <th class="text-right py-2 px-3 font-bold whitespace-nowrap">Đơn giá</th>
+                    <th class="text-right py-2 px-3 font-bold whitespace-nowrap">Thành tiền</th>
+                    <th class="text-right py-2 px-3 font-bold whitespace-nowrap w-28">Tỷ trọng</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-800/80">
+                  ${sortedItems.map(it => {
+                    const q = formatSmartPortionQty(it.qtyPerPortion, it.unit);
+                    const sharePct = costPerPortion > 0 ? Math.round((it.lineCost / costPerPortion) * 1000) / 10 : 0;
+                    const barW = Math.max(2, Math.min(100, Math.round(sharePct)));
+                    return `
+                      <tr class="hover:bg-gray-50/70 dark:hover:bg-gray-900/40">
+                        <td class="py-2 px-3">
+                          <div class="font-semibold text-gray-900 dark:text-gray-100">${esc(it.ingName)}</div>
+                          <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10px] text-gray-400">
+                            ${it.ingCode ? `<span class="font-mono">${esc(it.ingCode)}</span>` : ''}
+                            ${it.group ? `<span class="px-1.5 py-0 rounded bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400">${esc(it.group)}</span>` : ''}
+                          </div>
+                        </td>
+                        <td class="py-2 px-3 text-right whitespace-nowrap">
+                          <div class="font-mono font-bold text-gray-900 dark:text-white">${esc(q.primary)}</div>
+                          ${q.sub ? `<div class="font-mono text-[10px] text-gray-400">${esc(q.sub)}</div>` : ''}
+                        </td>
+                        <td class="py-2 px-3 text-right font-mono text-gray-600 dark:text-gray-300 whitespace-nowrap">
+                          ${fmtMoney(it.price)} đ<span class="text-[10px] text-gray-400">/${esc(it.unit)}</span>
+                        </td>
+                        <td class="py-2 px-3 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                          ${fmtMoney(it.lineCost)} đ
+                        </td>
+                        <td class="py-2 px-3 text-right whitespace-nowrap">
+                          <div class="flex items-center justify-end gap-1.5">
+                            <div class="w-12 h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                              <div class="h-full rounded-full bg-brand-500" style="width:${barW}%"></div>
+                            </div>
+                            <span class="font-mono text-[10px] font-semibold text-gray-500 dark:text-gray-400 w-9 text-right">${sharePct}%</span>
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+                <tfoot>
+                  <tr class="bg-emerald-50/60 dark:bg-emerald-950/25 border-t border-emerald-200/70 dark:border-emerald-800/60 font-bold">
+                    <td colspan="3" class="py-2 px-3 text-right text-xs text-gray-700 dark:text-gray-300">Tổng Foodcost / 1 phần</td>
+                    <td class="py-2 px-3 text-right font-mono text-xs text-emerald-700 dark:text-emerald-400 whitespace-nowrap">${fmtMoney(costPerPortion)} đ</td>
+                    <td class="py-2 px-3 text-right font-mono text-[10px] text-emerald-700 dark:text-emerald-400">100%</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        ` : ''}
+      </div>
     `;
   }).join('');
 }
@@ -2920,6 +3198,11 @@ if (typeof window !== 'undefined') {
   w.handleBomExcelImport = handleBomExcelImport;
   w.loadIaChiaSampleBom = loadIaChiaSampleBom;
   w.selectBomWeek = selectBomWeek;
+  w.onBomDishSearchInput = onBomDishSearchInput;
+  w.selectBomDishCategory = selectBomDishCategory;
+  w.onBomDishSortChange = onBomDishSortChange;
+  w.toggleBomDishCard = toggleBomDishCard;
+  w.toggleAllBomDishCards = toggleAllBomDishCards;
   w.renameBomWeek = renameBomWeek;
   w.closeBomRenameWeekModal = closeBomRenameWeekModal;
   w.confirmRenameBomWeek = confirmRenameBomWeek;
