@@ -747,6 +747,14 @@ body.hide-price-columns [data-price-col] {
   color: #6b7280; /* text-gray-500 */
   margin-top: 0.125rem;
 }
+
+/* Ẩn dấu tam giác mặc định trên thẻ <details> (Safari/iOS) */
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details > summary::marker {
+  content: '';
+}
 :is(.dark *) .page-subtitle,
 .dark .page-subtitle {
   color: #9ca3af;

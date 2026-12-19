@@ -161,7 +161,7 @@
           <i data-lucide="x" class="w-3.5 h-3.5"></i>
         </button>
       </div>
-      <div id="sidebarSearchEmpty" class="hidden mt-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 text-center">
+      <div id="sidebarSearchEmpty" class="hidden mt-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 text-center">
         Không tìm thấy chức năng phù hợp.
       </div>
     </div>
@@ -473,7 +473,7 @@
           <img src="/assets/brand/logo-mark-dark.png" alt="A.Kitchen" width="39" height="34" decoding="async" class="h-7 sm:h-8 w-auto object-contain hidden dark:block shrink-0">
           <div class="flex flex-col leading-tight min-w-0 flex-1">
             <span id="mobileHeaderTitle" class="font-semibold text-gray-900 dark:text-white text-[13px] sm:text-sm truncate">A.Kitchen Ops</span>
-            <span class="hidden sm:block text-[11px] text-gray-400 dark:text-gray-500 font-medium truncate">A.Kitchen WMS</span>
+            <span class="hidden sm:block text-xs text-gray-400 dark:text-gray-500 font-medium truncate">A.Kitchen WMS</span>
           </div>
         </div>
       </div>
@@ -486,12 +486,12 @@
             <div class="w-5 h-5 rounded-md bg-brand-100/90 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300 flex items-center justify-center shrink-0">
               <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
             </div>
-            <span class="hidden lg:inline text-[11px] font-medium text-slate-400 dark:text-slate-500 shrink-0">Điểm bán:</span>
+            <span class="hidden lg:inline text-xs font-medium text-slate-400 dark:text-slate-500 shrink-0">Điểm bán:</span>
             <span id="taskbarRegionBadge" class="hidden 2xl:inline-block text-xs px-2 py-0.5 rounded font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60 shrink-0">Miền Nam</span>
             <span id="taskbarSiteName" class="font-semibold md:font-medium text-[13px] md:text-xs text-gray-900 dark:text-white truncate">K001 - Bếp ĐH Hùng Vương</span>
           </div>
           <div class="flex items-center gap-1 shrink-0 text-brand-600 md:text-gray-400 dark:text-brand-400 md:dark:text-gray-400 group-hover:text-brand-500 transition-colors">
-            <span class="text-[11px] font-semibold md:hidden">Đổi</span>
+            <span class="text-xs font-semibold md:hidden">Đổi</span>
             <i data-lucide="chevron-down" class="w-3.5 h-3.5 shrink-0"></i>
           </div>
           <select id="globalBranchSelect" onchange="onGlobalBranchChange(this.value);" class="hidden"></select>
@@ -500,7 +500,7 @@
         <!-- Mobile Quick Date Range Trigger (Visible < md right beside Site Selector) -->
         <button id="mobileHeaderDateBtn" type="button" onclick="openMobileDateSheet()" title="Chọn khoảng thời gian lọc dữ liệu" class="header-control md:hidden shrink-0 inline-flex items-center gap-1.5 px-2.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700/70 text-gray-700 dark:text-gray-200 text-xs font-semibold shadow-2xs active:scale-[0.98] transition-all whitespace-nowrap">
           <i data-lucide="calendar" class="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0"></i>
-          <span id="mobileHeaderDateLabel" class="font-mono text-[11px]">2 tháng</span>
+          <span id="mobileHeaderDateLabel" class="font-mono text-xs">2 tháng</span>
         </button>
 
         <!-- Mobile Quick Sync Button (Visible < md right beside Date Trigger) -->
@@ -536,7 +536,7 @@
         <button id="headerQuickAlertBtn" type="button" onclick="switchTab('wh-reorder')" class="header-control hidden sm:flex items-center gap-1.5 px-2.5 rounded-lg border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-xs font-semibold text-rose-700 dark:text-rose-300 shadow-theme-xs active:translate-y-px transition-all shrink-0" title="Xem nhanh cảnh báo tồn dưới ROP &amp; Cận date">
           <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-rose-600 dark:text-rose-400"></i>
           <span class="hidden 2xl:inline">Cảnh báo</span>
-          <span id="headerQuickAlertCount" class="px-1.5 py-0.2 rounded-full text-[11px] font-mono font-bold bg-rose-600 text-white">0</span>
+          <span id="headerQuickAlertCount" class="px-1.5 py-0.2 rounded-full text-xs font-mono font-bold bg-rose-600 text-white">0</span>
         </button>
 
         <!-- Task Notification Bell & Dropdown (Mobile-safe dropdown bounds) -->
@@ -549,9 +549,9 @@
             <div class="px-4 py-3 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2 bg-gray-50/70 dark:bg-gray-950/40">
               <div>
                 <div class="text-xs font-bold text-gray-900 dark:text-white">Thông báo công việc</div>
-                <div class="text-[11px] text-gray-500 dark:text-gray-400">Việc được giao, nhắc hạn &amp; phản hồi duyệt</div>
+                <div class="text-xs text-gray-500 dark:text-gray-400">Việc được giao, nhắc hạn &amp; phản hồi duyệt</div>
               </div>
-              <button type="button" onclick="markAllTaskNotifsRead()" class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline shrink-0">Đánh dấu đã đọc</button>
+              <button type="button" onclick="markAllTaskNotifsRead()" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline shrink-0">Đánh dấu đã đọc</button>
             </div>
             <div id="headerVtthNotifSlot" class="hidden border-b border-amber-200/80 dark:border-amber-800/60"></div>
             <div id="headerTaskNotifList" class="max-h-80 overflow-y-auto custom-scrollbar divide-y divide-gray-100 dark:divide-gray-800">
@@ -574,7 +574,7 @@
         <button id="adminPendingReqBtn" onclick="openAdminApprovalModal()" class="header-control hidden px-2 sm:px-2.5 rounded-xl md:rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 flex items-center gap-1 sm:gap-1.5 text-xs font-medium text-amber-800 dark:text-amber-300 shadow-theme-xs active:translate-y-px transition-all shrink-0" title="Duyệt yêu cầu cấp quyền từ nhân viên">
           <i data-lucide="shield-alert" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
           <span class="hidden 2xl:inline">Duyệt Quyền</span>
-          <span id="adminPendingReqCount" class="px-1.5 py-0.2 rounded-full text-[11px] font-semibold bg-rose-600 text-white">0</span>
+          <span id="adminPendingReqCount" class="px-1.5 py-0.2 rounded-full text-xs font-semibold bg-rose-600 text-white">0</span>
         </button>
 
         <!-- Contextual Help & Onboarding Guide Button (Desktop/Tablet; Mobile accesses via Menu Hub) -->
@@ -990,10 +990,10 @@
               <div class="data-card p-3 border-l-4 border-l-brand-600 bg-brand-50/30 dark:bg-brand-950/20">
                 <div class="flex items-center justify-between">
                   <span class="font-bold text-xs text-gray-900 dark:text-white">Doanh thu thuần (Net Sales)</span>
-                  <span class="badge badge-brand text-[11px]">100%</span>
+                  <span class="badge badge-brand text-xs">100%</span>
                 </div>
                 <div class="flex items-baseline justify-between mt-1">
-                  <span class="text-[11px] text-gray-400">Gross: <span id="plMobGross" class="num font-medium text-gray-600 dark:text-gray-300">485.000.000 ₫</span></span>
+                  <span class="text-xs text-gray-400">Gross: <span id="plMobGross" class="num font-medium text-gray-600 dark:text-gray-300">485.000.000 ₫</span></span>
                   <span id="plMobNetSales" class="num font-bold text-sm text-brand-700 dark:text-brand-300">470.450.000 ₫</span>
                 </div>
               </div>
@@ -1005,7 +1005,7 @@
                   <span id="plMobFoodCostPct" class="num font-bold text-xs text-rose-600 dark:text-rose-400">32.0%</span>
                 </div>
                 <div class="flex items-baseline justify-between mt-1">
-                  <span class="badge badge-brand text-[11px]">Mục tiêu 32%</span>
+                  <span class="badge badge-brand text-xs">Mục tiêu 32%</span>
                   <span id="plMobFoodCost" class="num font-semibold text-xs text-rose-600 dark:text-rose-400">-150.544.000 ₫</span>
                 </div>
               </div>
@@ -1017,7 +1017,7 @@
                   <span id="plMobGrossMarginPct" class="num font-bold text-xs text-emerald-700 dark:text-emerald-400">68.0%</span>
                 </div>
                 <div class="flex items-baseline justify-between mt-1">
-                  <span class="text-[11px] text-gray-400">Biên gộp:</span>
+                  <span class="text-xs text-gray-400">Biên gộp:</span>
                   <span id="plMobGrossProfit" class="num font-bold text-sm text-emerald-800 dark:text-emerald-300">319.906.000 ₫</span>
                 </div>
               </div>
@@ -1029,7 +1029,7 @@
                   <span id="plMobLaborPct" class="num font-bold text-xs text-rose-600 dark:text-rose-400">20.0%</span>
                 </div>
                 <div class="flex items-baseline justify-between mt-1">
-                  <span class="badge badge-brand text-[11px]">Mục tiêu 20%</span>
+                  <span class="badge badge-brand text-xs">Mục tiêu 20%</span>
                   <span id="plMobLabor" class="num font-semibold text-xs text-rose-600 dark:text-rose-400">-94.090.000 ₫</span>
                 </div>
               </div>
@@ -1041,7 +1041,7 @@
                   <span id="plMobEBITDAPct" class="num font-bold text-xs text-blue-700 dark:text-blue-400">48.0%</span>
                 </div>
                 <div class="flex items-baseline justify-between mt-1">
-                  <span class="text-[11px] text-gray-400">Prime margin 52%</span>
+                  <span class="text-xs text-gray-400">Prime margin 52%</span>
                   <span id="plMobEBITDA" class="num font-bold text-sm text-blue-800 dark:text-blue-300">225.816.000 ₫</span>
                 </div>
               </div>
@@ -1053,7 +1053,7 @@
                   <span id="plMobNetProfitPct" class="num font-bold text-xs text-emerald-400">35.0%</span>
                 </div>
                 <div class="flex items-baseline justify-between mt-1.5">
-                  <span class="badge badge-brand text-[11px]">Vượt kế hoạch</span>
+                  <span class="badge badge-brand text-xs">Vượt kế hoạch</span>
                   <span id="plMobNetProfit" class="num font-bold text-base text-emerald-400">164.657.500 ₫</span>
                 </div>
               </div>
@@ -1482,13 +1482,13 @@
           </div>
 
           <!-- Chú thích Legend gọn -->
-          <div class="pt-2 border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400 select-none">
+          <div class="pt-2 border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400 select-none">
             <span class="font-bold text-gray-700 dark:text-gray-300">Quy ước:</span>
             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 font-semibold"><span class="inline-flex items-center justify-center size-3.5 rounded bg-emerald-500 text-white font-bold text-[9px]">✓</span>Theo Role</span>
             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand-50/70 dark:bg-brand-950/30 border border-brand-200/70 dark:border-brand-800/60 text-brand-700 dark:text-brand-300 font-semibold"><span class="inline-flex items-center justify-center size-3.5 rounded bg-brand-500 text-white font-bold text-[9px]">✓</span>Cấp riêng</span>
             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 font-semibold"><span class="inline-flex items-center justify-center size-3.5 rounded bg-rose-500 text-white font-bold text-[9px]">✕</span>Bị thu hồi</span>
             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700"><span class="inline-flex items-center justify-center size-3.5 rounded bg-gray-300 dark:bg-gray-700 text-gray-600 dark:text-gray-300 font-bold text-[9px]">-</span>Chưa cấp</span>
-            <span class="italic text-[11px] text-gray-400 ml-auto hidden xl:inline">Bấm ô để bật/tắt nhanh • Bấm Vai trò / ⚙️ để chỉnh Xem/Sửa/Xóa</span>
+            <span class="italic text-xs text-gray-400 ml-auto hidden xl:inline">Bấm ô để bật/tắt nhanh • Bấm Vai trò / ⚙️ để chỉnh Xem/Sửa/Xóa</span>
           </div>
         </div>
 
@@ -1619,7 +1619,7 @@
                     <option value="ADMIN">Ban quản trị hệ thống (ADMIN)</option>
                   </select>
                 </div>
-                <p class="text-[11px] text-gray-400 mt-1">Sau khi tạo, bạn có thể phân quyền chi tiết từng tab cho tài khoản trong bảng ma trận.</p>
+                <p class="text-xs text-gray-400 mt-1">Sau khi tạo, bạn có thể phân quyền chi tiết từng tab cho tài khoản trong bảng ma trận.</p>
               </div>
             </div>
 
@@ -1688,7 +1688,7 @@
                       <i data-lucide="shield-off" class="w-4 h-4 text-rose-600 dark:text-rose-400 group-hover:scale-110 transition-transform"></i>
                       <span>Khóa toàn bộ 20 tab</span>
                     </div>
-                    <p class="text-[11px] text-rose-600/80 dark:text-rose-400/80 mt-1 leading-relaxed">
+                    <p class="text-xs text-rose-600/80 dark:text-rose-400/80 mt-1 leading-relaxed">
                       Cắt quyền tất cả 20 tab. User sẽ không thể truy cập bất kỳ trang nào.
                     </p>
                   </button>
@@ -1699,7 +1699,7 @@
                       <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform"></i>
                       <span>Cấp toàn bộ 20 tab</span>
                     </div>
-                    <p class="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 mt-1 leading-relaxed">
+                    <p class="text-xs text-emerald-600/80 dark:text-emerald-400/80 mt-1 leading-relaxed">
                       Cấp quyền xem và thao tác đầy đủ trên tất cả 20 tab cho tài khoản.
                     </p>
                   </button>
@@ -1712,7 +1712,7 @@
                       <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400"></i>
                       <span>Khôi phục theo vai trò</span>
                     </div>
-                    <p class="text-[11px] text-amber-700/80 dark:text-amber-400/80 mt-0.5 leading-relaxed truncate">
+                    <p class="text-xs text-amber-700/80 dark:text-amber-400/80 mt-0.5 leading-relaxed truncate">
                       Xóa toàn bộ cấp riêng / cắt quyền, đưa về vai trò mặc định.
                     </p>
                   </div>
@@ -1728,9 +1728,9 @@
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <label class="block font-semibold text-gray-800 dark:text-gray-200">Phân quyền chi tiết theo từng Tab</label>
-                    <p class="text-[11px] text-gray-400">Bật/tắt riêng quyền <b>Xem</b>, <b>Tạo</b>, <b>Sửa</b>, <b>Xóa</b> cho tài khoản này trên từng tab.</p>
+                    <p class="text-xs text-gray-400">Bật/tắt riêng quyền <b>Xem</b>, <b>Tạo</b>, <b>Sửa</b>, <b>Xóa</b> cho tài khoản này trên từng tab.</p>
                   </div>
-                  <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <div class="flex flex-wrap items-center gap-1.5 text-xs">
                     <button type="button" onclick="bulkToggleEditUserGranularField('canEdit', true)" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 font-semibold border border-blue-200 dark:border-blue-800">+ Tất cả Sửa</button>
                     <button type="button" onclick="bulkToggleEditUserGranularField('canDelete', true)" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 font-semibold border border-rose-200 dark:border-rose-800">+ Tất cả Xóa</button>
                     <button type="button" onclick="bulkToggleEditUserGranularField('canDelete', false)" class="px-2 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-gray-800 dark:text-gray-300 font-semibold">- Tắt Xóa</button>
@@ -2245,7 +2245,7 @@
             <div class="flex items-center gap-2 flex-wrap min-w-0">
               <h2 class="text-base font-extrabold text-gray-900 dark:text-white tracking-tight">Cấu hình hệ thống</h2>
               <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">Master Owner</span>
-              <span id="sysConfigLastUpdated" class="text-[11px] text-gray-400 dark:text-gray-500 font-mono hidden sm:inline">Đang tải...</span>
+              <span id="sysConfigLastUpdated" class="text-xs text-gray-400 dark:text-gray-500 font-mono hidden sm:inline">Đang tải...</span>
             </div>
             <div id="sysConfigHeaderActions" class="flex items-center gap-2 shrink-0">
               <button type="button" onclick="resetSystemConfigToDefault()" class="px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-semibold flex items-center gap-1.5 transition-colors">
@@ -2318,23 +2318,23 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label for="cfg_rop_safety_stock" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Tồn an toàn mặc định (Safety Stock)</label>
-                <input type="number" step="0.5" min="0" id="cfg_rop_safety_stock" class="input w-full font-mono text-sm">
-                <p class="text-[11px] text-gray-400 mt-1">Đơn vị chuẩn; dùng khi SKU chưa khai báo định mức riêng.</p>
+                <input type="number" inputmode="decimal" step="0.5" min="0" id="cfg_rop_safety_stock" class="input w-full font-mono text-sm">
+                <p class="text-xs text-gray-400 mt-1">Đơn vị chuẩn; dùng khi SKU chưa khai báo định mức riêng.</p>
               </div>
               <div>
                 <label for="cfg_rop_daily_usage" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Tiêu thụ bình quân/ngày mặc định</label>
-                <input type="number" step="0.5" min="0" id="cfg_rop_daily_usage" class="input w-full font-mono text-sm">
-                <p class="text-[11px] text-gray-400 mt-1">Daily Usage ước tính để tính điểm đặt hàng ROP.</p>
+                <input type="number" inputmode="decimal" step="0.5" min="0" id="cfg_rop_daily_usage" class="input w-full font-mono text-sm">
+                <p class="text-xs text-gray-400 mt-1">Daily Usage ước tính để tính điểm đặt hàng ROP.</p>
               </div>
               <div>
                 <label for="cfg_rop_threshold_default" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Ngưỡng điểm đặt hàng (ROP)</label>
-                <input type="number" step="0.5" min="0" id="cfg_rop_threshold_default" class="input w-full font-mono text-sm">
-                <p class="text-[11px] text-gray-400 mt-1">Tồn kho nhỏ hơn ngưỡng này sẽ cảnh báo CẦN ĐẶT.</p>
+                <input type="number" inputmode="decimal" step="0.5" min="0" id="cfg_rop_threshold_default" class="input w-full font-mono text-sm">
+                <p class="text-xs text-gray-400 mt-1">Tồn kho nhỏ hơn ngưỡng này sẽ cảnh báo CẦN ĐẶT.</p>
               </div>
               <div>
                 <label for="cfg_rop_target_stock_default" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Mức tồn mục tiêu (Target Stock)</label>
-                <input type="number" step="0.5" min="0" id="cfg_rop_target_stock_default" class="input w-full font-mono text-sm">
-                <p class="text-[11px] text-gray-400 mt-1">SL Gợi Ý Đặt = Mức mục tiêu − Tồn hiện tại.</p>
+                <input type="number" inputmode="decimal" step="0.5" min="0" id="cfg_rop_target_stock_default" class="input w-full font-mono text-sm">
+                <p class="text-xs text-gray-400 mt-1">SL Gợi Ý Đặt = Mức mục tiêu − Tồn hiện tại.</p>
               </div>
             </div>
             <div class="pt-3 border-t border-gray-100 dark:border-gray-800 space-y-3">
@@ -2348,11 +2348,11 @@
               <div id="cfgRopAutoHistoryBox" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/50">
                 <div>
                   <label for="cfg_rop_history_days" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Chu kỳ lịch sử (Ngày)</label>
-                  <input type="number" step="1" min="1" max="90" id="cfg_rop_history_days" class="input w-full font-mono text-sm">
+                  <input type="number" inputmode="numeric" step="1" min="1" max="90" id="cfg_rop_history_days" class="input w-full font-mono text-sm">
                 </div>
                 <div>
                   <label for="cfg_rop_peak_multiplier" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Hệ số dự phòng cao điểm</label>
-                  <input type="number" step="0.1" min="0.5" max="3" id="cfg_rop_peak_multiplier" class="input w-full font-mono text-sm">
+                  <input type="number" inputmode="decimal" step="0.1" min="0.5" max="3" id="cfg_rop_peak_multiplier" class="input w-full font-mono text-sm">
                 </div>
               </div>
             </div>
@@ -2372,18 +2372,18 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label for="cfg_leadtime_default_days" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Leadtime NCC thường (Ngày)</label>
-                <input type="number" step="1" min="1" id="cfg_leadtime_default_days" class="input w-full font-mono text-sm">
-                <p class="text-[11px] text-gray-400 mt-1">Số ngày giao hàng cam kết cho hàng khô / gia vị.</p>
+                <input type="number" inputmode="numeric" step="1" min="1" id="cfg_leadtime_default_days" class="input w-full font-mono text-sm">
+                <p class="text-xs text-gray-400 mt-1">Số ngày giao hàng cam kết cho hàng khô / gia vị.</p>
               </div>
               <div>
                 <label for="cfg_leadtime_fresh_days" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Leadtime Hàng tươi / BTT (Ngày)</label>
-                <input type="number" step="1" min="1" id="cfg_leadtime_fresh_days" class="input w-full font-mono text-sm">
-                <p class="text-[11px] text-gray-400 mt-1">Áp dụng cho nhóm Rau củ &amp; Bếp Trung Tâm.</p>
+                <input type="number" inputmode="numeric" step="1" min="1" id="cfg_leadtime_fresh_days" class="input w-full font-mono text-sm">
+                <p class="text-xs text-gray-400 mt-1">Áp dụng cho nhóm Rau củ &amp; Bếp Trung Tâm.</p>
               </div>
               <div class="sm:col-span-2">
                 <label for="cfg_leadtime_sla_target_hours" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Mốc SLA mục tiêu đánh giá giao hàng (Giờ)</label>
-                <input type="number" step="1" min="1" id="cfg_leadtime_sla_target_hours" class="input w-full font-mono text-sm">
-                <p class="text-[11px] text-gray-400 mt-1">Ví dụ: 24 giờ cho giao hàng nội bộ trong ngày.</p>
+                <input type="number" inputmode="numeric" step="1" min="1" id="cfg_leadtime_sla_target_hours" class="input w-full font-mono text-sm">
+                <p class="text-xs text-gray-400 mt-1">Ví dụ: 24 giờ cho giao hàng nội bộ trong ngày.</p>
               </div>
             </div>
           </div>
@@ -2402,24 +2402,24 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label for="cfg_fefo_red_days" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Cảnh báo ĐỎ (≤ ngày)</label>
-                <input type="number" step="1" min="1" id="cfg_fefo_red_days" class="input w-full font-mono text-sm">
-                <p class="text-[11px] text-gray-400 mt-1">Cận date khẩn cấp.</p>
+                <input type="number" inputmode="numeric" step="1" min="1" id="cfg_fefo_red_days" class="input w-full font-mono text-sm">
+                <p class="text-xs text-gray-400 mt-1">Cận date khẩn cấp.</p>
               </div>
               <div>
                 <label for="cfg_fefo_yellow_days" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Cảnh báo VÀNG (≤ ngày)</label>
-                <input type="number" step="1" min="1" id="cfg_fefo_yellow_days" class="input w-full font-mono text-sm">
-                <p class="text-[11px] text-gray-400 mt-1">Cần ưu tiên dùng sớm.</p>
+                <input type="number" inputmode="numeric" step="1" min="1" id="cfg_fefo_yellow_days" class="input w-full font-mono text-sm">
+                <p class="text-xs text-gray-400 mt-1">Cần ưu tiên dùng sớm.</p>
               </div>
               <div>
                 <label for="cfg_fefo_default_expiry_days" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">HSD mặc định (ngày)</label>
-                <input type="number" step="1" min="1" id="cfg_fefo_default_expiry_days" class="input w-full font-mono text-sm">
-                <p class="text-[11px] text-gray-400 mt-1">Khi lô chưa có HSD.</p>
+                <input type="number" inputmode="numeric" step="1" min="1" id="cfg_fefo_default_expiry_days" class="input w-full font-mono text-sm">
+                <p class="text-xs text-gray-400 mt-1">Khi lô chưa có HSD.</p>
               </div>
             </div>
             <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/70 dark:border-gray-800 cursor-pointer">
               <div>
                 <div class="text-xs font-bold text-gray-800 dark:text-gray-200">Ưu tiên / Cảnh báo xuất theo FEFO</div>
-                <div class="text-[11px] text-gray-500 dark:text-gray-400">Nhắc nhở nhân viên xuất lô có hạn dùng gần nhất trước.</div>
+                <div class="text-xs text-gray-500 dark:text-gray-400">Nhắc nhở nhân viên xuất lô có hạn dùng gần nhất trước.</div>
               </div>
               <input type="checkbox" id="cfg_fefo_enforce_strict" class="w-4 h-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500">
             </label>
@@ -2439,23 +2439,23 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label for="cfg_count_variance_alert_pct" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Ngưỡng chênh lệch kiểm kê (%)</label>
-                <input type="number" step="0.5" min="0" max="100" id="cfg_count_variance_alert_pct" class="input w-full font-mono text-sm">
-                <p class="text-[11px] text-gray-400 mt-1">Cảnh báo khi |Thực tế − Tồn sổ| vượt tỷ lệ này.</p>
+                <input type="number" inputmode="decimal" step="0.5" min="0" max="100" id="cfg_count_variance_alert_pct" class="input w-full font-mono text-sm">
+                <p class="text-xs text-gray-400 mt-1">Cảnh báo khi |Thực tế − Tồn sổ| vượt tỷ lệ này.</p>
               </div>
               <div>
                 <label for="cfg_daily_count_cutoff_time" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Giờ chốt kiểm kê hằng ngày</label>
                 <input type="time" id="cfg_daily_count_cutoff_time" class="input w-full font-mono text-sm">
-                <p class="text-[11px] text-gray-400 mt-1">Mốc nhắc nhở khóa sổ kiểm kê cuối ngày.</p>
+                <p class="text-xs text-gray-400 mt-1">Mốc nhắc nhở khóa sổ kiểm kê cuối ngày.</p>
               </div>
               <div>
                 <label for="cfg_waste_approval_amount_threshold" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Ngưỡng duyệt phiếu hủy (VNĐ)</label>
-                <input type="number" step="50000" min="0" id="cfg_waste_approval_amount_threshold" class="input w-full font-mono text-sm">
-                <p class="text-[11px] text-gray-400 mt-1">Phiếu vượt mức này gắn cờ Chờ Quản lý duyệt.</p>
+                <input type="number" inputmode="decimal" step="50000" min="0" id="cfg_waste_approval_amount_threshold" class="input w-full font-mono text-sm">
+                <p class="text-xs text-gray-400 mt-1">Phiếu vượt mức này gắn cờ Chờ Quản lý duyệt.</p>
               </div>
               <div>
                 <label for="cfg_waste_approval_pct_threshold" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Ngưỡng hao hụt cần duyệt (%)</label>
-                <input type="number" step="0.5" min="0" max="100" id="cfg_waste_approval_pct_threshold" class="input w-full font-mono text-sm">
-                <p class="text-[11px] text-gray-400 mt-1">Tỷ lệ hủy vượt % này sẽ cảnh báo kiểm tra.</p>
+                <input type="number" inputmode="decimal" step="0.5" min="0" max="100" id="cfg_waste_approval_pct_threshold" class="input w-full font-mono text-sm">
+                <p class="text-xs text-gray-400 mt-1">Tỷ lệ hủy vượt % này sẽ cảnh báo kiểm tra.</p>
               </div>
               <div class="sm:col-span-2">
                 <label for="cfg_default_page_size" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Số dòng hiển thị mặc định</label>
@@ -2471,21 +2471,21 @@
               <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/70 dark:border-gray-800 cursor-pointer">
                 <div>
                   <div class="text-xs font-bold text-gray-800 dark:text-gray-200">Mặc định bật Kiểm kê mù (Blind Count)</div>
-                  <div class="text-[11px] text-gray-500 dark:text-gray-400">Ẩn cột Tồn sổ sách khi nhân viên mở tab Kiểm kê hằng ngày.</div>
+                  <div class="text-xs text-gray-500 dark:text-gray-400">Ẩn cột Tồn sổ sách khi nhân viên mở tab Kiểm kê hằng ngày.</div>
                 </div>
                 <input type="checkbox" id="cfg_blind_count_default" class="w-4 h-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500">
               </label>
               <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/70 dark:border-gray-800 cursor-pointer">
                 <div>
                   <div class="text-xs font-bold text-gray-800 dark:text-gray-200">Cho phép xuất âm kho (Negative Stock)</div>
-                  <div class="text-[11px] text-gray-500 dark:text-gray-400">Nếu tắt, hệ thống chặn phiếu xuất bếp có số lượng lớn hơn tồn hiện tại.</div>
+                  <div class="text-xs text-gray-500 dark:text-gray-400">Nếu tắt, hệ thống chặn phiếu xuất bếp có số lượng lớn hơn tồn hiện tại.</div>
                 </div>
                 <input type="checkbox" id="cfg_allow_negative_stock" class="w-4 h-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500">
               </label>
               <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/70 dark:border-gray-800 cursor-pointer">
                 <div>
                   <div class="text-xs font-bold text-gray-800 dark:text-gray-200">Bắt buộc đính kèm ảnh khi lập phiếu hủy</div>
-                  <div class="text-[11px] text-gray-500 dark:text-gray-400">Yêu cầu chứng từ hình ảnh minh chứng cho thao tác hủy hàng &amp; hao hụt.</div>
+                  <div class="text-xs text-gray-500 dark:text-gray-400">Yêu cầu chứng từ hình ảnh minh chứng cho thao tác hủy hàng &amp; hao hụt.</div>
                 </div>
                 <input type="checkbox" id="cfg_waste_require_image" class="w-4 h-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500">
               </label>
@@ -2519,7 +2519,7 @@
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
                 <thead>
-                  <tr class="border-b border-gray-200 dark:border-gray-800 text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                  <tr class="border-b border-gray-200 dark:border-gray-800 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 whitespace-nowrap">
                     <th class="p-2.5 min-w-[190px]">Nhóm / Ngành hàng</th>
                     <th class="p-2.5 text-right w-24">Tồn an toàn</th>
                     <th class="p-2.5 text-right w-28">Tiêu thụ/ngày</th>
@@ -2552,28 +2552,28 @@
               <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/70 dark:border-gray-800 cursor-pointer">
                 <div>
                   <div class="text-xs font-bold text-gray-800 dark:text-gray-200">Phiếu nhập kho Webapp (<span class="font-mono text-emerald-600 dark:text-emerald-400">PN...</span>)</div>
-                  <div class="text-[11px] text-gray-500 dark:text-gray-400">Bảng <span class="font-mono">fnb_stock_receipts</span></div>
+                  <div class="text-xs text-gray-500 dark:text-gray-400">Bảng <span class="font-mono">fnb_stock_receipts</span></div>
                 </div>
                 <input type="checkbox" id="cfg_history_src_receipts" class="w-4 h-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500">
               </label>
               <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/70 dark:border-gray-800 cursor-pointer">
                 <div>
                   <div class="text-xs font-bold text-gray-800 dark:text-gray-200">Biên bản hủy hàng Webapp (<span class="font-mono text-rose-600 dark:text-rose-400">BBH...</span>)</div>
-                  <div class="text-[11px] text-gray-500 dark:text-gray-400">Bảng <span class="font-mono">fnb_stock_wastes</span></div>
+                  <div class="text-xs text-gray-500 dark:text-gray-400">Bảng <span class="font-mono">fnb_stock_wastes</span></div>
                 </div>
                 <input type="checkbox" id="cfg_history_src_wastes" class="w-4 h-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500">
               </label>
               <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/70 dark:border-gray-800 cursor-pointer">
                 <div>
                   <div class="text-xs font-bold text-gray-800 dark:text-gray-200">Phiếu xuất bếp Webapp (<span class="font-mono text-amber-600 dark:text-amber-400">XKSD...</span>)</div>
-                  <div class="text-[11px] text-gray-500 dark:text-gray-400">Bảng <span class="font-mono">fnb_kitchen_issues</span></div>
+                  <div class="text-xs text-gray-500 dark:text-gray-400">Bảng <span class="font-mono">fnb_kitchen_issues</span></div>
                 </div>
                 <input type="checkbox" id="cfg_history_src_kitchen_issues" class="w-4 h-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500">
               </label>
               <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/70 dark:border-gray-800 cursor-pointer">
                 <div>
                   <div class="text-xs font-bold text-gray-800 dark:text-gray-200">Chứng từ SAP ERP MB51 (<span class="font-mono text-blue-600 dark:text-blue-400">60... / 80...</span>)</div>
-                  <div class="text-[11px] text-gray-500 dark:text-gray-400">Bảng <span class="font-mono">mb51_material_docs</span></div>
+                  <div class="text-xs text-gray-500 dark:text-gray-400">Bảng <span class="font-mono">mb51_material_docs</span></div>
                 </div>
                 <input type="checkbox" id="cfg_history_src_sap_mb51" class="w-4 h-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500">
               </label>
@@ -2609,11 +2609,11 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-600 dark:text-slate-300">
               <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 space-y-1">
                 <div class="font-semibold text-slate-800 dark:text-slate-100">1. OneDrive → WebApp (Tự động mỗi 30 phút)</div>
-                <p class="leading-relaxed">Job trên máy Windows (<span class="font-mono text-[11px]">tools/sync_onedrive_docs.mjs</span>) quét thư mục <span class="font-mono text-[11px]">10.HỒ SƠ PHÁP LÝ</span> và đồng bộ mục lục + link mở file lên <span class="font-mono text-[11px]">/api/site-docs/sync</span>.</p>
+                <p class="leading-relaxed">Job trên máy Windows (<span class="font-mono text-xs">tools/sync_onedrive_docs.mjs</span>) quét thư mục <span class="font-mono text-xs">10.HỒ SƠ PHÁP LÝ</span> và đồng bộ mục lục + link mở file lên <span class="font-mono text-xs">/api/site-docs/sync</span>.</p>
               </div>
               <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 space-y-1">
                 <div class="font-semibold text-slate-800 dark:text-slate-100">2. WebApp → OneDrive (Tạo thư mục &amp; Tải file lên)</div>
-                <p class="leading-relaxed">File/thư mục user tạo trên tab <b>Kho Tài Liệu Site</b> được đưa vào hàng đợi tạm (<span class="font-mono text-[11px]">/api/site-docs/outbox</span>). Máy Windows kéo về ghi thẳng vào OneDrive rồi xóa ngay dữ liệu tạm trên Supabase.</p>
+                <p class="leading-relaxed">File/thư mục user tạo trên tab <b>Kho Tài Liệu Site</b> được đưa vào hàng đợi tạm (<span class="font-mono text-xs">/api/site-docs/outbox</span>). Máy Windows kéo về ghi thẳng vào OneDrive rồi xóa ngay dữ liệu tạm trên Supabase.</p>
               </div>
             </div>
           </div>
@@ -2641,7 +2641,7 @@
             <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-900/50 cursor-pointer">
               <div>
                 <div class="text-xs font-bold text-gray-900 dark:text-white">Mặc định tích chọn gửi chứng từ lên Microsoft Teams</div>
-                <div class="text-[11px] text-gray-500 dark:text-gray-400">Khi bật: ô chuyển tiếp lên Teams được tích sẵn. Khi tắt: người dùng phải tự tích chọn mới gửi lên Teams.</div>
+                <div class="text-xs text-gray-500 dark:text-gray-400">Khi bật: ô chuyển tiếp lên Teams được tích sẵn. Khi tắt: người dùng phải tự tích chọn mới gửi lên Teams.</div>
               </div>
               <input type="checkbox" id="cfg_voucher_forward_teams_default" checked class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 shrink-0">
             </label>
@@ -2672,7 +2672,7 @@
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <span id="sysTeamsMsgSummaryBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">0 tin</span>
+                <span id="sysTeamsMsgSummaryBadge" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">0 tin</span>
                 <button type="button" onclick="deleteSysTeamsMessagesBulk('recalled')" class="btn btn-sm bg-white dark:bg-gray-800 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40">
                   <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
                   <span>Dọn tin đã thu hồi</span>
@@ -2728,7 +2728,7 @@
               <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                   <h3 class="text-sm font-bold text-gray-900 dark:text-white">Tùy chỉnh Tên Tab &amp; Mục con</h3>
-                  <span id="sysTabLabelsModifiedBadge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300 border border-brand-200 dark:border-brand-800">0 mục đã đổi</span>
+                  <span id="sysTabLabelsModifiedBadge" class="hidden px-2 py-0.5 rounded-full text-xs font-bold bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300 border border-brand-200 dark:border-brand-800">0 mục đã đổi</span>
                 </div>
                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
                   Đổi tên hiển thị cho bất kỳ tab hoặc mục con nào. Sau khi lưu, tên mới tự động đồng bộ ngay trên <b>Sidebar</b>, <b>Tiêu đề trang</b>, <b>Menu Mobile</b>, <b>Modal Ẩn/Hiện Tab</b> và <b>Phân quyền tài khoản</b>.
@@ -2808,7 +2808,7 @@
               </div>
               <div>
                 <h3 class="text-xs font-bold text-indigo-900 dark:text-indigo-200">Theo dõi thao tác chính toàn hệ thống (Tiết kiệm bộ nhớ)</h3>
-                <p class="text-[11px] text-indigo-700/90 dark:text-indigo-300/80 mt-0.5">
+                <p class="text-xs text-indigo-700/90 dark:text-indigo-300/80 mt-0.5">
                   Chỉ ghi nhận các hành động trọng yếu (Đăng nhập, Tạo/Sửa/Xóa đơn hàng, Báo cáo suất ăn, Nghiệm thu, Chứng từ, Kiểm kê, Kho tài liệu, Gửi Teams, Nhân sự, Bảng lương, Phân quyền, Cấu hình). Tự động xoay vòng tối đa <span class="font-mono font-bold">3.000</span> bản ghi gần nhất và không lưu dữ liệu nặng.
                 </p>
               </div>
@@ -2822,22 +2822,22 @@
           <!-- KPI Cards -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3.5">
-              <div class="text-[11px] font-medium text-gray-500 dark:text-gray-400">Tổng log đang lưu</div>
+              <div class="text-xs font-medium text-gray-500 dark:text-gray-400">Tổng log đang lưu</div>
               <div id="sysTrackKpiTotal" class="text-lg font-extrabold text-gray-900 dark:text-white font-mono mt-1">—</div>
               <div class="text-[10px] text-gray-400 mt-0.5">Giới hạn tự động: 3.000 dòng</div>
             </div>
             <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3.5">
-              <div class="text-[11px] font-medium text-gray-500 dark:text-gray-400">Thao tác hôm nay</div>
+              <div class="text-xs font-medium text-gray-500 dark:text-gray-400">Thao tác hôm nay</div>
               <div id="sysTrackKpiToday" class="text-lg font-extrabold text-brand-600 dark:text-brand-400 font-mono mt-1">—</div>
               <div class="text-[10px] text-gray-400 mt-0.5">Tính theo giờ Việt Nam (UTC+7)</div>
             </div>
             <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3.5">
-              <div class="text-[11px] font-medium text-gray-500 dark:text-gray-400">User hoạt động hôm nay</div>
+              <div class="text-xs font-medium text-gray-500 dark:text-gray-400">User hoạt động hôm nay</div>
               <div id="sysTrackKpiUsers" class="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 font-mono mt-1">—</div>
               <div class="text-[10px] text-gray-400 mt-0.5">Tài khoản phát sinh thao tác</div>
             </div>
             <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3.5">
-              <div class="text-[11px] font-medium text-gray-500 dark:text-gray-400">Phân hệ hoạt động nhiều nhất</div>
+              <div class="text-xs font-medium text-gray-500 dark:text-gray-400">Phân hệ hoạt động nhiều nhất</div>
               <div id="sysTrackKpiTopModule" class="text-sm font-bold text-indigo-600 dark:text-indigo-400 mt-1.5 truncate">—</div>
               <div class="text-[10px] text-gray-400 mt-0.5">Trong 500 thao tác gần nhất</div>
             </div>
@@ -2912,11 +2912,11 @@
                 <button id="btnSysBomInnerGroups" type="button" onclick="switchSysBomInnerPanel('groups')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-200/70 dark:hover:bg-gray-800 transition-all">3. Master Data Nhóm NVL</button>
               </div>
               <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
-                <span class="text-[11px] font-semibold text-gray-500 whitespace-nowrap">Cấu hình cho Site:</span>
+                <span class="text-xs font-semibold text-gray-500 whitespace-nowrap">Cấu hình cho Site:</span>
                 <select id="sysBomSiteSelect" onchange="onSysBomSiteChange(this.value)" class="input-field py-1 text-xs font-bold w-full sm:w-auto sm:min-w-[210px] border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/30 text-indigo-800 dark:text-indigo-200"></select>
               </div>
             </div>
-            <span class="text-[11px] text-gray-500 dark:text-gray-400">Rule mặc định cài ở đây sẽ tự động áp dụng cho màn hình <b>Đặt hàng theo BOM</b> của site.</span>
+            <span class="text-xs text-gray-500 dark:text-gray-400">Rule mặc định cài ở đây sẽ tự động áp dụng cho màn hình <b>Đặt hàng theo BOM</b> của site.</span>
           </div>
 
           <!-- Panel 1: Cấu hình BOM & Import tuần mới (Template 1 sheet duy nhất) -->
@@ -3002,7 +3002,7 @@
                   <input id="bomRuleDefaultCheck" type="checkbox" checked onchange="onBomRuleDefaultChange(this.checked)" class="w-3.5 h-3.5 rounded border-gray-300 text-brand-500">
                   <span>Mặc định</span>
                 </label>
-                <div class="flex flex-wrap items-center gap-1 text-[11px] shrink-0">
+                <div class="flex flex-wrap items-center gap-1 text-xs shrink-0">
                   <span class="text-gray-400 mr-0.5">Mẫu:</span>
                   <button type="button" onclick="applyBomRuleQuickPreset('1trip')" class="px-2 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 hover:text-brand-600 font-semibold cursor-pointer">1 chuyến</button>
                   <button type="button" onclick="applyBomRuleQuickPreset('2trips')" class="px-2 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-brand-50 hover:text-brand-600 font-semibold cursor-pointer">2 chuyến</button>
@@ -3014,8 +3014,8 @@
               <!-- Dải lịch tuần 7 ngày siêu gọn -->
               <div class="space-y-1.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Lịch tuần (T2 → CN)</span>
-                  <div id="bomRuleCoverageInfo" class="text-[11px]"></div>
+                  <span class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Lịch tuần (T2 → CN)</span>
+                  <div id="bomRuleCoverageInfo" class="text-xs"></div>
                 </div>
                 <div id="bomRuleTimelinePreview" class="grid grid-cols-4 sm:grid-cols-7 gap-1.5"></div>
               </div>
@@ -3066,11 +3066,11 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
                   <div class="md:col-span-5">
-                    <label class="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">Tên nhóm nguyên vật liệu <span class="text-rose-500">*</span></label>
+                    <label class="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">Tên nhóm nguyên vật liệu <span class="text-rose-500">*</span></label>
                     <input id="bomGroupNameInput" type="text" placeholder="VD: BTP đạm mua ngoài, BTP đạm từ BTT..." class="input-field w-full py-2 text-xs font-bold">
                   </div>
                   <div class="md:col-span-4">
-                    <label class="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">Nguồn cung cấp / Phân loại</label>
+                    <label class="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">Nguồn cung cấp / Phân loại</label>
                     <select id="bomGroupSourceSelect" class="input-field w-full py-2 text-xs font-semibold">
                       <option value="BTT">🏭 Bếp Trung Tâm (BTT)</option>
                       <option value="MUA_NGOAI">🛒 Mua ngoài NCC</option>
@@ -3080,18 +3080,18 @@
                     </select>
                   </div>
                   <div class="md:col-span-3">
-                    <label class="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">Thứ tự hiển thị</label>
-                    <input id="bomGroupOrderInput" type="number" min="1" max="999" value="10" class="input-field w-full py-2 text-xs font-semibold">
+                    <label class="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">Thứ tự hiển thị</label>
+                    <input id="bomGroupOrderInput" type="number" inputmode="decimal" min="1" max="999" value="10" class="input-field w-full py-2 text-xs font-semibold">
                   </div>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
                   <div class="md:col-span-7">
-                    <label class="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">Ghi chú / Quy cách giao nhận</label>
+                    <label class="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">Ghi chú / Quy cách giao nhận</label>
                     <input id="bomGroupNotesInput" type="text" placeholder="VD: Giao đông lạnh 2 chuyến/tuần hoặc nhập tươi theo ngày..." class="input-field w-full py-2 text-xs">
                   </div>
                   <div class="md:col-span-5">
-                    <label class="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">Màu thẻ nhận diện</label>
+                    <label class="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">Màu thẻ nhận diện</label>
                     <div id="bomGroupColorSwatches" class="flex flex-wrap items-center gap-1.5 pt-1"></div>
                   </div>
                 </div>
@@ -3145,7 +3145,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-gray-200 dark:border-gray-800">
                   <div class="flex items-center gap-2 flex-wrap">
                     <span id="bomGroupItemsTitle" class="text-sm font-bold text-gray-900 dark:text-white">Danh sách NVL trong nhóm</span>
-                    <span id="bomGroupItemsCountBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-100 text-brand-700 dark:bg-brand-950 dark:text-brand-300">0 NVL</span>
+                    <span id="bomGroupItemsCountBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-brand-100 text-brand-700 dark:bg-brand-950 dark:text-brand-300">0 NVL</span>
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
                     <input id="bomGroupItemsSearchInput" type="text" oninput="renderBomGroupItemsPanel()" placeholder="🔍 Tìm mã / tên NVL..." class="input-field py-1 text-xs w-48">
@@ -3957,7 +3957,7 @@
                 <i data-lucide="file-text" class="w-4 h-4 text-brand-600"></i>
                 Thông Tin Phiếu Xuất Kho Sử Dụng
               </span>
-              <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+              <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
                 Xuất trừ tồn kho thực tế
               </span>
             </div>
@@ -4067,7 +4067,7 @@
                   <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
                   <span>Phiếu tóm tắt mặt hàng xuất kho (<span id="kitchenIssueSlipCount" class="font-mono">0</span> món)</span>
                 </span>
-                <button type="button" onclick="resetKitchenIssueForm()" class="text-[11px] font-semibold text-gray-500 hover:text-rose-600 transition-colors">Bỏ chọn hết</button>
+                <button type="button" onclick="resetKitchenIssueForm()" class="text-xs font-semibold text-gray-500 hover:text-rose-600 transition-colors">Bỏ chọn hết</button>
               </div>
               <div class="max-h-[100px] lg:max-h-[140px] overflow-y-auto overflow-x-auto custom-scrollbar rounded-xl border border-emerald-200/70 dark:border-emerald-800/60 bg-white dark:bg-gray-900">
                 <table class="w-full text-xs text-left">
@@ -4093,19 +4093,19 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div class="flex items-center gap-6 flex-wrap">
                 <div>
-                  <div class="text-[11px] text-gray-400 font-semibold uppercase">Số mặt hàng xuất:</div>
+                  <div class="text-xs text-gray-400 font-semibold uppercase">Số mặt hàng xuất:</div>
                   <div class="font-mono font-bold text-base sm:text-lg text-gray-900 dark:text-white tabular-nums">
                     <span id="kitchenIssueTotalItems">0</span> món
                   </div>
                 </div>
                 <div>
-                  <div class="text-[11px] text-gray-400 font-semibold uppercase">Tổng định lượng xuất:</div>
+                  <div class="text-xs text-gray-400 font-semibold uppercase">Tổng định lượng xuất:</div>
                   <div class="font-mono font-bold text-base sm:text-lg text-emerald-600 dark:text-emerald-400 tabular-nums">
                     <span id="kitchenIssueTotalQty">0</span>
                   </div>
                 </div>
                 <div>
-                  <div class="text-[11px] text-gray-400 font-semibold uppercase">Tổng giá trị xuất kho:</div>
+                  <div class="text-xs text-gray-400 font-semibold uppercase">Tổng giá trị xuất kho:</div>
                   <div class="font-mono font-bold text-base sm:text-lg text-brand-600 dark:text-brand-400 tabular-nums">
                     <span id="kitchenIssueTotalAmount">0 ₫</span>
                   </div>
@@ -4372,7 +4372,7 @@
                   <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
                   <span>Phiếu tóm tắt mặt hàng chọn hủy (<span id="wasteSlipCount" class="font-mono">0</span> món)</span>
                 </span>
-                <button type="button" onclick="resetDirectWasteSelection()" class="text-[11px] font-semibold text-gray-500 hover:text-rose-600 transition-colors">Bỏ chọn hết</button>
+                <button type="button" onclick="resetDirectWasteSelection()" class="text-xs font-semibold text-gray-500 hover:text-rose-600 transition-colors">Bỏ chọn hết</button>
               </div>
               <div class="max-h-[100px] lg:max-h-[140px] overflow-y-auto overflow-x-auto custom-scrollbar rounded-xl border border-rose-200/70 dark:border-rose-800/60 bg-white dark:bg-gray-900">
                 <table class="w-full text-xs text-left">
@@ -4397,19 +4397,19 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="flex items-center gap-6 flex-wrap">
                 <div>
-                  <div class="text-[11px] text-gray-400 font-semibold uppercase">Số mặt hàng hủy:</div>
+                  <div class="text-xs text-gray-400 font-semibold uppercase">Số mặt hàng hủy:</div>
                   <div class="font-mono font-bold text-base text-gray-900 dark:text-white tabular-nums">
                     <span id="wasteSlipTotalItems">0</span> món
                   </div>
                 </div>
                 <div>
-                  <div class="text-[11px] text-gray-400 font-semibold uppercase">Tổng SL hủy:</div>
+                  <div class="text-xs text-gray-400 font-semibold uppercase">Tổng SL hủy:</div>
                   <div class="font-mono font-bold text-base text-rose-600 dark:text-rose-400 tabular-nums">
                     <span id="wasteSlipTotalQty">0</span>
                   </div>
                 </div>
                 <div>
-                  <div class="text-[11px] text-gray-400 font-semibold uppercase">Tổng giá trị hủy:</div>
+                  <div class="text-xs text-gray-400 font-semibold uppercase">Tổng giá trị hủy:</div>
                   <div class="font-mono font-bold text-base text-rose-600 dark:text-rose-400 tabular-nums">
                     <span id="wasteSlipTotalAmount">0 ₫</span>
                   </div>
@@ -4932,12 +4932,12 @@
           <button id="whInvTabBtnReceipts" onclick="switchWhInvSubView('receipts')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
             <i data-lucide="package-check" class="w-4 h-4"></i>
             <span>Danh sách đơn hàng PO / PR đã nhập kho</span>
-            <span id="whInvBadgeReceiptsCount" class="badge badge-brand text-[11px] px-1.5 py-0.2">0</span>
+            <span id="whInvBadgeReceiptsCount" class="badge badge-brand text-xs px-1.5 py-0.2">0</span>
           </button>
           <button id="whInvTabBtnSap" onclick="switchWhInvSubView('sap')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
             <i data-lucide="database" class="w-4 h-4"></i>
             <span>Tồn kho hệ thống (SAP)</span>
-            <span id="whInvBadgeSapDate" class="badge badge-brand text-[11px] px-1.5 py-0.2 hidden">—</span>
+            <span id="whInvBadgeSapDate" class="badge badge-brand text-xs px-1.5 py-0.2 hidden">—</span>
           </button>
         </div>
 
@@ -5479,12 +5479,12 @@
               </div>
             </div>
 
-            <div class="flex flex-wrap justify-end gap-2.5 sm:gap-3 mt-5 pt-4 border-t border-gray-100 dark:border-gray-800">
-              <button type="button" onclick="resetChungTuForm()" class="btn btn-secondary">
+            <div class="sticky bottom-20 xl:bottom-3 z-20 flex flex-wrap justify-end gap-2.5 sm:gap-3 mt-5 p-3 rounded-xl bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border border-gray-200 dark:border-gray-800 shadow-theme-md">
+              <button type="button" onclick="resetChungTuForm()" class="btn btn-secondary min-h-[42px] flex-1 sm:flex-none justify-center">
                 <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                 <span>Làm mới</span>
               </button>
-              <button type="button" id="btnLuuCT" onclick="luuChungTuForm()" class="btn btn-primary">
+              <button type="button" id="btnLuuCT" onclick="luuChungTuForm()" class="btn btn-primary min-h-[42px] flex-1 sm:flex-none justify-center">
                 <i data-lucide="send" class="w-4 h-4"></i>
                 <span>Lưu &amp; gửi</span>
               </button>
@@ -5828,7 +5828,7 @@
                 <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
                 <span>Phiếu tóm tắt mặt hàng đặt mua (<span id="orderCartItemCount" class="font-mono">0</span> món)</span>
               </span>
-              <button type="button" onclick="clearOrderCart()" class="text-[11px] font-semibold text-gray-500 hover:text-rose-600 transition-colors">Bỏ chọn hết</button>
+              <button type="button" onclick="clearOrderCart()" class="text-xs font-semibold text-gray-500 hover:text-rose-600 transition-colors">Bỏ chọn hết</button>
             </div>
             <div class="max-h-[100px] lg:max-h-[140px] overflow-y-auto overflow-x-auto custom-scrollbar rounded-xl border border-emerald-200/70 dark:border-emerald-800/60 bg-white dark:bg-gray-900">
               <table class="w-full text-xs text-left">
@@ -5852,19 +5852,19 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="flex items-center gap-6 flex-wrap">
               <div>
-                <div class="text-[11px] text-gray-400 font-semibold uppercase">Số mặt hàng đặt:</div>
+                <div class="text-xs text-gray-400 font-semibold uppercase">Số mặt hàng đặt:</div>
                 <div class="font-mono font-bold text-base sm:text-lg text-gray-900 dark:text-white tabular-nums">
                   <span id="orderCartFooterCount">0</span> món
                 </div>
               </div>
               <div>
-                <div class="text-[11px] text-gray-400 font-semibold uppercase">Tổng số lượng đặt:</div>
+                <div class="text-xs text-gray-400 font-semibold uppercase">Tổng số lượng đặt:</div>
                 <div class="font-mono font-bold text-base sm:text-lg text-emerald-600 dark:text-emerald-400 tabular-nums">
                   <span id="orderCartTotalQty">0</span>
                 </div>
               </div>
               <div>
-                <div class="text-[11px] text-gray-400 font-semibold uppercase">Tổng giá trị ước tính:</div>
+                <div class="text-xs text-gray-400 font-semibold uppercase">Tổng giá trị ước tính:</div>
                 <div class="font-mono font-bold text-base sm:text-lg text-brand-600 dark:text-brand-400 tabular-nums">
                   <span id="orderCartTotalAmount">0 ₫</span>
                 </div>
@@ -6047,7 +6047,7 @@
       <div>
         <div class="flex items-center gap-2">
           <h2 class="text-base font-extrabold text-gray-900 dark:text-white">BOM &amp; Đặt Hàng Bếp</h2>
-          <span id="bomPlannerSiteBadge" class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">Site</span>
+          <span id="bomPlannerSiteBadge" class="px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">Site</span>
         </div>
         <p class="text-xs text-gray-500 dark:text-gray-400">Nhập số phần ăn → Xuất file đặt hàng theo chuyến &amp; phiếu xuất kho theo ca Sáng / Trưa / Tối</p>
       </div>
@@ -6089,23 +6089,23 @@
             <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-brand-500 text-white text-xs font-extrabold shrink-0">1</span>
             <span class="text-sm font-bold text-gray-900 dark:text-white">Chọn tuần thực đơn cần đặt hàng</span>
           </div>
-          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-900">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-900">
             <i data-lucide="truck" class="w-3.5 h-3.5 shrink-0"></i>
             <span id="bomOrderActiveRuleLabel" class="truncate max-w-[280px]">—</span>
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
           <div class="sm:col-span-6">
-            <label class="block text-[11px] font-semibold text-gray-500 mb-1">Tuần thực đơn</label>
+            <label class="block text-xs font-semibold text-gray-500 mb-1">Tuần thực đơn</label>
             <select id="bomOrderWeekSelect" onchange="onBomWeekChange(this.value)" class="input-field w-full h-10 text-xs font-semibold"></select>
           </div>
           <div class="sm:col-span-3">
-            <label class="block text-[11px] font-semibold text-gray-500 mb-1">Ngày đầu tuần (Thứ 2)</label>
+            <label class="block text-xs font-semibold text-gray-500 mb-1">Ngày đầu tuần (Thứ 2)</label>
             <input id="bomOrderStartDate" type="date" onchange="onBomStartDateChange(this.value)" class="input-field w-full h-10 text-xs">
           </div>
           <div class="sm:col-span-3">
-            <label class="block text-[11px] font-semibold text-gray-500 mb-1">Đặt dư dự phòng (%)</label>
-            <input id="bomOrderBufferInput" type="number" min="0" max="100" step="1" value="0" oninput="onBomBufferChange(this.value)" class="input-field w-full h-10 text-xs font-mono font-bold text-center">
+            <label class="block text-xs font-semibold text-gray-500 mb-1">Đặt dư dự phòng (%)</label>
+            <input id="bomOrderBufferInput" type="number" inputmode="numeric" min="0" max="100" step="1" value="0" oninput="onBomBufferChange(this.value)" class="input-field w-full h-10 text-xs font-mono font-bold text-center">
           </div>
         </div>
       </div>
@@ -6117,7 +6117,7 @@
             <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-500 text-white text-xs font-extrabold shrink-0">2</span>
             <div>
               <div class="text-sm font-bold text-gray-900 dark:text-white">Nhập số phần ăn theo từng ngày</div>
-              <div class="text-[11px] text-gray-500 dark:text-gray-400">Gõ số suất vào <b>ô màu vàng</b> hoặc bấm nút <b>Điền cả tuần</b> ở cuối mỗi hàng. Hệ thống tự tính lượng hàng bên dưới.</div>
+              <div class="text-xs text-gray-500 dark:text-gray-400">Gõ số suất vào <b>ô màu vàng</b> hoặc bấm nút <b>Điền cả tuần</b> ở cuối mỗi hàng. Hệ thống tự tính lượng hàng bên dưới.</div>
             </div>
           </div>
           <button id="btnBomToggleExpandDish" type="button" onclick="toggleBomExpandPerDish()" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer">Chỉnh lẻ từng món</button>
@@ -6192,15 +6192,15 @@
     <div id="bomDailyMainWorkspace" class="space-y-4">
       <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 flex flex-wrap items-end gap-3 shadow-theme-xs">
         <div class="flex-1 min-w-[180px]">
-          <label class="block text-[11px] font-semibold text-gray-500 mb-1">Tuần thực đơn</label>
+          <label class="block text-xs font-semibold text-gray-500 mb-1">Tuần thực đơn</label>
           <select id="bomDailyWeekSelect" onchange="onBomWeekChange(this.value)" class="input-field w-full py-1.5 text-xs"></select>
         </div>
         <div class="w-full sm:w-36">
-          <label class="block text-[11px] font-semibold text-gray-500 mb-1">Chọn ngày sản xuất</label>
+          <label class="block text-xs font-semibold text-gray-500 mb-1">Chọn ngày sản xuất</label>
           <select id="bomDailyDaySelect" onchange="onBomDailyDayChange(this.value)" class="input-field w-full py-1.5 text-xs"></select>
         </div>
         <div class="w-full sm:w-36">
-          <label class="block text-[11px] font-semibold text-gray-500 mb-1">Lọc theo ca</label>
+          <label class="block text-xs font-semibold text-gray-500 mb-1">Lọc theo ca</label>
           <select onchange="onBomDailyShiftFilterChange(this.value)" class="input-field w-full py-1.5 text-xs">
             <option value="ALL">Cả ngày (3 ca)</option>
             <option value="Sáng">Chỉ ca Sáng</option>
@@ -6399,7 +6399,7 @@
                 <i data-lucide="calendar" class="w-4 h-4 text-brand-600"></i>
                 1. Thông tin chung
               </h3>
-              <span id="bcDefaultsStatusBadge" class="hidden text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60"></span>
+              <span id="bcDefaultsStatusBadge" class="hidden text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60"></span>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div class="field">
@@ -6450,18 +6450,18 @@
             <!-- Tóm tắt nhanh Kế hoạch vs Thực tế -->
             <div class="grid grid-cols-3 gap-3 mb-5 p-3 rounded-xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800">
               <div onclick="const el=document.getElementById('bcKeHoach'); if(el){el.focus(); el.select();}" title="Bấm để nhập Suất ăn theo kế hoạch" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800/70 border border-slate-200/60 dark:border-slate-700/60 cursor-pointer hover:border-brand-400 transition-colors">
-                <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between gap-1">
+                <div class="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between gap-1">
                   <span>Kế hoạch</span>
                   <span class="text-[10px] text-brand-600 dark:text-brand-400 font-semibold">Bấm để nhập ↓</span>
                 </div>
                 <div id="bcKpiPlan" class="text-lg font-bold num text-slate-800 dark:text-slate-100 mt-0.5">0</div>
               </div>
               <div class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800/70 border border-brand-200/70 dark:border-brand-800/60">
-                <div class="text-[11px] font-medium text-brand-700 dark:text-brand-400">Thực tế đã xuất</div>
+                <div class="text-xs font-medium text-brand-700 dark:text-brand-400">Thực tế đã xuất</div>
                 <div id="bcKpiActual" class="text-lg font-bold num text-brand-700 dark:text-brand-300 mt-0.5">0</div>
               </div>
               <div id="bcKpiDiffBox" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800/70 border border-slate-200/60 dark:border-slate-700/60">
-                <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Chênh lệch</div>
+                <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Chênh lệch</div>
                 <div id="bcKpiDiff" class="text-lg font-bold num text-slate-700 dark:text-slate-200 mt-0.5">0</div>
               </div>
             </div>
@@ -6673,10 +6673,10 @@
               <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-medium">Chênh lệch: <b class="num">0</b></span>
             </div>
             <div class="flex flex-wrap items-center justify-end gap-2">
-              <button type="button" onclick="resetBaoCao()" class="btn btn-secondary">
+              <button type="button" onclick="resetBaoCao()" class="btn btn-secondary min-h-[42px] flex-1 sm:flex-none justify-center">
                 Làm mới form
               </button>
-              <button type="button" id="btnGuiBaoCao" onclick="guiBaoCao()" class="btn btn-primary">
+              <button type="button" id="btnGuiBaoCao" onclick="guiBaoCao()" class="btn btn-primary min-h-[42px] flex-1 sm:flex-none justify-center">
                 <i data-lucide="send" class="w-4 h-4"></i> Gửi báo cáo ca bếp
               </button>
             </div>
@@ -6823,7 +6823,7 @@
             <div class="space-y-3">
               <div class="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
                 <div class="text-xs font-semibold text-gray-800 dark:text-gray-200">2. Số lượng suất ăn &amp; dụng cụ</div>
-                <span class="text-[11px] text-gray-400 dark:text-gray-500">Có thể nhập dụng cụ theo từng dòng hoặc nhập trực tiếp tại dòng Tổng cộng</span>
+                <span class="text-xs text-gray-400 dark:text-gray-500">Có thể nhập dụng cụ theo từng dòng hoặc nhập trực tiếp tại dòng Tổng cộng</span>
               </div>
 
               <div class="overflow-x-auto border border-gray-200 dark:border-gray-800 rounded-xl">
@@ -6842,7 +6842,7 @@
                   <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                     <tr>
                       <td class="px-3 py-2 font-medium text-gray-700 dark:text-gray-200">Suất học sinh</td>
-                      <td class="px-2 py-1.5"><input type="number" min="0" id="maStudentMeals" oninput="recalcMealAcceptanceTotals()" placeholder="0" class="input py-1.5 text-center font-semibold num text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="number" inputmode="decimal" min="0" id="maStudentMeals" oninput="recalcMealAcceptanceTotals()" placeholder="0" class="input py-1.5 text-center font-semibold num text-xs"></td>
                       <td class="px-2 py-1.5"><input type="text" id="maStudentTrays" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
                       <td class="px-2 py-1.5"><input type="text" id="maStudentRed" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
                       <td class="px-2 py-1.5"><input type="text" id="maStudentInox" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
@@ -6851,7 +6851,7 @@
                     </tr>
                     <tr>
                       <td class="px-3 py-2 font-medium text-gray-700 dark:text-gray-200">Suất giáo viên</td>
-                      <td class="px-2 py-1.5"><input type="number" min="0" id="maTeacherMeals" oninput="recalcMealAcceptanceTotals()" placeholder="0" class="input py-1.5 text-center font-semibold num text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="number" inputmode="decimal" min="0" id="maTeacherMeals" oninput="recalcMealAcceptanceTotals()" placeholder="0" class="input py-1.5 text-center font-semibold num text-xs"></td>
                       <td class="px-2 py-1.5"><input type="text" id="maTeacherTrays" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
                       <td class="px-2 py-1.5"><input type="text" id="maTeacherRed" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
                       <td class="px-2 py-1.5"><input type="text" id="maTeacherInox" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
@@ -6860,7 +6860,7 @@
                     </tr>
                     <tr>
                       <td class="px-3 py-2 font-medium text-gray-700 dark:text-gray-200">Suất lưu mẫu</td>
-                      <td class="px-2 py-1.5"><input type="number" min="0" id="maSampleMeals" oninput="recalcMealAcceptanceTotals()" placeholder="0" class="input py-1.5 text-center font-semibold num text-xs"></td>
+                      <td class="px-2 py-1.5"><input type="number" inputmode="decimal" min="0" id="maSampleMeals" oninput="recalcMealAcceptanceTotals()" placeholder="0" class="input py-1.5 text-center font-semibold num text-xs"></td>
                       <td class="px-2 py-1.5"><input type="text" id="maSampleTrays" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
                       <td class="px-2 py-1.5"><input type="text" id="maSampleRed" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
                       <td class="px-2 py-1.5"><input type="text" id="maSampleInox" oninput="recalcMealAcceptanceTotals()" class="input py-1.5 text-center text-xs"></td>
@@ -7203,7 +7203,7 @@
                 <i data-lucide="x" class="w-3.5 h-3.5"></i>
               </button>
             </div>
-            <div id="kkImportUnmatchedList" class="hidden text-[11px] text-amber-700 dark:text-amber-300 font-mono break-words"></div>
+            <div id="kkImportUnmatchedList" class="hidden text-xs text-amber-700 dark:text-amber-300 font-mono break-words"></div>
           </div>
 
           <div class="table-card p-4 space-y-2.5">
@@ -7246,7 +7246,7 @@
                   <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
                   <span>Danh sách mã hàng đã chọn kiểm kê (<span id="kkSlipCount" class="font-mono">0</span> món)</span>
                 </span>
-                <button type="button" onclick="clearAuditSelection()" class="text-[11px] font-semibold text-gray-500 hover:text-rose-600 transition-colors">Bỏ chọn hết</button>
+                <button type="button" onclick="clearAuditSelection()" class="text-xs font-semibold text-gray-500 hover:text-rose-600 transition-colors">Bỏ chọn hết</button>
               </div>
               <div class="max-h-[120px] lg:max-h-[160px] overflow-y-auto overflow-x-auto custom-scrollbar rounded-xl border border-emerald-200/70 dark:border-emerald-800/60 bg-white dark:bg-gray-900">
                 <table class="w-full text-xs text-left">
@@ -7272,19 +7272,19 @@
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div class="flex items-center gap-5 flex-wrap">
                 <div>
-                  <div class="text-[11px] text-gray-400 font-semibold uppercase">Số mã đã chọn:</div>
+                  <div class="text-xs text-gray-400 font-semibold uppercase">Số mã đã chọn:</div>
                   <div class="font-mono font-bold text-base sm:text-lg text-gray-900 dark:text-white tabular-nums">
                     <span id="kkSelectedTotalItems">0</span> món
                   </div>
                 </div>
                 <div>
-                  <div class="text-[11px] text-gray-400 font-semibold uppercase">Tổng sử dụng trong kỳ:</div>
+                  <div class="text-xs text-gray-400 font-semibold uppercase">Tổng sử dụng trong kỳ:</div>
                   <div class="font-mono font-bold text-base sm:text-lg text-teal-600 dark:text-teal-400 tabular-nums">
                     <span id="kkSelectedTotalUsage">0</span>
                   </div>
                 </div>
                 <div>
-                  <div class="text-[11px] text-gray-400 font-semibold uppercase">Giá trị tồn thực tế:</div>
+                  <div class="text-xs text-gray-400 font-semibold uppercase">Giá trị tồn thực tế:</div>
                   <div class="font-mono font-bold text-base sm:text-lg text-brand-600 dark:text-brand-400 tabular-nums">
                     <span id="kkSelectedTotalValue">0 ₫</span>
                   </div>
@@ -7381,7 +7381,7 @@
 
           <div class="flex-1 overflow-y-auto p-5">
             <table class="w-full text-left border-collapse">
-              <thead class="sticky top-0 bg-white dark:bg-gray-900 z-10 border-b border-gray-200 dark:border-gray-800 text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+              <thead class="sticky top-0 bg-white dark:bg-gray-900 z-10 border-b border-gray-200 dark:border-gray-800 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 <tr>
                   <th class="py-2.5 px-3">Tab / Chức năng</th>
                   <th class="py-2.5 px-2 text-center w-20">Xem</th>
@@ -7452,36 +7452,36 @@
             <div class="flex flex-wrap items-center gap-1">
               <button type="button" id="opsStatusPill-ALL" onclick="setOpsTaskStatusFilter('ALL')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-gray-900 text-white dark:bg-white dark:text-gray-900 font-semibold transition-colors cursor-pointer">
                 <span>Tất cả</span>
-                <strong id="opsStatTotal" class="font-mono tabular-nums text-[11px] opacity-80">0</strong>
+                <strong id="opsStatTotal" class="font-mono tabular-nums text-xs opacity-80">0</strong>
               </button>
               <button type="button" id="opsStatusPill-TODO" onclick="setOpsTaskStatusFilter('TODO')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-colors cursor-pointer">
                 <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
                 <span>Cần làm</span>
-                <strong id="opsStatTodo" class="font-mono tabular-nums text-[11px] text-gray-500 dark:text-gray-400">0</strong>
+                <strong id="opsStatTodo" class="font-mono tabular-nums text-xs text-gray-500 dark:text-gray-400">0</strong>
               </button>
               <button type="button" id="opsStatusPill-IN_PROGRESS" onclick="setOpsTaskStatusFilter('IN_PROGRESS')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-colors cursor-pointer">
                 <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                 <span>Đang làm</span>
-                <strong id="opsStatDoing" class="font-mono tabular-nums text-[11px] text-gray-500 dark:text-gray-400">0</strong>
+                <strong id="opsStatDoing" class="font-mono tabular-nums text-xs text-gray-500 dark:text-gray-400">0</strong>
               </button>
               <button type="button" id="opsStatusPill-PENDING_REVIEW" onclick="setOpsTaskStatusFilter('PENDING_REVIEW')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-colors cursor-pointer">
                 <span class="w-1.5 h-1.5 rounded-full bg-violet-500"></span>
                 <span>Chờ duyệt</span>
-                <strong id="opsStatReview" class="font-mono tabular-nums text-[11px] text-gray-500 dark:text-gray-400">0</strong>
+                <strong id="opsStatReview" class="font-mono tabular-nums text-xs text-gray-500 dark:text-gray-400">0</strong>
               </button>
               <button type="button" id="opsStatusPill-COMPLETED" onclick="setOpsTaskStatusFilter('COMPLETED')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 font-medium transition-colors cursor-pointer">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                 <span>Hoàn thành</span>
-                <strong id="opsStatDone" class="font-mono tabular-nums text-[11px] text-gray-500 dark:text-gray-400">0</strong>
+                <strong id="opsStatDone" class="font-mono tabular-nums text-xs text-gray-500 dark:text-gray-400">0</strong>
               </button>
               <button type="button" id="opsStatusPill-OVERDUE" onclick="setOpsTaskStatusFilter('OVERDUE')" class="ops-status-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-gray-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium transition-colors cursor-pointer">
                 <span id="opsStatOverdueWrap" class="inline-flex items-center gap-1.5 text-gray-400">
                   <span>Quá hạn</span>
-                  <strong id="opsStatOverdue" class="font-mono tabular-nums text-[11px]">0</strong>
+                  <strong id="opsStatOverdue" class="font-mono tabular-nums text-xs">0</strong>
                 </span>
               </button>
             </div>
-            <div class="hidden sm:flex items-center gap-1.5 text-[11px] text-gray-500 dark:text-gray-400 pr-1">
+            <div class="hidden sm:flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 pr-1">
               <span>Đúng hạn</span>
               <strong id="opsStatOnTime" class="font-mono tabular-nums font-semibold text-gray-900 dark:text-white">0%</strong>
             </div>
@@ -7754,10 +7754,10 @@
             </button>
           </div>
           <div class="grid grid-cols-4 gap-1.5">
-            <button type="button" data-preset="7d" onclick="applyGlobalDatePreset('7d', this)" class="global-date-preset py-1.5 rounded-lg text-[11px] font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">7 ngày</button>
-            <button type="button" data-preset="30d" onclick="applyGlobalDatePreset('30d', this)" class="global-date-preset py-1.5 rounded-lg text-[11px] font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">30 ngày</button>
-            <button type="button" data-preset="2m" onclick="applyGlobalDatePreset('2m', this)" class="global-date-preset active py-1.5 rounded-lg text-[11px] font-bold bg-brand-500 text-white">2 tháng</button>
-            <button type="button" data-preset="this_month" onclick="applyGlobalDatePreset('this_month', this)" class="global-date-preset py-1.5 rounded-lg text-[11px] font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">Tháng này</button>
+            <button type="button" data-preset="7d" onclick="applyGlobalDatePreset('7d', this)" class="global-date-preset py-1.5 rounded-lg text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">7 ngày</button>
+            <button type="button" data-preset="30d" onclick="applyGlobalDatePreset('30d', this)" class="global-date-preset py-1.5 rounded-lg text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">30 ngày</button>
+            <button type="button" data-preset="2m" onclick="applyGlobalDatePreset('2m', this)" class="global-date-preset active py-1.5 rounded-lg text-xs font-bold bg-brand-500 text-white">2 tháng</button>
+            <button type="button" data-preset="this_month" onclick="applyGlobalDatePreset('this_month', this)" class="global-date-preset py-1.5 rounded-lg text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">Tháng này</button>
           </div>
         </div>
       </div>
@@ -8521,7 +8521,7 @@
           <div class="font-semibold text-gray-700 dark:text-gray-300 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <span>Ảnh & Tệp đính kèm (Supabase Storage)</span>
-              <span id="editVoucherFilesCount" class="text-[11px] px-2 py-0.5 rounded-full font-bold bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">0 tệp</span>
+              <span id="editVoucherFilesCount" class="text-xs px-2 py-0.5 rounded-full font-bold bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">0 tệp</span>
             </div>
             <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 dark:bg-brand-950/60 dark:hover:bg-brand-900/60 text-brand-700 dark:text-brand-300 font-bold text-xs border border-brand-200 dark:border-brand-800 transition-colors">
               <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
@@ -8683,7 +8683,7 @@
               </select>
             </div>
             <div class="w-full sm:w-28">
-              <input type="number" id="editOrderAddQty" min="0.1" step="0.5" placeholder="Số lượng" value="1" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-mono text-center">
+              <input type="number" inputmode="decimal" id="editOrderAddQty" min="0.1" step="0.5" placeholder="Số lượng" value="1" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-mono text-center">
             </div>
             <button type="button" onclick="addEditOrderItemLine()" class="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 text-xs font-bold shrink-0 flex items-center justify-center gap-1 transition-colors">
               <i data-lucide="plus" class="w-4 h-4 text-brand-500"></i>
@@ -8723,7 +8723,7 @@
           <div>
             <div class="flex items-center gap-2">
               <h3 class="font-bold text-base text-gray-900 dark:text-white leading-tight">Hành trình xử lý đơn hàng</h3>
-              <span id="journeyBadgeStatus" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"></span>
+              <span id="journeyBadgeStatus" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"></span>
             </div>
             <p id="journeyOrderSubtitle" class="text-xs text-gray-500 dark:text-gray-400 font-mono mt-0.5"></p>
           </div>
@@ -8738,15 +8738,15 @@
         <!-- Tóm tắt đơn hàng -->
         <div class="p-3.5 bg-gray-50 dark:bg-gray-800/50 rounded-2xl border border-gray-200/60 dark:border-gray-800 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div class="text-[11px] text-gray-400">Điểm bán / Site</div>
+            <div class="text-xs text-gray-400">Điểm bán / Site</div>
             <div id="journeySiteName" class="font-bold text-gray-900 dark:text-white text-xs sm:text-sm"></div>
           </div>
           <div>
-            <div class="text-[11px] text-gray-400">Người đặt</div>
+            <div class="text-xs text-gray-400">Người đặt</div>
             <div id="journeyOrderedBy" class="font-semibold text-gray-800 dark:text-gray-200"></div>
           </div>
           <div>
-            <div class="text-[11px] text-gray-400">Ngày đặt hàng</div>
+            <div class="text-xs text-gray-400">Ngày đặt hàng</div>
             <div id="journeyOrderDate" class="font-mono text-gray-800 dark:text-gray-200"></div>
           </div>
         </div>
@@ -8804,7 +8804,7 @@
           </div>
 
           <div class="flex items-center justify-between pt-1">
-            <span class="text-[11px] text-gray-500 dark:text-gray-400">
+            <span class="text-xs text-gray-500 dark:text-gray-400">
               Người xác thực: <b id="journeyAdminActor" class="text-gray-800 dark:text-gray-200">Admin</b>
             </span>
             <button type="button" id="btnSubmitJourneyStep" onclick="submitJourneyStep()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-indigo-600/20 transition-all">
@@ -8972,7 +8972,7 @@
           <p class="text-slate-600 dark:text-slate-400 font-medium text-xs mt-1 max-w-xs mx-auto">
             Hệ thống Điều hành Kho vận & Chuỗi Bếp Ăn Công Nghiệp
           </p>
-          <div class="inline-flex items-center gap-1.5 px-3 py-1 mt-2.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 mt-2.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
             <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
             <span>A.Kitchen Enterprise WMS</span>
           </div>
@@ -8994,7 +8994,7 @@
                 <i data-lucide="history" class="w-4 h-4 text-emerald-600"></i>
                 <span>Tài khoản đã lưu:</span>
               </span>
-              <span class="text-[11px] font-normal text-slate-400">Nhấn để truy cập ngay</span>
+              <span class="text-xs font-normal text-slate-400">Nhấn để truy cập ngay</span>
             </div>
             <div id="loginSavedAccountsList" class="space-y-2 max-h-[170px] overflow-y-auto custom-scrollbar pr-0.5">
               <!-- Rendered dynamically -->
@@ -9098,7 +9098,7 @@
         <!-- Saved Accounts & Switcher Section -->
         <div class="space-y-2 pt-1">
           <div class="flex items-center justify-between">
-            <span class="font-bold text-xs text-gray-700 dark:text-gray-300 uppercase tracking-wider text-xs">Chuyển Đổi Tài Khoản Google:</span>
+            <span class="font-bold text-xs text-gray-700 dark:text-gray-300 uppercase tracking-wider">Chuyển Đổi Tài Khoản Google:</span>
             <button onclick="closeUserProfileModal(); openGoogleAuthModal(false);" class="text-brand-500 hover:underline font-bold text-xs flex items-center gap-1">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i> Thêm tài khoản
             </button>
@@ -9133,9 +9133,9 @@
                 <div>
                   <div class="font-bold text-xs text-indigo-950 dark:text-indigo-200 flex items-center gap-1.5">
                     Quản Trị Tối Cao (Master)
-                    <span class="text-[9px] px-1.5 py-0.2 rounded-full font-extrabold bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-700">ĐỘC QUYỀN</span>
+                    <span class="text-xs px-1.5 py-0.5 rounded-full font-extrabold bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-700">ĐỘC QUYỀN</span>
                   </div>
-                  <div class="text-[11px] text-indigo-600/80 dark:text-indigo-400">Ẩn / Hiện tab toàn hệ thống (chặn cả Admin)</div>
+                  <div class="text-xs text-indigo-600/80 dark:text-indigo-400">Ẩn / Hiện tab toàn hệ thống (chặn cả Admin)</div>
                 </div>
               </div>
             </div>
@@ -9176,7 +9176,7 @@
           </div>
           <div>
             <h3 class="font-bold text-sm text-gray-900 dark:text-white leading-tight">Khoảng Thời Gian Lọc</h3>
-            <p id="mobileDateSheetCurrentRange" class="text-[11px] font-mono text-gray-500 dark:text-gray-400 mt-0.5">2 tháng gần nhất</p>
+            <p id="mobileDateSheetCurrentRange" class="text-xs font-mono text-gray-500 dark:text-gray-400 mt-0.5">2 tháng gần nhất</p>
           </div>
         </div>
         <button type="button" onclick="closeMobileDateSheet()" class="size-9 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-300 flex items-center justify-center active:scale-95 transition-transform" aria-label="Đóng">
@@ -9194,7 +9194,7 @@
 
       <!-- Custom Range Picker -->
       <div class="space-y-1.5 pt-1 border-t border-gray-100 dark:border-gray-800">
-        <label for="mobileSheetDateRangePicker" class="block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Hoặc chọn Từ ngày – Đến ngày:</label>
+        <label for="mobileSheetDateRangePicker" class="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Hoặc chọn Từ ngày – Đến ngày:</label>
         <div class="relative">
           <i data-lucide="calendar-range" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10"></i>
           <input type="text" id="mobileSheetDateRangePicker" placeholder="Chạm để chọn khoảng ngày tuỳ chỉnh..." class="w-full min-h-[44px] pl-10 pr-3 py-2.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs font-mono font-semibold text-gray-900 dark:text-white outline-none focus:border-brand-500 cursor-pointer" readonly>
@@ -9742,18 +9742,18 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div class="space-y-1">
             <label class="block font-semibold text-gray-700 dark:text-gray-300">Tồn tối thiểu (Min / ROP)</label>
-            <input type="number" id="editItemMin" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs sm:text-sm text-gray-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <input type="number" inputmode="decimal" id="editItemMin" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs sm:text-sm text-gray-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-brand-500">
           </div>
           <div class="space-y-1">
             <label class="block font-semibold text-gray-700 dark:text-gray-300">Tồn tối đa (Max)</label>
-            <input type="number" id="editItemMax" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs sm:text-sm text-gray-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <input type="number" inputmode="decimal" id="editItemMax" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs sm:text-sm text-gray-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-brand-500">
           </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div class="space-y-1">
             <label class="block font-semibold text-gray-700 dark:text-gray-300">Lead Time NCC (Giờ)</label>
-            <input type="number" id="editItemLeadTime" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs sm:text-sm text-gray-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <input type="number" inputmode="decimal" id="editItemLeadTime" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs sm:text-sm text-gray-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-brand-500">
           </div>
           <div class="space-y-1">
             <label class="block font-semibold text-gray-700 dark:text-gray-300">Vị trí lưu kho</label>
@@ -9813,7 +9813,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1">
             <label class="block font-semibold text-gray-700 dark:text-gray-300">Số lượng</label>
-            <input type="number" id="recQty" value="10" min="1" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs sm:text-sm text-gray-900 dark:text-white font-mono text-center focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <input type="number" inputmode="decimal" id="recQty" value="10" min="1" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs sm:text-sm text-gray-900 dark:text-white font-mono text-center focus:outline-none focus:ring-2 focus:ring-emerald-500">
           </div>
           <div class="space-y-1">
             <label class="block font-semibold text-gray-700 dark:text-gray-300">Hạn dùng (EXP)</label>
@@ -9862,7 +9862,7 @@
         
         <div class="space-y-1">
           <label class="block font-semibold text-gray-700 dark:text-gray-300">Số lượng cần xuất</label>
-          <input type="number" id="issueQty" value="1" min="1" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs sm:text-sm text-gray-900 dark:text-white font-mono text-center focus:outline-none focus:ring-2 focus:ring-amber-500">
+          <input type="number" inputmode="decimal" id="issueQty" value="1" min="1" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs sm:text-sm text-gray-900 dark:text-white font-mono text-center focus:outline-none focus:ring-2 focus:ring-amber-500">
         </div>
       </div>
 
@@ -9898,31 +9898,31 @@
         <!-- Summary Cards -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-gray-50 dark:bg-gray-800/40 p-3.5 sm:p-4 rounded-2xl border border-gray-100 dark:border-gray-800 text-xs">
           <div>
-            <span class="text-gray-400 block text-[11px]">Số đơn PO / PR:</span>
+            <span class="text-gray-400 block text-xs">Số đơn PO / PR:</span>
             <span class="font-mono font-bold text-brand-600 dark:text-brand-400 text-xs sm:text-sm" id="whRecModalPoNumber">—</span>
           </div>
           <div>
-            <span class="text-gray-400 block text-[11px]">Mã phiếu nhập:</span>
+            <span class="text-gray-400 block text-xs">Mã phiếu nhập:</span>
             <span class="font-mono font-bold text-gray-900 dark:text-white text-xs sm:text-sm" id="whRecModalReceiptCode">—</span>
           </div>
           <div>
-            <span class="text-gray-400 block text-[11px]">Điểm nhận hàng:</span>
+            <span class="text-gray-400 block text-xs">Điểm nhận hàng:</span>
             <span class="font-semibold text-gray-900 dark:text-white text-xs sm:text-sm truncate block" id="whRecModalSite">—</span>
           </div>
           <div>
-            <span class="text-gray-400 block text-[11px]">Ngày nhập kho:</span>
+            <span class="text-gray-400 block text-xs">Ngày nhập kho:</span>
             <span class="font-mono font-semibold text-gray-900 dark:text-white text-xs sm:text-sm" id="whRecModalDate">—</span>
           </div>
           <div class="col-span-2">
-            <span class="text-gray-400 block text-[11px]">Nhà cung cấp:</span>
+            <span class="text-gray-400 block text-xs">Nhà cung cấp:</span>
             <span class="font-semibold text-gray-900 dark:text-white text-xs sm:text-sm truncate block" id="whRecModalSupplier">—</span>
           </div>
           <div>
-            <span class="text-gray-400 block text-[11px]">Người lập phiếu:</span>
+            <span class="text-gray-400 block text-xs">Người lập phiếu:</span>
             <span class="font-semibold text-gray-900 dark:text-white text-xs sm:text-sm truncate block" id="whRecModalCreatedBy">—</span>
           </div>
           <div>
-            <span class="text-gray-400 block text-[11px]">Tổng giá trị nhập:</span>
+            <span class="text-gray-400 block text-xs">Tổng giá trị nhập:</span>
             <span class="font-mono font-bold text-brand-600 dark:text-brand-400 text-xs sm:text-sm tabular-nums" id="whRecModalTotalAmount">0 ₫</span>
           </div>
         </div>
@@ -10005,7 +10005,7 @@
           <div class="p-6 text-center text-gray-400">Đang kiểm tra tác động tới Xuất kho, Hủy hàng và Kiểm kê...</div>
         </div>
 
-        <div class="p-3.5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/50 space-y-1.5 text-[11px] text-blue-900 dark:text-blue-200">
+        <div class="p-3.5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/50 space-y-1.5 text-xs text-blue-900 dark:text-blue-200">
           <div class="font-bold flex items-center gap-1.5 text-blue-700 dark:text-blue-300">
             <i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i>
             <span>Quy tắc tính lại số liệu khi Hủy nhập kho:</span>
@@ -10223,19 +10223,19 @@
         <!-- Brand & Info Box -->
         <div class="p-4 rounded-2xl border border-emerald-100 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           <div>
-            <span class="text-gray-400 block text-[11px]">Ngày xuất kho:</span>
+            <span class="text-gray-400 block text-xs">Ngày xuất kho:</span>
             <span id="kidModalDate" class="font-bold font-mono text-gray-800 dark:text-gray-200">2026-11-25</span>
           </div>
           <div>
-            <span class="text-gray-400 block text-[11px]">Điểm bán / Bếp:</span>
+            <span class="text-gray-400 block text-xs">Điểm bán / Bếp:</span>
             <span id="kidModalSite" class="font-bold text-gray-800 dark:text-gray-200">K001</span>
           </div>
           <div>
-            <span class="text-gray-400 block text-[11px]">Mục đích xuất:</span>
+            <span class="text-gray-400 block text-xs">Mục đích xuất:</span>
             <span id="kidModalShift" class="font-bold text-emerald-700 dark:text-emerald-300">Ngoài định mức (đã có duyệt)</span>
           </div>
           <div>
-            <span class="text-gray-400 block text-[11px]">Người lập / Nhận:</span>
+            <span class="text-gray-400 block text-xs">Người lập / Nhận:</span>
             <span class="font-bold text-gray-800 dark:text-gray-200"><span id="kidModalIssuer">Bếp trưởng</span> / <span id="kidModalReceiver">Ca trưởng</span></span>
           </div>
         </div>
@@ -10659,7 +10659,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="space-y-1">
             <label class="block font-semibold text-gray-700 dark:text-gray-300">Số lượng tồn lô <span class="text-rose-500">*</span></label>
-            <input type="number" step="0.01" min="0" id="batchModalQty" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 font-mono font-bold text-xs">
+            <input type="number" inputmode="decimal" step="0.01" min="0" id="batchModalQty" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 font-mono font-bold text-xs">
           </div>
           <div class="space-y-1">
             <label class="block font-semibold text-gray-700 dark:text-gray-300">Ngày sản xuất (MFG)</label>
@@ -10736,7 +10736,7 @@
       <div class="p-4 sm:p-5 overflow-y-auto custom-scrollbar flex-1 space-y-4 text-xs">
         <!-- Quick 1-Tap Template Bar -->
         <div class="space-y-1.5">
-          <div class="text-[11px] font-semibold text-gray-500 dark:text-gray-400">Mẫu việc nhanh</div>
+          <div class="text-xs font-semibold text-gray-500 dark:text-gray-400">Mẫu việc nhanh</div>
           <div id="taskModalTemplateBar" class="flex flex-wrap items-center gap-1.5"></div>
         </div>
 
@@ -10758,9 +10758,9 @@
             <span class="font-bold text-gray-800 dark:text-gray-200">Giao cho ai?</span>
             <input type="hidden" id="taskModalTargetMode" value="SINGLE">
             <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button" id="taskModeBtn-SINGLE" onclick="onTaskTargetModeChange('SINGLE')" class="px-2.5 py-1 rounded-lg border text-[11px] bg-brand-500 text-white font-bold border-brand-500 transition-colors cursor-pointer">1 Nhân viên / 1 Site</button>
-              <button type="button" id="taskModeBtn-SITES" onclick="onTaskTargetModeChange('SITES')" class="px-2.5 py-1 rounded-lg border text-[11px] bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 transition-colors cursor-pointer">Chọn nhiều Site</button>
-              <button type="button" id="taskModeBtn-ALL_SITES" onclick="onTaskTargetModeChange('ALL_SITES')" class="px-2.5 py-1 rounded-lg border text-[11px] bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 transition-colors cursor-pointer">Tất cả Site</button>
+              <button type="button" id="taskModeBtn-SINGLE" onclick="onTaskTargetModeChange('SINGLE')" class="px-2.5 py-1 rounded-lg border text-xs bg-brand-500 text-white font-bold border-brand-500 transition-colors cursor-pointer">1 Nhân viên / 1 Site</button>
+              <button type="button" id="taskModeBtn-SITES" onclick="onTaskTargetModeChange('SITES')" class="px-2.5 py-1 rounded-lg border text-xs bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 transition-colors cursor-pointer">Chọn nhiều Site</button>
+              <button type="button" id="taskModeBtn-ALL_SITES" onclick="onTaskTargetModeChange('ALL_SITES')" class="px-2.5 py-1 rounded-lg border text-xs bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 transition-colors cursor-pointer">Tất cả Site</button>
             </div>
           </div>
 
@@ -10776,11 +10776,11 @@
           </div>
 
           <div id="taskModalMultiSitesBox" class="hidden space-y-2">
-            <div class="text-[11px] text-gray-500 dark:text-gray-400">Tick chọn các điểm bán cần giao đồng loạt:</div>
+            <div class="text-xs text-gray-500 dark:text-gray-400">Tick chọn các điểm bán cần giao đồng loạt:</div>
             <div id="taskModalMultiSitesGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-40 overflow-y-auto custom-scrollbar"></div>
           </div>
 
-          <div id="taskModalAllSitesNote" class="hidden p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-[11px] text-amber-800 dark:text-amber-300">
+          <div id="taskModalAllSitesNote" class="hidden p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-800 dark:text-amber-300">
             Hệ thống sẽ tự động tạo công việc cho toàn bộ các điểm bán đang hoạt động và thông báo cho nhân sự phụ trách từng site.
           </div>
 
@@ -10832,7 +10832,7 @@
             <div class="space-y-2">
               <div class="flex items-center justify-between">
                 <label class="field-label">Checklist các bước thực hiện</label>
-                <button type="button" onclick="addCreateChecklistItem()" class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1 cursor-pointer">
+                <button type="button" onclick="addCreateChecklistItem()" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1 cursor-pointer">
                   <i data-lucide="plus" class="w-3.5 h-3.5"></i> Thêm bước
                 </button>
               </div>
@@ -10843,15 +10843,15 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <label class="flex items-center gap-2 p-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 cursor-pointer">
                 <input type="checkbox" id="taskModalRequireEvidence" class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
-                <span class="text-[11px] font-medium text-gray-700 dark:text-gray-200">Bắt buộc minh chứng</span>
+                <span class="text-xs font-medium text-gray-700 dark:text-gray-200">Bắt buộc minh chứng</span>
               </label>
               <label class="flex items-center gap-2 p-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 cursor-pointer">
                 <input type="checkbox" id="taskModalRequirePopup" checked class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
-                <span class="text-[11px] font-medium text-gray-700 dark:text-gray-200">Bật Popup khi mở app</span>
+                <span class="text-xs font-medium text-gray-700 dark:text-gray-200">Bật Popup khi mở app</span>
               </label>
               <label class="flex items-center gap-2 p-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 cursor-pointer">
                 <input type="checkbox" id="taskModalSendEmail" checked class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
-                <span class="text-[11px] font-medium text-gray-700 dark:text-gray-200">Gửi thông báo Email</span>
+                <span class="text-xs font-medium text-gray-700 dark:text-gray-200">Gửi thông báo Email</span>
               </label>
             </div>
           </div>
@@ -11111,9 +11111,9 @@
             <i data-lucide="server" class="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0"></i>
             <span id="taskMailTransportLabel">Đang kiểm tra trạng thái kết nối máy chủ Email...</span>
           </div>
-          <div id="taskMailSetupHint" class="text-[11px] text-gray-600 dark:text-gray-300 leading-relaxed space-y-1">
+          <div id="taskMailSetupHint" class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed space-y-1">
             <p>Thông tin xác thực máy chủ gửi mail được bảo mật ở biến môi trường phía server (không lưu trên trình duyệt). Cấu hình <strong>1 trong 3 cách</strong> sau trong <code class="font-mono px-1 py-0.5 rounded bg-black/5 dark:bg-white/10">.env</code> hoặc Cloudflare/Hosting secrets:</p>
-            <ul class="list-disc pl-4 space-y-0.5 font-mono text-[11px]">
+            <ul class="list-disc pl-4 space-y-0.5 font-mono text-xs">
               <li>Gmail / SMTP công ty: <strong>SMTP_USER</strong> + <strong>SMTP_PASS</strong> (App Password)</li>
               <li>Resend API: <strong>RESEND_API_KEY</strong></li>
               <li>Brevo API: <strong>BREVO_API_KEY</strong></li>
@@ -11125,7 +11125,7 @@
         <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/30 cursor-pointer">
           <div>
             <div class="font-semibold text-gray-900 dark:text-white">Bật gửi Email thông báo tự động</div>
-            <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">Khi tắt, hệ thống chỉ hiển thị Popup &amp; chuông thông báo trong ứng dụng.</div>
+            <div class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Khi tắt, hệ thống chỉ hiển thị Popup &amp; chuông thông báo trong ứng dụng.</div>
           </div>
           <input type="checkbox" id="taskMailCfgEnabled" checked class="w-4 h-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500 shrink-0">
         </label>
@@ -11400,9 +11400,9 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="bomHistDetailTitle" class="text-sm sm:text-base font-extrabold text-gray-900 dark:text-white">Chi tiết đơn đặt hàng BOM</h3>
-            <span id="bomHistDetailCode" class="px-2 py-0.5 rounded-lg text-[11px] sm:text-xs font-mono font-bold bg-brand-100 text-brand-800 dark:bg-brand-950/70 dark:text-brand-300 border border-brand-200 dark:border-brand-800"></span>
+            <span id="bomHistDetailCode" class="px-2 py-0.5 rounded-lg text-xs sm:text-xs font-mono font-bold bg-brand-100 text-brand-800 dark:bg-brand-950/70 dark:text-brand-300 border border-brand-200 dark:border-brand-800"></span>
           </div>
-          <div id="bomHistDetailMeta" class="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 mt-1"></div>
+          <div id="bomHistDetailMeta" class="text-xs sm:text-xs text-gray-500 dark:text-gray-400 mt-1"></div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <button id="btnBomHistRedownload" type="button" onclick="redownloadBomHistoryExcel()" class="btn btn-primary text-xs h-9 px-3 sm:px-4 font-bold">
@@ -11446,7 +11446,7 @@
 
         <div class="space-y-2">
           <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300">Số phần ăn mỗi ngày:</label>
-          <input id="bomQuickFillInput" type="number" min="0" step="1" placeholder="VD: 300"
+          <input id="bomQuickFillInput" type="number" inputmode="numeric" min="0" step="1" placeholder="VD: 300"
             onkeydown="if(event.key==='Enter'){ event.preventDefault(); applyBomQuickFillModal(); }"
             class="w-full h-12 text-center text-2xl font-mono font-extrabold rounded-xl border-2 border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/30 text-gray-900 dark:text-white focus:outline-none focus:border-brand-500">
           <div class="flex flex-wrap items-center justify-center gap-1.5 pt-1">
