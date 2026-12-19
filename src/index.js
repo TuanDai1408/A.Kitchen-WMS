@@ -2819,7 +2819,7 @@ export default {
               await safeTxStep(tx, () => tx.exec(`
                 INSERT INTO fnb_stock_transactions (trans_code, trans_type, item_code, site_code, qty, unit_price, total_amount, note, created_by)
                 VALUES (?, 'NHAP_LO', ?, ?, ?, ?, ?, ?, ?)
-              `, [batchCode, sku, branchCode, qty, unitPrice, lineAmount, note, caller?.user?.email || 'Quản lý kho']));
+              `, [batchCode, sku, branchCode, qty, unitPrice, lineAmount, note, auth.caller?.user?.email || 'Quản lý kho']));
             });
 
             invalidateMemoryCache('/api/stock');
@@ -2827,7 +2827,7 @@ export default {
             invalidateMemoryCache('/api/wh');
 
             await writeAuditLog(env, request, {
-              userEmail: caller?.user?.email,
+              userEmail: auth.caller?.user?.email,
               action: 'CREATE',
               entityType: 'BATCH',
               entityId: batchId,
@@ -2910,7 +2910,7 @@ export default {
                 await safeTxStep(tx, () => tx.exec(`
                   INSERT INTO fnb_stock_transactions (trans_code, trans_type, item_code, site_code, qty, unit_price, total_amount, note, created_by)
                   VALUES (?, 'DIEU_CHINH_LO', ?, ?, ?, ?, ?, ?, ?)
-                `, [newBatchCode, existing.sku, branchCode, deltaQty, unitPrice, deltaQty * unitPrice, `Sửa lô ${newBatchCode}: ${oldQty} → ${newQty}. ${note}`, caller?.user?.email || 'Quản lý kho']));
+                `, [newBatchCode, existing.sku, branchCode, deltaQty, unitPrice, deltaQty * unitPrice, `Sửa lô ${newBatchCode}: ${oldQty} → ${newQty}. ${note}`, auth.caller?.user?.email || 'Quản lý kho']));
               }
             });
 
@@ -2919,7 +2919,7 @@ export default {
             invalidateMemoryCache('/api/wh');
 
             await writeAuditLog(env, request, {
-              userEmail: caller?.user?.email,
+              userEmail: auth.caller?.user?.email,
               action: 'UPDATE',
               entityType: 'BATCH',
               entityId: id,
@@ -2990,7 +2990,7 @@ export default {
                 await safeTxStep(tx, () => tx.exec(`
                   INSERT INTO fnb_stock_transactions (trans_code, trans_type, item_code, site_code, qty, unit_price, total_amount, note, created_by)
                   VALUES (?, 'XOA_LO', ?, ?, ?, ?, ?, ?, ?)
-                `, [existing.batch_code, existing.sku, branchCode, -oldQty, unitPrice, -oldQty * unitPrice, `Xóa lô ${existing.batch_code}`, caller?.user?.email || 'Quản lý kho']));
+                `, [existing.batch_code, existing.sku, branchCode, -oldQty, unitPrice, -oldQty * unitPrice, `Xóa lô ${existing.batch_code}`, auth.caller?.user?.email || 'Quản lý kho']));
               }
             });
 
@@ -2999,7 +2999,7 @@ export default {
             invalidateMemoryCache('/api/wh');
 
             await writeAuditLog(env, request, {
-              userEmail: caller?.user?.email,
+              userEmail: auth.caller?.user?.email,
               action: 'DELETE',
               entityType: 'BATCH',
               entityId: id,
@@ -4260,7 +4260,7 @@ export default {
         });
 
         await writeAuditLog(env, request, {
-          userEmail: caller?.user?.email,
+          userEmail: auth.caller?.user?.email,
           action: 'DELETE',
           entityType: 'VOUCHER',
           entityId: maCT,
