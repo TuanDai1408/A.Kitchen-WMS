@@ -187,6 +187,7 @@ const FEATURE_NAME_TO_CODE = {
 };
 
 async function ensureRolePermissions(env) {
+  if (_rolePermsEnsured) return;
   try {
     const essentialKhoPerms = [
       ['KHO_TRUONG', 'portal-kiemke', true, true, true, true],
@@ -194,12 +195,21 @@ async function ensureRolePermissions(env) {
       ['KHO_TRUONG', 'portal-baocao', true, true, true, false],
       ['KHO_TRUONG', 'fnb-receipts', true, true, true, true]
     ];
-    for (const [r, f, v, c, e, d] of essentialKhoPerms) {
-      const exists = await db.queryOne(env, `SELECT id FROM role_permissions WHERE role_code = ? AND feature_code = ? LIMIT 1`, [r, f]);
-      if (!exists) {
-        await db.exec(env, `INSERT INTO role_permissions (role_code, feature_code, can_view, can_create, can_edit, can_delete) VALUES (?, ?, ?, ?, ?, ?)`, [r, f, v, c, e, d]);
+    await db.withClient(env, async (conn) => {
+      const { rows } = await conn.query(
+        `SELECT role_code, feature_code FROM role_permissions WHERE role_code = 'KHO_TRUONG'`
+      ).catch(() => ({ rows: [] }));
+      const existingSet = new Set((rows || []).map(x => `${x.role_code}::${x.feature_code}`));
+      for (const [r, f, v, c, e, d] of essentialKhoPerms) {
+        if (!existingSet.has(`${r}::${f}`)) {
+          await conn.exec(
+            `INSERT INTO role_permissions (role_code, feature_code, can_view, can_create, can_edit, can_delete) VALUES (?, ?, ?, ?, ?, ?)`,
+            [r, f, v, c, e, d]
+          );
+        }
       }
-    }
+    });
+    _rolePermsEnsured = true;
   } catch (err) {
     console.error('ensureRolePermissions notice:', err);
   }
@@ -942,6 +952,8 @@ const MASTER_14_SITES_FALLBACK = [
 // ============================================================================
 let _auditLogsEnsured = false;
 let _activityLogsEnsured = false;
+let _rolePermsEnsured = false;
+let _teamsChannelsEnsured = false;
 let _teamsSentMsgsEnsured = false;
 let _bomPlannerEnsured = false;
 let _tasksTablesEnsured = false;
@@ -1160,6 +1172,23 @@ export default {
 
     if (request.method === 'OPTIONS') {
       return new Response(null, { headers: corsHeaders });
+    }
+
+    // Fast-path: trả thẳng static assets (CSS/JS/PNG/font/HTML), không chạy ensureDatabaseIndexes hay activity rules
+    if ((request.method === 'GET' || request.method === 'HEAD') && !pathname.startsWith('/api/') && !pathname.startsWith('/fnb/') && env.ASSETS) {
+      const assetResponse = await env.ASSETS.fetch(request);
+      if (pathname === '/' || pathname === '/index.html' || assetResponse.headers.get('content-type')?.includes('text/html')) {
+        const htmlHeaders = new Headers(assetResponse.headers);
+        htmlHeaders.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+        htmlHeaders.set('Pragma', 'no-cache');
+        htmlHeaders.set('Expires', '0');
+        return new Response(assetResponse.body, {
+          status: assetResponse.status,
+          statusText: assetResponse.statusText,
+          headers: htmlHeaders
+        });
+      }
+      return assetResponse;
     }
 
     // Lazy initialize database indexes in background (0ms latency impact)
@@ -4401,54 +4430,68 @@ export default {
       }
 
       async function ensureSiteTeamsChannelsTable(envRef) {
-        await db.exec(envRef, `
-          CREATE TABLE IF NOT EXISTS site_teams_channels (
-            site_code TEXT PRIMARY KEY,
-            site_label TEXT NOT NULL,
-            channel_name TEXT NOT NULL,
-            channel_url TEXT NOT NULL,
-            webhook_url TEXT DEFAULT '',
-            sort_order INTEGER DEFAULT 99,
-            updated_by TEXT DEFAULT '',
-            updated_at TEXT
-          )
-        `).catch(() => {});
-
+        if (_teamsChannelsEnsured) return;
         const nowStr = formatDate(new Date());
+        await db.withClient(envRef, async (conn) => {
+          await conn.exec(`
+            CREATE TABLE IF NOT EXISTS site_teams_channels (
+              site_code TEXT PRIMARY KEY,
+              site_label TEXT NOT NULL,
+              channel_name TEXT NOT NULL,
+              channel_url TEXT NOT NULL,
+              webhook_url TEXT DEFAULT '',
+              sort_order INTEGER DEFAULT 99,
+              updated_by TEXT DEFAULT '',
+              updated_at TEXT
+            )
+          `).catch(() => {});
 
-        // Migrate legacy BENK row -> K500 (K500 Hòa Bình chính là site Benk)
-        const legacyBenk = await db.queryOne(envRef, `SELECT * FROM site_teams_channels WHERE UPPER(site_code) = 'BENK' LIMIT 1`).catch(() => null);
-        if (legacyBenk) {
-          const existingK500 = await db.queryOne(envRef, `SELECT * FROM site_teams_channels WHERE UPPER(site_code) = 'K500' LIMIT 1`).catch(() => null);
-          if (!existingK500) {
-            await db.exec(envRef, `
-              UPDATE site_teams_channels
-              SET site_code = 'K500', site_label = 'Benk (Hòa Bình)', sort_order = 3, updated_at = ?
-              WHERE UPPER(site_code) = 'BENK'
-            `, [nowStr]).catch(() => {});
-          } else {
-            if (!String(existingK500.webhook_url || '').trim() && String(legacyBenk.webhook_url || '').trim()) {
-              await db.exec(envRef, `
-                UPDATE site_teams_channels SET webhook_url = ?, updated_at = ? WHERE UPPER(site_code) = 'K500'
-              `, [legacyBenk.webhook_url, nowStr]).catch(() => {});
+          const { rows: existingRows } = await conn.query(
+            `SELECT site_code, sort_order, webhook_url FROM site_teams_channels`
+          ).catch(() => ({ rows: [] }));
+          const byCode = new Map();
+          for (const row of (existingRows || [])) {
+            byCode.set(String(row.site_code || '').toUpperCase(), row);
+          }
+
+          // Migrate legacy BENK row -> K500 (K500 Hòa Bình chính là site Benk)
+          const legacyBenk = byCode.get('BENK');
+          if (legacyBenk) {
+            const existingK500 = byCode.get('K500');
+            if (!existingK500) {
+              await conn.exec(`
+                UPDATE site_teams_channels
+                SET site_code = 'K500', site_label = 'Benk (Hòa Bình)', sort_order = 3, updated_at = ?
+                WHERE UPPER(site_code) = 'BENK'
+              `, [nowStr]).catch(() => {});
+              byCode.set('K500', { ...legacyBenk, site_code: 'K500', sort_order: 3 });
+              byCode.delete('BENK');
+            } else {
+              if (!String(existingK500.webhook_url || '').trim() && String(legacyBenk.webhook_url || '').trim()) {
+                await conn.exec(`
+                  UPDATE site_teams_channels SET webhook_url = ?, updated_at = ? WHERE UPPER(site_code) = 'K500'
+                `, [legacyBenk.webhook_url, nowStr]).catch(() => {});
+              }
+              await conn.exec(`DELETE FROM site_teams_channels WHERE UPPER(site_code) = 'BENK'`).catch(() => {});
+              byCode.delete('BENK');
             }
-            await db.exec(envRef, `DELETE FROM site_teams_channels WHERE UPPER(site_code) = 'BENK'`).catch(() => {});
           }
-        }
 
-        for (const ch of DEFAULT_SITE_TEAMS_CHANNELS) {
-          const exists = await db.queryOne(envRef, `SELECT site_code, sort_order FROM site_teams_channels WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [ch.site_code]).catch(() => null);
-          if (!exists) {
-            await db.exec(envRef, `
-              INSERT INTO site_teams_channels (site_code, site_label, channel_name, channel_url, webhook_url, sort_order, updated_by, updated_at)
-              VALUES (?, ?, ?, ?, '', ?, 'SYSTEM', ?)
-            `, [ch.site_code, ch.site_label, ch.channel_name, ch.channel_url, ch.sort_order, nowStr]).catch(() => {});
-          } else if (Number(exists.sort_order) !== ch.sort_order) {
-            await db.exec(envRef, `
-              UPDATE site_teams_channels SET sort_order = ? WHERE UPPER(site_code) = UPPER(?)
-            `, [ch.sort_order, ch.site_code]).catch(() => {});
+          for (const ch of DEFAULT_SITE_TEAMS_CHANNELS) {
+            const exists = byCode.get(String(ch.site_code || '').toUpperCase());
+            if (!exists) {
+              await conn.exec(`
+                INSERT INTO site_teams_channels (site_code, site_label, channel_name, channel_url, webhook_url, sort_order, updated_by, updated_at)
+                VALUES (?, ?, ?, ?, '', ?, 'SYSTEM', ?)
+              `, [ch.site_code, ch.site_label, ch.channel_name, ch.channel_url, ch.sort_order, nowStr]).catch(() => {});
+            } else if (Number(exists.sort_order) !== ch.sort_order) {
+              await conn.exec(`
+                UPDATE site_teams_channels SET sort_order = ? WHERE UPPER(site_code) = UPPER(?)
+              `, [ch.sort_order, ch.site_code]).catch(() => {});
+            }
           }
-        }
+        });
+        _teamsChannelsEnsured = true;
       }
 
       if (pathname === '/api/teams-channels' && request.method === 'GET') {
@@ -11890,17 +11933,16 @@ export default {
               return new Response(JSON.stringify({ success: false, error: 'Thiếu id phiếu nhập hoặc po_number' }), { headers: corsHeaders, status: 400 });
             }
 
-            let receipt = null;
-            if (receiptId) {
-              receipt = await db.queryOne(env, `SELECT * FROM fnb_stock_receipts WHERE id = ?`, [receiptId]);
-            } else if (poNumber) {
-              receipt = await db.queryOne(env, `SELECT * FROM fnb_stock_receipts WHERE invoice_no = ? ORDER BY id DESC LIMIT 1`, [poNumber]);
-            }
+            const previewData = await db.withClient(env, async (conn) => {
+              let receipt = null;
+              if (receiptId) {
+                receipt = await conn.queryOne(`SELECT * FROM fnb_stock_receipts WHERE id = ?`, [receiptId]);
+              } else if (poNumber) {
+                receipt = await conn.queryOne(`SELECT * FROM fnb_stock_receipts WHERE invoice_no = ? ORDER BY id DESC LIMIT 1`, [poNumber]);
+              }
 
-            if (!receipt) {
-              return new Response(JSON.stringify({
-                success: true,
-                data: {
+              if (!receipt) {
+                return {
                   receipt: null,
                   po_number: poNumber || null,
                   items: [],
@@ -11911,109 +11953,136 @@ export default {
                     totalWastedAfter: 0,
                     countRecordsCount: 0
                   }
-                }
-              }), { headers: corsHeaders });
-            }
-
-            const siteCode = receipt.site_code;
-            const rawDate = receipt.receipt_date;
-            const receiptDate = rawDate instanceof Date
-              ? rawDate.toISOString().slice(0, 10)
-              : (String(rawDate || '').slice(0, 10) || '1970-01-01');
-
-            const { rows: lines } = await db.query(env, `
-              SELECT l.*,
-                     COALESCE(d.material_desc, p.article_desc, i.name, l.item_code) as item_name,
-                     COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit
-              FROM fnb_stock_receipt_lines l
-              LEFT JOIN (
-                SELECT material, MAX(material_desc) as material_desc, MAX(nhom_hang) as nhom_hang, MAX(entry_unit) as entry_unit
-                FROM dim_article_stock
-                GROUP BY material
-              ) d ON l.item_code = d.material
-              LEFT JOIN (SELECT DISTINCT ON (article) article, article_desc, order_unit FROM sap_po_items) p ON l.item_code = p.article
-              LEFT JOIN fnb_stock_items i ON l.item_code = i.code
-              WHERE l.receipt_id = ?
-            `, [receipt.id]);
-
-            const itemsAnalysis = [];
-            let hasConflicts = false;
-            let hasInsufficientStock = false;
-            let totalIssuedAfter = 0;
-            let totalWastedAfter = 0;
-            let countRecordsCount = 0;
-
-            for (const line of (lines || [])) {
-              const receiptQty = Number(line.qty) || 0;
-
-              const bal = await db.queryOne(env, `
-                SELECT COALESCE(book_qty, 0) as book_qty, COALESCE(receipt_qty, 0) as receipt_qty, COALESCE(waste_qty, 0) as waste_qty, last_count_qty, last_count_date
-                FROM fnb_stock_balances
-                WHERE item_code = ? AND UPPER(site_code) = UPPER(?)
-                LIMIT 1
-              `, [line.item_code, siteCode]).catch(() => null);
-
-              const currentBookQty = Number(bal?.book_qty) || 0;
-              const projectedBookQty = currentBookQty - receiptQty;
-              const isInsufficient = currentBookQty < receiptQty;
-
-              // Kiểm tra đã Xuất kho sử dụng từ ngày nhập trở đi
-              const issueStats = await db.queryOne(env, `
-                SELECT COALESCE(SUM(l.qty), 0) as total_qty, COUNT(DISTINCT i.id) as slip_count
-                FROM fnb_kitchen_issue_lines l
-                INNER JOIN fnb_kitchen_issues i ON l.issue_id = i.id
-                WHERE l.item_code = ? AND UPPER(i.site_code) = UPPER(?) AND SUBSTR(CAST(i.issue_date AS TEXT), 1, 10) >= ?
-              `, [line.item_code, siteCode, receiptDate]).catch(() => ({ total_qty: 0, slip_count: 0 }));
-
-              // Kiểm tra đã Hủy hàng từ ngày nhập trở đi
-              const wasteStats = await db.queryOne(env, `
-                SELECT COALESCE(SUM(l.qty), 0) as total_qty, COUNT(DISTINCT w.id) as slip_count
-                FROM fnb_stock_waste_lines l
-                INNER JOIN fnb_stock_wastes w ON l.waste_id = w.id
-                WHERE l.item_code = ? AND UPPER(w.site_code) = UPPER(?) AND SUBSTR(CAST(w.waste_date AS TEXT), 1, 10) >= ?
-              `, [line.item_code, siteCode, receiptDate]).catch(() => ({ total_qty: 0, slip_count: 0 }));
-
-              // Kiểm tra đã Kiểm kê từ ngày nhập trở đi
-              const { rows: countRows } = await db.query(env, `
-                SELECT c.count_code, c.count_date, l.book_qty, l.count_qty, l.diff_qty
-                FROM fnb_stock_count_lines l
-                INNER JOIN fnb_stock_counts c ON l.count_id = c.id
-                WHERE l.item_code = ? AND UPPER(c.site_code) = UPPER(?) AND SUBSTR(CAST(c.count_date AS TEXT), 1, 10) >= ?
-                ORDER BY c.count_date DESC, c.id DESC
-                LIMIT 5
-              `, [line.item_code, siteCode, receiptDate]).catch(() => ({ rows: [] }));
-
-              const issuedQty = Number(issueStats?.total_qty) || 0;
-              const wastedQty = Number(wasteStats?.total_qty) || 0;
-              const counts = countRows || [];
-
-              if (isInsufficient) hasInsufficientStock = true;
-              if (isInsufficient || issuedQty > 0 || wastedQty > 0 || counts.length > 0) {
-                hasConflicts = true;
+                };
               }
-              totalIssuedAfter += issuedQty;
-              totalWastedAfter += wastedQty;
-              countRecordsCount += counts.length;
 
-              itemsAnalysis.push({
-                item_code: line.item_code,
-                item_name: line.item_name || line.item_code,
-                unit: line.unit || 'Phần',
-                receipt_qty: receiptQty,
-                current_book_qty: currentBookQty,
-                projected_book_qty: projectedBookQty,
-                is_insufficient: isInsufficient,
-                issued_after_qty: issuedQty,
-                issued_slips: Number(issueStats?.slip_count) || 0,
-                wasted_after_qty: wastedQty,
-                wasted_slips: Number(wasteStats?.slip_count) || 0,
-                counts_after: counts
-              });
-            }
+              const siteCode = receipt.site_code;
+              const rawDate = receipt.receipt_date;
+              const receiptDate = rawDate instanceof Date
+                ? rawDate.toISOString().slice(0, 10)
+                : (String(rawDate || '').slice(0, 10) || '1970-01-01');
 
-            return new Response(JSON.stringify({
-              success: true,
-              data: {
+              const { rows: lines } = await conn.query(`
+                SELECT l.*,
+                       COALESCE(d.material_desc, p.article_desc, i.name, l.item_code) as item_name,
+                       COALESCE(d.entry_unit, p.order_unit, i.unit, 'Phần') as unit
+                FROM fnb_stock_receipt_lines l
+                LEFT JOIN (
+                  SELECT material, MAX(material_desc) as material_desc, MAX(nhom_hang) as nhom_hang, MAX(entry_unit) as entry_unit
+                  FROM dim_article_stock
+                  GROUP BY material
+                ) d ON l.item_code = d.material
+                LEFT JOIN (SELECT DISTINCT ON (article) article, article_desc, order_unit FROM sap_po_items) p ON l.item_code = p.article
+                LEFT JOIN fnb_stock_items i ON l.item_code = i.code
+                WHERE l.receipt_id = ?
+              `, [receipt.id]);
+
+              // Batch query toàn bộ mã hàng theo chunk <= 80 (tối ưu N+1, tương thích cả D1 & PostgreSQL)
+              const uniqueCodes = [...new Set((lines || []).map(l => l.item_code).filter(Boolean))];
+              const balMap = new Map();
+              const issueMap = new Map();
+              const wasteMap = new Map();
+              const countMap = new Map();
+
+              const chunkSize = 80;
+              for (let start = 0; start < uniqueCodes.length; start += chunkSize) {
+                const chunk = uniqueCodes.slice(start, start + chunkSize);
+                const ph = chunk.map(() => '?').join(',');
+
+                const { rows: balRows } = await conn.query(`
+                  SELECT item_code, COALESCE(book_qty, 0) as book_qty, COALESCE(receipt_qty, 0) as receipt_qty, COALESCE(waste_qty, 0) as waste_qty, last_count_qty, last_count_date
+                  FROM fnb_stock_balances
+                  WHERE UPPER(site_code) = UPPER(?) AND item_code IN (${ph})
+                `, [siteCode, ...chunk]).catch(() => ({ rows: [] }));
+                for (const r of (balRows || [])) {
+                  if (!balMap.has(r.item_code)) balMap.set(r.item_code, r);
+                }
+
+                const { rows: issueRows } = await conn.query(`
+                  SELECT l.item_code, COALESCE(SUM(l.qty), 0) as total_qty, COUNT(DISTINCT i.id) as slip_count
+                  FROM fnb_kitchen_issue_lines l
+                  INNER JOIN fnb_kitchen_issues i ON l.issue_id = i.id
+                  WHERE UPPER(i.site_code) = UPPER(?) AND SUBSTR(CAST(i.issue_date AS TEXT), 1, 10) >= ? AND l.item_code IN (${ph})
+                  GROUP BY l.item_code
+                `, [siteCode, receiptDate, ...chunk]).catch(() => ({ rows: [] }));
+                for (const r of (issueRows || [])) {
+                  issueMap.set(r.item_code, r);
+                }
+
+                const { rows: wasteRows } = await conn.query(`
+                  SELECT l.item_code, COALESCE(SUM(l.qty), 0) as total_qty, COUNT(DISTINCT w.id) as slip_count
+                  FROM fnb_stock_waste_lines l
+                  INNER JOIN fnb_stock_wastes w ON l.waste_id = w.id
+                  WHERE UPPER(w.site_code) = UPPER(?) AND SUBSTR(CAST(w.waste_date AS TEXT), 1, 10) >= ? AND l.item_code IN (${ph})
+                  GROUP BY l.item_code
+                `, [siteCode, receiptDate, ...chunk]).catch(() => ({ rows: [] }));
+                for (const r of (wasteRows || [])) {
+                  wasteMap.set(r.item_code, r);
+                }
+
+                const { rows: countRows } = await conn.query(`
+                  SELECT l.item_code, c.count_code, c.count_date, l.book_qty, l.count_qty, l.diff_qty
+                  FROM fnb_stock_count_lines l
+                  INNER JOIN fnb_stock_counts c ON l.count_id = c.id
+                  WHERE UPPER(c.site_code) = UPPER(?) AND SUBSTR(CAST(c.count_date AS TEXT), 1, 10) >= ? AND l.item_code IN (${ph})
+                  ORDER BY c.count_date DESC, c.id DESC
+                `, [siteCode, receiptDate, ...chunk]).catch(() => ({ rows: [] }));
+                for (const r of (countRows || [])) {
+                  const arr = countMap.get(r.item_code) || [];
+                  if (arr.length < 5) {
+                    const { item_code: _ic, ...restCount } = r;
+                    arr.push(restCount);
+                    countMap.set(r.item_code, arr);
+                  }
+                }
+              }
+
+              const itemsAnalysis = [];
+              let hasConflicts = false;
+              let hasInsufficientStock = false;
+              let totalIssuedAfter = 0;
+              let totalWastedAfter = 0;
+              let countRecordsCount = 0;
+
+              for (const line of (lines || [])) {
+                const receiptQty = Number(line.qty) || 0;
+                const bal = balMap.get(line.item_code) || null;
+                const currentBookQty = Number(bal?.book_qty) || 0;
+                const projectedBookQty = currentBookQty - receiptQty;
+                const isInsufficient = currentBookQty < receiptQty;
+
+                const issueStats = issueMap.get(line.item_code) || { total_qty: 0, slip_count: 0 };
+                const wasteStats = wasteMap.get(line.item_code) || { total_qty: 0, slip_count: 0 };
+                const counts = countMap.get(line.item_code) || [];
+
+                const issuedQty = Number(issueStats?.total_qty) || 0;
+                const wastedQty = Number(wasteStats?.total_qty) || 0;
+
+                if (isInsufficient) hasInsufficientStock = true;
+                if (isInsufficient || issuedQty > 0 || wastedQty > 0 || counts.length > 0) {
+                  hasConflicts = true;
+                }
+                totalIssuedAfter += issuedQty;
+                totalWastedAfter += wastedQty;
+                countRecordsCount += counts.length;
+
+                itemsAnalysis.push({
+                  item_code: line.item_code,
+                  item_name: line.item_name || line.item_code,
+                  unit: line.unit || 'Phần',
+                  receipt_qty: receiptQty,
+                  current_book_qty: currentBookQty,
+                  projected_book_qty: projectedBookQty,
+                  is_insufficient: isInsufficient,
+                  issued_after_qty: issuedQty,
+                  issued_slips: Number(issueStats?.slip_count) || 0,
+                  wasted_after_qty: wastedQty,
+                  wasted_slips: Number(wasteStats?.slip_count) || 0,
+                  counts_after: counts
+                });
+              }
+
+              return {
                 receipt,
                 items: itemsAnalysis,
                 summary: {
@@ -12023,7 +12092,12 @@ export default {
                   totalWastedAfter,
                   countRecordsCount
                 }
-              }
+              };
+            });
+
+            return new Response(JSON.stringify({
+              success: true,
+              data: previewData
             }), { headers: corsHeaders });
           } catch (prevErr) {
             return new Response(JSON.stringify({ success: false, error: prevErr.message }), { headers: corsHeaders, status: 500 });
@@ -13077,14 +13151,28 @@ export default {
             const sysCfg = await getSystemConfig(env);
             const allowNegative = Boolean(sysCfg.allow_negative_stock);
             if (!allowNegative) {
+              const checkCodes = [...new Set(lines.filter(it => (Number(it.qty) || 0) > 0).map(it => it.item_code).filter(Boolean))];
+              const balMap = new Map();
+              if (checkCodes.length > 0) {
+                await db.withClient(env, async (conn) => {
+                  const chunkSize = 80;
+                  for (let start = 0; start < checkCodes.length; start += chunkSize) {
+                    const chunk = checkCodes.slice(start, start + chunkSize);
+                    const ph = chunk.map(() => '?').join(',');
+                    const { rows: balRows } = await conn.query(`
+                      SELECT item_code, COALESCE(book_qty, 0) as book_qty FROM fnb_stock_balances
+                      WHERE UPPER(site_code) = UPPER(?) AND item_code IN (${ph})
+                    `, [site_code, ...chunk]).catch(() => ({ rows: [] }));
+                    for (const r of (balRows || [])) {
+                      if (!balMap.has(r.item_code)) balMap.set(r.item_code, Number(r.book_qty) || 0);
+                    }
+                  }
+                });
+              }
               for (const item of lines) {
                 const reqQty = Number(item.qty) || 0;
                 if (reqQty <= 0) continue;
-                const bal = await db.queryOne(env, `
-                  SELECT COALESCE(book_qty, 0) as book_qty FROM fnb_stock_balances
-                  WHERE item_code = ? AND UPPER(site_code) = UPPER(?) LIMIT 1
-                `, [item.item_code, site_code]).catch(() => null);
-                const curQty = bal ? Number(bal.book_qty) || 0 : Number(item.stock_before || 0);
+                const curQty = balMap.has(item.item_code) ? balMap.get(item.item_code) : Number(item.stock_before || 0);
                 if (reqQty > curQty + 0.0001) {
                   return new Response(JSON.stringify({
                     success: false,
@@ -14131,13 +14219,13 @@ export default {
             }
           } else if (action === 'dismiss_popup') {
             if (taskIds.length > 0) {
-              for (const tid of taskIds.slice(0, 30)) {
-                await db.exec(env, `
-                  UPDATE ops_task_notifications
-                  SET popup_dismissed = 1, is_read = 1, read_at = COALESCE(read_at, ?)
-                  WHERE task_id = ? AND LOWER(recipient_email) = LOWER(?)
-                `, [ts, tid, callerEmail]);
-              }
+              const limitedIds = taskIds.slice(0, 30);
+              const ph = limitedIds.map(() => '?').join(',');
+              await db.exec(env, `
+                UPDATE ops_task_notifications
+                SET popup_dismissed = 1, is_read = 1, read_at = COALESCE(read_at, ?)
+                WHERE task_id IN (${ph}) AND LOWER(recipient_email) = LOWER(?)
+              `, [ts, ...limitedIds, callerEmail]);
             } else {
               await db.exec(env, `
                 UPDATE ops_task_notifications
@@ -14146,27 +14234,29 @@ export default {
               `, [callerEmail]);
             }
           } else if (action === 'acknowledge_task' && taskIds.length > 0) {
-            for (const tid of taskIds.slice(0, 30)) {
-              const task = await db.queryOne(env, `SELECT * FROM ops_tasks WHERE id = ?`, [tid]);
-              if (task && canAccessSingleTask(auth.caller, task)) {
-                if (task.status === 'NEW') {
-                  await db.exec(env, `
-                    UPDATE ops_tasks
-                    SET status = 'ACKNOWLEDGED', acknowledged_at = COALESCE(acknowledged_at, ?), updated_at = ?
-                    WHERE id = ?
-                  `, [ts, ts, tid]);
-                  await db.exec(env, `
-                    INSERT INTO ops_task_comments (task_id, author_email, author_name, author_role, comment_type, message, created_at)
-                    VALUES (?, ?, ?, ?, 'STATUS_CHANGE', ?, ?)
-                  `, [tid, callerEmail, auth.caller.user.full_name || callerEmail, auth.caller.user.role_code || 'NHAN_VIEN', 'Đã xác nhận tiếp nhận công việc qua thông báo.', ts]);
+            await db.withClient(env, async (conn) => {
+              for (const tid of taskIds.slice(0, 30)) {
+                const task = await conn.queryOne(`SELECT * FROM ops_tasks WHERE id = ?`, [tid]);
+                if (task && canAccessSingleTask(auth.caller, task)) {
+                  if (task.status === 'NEW') {
+                    await conn.exec(`
+                      UPDATE ops_tasks
+                      SET status = 'ACKNOWLEDGED', acknowledged_at = COALESCE(acknowledged_at, ?), updated_at = ?
+                      WHERE id = ?
+                    `, [ts, ts, tid]);
+                    await conn.exec(`
+                      INSERT INTO ops_task_comments (task_id, author_email, author_name, author_role, comment_type, message, created_at)
+                      VALUES (?, ?, ?, ?, 'STATUS_CHANGE', ?, ?)
+                    `, [tid, callerEmail, auth.caller.user.full_name || callerEmail, auth.caller.user.role_code || 'NHAN_VIEN', 'Đã xác nhận tiếp nhận công việc qua thông báo.', ts]);
+                  }
+                  await conn.exec(`
+                    UPDATE ops_task_notifications
+                    SET popup_dismissed = 1, is_read = 1, read_at = COALESCE(read_at, ?)
+                    WHERE task_id = ? AND LOWER(recipient_email) = LOWER(?)
+                  `, [ts, tid, callerEmail]);
                 }
-                await db.exec(env, `
-                  UPDATE ops_task_notifications
-                  SET popup_dismissed = 1, is_read = 1, read_at = COALESCE(read_at, ?)
-                  WHERE task_id = ? AND LOWER(recipient_email) = LOWER(?)
-                `, [ts, tid, callerEmail]);
               }
-            }
+            });
           }
 
           return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
