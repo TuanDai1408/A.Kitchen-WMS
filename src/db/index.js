@@ -63,7 +63,7 @@ export function createPgClient(env) {
 
   const client = new Client({
     connectionString: connString,
-    options: '-c search_path=wms,public',
+    options: '-c search_path=wms,public,extensions',
     connectionTimeoutMillis: 10000,
   });
   // Bắt sự kiện 'error' trên EventEmitter của pg.Client để tránh crash Cloudflare Worker (Error 1101 HTML)
@@ -245,6 +245,7 @@ export async function withTransaction(env, callback) {
 
       try {
         await client.query('BEGIN');
+        await client.query('SET LOCAL search_path TO wms, public, extensions');
         const result = await callback(tx);
         await client.query('COMMIT');
         return result;
