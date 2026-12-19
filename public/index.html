@@ -3521,53 +3521,58 @@
           </div>
         </div>
 
-        <!-- Filter Bar -->
-        <div class="filter-bar">
+        <!-- Filter Bar (Mặc định chỉ hiện Tìm kiếm & Ngày kiểm; lọc nâng cao thu gọn) -->
+        <div class="table-card p-3 sm:p-4 space-y-2.5">
           <select id="fnbCountSiteSelect" onchange="onFnbCountSiteChange()" class="hidden"></select>
-          <div class="field flex-1 min-w-[170px]">
-            <label class="field-label">Chênh lệch</label>
-            <select id="fnbCountStatusFilter" onchange="onFnbCountFilterChange()" class="select">
-              <option value="all">Tất cả mặt hàng</option>
-              <option value="diff">Lệch tồn (Thừa / Thiếu)</option>
-              <option value="matched">Khớp 100% sổ sách</option>
-              <option value="counted">Đã kiểm đếm</option>
-              <option value="uncounted">Chưa kiểm đếm</option>
-            </select>
-          </div>
-
-          <div class="field flex-1 min-w-[170px]">
-            <label class="field-label">Ngành hàng</label>
-            <select id="fnbCountNganhHangFilter" onchange="onFnbCountNganhHangChange()" class="select">
-              <option value="">Tất cả ngành hàng</option>
-            </select>
-          </div>
-
-          <div class="field flex-1 min-w-[170px]">
-            <label class="field-label">Nhóm hàng</label>
-            <select id="fnbCountNhomHangFilter" onchange="onFnbCountFilterChange()" class="select">
-              <option value="">Tất cả nhóm hàng</option>
-            </select>
-          </div>
-
-          <div class="field flex-1 min-w-[160px]">
-            <label class="field-label">Ngày kiểm</label>
-            <input type="date" id="fnbCountDatePicker" onchange="onFnbCountDateChange()" class="input">
-          </div>
-
-          <div class="field flex-1 min-w-[200px]">
-            <label class="field-label">Tìm kiếm</label>
-            <div class="relative">
-              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-              <input type="text" id="fnbCountSearchInput" oninput="onFnbCountSearch(this.value)" placeholder="Tìm tên, mã, ngành..." class="input pl-9 w-full">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+            <div class="field sm:col-span-6">
+              <label class="field-label">Tìm kiếm</label>
+              <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" id="fnbCountSearchInput" oninput="onFnbCountSearch(this.value)" placeholder="Tìm tên, mã hàng..." class="input pl-9 w-full">
+              </div>
+            </div>
+            <div class="field sm:col-span-4">
+              <label class="field-label">Ngày kiểm</label>
+              <input type="date" id="fnbCountDatePicker" onchange="onFnbCountDateChange()" class="input w-full">
+            </div>
+            <div class="flex items-center sm:col-span-2 pb-1">
+              <label class="flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-gray-700 dark:text-gray-300" title="Ẩn cột tồn sổ sách khi đang đếm">
+                <input type="checkbox" id="fnbCountBlindToggle" onchange="toggleBlindCount(this.checked)" class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                <span>Ẩn số tồn máy</span>
+              </label>
             </div>
           </div>
-
-          <div class="flex items-center self-end pb-1.5">
-            <label class="flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-gray-700 dark:text-gray-300" title="Ẩn cột tồn sổ sách khi đang đếm">
-              <input type="checkbox" id="fnbCountBlindToggle" onchange="toggleBlindCount(this.checked)" class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
-              <span>Ẩn số tồn máy</span>
-            </label>
-          </div>
+          <details class="border-t border-gray-100 dark:border-gray-800 pt-2">
+            <summary class="cursor-pointer select-none list-none inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-brand-600 dark:hover:text-brand-400">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+              <span>Lọc thêm (Chênh lệch, Ngành, Nhóm)</span>
+            </summary>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2.5">
+              <div class="field">
+                <label class="field-label">Chênh lệch</label>
+                <select id="fnbCountStatusFilter" onchange="onFnbCountFilterChange()" class="select w-full">
+                  <option value="all">Tất cả mặt hàng</option>
+                  <option value="diff">Lệch tồn (Thừa / Thiếu)</option>
+                  <option value="matched">Khớp 100% sổ sách</option>
+                  <option value="counted">Đã kiểm đếm</option>
+                  <option value="uncounted">Chưa kiểm đếm</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label">Ngành hàng</label>
+                <select id="fnbCountNganhHangFilter" onchange="onFnbCountNganhHangChange()" class="select w-full">
+                  <option value="">Tất cả ngành hàng</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label">Nhóm hàng</label>
+                <select id="fnbCountNhomHangFilter" onchange="onFnbCountFilterChange()" class="select w-full">
+                  <option value="">Tất cả nhóm hàng</option>
+                </select>
+              </div>
+            </div>
+          </details>
         </div>
 
         <!-- KPI Grid -->
@@ -3734,34 +3739,38 @@
 
         <!-- VIEW 1: DANH SÁCH ĐƠN ĐẶT HÀNG PO/PR (MẶC ĐỊNH) -->
         <div id="fnbPoListView" class="space-y-4">
-          <!-- Filter Toolbar -->
-          <div class="filter-bar">
-            <div class="relative flex-1 min-w-[220px]">
-              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-              <input type="text" id="fnbPoSearchInput" oninput="onFnbPoSearchInput(this.value)" placeholder="Tìm số PO, nhà cung cấp, bếp..." class="input pl-9 w-full">
+          <!-- Filter Toolbar (Tinh gọn cho user cơ bản) -->
+          <div class="table-card p-3 sm:p-4 space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+              <div class="relative sm:col-span-6">
+                <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" id="fnbPoSearchInput" oninput="onFnbPoSearchInput(this.value)" placeholder="Tìm số đơn, nhà cung cấp..." class="input pl-9 w-full">
+              </div>
+              <div class="field sm:col-span-4">
+                <select id="fnbPoStatusFilter" onchange="loadFnbPoList()" class="select w-full">
+                  <option value="">Tất cả trạng thái</option>
+                  <option value="OPEN" selected>Chờ / Đang nhận</option>
+                  <option value="PARTIAL">Đã nhận một phần</option>
+                  <option value="COMPLETED">Đã nhận đủ</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2 flex justify-end">
+                <button onclick="loadFnbPoList()" class="btn btn-secondary w-full sm:w-auto justify-center">
+                  <i data-lucide="refresh-cw" class="w-4 h-4"></i> Làm mới
+                </button>
+              </div>
             </div>
-
-            <div class="field w-48">
-              <select id="fnbPoStatusFilter" onchange="loadFnbPoList()" class="select">
-                <option value="">Tất cả trạng thái</option>
-                <option value="OPEN" selected>Chờ / Đang nhận</option>
-                <option value="PARTIAL">Đã nhận một phần</option>
-                <option value="COMPLETED">Đã nhận đủ</option>
-              </select>
-            </div>
-
-            <div class="field w-56">
-              <select id="fnbPoSupplierFilter" onchange="renderFnbPoTable(document.getElementById('fnbPoSearchInput')?.value || '')" class="select">
-                <option value="">Tất cả nhà cung cấp</option>
-              </select>
-            </div>
-
-            <button onclick="loadFnbPoList()" class="btn btn-secondary">
-              <i data-lucide="refresh-cw" class="w-4 h-4"></i> Làm mới
-            </button>
-            <button onclick="openManualReceiptModal()" class="btn btn-secondary" title="Nhập hàng trực tiếp cho các mặt hàng chưa có PO/PR">
-              <i data-lucide="plus" class="w-4 h-4"></i> Nhập ngoài PO/PR
-            </button>
+            <details class="border-t border-gray-100 dark:border-gray-800 pt-2">
+              <summary class="cursor-pointer select-none list-none inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-brand-600 dark:hover:text-brand-400">
+                <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                <span>Lọc theo nhà cung cấp</span>
+              </summary>
+              <div class="pt-2.5 max-w-sm">
+                <select id="fnbPoSupplierFilter" onchange="renderFnbPoTable(document.getElementById('fnbPoSearchInput')?.value || '')" class="select w-full">
+                  <option value="">Tất cả nhà cung cấp</option>
+                </select>
+              </div>
+            </details>
           </div>
 
           <!-- PO Desktop Table -->
@@ -5518,28 +5527,36 @@
 
         <!-- ==================== VIEW 2: TRA CỨU CHỨNG TỪ ==================== -->
         <div id="ctSearchSubView" class="hidden space-y-5">
-          <div class="filter-bar">
+          <div class="table-card p-3 sm:p-4 space-y-2.5">
             <select id="scVung" class="hidden"></select>
             <select id="scSite" class="hidden"></select>
-            <div class="field">
-              <label for="scAuditFilter" class="field-label">Trạng thái ảnh</label>
-              <select id="scAuditFilter" onchange="searchVouchers()" class="select">
-                <option value="">Tất cả trạng thái</option>
-                <option value="HAS_IMG">Đã có ảnh</option>
-                <option value="NO_IMG">Chưa có ảnh</option>
-                <option value="VERIFIED">Đã đối soát</option>
-              </select>
+            <div class="flex flex-col sm:flex-row sm:items-end gap-2.5">
+              <div class="field flex-1 min-w-0">
+                <label for="scLoai" class="field-label">Loại hóa đơn</label>
+                <select id="scLoai" onchange="searchVouchers()" class="select w-full"></select>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="exportVouchersExcel()" class="btn btn-secondary w-full sm:w-auto justify-center" title="Xuất danh sách chứng từ ra file Excel">
+                  <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                  <span>Xuất Excel</span>
+                </button>
+              </div>
             </div>
-            <div class="field">
-              <label for="scLoai" class="field-label">Loại hóa đơn</label>
-              <select id="scLoai" onchange="searchVouchers()" class="select"></select>
-            </div>
-            <div class="flex items-center gap-2">
-              <button onclick="exportVouchersExcel()" class="btn btn-secondary w-full sm:w-auto" title="Xuất danh sách chứng từ ra file Excel">
-                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-                <span>Xuất Excel</span>
-              </button>
-            </div>
+            <details class="border-t border-gray-100 dark:border-gray-800 pt-2">
+              <summary class="cursor-pointer select-none list-none inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-brand-600 dark:hover:text-brand-400">
+                <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                <span>Lọc thêm (Trạng thái ảnh)</span>
+              </summary>
+              <div class="pt-2.5 max-w-xs">
+                <label for="scAuditFilter" class="field-label">Trạng thái ảnh</label>
+                <select id="scAuditFilter" onchange="searchVouchers()" class="select w-full">
+                  <option value="">Tất cả trạng thái</option>
+                  <option value="HAS_IMG">Đã có ảnh</option>
+                  <option value="NO_IMG">Chưa có ảnh</option>
+                  <option value="VERIFIED">Đã đối soát</option>
+                </select>
+              </div>
+            </details>
           </div>
 
           <div class="table-card p-5">
@@ -5629,114 +5646,114 @@
           </div>
         </div>
 
-                <!-- Modern TailAdmin KPI Grid: Portal Order Budget Strip -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+                <!-- Modern TailAdmin KPI Grid: Portal Order Budget Strip (2x2 compact trên mobile) -->
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4 mb-4 sm:mb-6">
           <!-- Card 1: Ngân Sách Tháng -->
-          <div class="relative overflow-hidden rounded-2xl border border-gray-200/90 dark:border-gray-800/80 bg-white dark:bg-gray-900/90 p-4 sm:p-5 shadow-theme-xs hover:shadow-theme-sm transition-all duration-200 flex flex-col justify-between group">
+          <div class="relative overflow-hidden rounded-2xl border border-gray-200/90 dark:border-gray-800/80 bg-white dark:bg-gray-900/90 p-3 sm:p-5 shadow-theme-xs hover:shadow-theme-sm transition-all duration-200 flex flex-col justify-between group">
             <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-400"></div>
-            <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start justify-between gap-2 sm:gap-3">
               <div class="min-w-0 flex-1">
-                <span class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Ngân Sách Tháng</span>
-                <p class="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5 font-medium" id="kpiSubSite" title="Điểm bán phụ trách">—</p>
+                <span class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Ngân Sách</span>
+                <p class="hidden sm:block text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5 font-medium" id="kpiSubSite" title="Điểm bán phụ trách">—</p>
               </div>
-              <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800/40 flex items-center justify-center shrink-0 shadow-xs">
+              <div class="hidden sm:flex w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800/40 items-center justify-center shrink-0 shadow-xs">
                 <i data-lucide="wallet" class="w-5 h-5"></i>
               </div>
             </div>
-            <div class="mt-4 space-y-2">
+            <div class="mt-2 sm:mt-4 space-y-1 sm:space-y-2">
               <div class="flex items-baseline">
-                <span class="text-xl sm:text-2xl font-bold font-mono text-gray-900 dark:text-white tabular-nums tracking-tight num" id="kpiNganSach" title="—">—</span>
+                <span class="text-base sm:text-2xl font-bold font-mono text-gray-900 dark:text-white tabular-nums tracking-tight num truncate" id="kpiNganSach" title="—">—</span>
               </div>
-              <div class="flex items-center justify-between text-xs pt-2 border-t border-gray-100 dark:border-gray-800/60">
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/50">
+              <div class="hidden sm:flex items-center justify-between text-xs pt-2 border-t border-gray-100 dark:border-gray-800/60">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/50">
                   <i data-lucide="check" class="w-3 h-3"></i>
                   <span>Hạn mức</span>
                 </span>
-                <span class="text-gray-400 dark:text-gray-500 text-[11px]">Định mức được cấp</span>
+                <span class="text-gray-400 dark:text-gray-500 text-xs">Định mức được cấp</span>
               </div>
             </div>
           </div>
 
           <!-- Card 2: Đã Đặt Lũy Kế -->
-          <div class="relative overflow-hidden rounded-2xl border border-gray-200/90 dark:border-gray-800/80 bg-white dark:bg-gray-900/90 p-4 sm:p-5 shadow-theme-xs hover:shadow-theme-sm transition-all duration-200 flex flex-col justify-between group">
+          <div class="relative overflow-hidden rounded-2xl border border-gray-200/90 dark:border-gray-800/80 bg-white dark:bg-gray-900/90 p-3 sm:p-5 shadow-theme-xs hover:shadow-theme-sm transition-all duration-200 flex flex-col justify-between group">
             <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-500 to-orange-400"></div>
-            <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start justify-between gap-2 sm:gap-3">
               <div class="min-w-0 flex-1">
-                <span class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Đã Đặt Lũy Kế</span>
-                <p class="text-xs text-gray-400 dark:text-gray-500 truncate mt-0.5">Các đơn trong tháng</p>
+                <span class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Đã Đặt</span>
+                <p class="hidden sm:block text-xs text-gray-400 dark:text-gray-500 truncate mt-0.5">Các đơn trong tháng</p>
               </div>
-              <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-800/40 flex items-center justify-center shrink-0 shadow-xs">
+              <div class="hidden sm:flex w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-800/40 items-center justify-center shrink-0 shadow-xs">
                 <i data-lucide="shopping-bag" class="w-5 h-5"></i>
               </div>
             </div>
-            <div class="mt-4 space-y-2">
+            <div class="mt-2 sm:mt-4 space-y-1 sm:space-y-2">
               <div class="flex items-baseline">
-                <span class="text-xl sm:text-2xl font-bold font-mono text-gray-900 dark:text-white tabular-nums tracking-tight num" id="kpiDaDat" title="—">—</span>
+                <span class="text-base sm:text-2xl font-bold font-mono text-gray-900 dark:text-white tabular-nums tracking-tight num truncate" id="kpiDaDat" title="—">—</span>
               </div>
-              <div class="flex items-center justify-between text-xs pt-2 border-t border-gray-100 dark:border-gray-800/60">
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/50">
+              <div class="hidden sm:flex items-center justify-between text-xs pt-2 border-t border-gray-100 dark:border-gray-800/60">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/50">
                   <i data-lucide="clock" class="w-3 h-3"></i>
                   <span>Đã duyệt</span>
                 </span>
-                <span class="text-gray-400 dark:text-gray-500 text-[11px]">Lũy kế theo kỳ</span>
+                <span class="text-gray-400 dark:text-gray-500 text-xs">Lũy kế theo kỳ</span>
               </div>
             </div>
           </div>
 
           <!-- Card 3: Còn Lại (Khả Dụng) -->
-          <div class="relative overflow-hidden rounded-2xl border border-gray-200/90 dark:border-gray-800/80 bg-white dark:bg-gray-900/90 p-4 sm:p-5 shadow-theme-xs hover:shadow-theme-sm transition-all duration-200 flex flex-col justify-between group">
+          <div class="relative overflow-hidden rounded-2xl border border-gray-200/90 dark:border-gray-800/80 bg-white dark:bg-gray-900/90 p-3 sm:p-5 shadow-theme-xs hover:shadow-theme-sm transition-all duration-200 flex flex-col justify-between group">
             <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-500 to-indigo-500"></div>
-            <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start justify-between gap-2 sm:gap-3">
               <div class="min-w-0 flex-1">
-                <span class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Còn Lại (Khả Dụng)</span>
-                <p class="text-xs font-medium text-brand-600 dark:text-brand-400 truncate mt-0.5" id="kpiDangNhapSub">Đang nhập: 0 đ</p>
+                <span class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Còn Lại</span>
+                <p class="hidden sm:block text-xs font-medium text-brand-600 dark:text-brand-400 truncate mt-0.5" id="kpiDangNhapSub">Đang nhập: 0 đ</p>
               </div>
-              <div class="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-800/40 flex items-center justify-center shrink-0 shadow-xs">
+              <div class="hidden sm:flex w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-800/40 items-center justify-center shrink-0 shadow-xs">
                 <i data-lucide="shield-check" class="w-5 h-5"></i>
               </div>
             </div>
-            <div class="mt-4 space-y-2">
+            <div class="mt-2 sm:mt-4 space-y-1 sm:space-y-2">
               <div class="flex items-baseline">
-                <span class="text-xl sm:text-2xl font-bold font-mono text-gray-900 dark:text-white tabular-nums tracking-tight num" id="kpiConLai" title="—">—</span>
+                <span class="text-base sm:text-2xl font-bold font-mono text-gray-900 dark:text-white tabular-nums tracking-tight num truncate" id="kpiConLai" title="—">—</span>
               </div>
-              <div class="flex items-center justify-between text-xs pt-2 border-t border-gray-100 dark:border-gray-800/60">
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/50" id="kpiConLaiDelta">
+              <div class="hidden sm:flex items-center justify-between text-xs pt-2 border-t border-gray-100 dark:border-gray-800/60">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/50" id="kpiConLaiDelta">
                   <i data-lucide="check" class="w-3 h-3"></i>
                   <span>Khả dụng</span>
                 </span>
-                <span class="text-gray-400 dark:text-gray-500 text-[11px]">Hạn mức còn lại</span>
+                <span class="text-gray-400 dark:text-gray-500 text-xs">Hạn mức còn lại</span>
               </div>
             </div>
           </div>
 
           <!-- Card 4: Tỷ Lệ Sử Dụng & Progress -->
-          <div class="relative overflow-hidden rounded-2xl border border-gray-200/90 dark:border-gray-800/80 bg-white dark:bg-gray-900/90 p-4 sm:p-5 shadow-theme-xs hover:shadow-theme-sm transition-all duration-200 flex flex-col justify-between group">
+          <div class="relative overflow-hidden rounded-2xl border border-gray-200/90 dark:border-gray-800/80 bg-white dark:bg-gray-900/90 p-3 sm:p-5 shadow-theme-xs hover:shadow-theme-sm transition-all duration-200 flex flex-col justify-between group">
             <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-purple-500 to-indigo-500"></div>
-            <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start justify-between gap-2 sm:gap-3">
               <div class="min-w-0 flex-1">
-                <span class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Tỷ Lệ Ngân Sách</span>
-                <p class="text-xs text-gray-400 dark:text-gray-500 truncate mt-0.5" id="budNote">Hạn mức chi tiêu</p>
+                <span class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Đã Dùng</span>
+                <p class="hidden sm:block text-xs text-gray-400 dark:text-gray-500 truncate mt-0.5" id="budNote">Hạn mức chi tiêu</p>
               </div>
-              <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-800/40 flex items-center justify-center shrink-0 shadow-xs">
+              <div class="hidden sm:flex w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-800/40 items-center justify-center shrink-0 shadow-xs">
                 <i data-lucide="pie-chart" class="w-5 h-5"></i>
               </div>
             </div>
-            <div class="mt-3 space-y-2">
-              <div class="flex items-baseline justify-between">
-                <span class="text-xl sm:text-2xl font-bold font-mono text-gray-900 dark:text-white tabular-nums tracking-tight num" id="kpiTyLe">—</span>
-                <span class="text-[11px] text-gray-500 dark:text-gray-400 font-mono tabular-nums">
+            <div class="mt-2 sm:mt-3 space-y-1.5 sm:space-y-2">
+              <div class="flex items-baseline justify-between gap-1">
+                <span class="text-base sm:text-2xl font-bold font-mono text-gray-900 dark:text-white tabular-nums tracking-tight num" id="kpiTyLe">—</span>
+                <span class="hidden sm:inline text-xs text-gray-500 dark:text-gray-400 font-mono tabular-nums">
                   <span id="budUsed" class="font-bold text-gray-700 dark:text-gray-300">—</span> / <span id="budTotal">—</span>
                 </span>
               </div>
-              <div class="h-2 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden p-0.5 border border-gray-100 dark:border-gray-800">
+              <div class="h-1.5 sm:h-2 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden border border-gray-100 dark:border-gray-800">
                 <div id="budFill" class="h-full rounded-full bg-indigo-500 transition-all duration-300" style="width: 0%;"></div>
               </div>
-              <div class="flex items-center justify-between text-xs pt-1.5 border-t border-gray-100 dark:border-gray-800/60">
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/50" id="budBadge">
+              <div class="hidden sm:flex items-center justify-between text-xs pt-1.5 border-t border-gray-100 dark:border-gray-800/60">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/50" id="budBadge">
                   <i data-lucide="activity" class="w-3 h-3"></i>
                   <span>Tiến độ</span>
                 </span>
-                <span class="text-gray-400 dark:text-gray-500 text-[11px]">Hạn mức chi tiêu</span>
+                <span class="text-gray-400 dark:text-gray-500 text-xs">Hạn mức chi tiêu</span>
               </div>
             </div>
           </div>
@@ -6402,14 +6419,22 @@
                 </select>
                 <input type="text" id="bcNguoiBaoCaoKhac" oninput="bcScheduleSaveSiteDefaults()" onchange="bcSaveSiteDefaultsNow()" placeholder="Nhập họ và tên người báo cáo mới" class="input mt-2 hidden">
               </div>
-              <div class="field">
-                <label for="bcKhachHangTen" class="field-label">Đại diện Khách hàng (Họ tên)</label>
-                <input type="text" id="bcKhachHangTen" name="Đại diện khách hàng - Họ tên" oninput="bcScheduleSaveSiteDefaults()" onchange="bcSaveSiteDefaultsNow()" placeholder="VD: Nguyễn Thị Lệ Hà (tự lưu theo Site cho file Excel)" class="input">
-              </div>
-              <div class="field">
-                <label for="bcKhachHangChucVu" class="field-label">Chức vụ đại diện Khách hàng</label>
-                <input type="text" id="bcKhachHangChucVu" name="Đại diện khách hàng - Chức vụ" oninput="bcScheduleSaveSiteDefaults()" onchange="bcSaveSiteDefaultsNow()" placeholder="VD: Nhân viên Nhà trường / Quản lý bếp" class="input">
-              </div>
+              <details class="md:col-span-2 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/40 px-3.5 py-2.5">
+                <summary class="cursor-pointer select-none list-none flex items-center justify-between text-xs font-semibold text-gray-600 dark:text-gray-300">
+                  <span>Thông tin đại diện khách hàng (tự lưu theo site)</span>
+                  <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400 shrink-0"></i>
+                </summary>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-3">
+                  <div class="field">
+                    <label for="bcKhachHangTen" class="field-label">Đại diện Khách hàng (Họ tên)</label>
+                    <input type="text" id="bcKhachHangTen" name="Đại diện khách hàng - Họ tên" oninput="bcScheduleSaveSiteDefaults()" onchange="bcSaveSiteDefaultsNow()" placeholder="VD: Nguyễn Thị Lệ Hà" class="input">
+                  </div>
+                  <div class="field">
+                    <label for="bcKhachHangChucVu" class="field-label">Chức vụ đại diện Khách hàng</label>
+                    <input type="text" id="bcKhachHangChucVu" name="Đại diện khách hàng - Chức vụ" oninput="bcScheduleSaveSiteDefaults()" onchange="bcSaveSiteDefaultsNow()" placeholder="VD: Quản lý bếp" class="input">
+                  </div>
+                </div>
+              </details>
             </div>
           </div>
 
@@ -7046,18 +7071,27 @@
             <p class="page-subtitle whitespace-normal break-words">Đối soát, phát hiện chênh lệch và cập nhật số lượng tồn kho thực tế</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <details class="relative">
+              <summary class="btn btn-secondary text-xs cursor-pointer select-none list-none inline-flex items-center gap-1.5">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                <span>Excel</span>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+              </summary>
+              <div class="absolute right-0 mt-1.5 w-48 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg p-1.5 z-30 flex flex-col gap-1">
+                <button type="button" onclick="downloadAuditImportTemplate()" title="Tải file Excel mẫu có sẵn danh mục mặt hàng của site để nhập nhanh" class="btn btn-secondary text-xs w-full justify-start">
+                  <i data-lucide="download" class="w-4 h-4"></i> Tải file mẫu
+                </button>
+                <label class="btn btn-secondary text-xs w-full justify-start cursor-pointer text-brand-700 dark:text-brand-300" title="Nhập hàng loạt Sử dụng kỳ &amp; Tồn thực tế từ file Excel (.xlsx, .xls, .csv)">
+                  <i data-lucide="file-up" class="w-4 h-4"></i> Nhập Excel
+                  <input type="file" id="kkExcelImportInput" accept=".xlsx,.xls,.csv" onchange="importAuditExcel(this)" class="hidden">
+                </label>
+                <button type="button" onclick="exportAuditExcel()" class="btn btn-secondary text-xs w-full justify-start">
+                  <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel
+                </button>
+              </div>
+            </details>
             <button type="button" onclick="loadAudit()" class="btn btn-secondary text-xs">
-              <i data-lucide="refresh-cw" class="w-4 h-4"></i> Tải dữ liệu
-            </button>
-            <button type="button" onclick="downloadAuditImportTemplate()" title="Tải file Excel mẫu có sẵn danh mục mặt hàng của site để nhập nhanh" class="btn btn-secondary text-xs">
-              <i data-lucide="download" class="w-4 h-4"></i> File mẫu
-            </button>
-            <label class="btn btn-secondary text-xs cursor-pointer text-brand-700 dark:text-brand-300 border-brand-200 dark:border-brand-800 hover:bg-brand-50 dark:hover:bg-brand-950/40" title="Nhập hàng loạt Sử dụng kỳ & Tồn thực tế từ file Excel (.xlsx, .xls, .csv)">
-              <i data-lucide="file-up" class="w-4 h-4"></i> Import Excel
-              <input type="file" id="kkExcelImportInput" accept=".xlsx,.xls,.csv" onchange="importAuditExcel(this)" class="hidden">
-            </label>
-            <button type="button" onclick="exportAuditExcel()" class="btn btn-secondary text-xs">
-              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i> Tải lại
             </button>
             <button type="button" onclick="saveAudit()" class="btn btn-primary text-xs">
               <i data-lucide="save" class="w-4 h-4"></i> Lưu kiểm kê
@@ -7085,69 +7119,80 @@
             <select id="kkVung" class="hidden"></select>
             <select id="kkSite" class="hidden"></select>
 
-            <!-- Row 1: Search + Trọng tâm + Ngày tồn SAP + Kỳ kiểm kê -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-2.5 items-end">
-              <div class="min-w-0 sm:col-span-2 xl:col-span-4">
-                <label for="kkSearchInput" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Tìm kiếm mặt hàng (VTTH · CCDC)</label>
+            <!-- Row 1: Chỉ giữ Tìm kiếm + Kỳ kiểm kê mặc định -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+              <div class="min-w-0 sm:col-span-8">
+                <label for="kkSearchInput" class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Tìm kiếm mặt hàng</label>
                 <div class="relative">
                   <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                  <input type="text" id="kkSearchInput" oninput="filterAuditItems()" placeholder="Tìm mã vật tư, tên sản phẩm, ngành hàng, nhóm..." class="input pl-9 w-full font-sans text-xs">
+                  <input type="text" id="kkSearchInput" oninput="filterAuditItems()" placeholder="Tìm mã hoặc tên mặt hàng..." class="input pl-9 w-full font-sans text-xs">
                 </div>
               </div>
-              <div class="min-w-0 xl:col-span-2">
-                <label for="kkDiscrepancyFilter" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Trọng tâm kiểm kê</label>
-                <select id="kkDiscrepancyFilter" onchange="onKkDiscrepancyFilterChange(this.value)" class="select w-full font-sans text-xs">
-                  <option value="ALL">Toàn bộ danh mục</option>
-                  <option value="DIFF">Có chênh lệch</option>
-                  <option value="COUNTED">Đã kiểm xong</option>
-                  <option value="UNCOUNTED">Chưa nhập SL</option>
-                </select>
-              </div>
-              <div class="min-w-0 xl:col-span-4">
-                <label for="kkSapDateSelect" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Ngày lấy tồn đầu kỳ</label>
-                <select id="kkSapDateSelect" onchange="onAuditSapDateChange(this.value)" class="select w-full font-mono text-xs">
-                  <option value="">Đang tải dữ liệu...</option>
-                </select>
-              </div>
-              <div class="min-w-0 xl:col-span-2">
-                <label for="kkMonth" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Kỳ kiểm kê (Tháng)</label>
+              <div class="min-w-0 sm:col-span-4">
+                <label for="kkMonth" class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Kỳ kiểm kê</label>
                 <input type="month" id="kkMonth" onchange="loadAudit('')" class="input w-full font-mono text-xs">
               </div>
             </div>
 
-            <!-- Row 2: Facet Filters (Balanced widths) -->
-            <div class="pt-2.5 border-t border-gray-100 dark:border-gray-800/80 space-y-2">
-              <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-2.5">
-                <select id="kkNganhSelect" onchange="onAuditNganhChange()" class="select font-sans text-xs w-full min-w-0 xl:col-span-3">
-                  <option value="">Tất cả ngành hàng (VTTH / CCDC)</option>
-                </select>
-                <select id="kkNhomSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full min-w-0 xl:col-span-3">
-                  <option value="">Tất cả nhóm hàng</option>
-                </select>
-                <select id="kkPriceSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full min-w-0 xl:col-span-2">
-                  <option value="ALL">Tất cả đơn giá</option>
-                  <option value="WITH_PRICE">Có đơn giá (&gt; 0đ)</option>
-                  <option value="NO_PRICE">Chưa có giá (0đ)</option>
-                </select>
-                <select id="kkStatusSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full min-w-0 xl:col-span-2">
-                  <option value="ALL">Tất cả trạng thái</option>
-                  <option value="COUNTED">Đã nhập số lượng</option>
-                  <option value="UNCOUNTED">Chưa nhập số lượng</option>
-                  <option value="DIFF">Có chênh lệch tồn</option>
-                </select>
-                <button type="button" onclick="resetAuditFilters()" title="Xóa toàn bộ bộ lọc và tìm kiếm" class="btn btn-secondary text-xs w-full xl:col-span-2 whitespace-nowrap">
+            <!-- Row 2: Bộ lọc nâng cao (thu gọn mặc định) -->
+            <details class="pt-2 border-t border-gray-100 dark:border-gray-800/80">
+              <summary class="cursor-pointer select-none list-none flex items-center justify-between gap-2 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-brand-600 dark:hover:text-brand-400">
+                <span class="inline-flex items-center gap-1.5">
+                  <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                  <span>Lọc thêm</span>
+                  <span id="kkActiveFilterBadge" class="hidden text-xs px-2 py-0.5 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950/40 dark:text-brand-300 font-semibold">Đang lọc</span>
+                </span>
+                <span class="text-xs font-normal text-gray-500 dark:text-gray-400"><span id="kkFilteredCount" class="font-bold text-gray-900 dark:text-white font-mono">0</span> / <span id="kkTotalCount" class="font-bold font-mono">0</span> mã</span>
+              </summary>
+              <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-2.5 pt-2.5">
+                <div class="min-w-0 xl:col-span-3">
+                  <label for="kkDiscrepancyFilter" class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Trọng tâm</label>
+                  <select id="kkDiscrepancyFilter" onchange="onKkDiscrepancyFilterChange(this.value)" class="select w-full font-sans text-xs">
+                    <option value="ALL">Toàn bộ danh mục</option>
+                    <option value="DIFF">Có chênh lệch</option>
+                    <option value="COUNTED">Đã kiểm xong</option>
+                    <option value="UNCOUNTED">Chưa nhập SL</option>
+                  </select>
+                </div>
+                <div class="min-w-0 xl:col-span-3">
+                  <label for="kkSapDateSelect" class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Ngày lấy tồn đầu kỳ</label>
+                  <select id="kkSapDateSelect" onchange="onAuditSapDateChange(this.value)" class="select w-full font-mono text-xs">
+                    <option value="">Đang tải dữ liệu...</option>
+                  </select>
+                </div>
+                <div class="min-w-0 xl:col-span-3">
+                  <label for="kkNganhSelect" class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Ngành hàng</label>
+                  <select id="kkNganhSelect" onchange="onAuditNganhChange()" class="select font-sans text-xs w-full min-w-0">
+                    <option value="">Tất cả ngành hàng</option>
+                  </select>
+                </div>
+                <div class="min-w-0 xl:col-span-3">
+                  <label for="kkNhomSelect" class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Nhóm hàng</label>
+                  <select id="kkNhomSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full min-w-0">
+                    <option value="">Tất cả nhóm hàng</option>
+                  </select>
+                </div>
+                <div class="min-w-0 xl:col-span-4">
+                  <select id="kkPriceSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full min-w-0">
+                    <option value="ALL">Tất cả đơn giá</option>
+                    <option value="WITH_PRICE">Có đơn giá (&gt; 0đ)</option>
+                    <option value="NO_PRICE">Chưa có giá (0đ)</option>
+                  </select>
+                </div>
+                <div class="min-w-0 xl:col-span-4">
+                  <select id="kkStatusSelect" onchange="filterAuditItems()" class="select font-sans text-xs w-full min-w-0">
+                    <option value="ALL">Tất cả trạng thái</option>
+                    <option value="COUNTED">Đã nhập số lượng</option>
+                    <option value="UNCOUNTED">Chưa nhập số lượng</option>
+                    <option value="DIFF">Có chênh lệch tồn</option>
+                  </select>
+                </div>
+                <button type="button" onclick="resetAuditFilters()" title="Xóa toàn bộ bộ lọc và tìm kiếm" class="btn btn-secondary text-xs w-full xl:col-span-4 whitespace-nowrap justify-center">
                   <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
                   <span>Đặt lại lọc</span>
                 </button>
               </div>
-              <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
-                <div class="flex items-center gap-2">
-                  <span>Hiển thị: <span id="kkFilteredCount" class="font-bold text-gray-900 dark:text-white font-mono">0</span> / <span id="kkTotalCount" class="font-bold font-mono">0</span> mã (VTTH &amp; CCDC)</span>
-                  <span id="kkActiveFilterBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950/40 dark:text-brand-300 font-semibold">Đang lọc</span>
-                </div>
-                <span class="text-[11px] text-gray-400 dark:text-gray-500">Nguồn: SAP MB52 (đầu kỳ) + SAP MB51 / Nhập kho WMS (trong kỳ)</span>
-              </div>
-            </div>
+            </details>
           </div>
 
           <!-- Banner tóm tắt kết quả Import Excel -->
