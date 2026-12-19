@@ -741,6 +741,7 @@ body.hide-price-columns [data-price-col] {
 }
 
 .page-subtitle {
+  display: none;
   font-size: 14px;
   line-height: 1.25rem;
   color: #6b7280; /* text-gray-500 */

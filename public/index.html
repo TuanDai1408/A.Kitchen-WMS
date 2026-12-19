@@ -577,14 +577,14 @@
           <span id="adminPendingReqCount" class="px-1.5 py-0.2 rounded-full text-[11px] font-semibold bg-rose-600 text-white">0</span>
         </button>
 
-        <!-- Contextual Help & Onboarding Guide Button (Prominent for first-time users) -->
-        <button id="headerHelpGuideBtn" type="button" onclick="openHelpGuideModal()" title="Hướng dẫn sử dụng nhanh theo màn hình &amp; vai trò" aria-label="Hướng dẫn sử dụng" class="header-control size-[38px] md:w-auto md:px-3 rounded-xl md:rounded-lg border border-brand-200 dark:border-brand-800/70 bg-brand-50/70 dark:bg-brand-950/30 hover:bg-brand-100/80 dark:hover:bg-brand-900/40 flex items-center justify-center gap-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 shadow-theme-xs active:translate-y-px transition-all shrink-0 whitespace-nowrap">
+        <!-- Contextual Help & Onboarding Guide Button (Desktop/Tablet; Mobile accesses via Menu Hub) -->
+        <button id="headerHelpGuideBtn" type="button" onclick="openHelpGuideModal()" title="Hướng dẫn sử dụng nhanh theo màn hình &amp; vai trò" aria-label="Hướng dẫn sử dụng" class="header-control hidden md:flex md:w-auto md:px-3 rounded-lg border border-brand-200 dark:border-brand-800/70 bg-brand-50/70 dark:bg-brand-950/30 hover:bg-brand-100/80 dark:hover:bg-brand-900/40 items-center justify-center gap-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 shadow-theme-xs active:translate-y-px transition-all shrink-0 whitespace-nowrap">
           <i data-lucide="help-circle" class="w-4 h-4"></i>
-          <span class="hidden md:inline">Hướng dẫn</span>
+          <span>Hướng dẫn</span>
         </button>
 
-        <!-- Theme Toggler Button -->
-        <button onclick="toggleTheme()" title="Chuyển chế độ Sáng / Tối" aria-label="Chuyển chế độ sáng tối" class="header-control size-[38px] md:size-10 rounded-xl md:rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 flex items-center justify-center text-gray-500 hover:bg-gray-50 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-700/80 dark:hover:text-white shadow-theme-xs active:translate-y-px transition-all shrink-0">
+        <!-- Theme Toggler Button (Desktop/Tablet; Mobile accesses via Menu Hub footer) -->
+        <button onclick="toggleTheme()" title="Chuyển chế độ Sáng / Tối" aria-label="Chuyển chế độ sáng tối" class="header-control hidden md:flex size-10 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 items-center justify-center text-gray-500 hover:bg-gray-50 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-700/80 dark:hover:text-white shadow-theme-xs active:translate-y-px transition-all shrink-0">
           <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
         </button>
 
@@ -3565,7 +3565,7 @@
           <div class="flex items-center self-end pb-1.5">
             <label class="flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-gray-700 dark:text-gray-300" title="Ẩn cột tồn sổ sách khi đang đếm">
               <input type="checkbox" id="fnbCountBlindToggle" onchange="toggleBlindCount(this.checked)" class="rounded border-gray-300 text-brand-600 focus:ring-brand-500">
-              <span>Kiểm mù</span>
+              <span>Ẩn số tồn máy</span>
             </label>
           </div>
         </div>
@@ -3722,7 +3722,7 @@
         <div class="flex items-center gap-5 border-b border-gray-200 dark:border-gray-800 overflow-x-auto">
           <button id="fnbReceiptTabBtnPo" onclick="switchFnbReceiptSubView('po')" class="pb-2.5 pt-1 border-b-2 border-brand-500 text-brand-600 dark:text-brand-400 font-bold text-xs flex items-center gap-2 shrink-0 transition-all">
             <i data-lucide="file-text" class="w-4 h-4"></i>
-            <span>Đơn đặt hàng chờ nhập kho (PO / PR)</span>
+            <span>Đơn chờ nhận hàng</span>
             <span id="fnbReceiptBadgePendingCount" class="ml-0.5 badge badge-neutral px-1.5 py-0.2 num">0</span>
           </button>
           <button id="fnbReceiptTabBtnHistory" onclick="switchFnbReceiptSubView('history')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
@@ -3744,9 +3744,9 @@
             <div class="field w-48">
               <select id="fnbPoStatusFilter" onchange="loadFnbPoList()" class="select">
                 <option value="">Tất cả trạng thái</option>
-                <option value="OPEN" selected>Chờ / Đang nhập dở</option>
-                <option value="PARTIAL">Nhập 1 phần (PARTIAL)</option>
-                <option value="COMPLETED">Đã nhập đủ (COMPLETED)</option>
+                <option value="OPEN" selected>Chờ / Đang nhận</option>
+                <option value="PARTIAL">Đã nhận một phần</option>
+                <option value="COMPLETED">Đã nhận đủ</option>
               </select>
             </div>
 
@@ -5371,9 +5371,9 @@
           <select id="ctVung" class="hidden"></select>
           <select id="ctSite" class="hidden"></select>
           <div class="field">
-            <label for="ctVoucherTypeFilter" class="field-label">Nghiệp vụ chứng từ</label>
+            <label for="ctVoucherTypeFilter" class="field-label">Loại nghiệp vụ</label>
             <select id="ctVoucherTypeFilter" onchange="if(typeof onCtTypeFilterChange==='function')onCtTypeFilterChange(this.value)" class="select">
-              <option value="ALL">Tất cả nghiệp vụ chứng từ</option>
+              <option value="ALL">Tất cả nghiệp vụ</option>
               <option value="NHAP_NCC">Nhập mua Nhà Cung Cấp</option>
               <option value="NHAP_BTT">Nhập từ Bếp Trung Tâm</option>
               <option value="XUAT_TRA">Xuất trả Nhà Cung Cấp</option>
@@ -5390,50 +5390,20 @@
                 <i data-lucide="users" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
                 Group Microsoft Teams theo Site
               </h3>
-              <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Chọn nhanh kênh Microsoft Teams của từng site để xem và trao đổi chứng từ.</p>
             </div>
             <div id="ctTeamsChannelsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
           </div>
 
-          <!-- CARD 1: IMPORT HÀNG LOẠT BẰNG EXCEL -->
-          <div class="table-card p-5">
-            <div class="flex items-center justify-between pb-3.5 border-b border-gray-100 dark:border-gray-800 mb-4">
-              <h3 class="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                <i data-lucide="file-spreadsheet" class="w-5 h-5 text-brand-600 dark:text-brand-400"></i>
-                Import chứng từ hàng loạt bằng file Excel
-              </h3>
-              <span class="badge badge-brand">Mẫu chuẩn</span>
-            </div>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mb-4 leading-relaxed">
-              Tải file mẫu (đã có sẵn 1 dòng dữ liệu ví dụ), điền thông tin chứng từ rồi tải lên. Cột bắt buộc: <b>Site</b>, <b>Loại hóa đơn</b>. Định dạng ngày: <code class="code">yyyy-mm-dd</code>.<br>
-              Cột <b>"Link ảnh (Drive)"</b>: dán liên kết Google Drive chia sẻ quyền xem để hệ thống tự động trích xuất xem ảnh trực tiếp.
-            </p>
-            <div class="flex flex-wrap items-center gap-3">
-              <button onclick="taiTemplateChungTu()" class="btn btn-secondary">
-                <i data-lucide="download" class="w-4 h-4"></i>
-                <span>Tải template Excel</span>
-              </button>
-              <label class="btn btn-primary cursor-pointer">
-                <i data-lucide="upload" class="w-4 h-4"></i>
-                <span>Chọn file & import</span>
-                <input type="file" id="ctImportFile" accept=".xlsx, .xls" class="hidden" onchange="importExcelChungTu(this)">
-              </label>
-              <span id="importInfo" class="text-sm text-gray-500 dark:text-gray-400 font-medium"></span>
-            </div>
-            <div id="importResult" class="mt-3"></div>
-          </div>
-
-          <!-- CARD 2: NHẬP THỦ CÔNG 1 CHỨNG TỪ -->
-          <div class="table-card p-5">
-            <div class="pb-3.5 border-b border-gray-100 dark:border-gray-800 mb-4">
+          <!-- CARD 1 (ƯU TIÊN TRÊN MOBILE): NHẬP THỦ CÔNG 1 CHỨNG TỪ -->
+          <div class="table-card p-4 sm:p-5">
+            <div class="pb-3 border-b border-gray-100 dark:border-gray-800 mb-4">
               <h3 class="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
                 <i data-lucide="receipt" class="w-5 h-5 text-brand-600 dark:text-brand-400"></i>
-                Nhập thủ công 1 chứng từ giao nhận hàng
+                Gửi chứng từ giao nhận
               </h3>
-              <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Lưu trữ hóa đơn GTGT, biên bản giao nhận, phiếu xuất kho và chuyển tiếp lên Group Teams trong một bước.</p>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
               <div class="field">
                 <label for="ctLoai" class="field-label">Loại hóa đơn / Chứng từ <span class="text-rose-500">*</span></label>
                 <select id="ctLoai" class="select"></select>
@@ -5451,25 +5421,31 @@
                 <input type="date" id="ctNgayNhan" class="input">
               </div>
               <div class="field">
-                <label for="ctNguoiGiao" class="field-label">Tên người giao hàng</label>
-                <input type="text" id="ctNguoiGiao" placeholder="Tên tài xế / người giao hàng..." class="input">
+                <label for="ctNguoiGiao" class="field-label">Người giao hàng</label>
+                <input type="text" id="ctNguoiGiao" placeholder="Tên người giao..." class="input">
               </div>
               <div class="field">
-                <label for="ctNguoiNhan" class="field-label">Tên người nhận hàng</label>
-                <input type="text" id="ctNguoiNhan" placeholder="Tên thủ kho / bếp trưởng..." class="input">
+                <label for="ctNguoiNhan" class="field-label">Người nhận hàng</label>
+                <input type="text" id="ctNguoiNhan" placeholder="Tên người nhận..." class="input">
               </div>
               <div class="field md:col-span-2 lg:col-span-3">
-                <label for="ctGhiChu" class="field-label">Ghi chú bổ sung</label>
-                <textarea id="ctGhiChu" rows="2" placeholder="Ghi chú thêm về quy cách, bao bì, số lượng thực nhận..." class="textarea"></textarea>
+                <label for="ctGhiChu" class="field-label">Ghi chú</label>
+                <textarea id="ctGhiChu" rows="2" placeholder="Ghi chú thêm nếu có..." class="textarea"></textarea>
               </div>
               <div class="field md:col-span-2 lg:col-span-3">
-                <label class="field-label">File đính kèm (nhiều file — ảnh, PDF, Excel, Word · tối đa 20MB/tệp)</label>
-                <label class="border border-dashed border-gray-300 dark:border-gray-700 hover:border-brand-500 p-4 rounded-xl flex flex-col items-center justify-center cursor-pointer bg-gray-50/50 dark:bg-gray-900/30 hover:bg-gray-100/50 dark:hover:bg-gray-800/40 transition-all text-center">
-                  <i data-lucide="upload-cloud" class="w-6 h-6 text-brand-600 dark:text-brand-400 mb-1.5"></i>
-                  <span class="text-sm text-gray-700 dark:text-gray-200 font-medium">Kéo thả hoặc <b class="text-brand-600 dark:text-brand-400 underline">bấm để chọn file chứng từ</b></span>
-                  <span class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">Hỗ trợ JPG, PNG, PDF, XLSX, DOCX (Tối đa 20MB/file)</span>
-                  <input type="file" id="ctFile" multiple class="hidden" onchange="onChonFile(this)">
-                </label>
+                <label class="field-label">Ảnh / Tệp đính kèm</label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <label class="border border-dashed border-brand-400 dark:border-brand-600 bg-brand-50/60 dark:bg-brand-950/25 hover:bg-brand-100/70 dark:hover:bg-brand-900/35 p-3.5 rounded-xl flex items-center justify-center gap-2.5 cursor-pointer transition-all text-center min-h-[52px]">
+                    <i data-lucide="camera" class="w-5 h-5 text-brand-600 dark:text-brand-400 shrink-0"></i>
+                    <span class="text-sm font-semibold text-brand-700 dark:text-brand-300">Chụp ảnh hóa đơn</span>
+                    <input type="file" accept="image/*" capture="environment" class="hidden" onchange="onChonFile(this)">
+                  </label>
+                  <label class="border border-dashed border-gray-300 dark:border-gray-700 hover:border-brand-500 p-3.5 rounded-xl flex items-center justify-center gap-2.5 cursor-pointer bg-gray-50/60 dark:bg-gray-900/30 hover:bg-gray-100/60 dark:hover:bg-gray-800/40 transition-all text-center min-h-[52px]">
+                    <i data-lucide="upload-cloud" class="w-5 h-5 text-gray-600 dark:text-gray-300 shrink-0"></i>
+                    <span class="text-sm font-medium text-gray-700 dark:text-gray-200">Chọn tệp từ máy</span>
+                    <input type="file" id="ctFile" multiple class="hidden" onchange="onChonFile(this)">
+                  </label>
+                </div>
                 <div id="ctFileList" class="space-y-1.5 mt-2.5"></div>
               </div>
 
@@ -5478,7 +5454,7 @@
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
                   <label class="inline-flex items-center gap-2.5 cursor-pointer select-none min-w-0">
                     <input type="checkbox" id="ctForwardTeamsToggle" checked onchange="onVoucherForwardToggleChange()" class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 shrink-0">
-                    <span class="text-sm font-semibold text-gray-900 dark:text-white leading-snug">Chuyển tiếp chứng từ lên Group Microsoft Teams</span>
+                    <span class="text-sm font-semibold text-gray-900 dark:text-white leading-snug">Gửi kèm lên nhóm Microsoft Teams</span>
                   </label>
                   <div class="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto min-w-0">
                     <select id="ctForwardTeamsSite" onchange="onVoucherTeamsTargetChange()" class="select text-xs py-2 sm:py-1.5 w-full min-w-0 sm:min-w-[230px] sm:flex-1 max-w-full" aria-label="Chọn Group Microsoft Teams của site"></select>
@@ -5488,23 +5464,55 @@
                     </a>
                   </div>
                 </div>
-                <p id="ctForwardTeamsHint" class="text-xs text-gray-500 dark:text-gray-400 mt-2 leading-relaxed">
-                  Khi bấm Lưu chứng từ, hệ thống tự động chuyển tiếp thông tin &amp; tệp chứng từ tới kênh Microsoft Teams đã chọn.
+                <p id="ctForwardTeamsHint" class="hidden sm:block text-xs text-gray-500 dark:text-gray-400 mt-2 leading-relaxed">
+                  Tự động chuyển tiếp thông tin &amp; tệp tới kênh Teams đã chọn.
                 </p>
               </div>
             </div>
 
-            <div class="flex flex-wrap justify-end gap-2.5 sm:gap-3 mt-6 pt-4 border-t border-gray-100 dark:border-gray-800">
+            <div class="flex flex-wrap justify-end gap-2.5 sm:gap-3 mt-5 pt-4 border-t border-gray-100 dark:border-gray-800">
               <button type="button" onclick="resetChungTuForm()" class="btn btn-secondary">
                 <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                 <span>Làm mới</span>
               </button>
               <button type="button" id="btnLuuCT" onclick="luuChungTuForm()" class="btn btn-primary">
                 <i data-lucide="send" class="w-4 h-4"></i>
-                <span>Lưu &amp; chuyển tiếp</span>
+                <span>Lưu &amp; gửi</span>
               </button>
             </div>
           </div>
+
+          <!-- CARD 2 (THU GỌN MẶC ĐỊNH): IMPORT HÀNG LOẠT BẰNG EXCEL -->
+          <details class="table-card p-4 sm:p-5 group">
+            <summary class="flex items-center justify-between gap-2 cursor-pointer select-none list-none">
+              <span class="text-sm sm:text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="file-spreadsheet" class="w-5 h-5 text-brand-600 dark:text-brand-400 shrink-0"></i>
+                <span>Nhập hàng loạt bằng Excel</span>
+              </span>
+              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 flex items-center gap-1 shrink-0">
+                <span class="hidden sm:inline">Bấm để mở</span>
+                <i data-lucide="chevron-down" class="w-4 h-4"></i>
+              </span>
+            </summary>
+            <div class="pt-3.5 mt-3.5 border-t border-gray-100 dark:border-gray-800">
+              <p class="text-xs text-gray-500 dark:text-gray-400 mb-3 leading-relaxed">
+                Tải file mẫu, điền cột bắt buộc <b>Site</b>, <b>Loại hóa đơn</b> (ngày <code class="code">yyyy-mm-dd</code>) rồi tải lên.
+              </p>
+              <div class="flex flex-wrap items-center gap-3">
+                <button onclick="taiTemplateChungTu()" class="btn btn-secondary">
+                  <i data-lucide="download" class="w-4 h-4"></i>
+                  <span>Tải file mẫu</span>
+                </button>
+                <label class="btn btn-primary cursor-pointer">
+                  <i data-lucide="upload" class="w-4 h-4"></i>
+                  <span>Chọn file &amp; nhập</span>
+                  <input type="file" id="ctImportFile" accept=".xlsx, .xls" class="hidden" onchange="importExcelChungTu(this)">
+                </label>
+                <span id="importInfo" class="text-sm text-gray-500 dark:text-gray-400 font-medium"></span>
+              </div>
+              <div id="importResult" class="mt-3"></div>
+            </div>
+          </details>
         </div>
         </div>
 
@@ -5514,12 +5522,12 @@
             <select id="scVung" class="hidden"></select>
             <select id="scSite" class="hidden"></select>
             <div class="field">
-              <label for="scAuditFilter" class="field-label">Trạng thái đối soát</label>
+              <label for="scAuditFilter" class="field-label">Trạng thái ảnh</label>
               <select id="scAuditFilter" onchange="searchVouchers()" class="select">
                 <option value="">Tất cả trạng thái</option>
-                <option value="HAS_IMG">Đã đính kèm ảnh Drive</option>
-                <option value="NO_IMG">Chưa có ảnh hóa đơn</option>
-                <option value="VERIFIED">Đã kiểm tra khớp số</option>
+                <option value="HAS_IMG">Đã có ảnh</option>
+                <option value="NO_IMG">Chưa có ảnh</option>
+                <option value="VERIFIED">Đã đối soát</option>
               </select>
             </div>
             <div class="field">
@@ -6348,22 +6356,11 @@
           </button>
         </div>
 
-        <!-- Banner hướng dẫn nhanh & chọn Site -->
-        <div class="p-3.5 rounded-xl border border-brand-200/80 dark:border-brand-800/50 bg-brand-50/60 dark:bg-brand-950/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-700 dark:text-slate-200">
-          <div class="flex items-start sm:items-center gap-2.5">
-            <i data-lucide="info" class="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0 mt-0.5 sm:mt-0"></i>
-            <div class="leading-relaxed">
-              <b>Quy trình 3 bước:</b> <b>1.</b> Chọn đúng <b>Điểm bán (Site)</b> &amp; <b>Người báo cáo</b> → <b>2.</b> Nhập <b>Kế hoạch</b> &amp; <b>Số suất thực tế</b> → <b>3.</b> Chấm công nhân sự &amp; bấm <b>Gửi báo cáo</b>.
-            </div>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <button type="button" onclick="openSiteSelectorModal()" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-brand-500 hover:text-brand-700 font-semibold text-xs transition-colors whitespace-nowrap">
-              Đổi Điểm bán
-            </button>
-            <button type="button" onclick="startCurrentScreenTour()" class="px-2.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs flex items-center gap-1 transition-colors whitespace-nowrap">
-              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Chỉ dẫn từng ô
-            </button>
-          </div>
+        <!-- Thanh hỗ trợ nhanh (thu gọn gọn nhẹ) -->
+        <div class="flex items-center justify-end">
+          <button type="button" onclick="startCurrentScreenTour()" class="px-3 py-1.5 rounded-lg bg-brand-50 dark:bg-brand-950/30 border border-brand-200/80 dark:border-brand-800/60 text-brand-700 dark:text-brand-300 hover:bg-brand-100/80 font-semibold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Hướng dẫn từng ô
+          </button>
         </div>
 
         <form id="bcForm" onsubmit="return false;" class="space-y-4">
@@ -7107,9 +7104,9 @@
                 </select>
               </div>
               <div class="min-w-0 xl:col-span-4">
-                <label for="kkSapDateSelect" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Mốc tồn đầu kỳ (SAP)</label>
+                <label for="kkSapDateSelect" class="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-1 truncate">Ngày lấy tồn đầu kỳ</label>
                 <select id="kkSapDateSelect" onchange="onAuditSapDateChange(this.value)" class="select w-full font-mono text-xs">
-                  <option value="">Đang tải dữ liệu SAP...</option>
+                  <option value="">Đang tải dữ liệu...</option>
                 </select>
               </div>
               <div class="min-w-0 xl:col-span-2">
@@ -7697,18 +7694,18 @@
         <!-- Quick Live Search Input -->
         <div class="mt-3 relative">
           <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input type="text" id="mobileHubSearchInput" oninput="filterMobileHubFeatures(this.value)" placeholder="Tìm chức năng (P&amp;L, kho, FEFO, đặt hàng, báo cáo...)" class="w-full pl-10 pr-4 py-2 rounded-2xl bg-gray-100 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 text-xs text-gray-900 dark:text-white outline-none focus:border-brand-500">
+          <input type="text" id="mobileHubSearchInput" oninput="filterMobileHubFeatures(this.value)" placeholder="Tìm chức năng (chứng từ, đặt hàng, kiểm kê, báo cáo...)" class="w-full pl-10 pr-4 py-2 rounded-2xl bg-gray-100 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 text-xs text-gray-900 dark:text-white outline-none focus:border-brand-500">
         </div>
 
-        <!-- Mobile Date Range & Quick Presets (Visible on Mobile/Tablet) -->
-        <div class="mt-2.5 flex flex-col gap-2">
+        <!-- Mobile Date Range & Quick Presets (Ẩn vì đã có sẵn trên Header Mobile; giữ DOM ID cho navigation.ts) -->
+        <div class="hidden mt-2.5 flex flex-col gap-2">
           <div class="flex items-center gap-2">
             <div class="relative flex-1">
               <i data-lucide="calendar" class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10"></i>
               <input type="text" id="mobileDateRangePicker" placeholder="Chọn khoảng ngày..." class="w-full pl-8 pr-3 py-2 rounded-xl bg-gray-100 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 text-xs font-mono text-gray-900 dark:text-white outline-none cursor-pointer" readonly>
             </div>
             <button type="button" onclick="refreshCurrentTab(); closeMobileMenuHub();" class="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-xs font-semibold text-gray-700 dark:text-gray-200 flex items-center gap-1.5 shrink-0">
-              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sync
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Làm mới
             </button>
           </div>
           <div class="grid grid-cols-4 gap-1.5">
@@ -7827,8 +7824,8 @@
                 <i data-lucide="calendar-clock" class="w-4.5 h-4.5 sm:w-5 sm:h-5"></i>
               </div>
               <div class="min-w-0 flex-1">
-                <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Hạn Dùng &amp; Xuất FEFO</div>
-                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Date &amp; Lô xuất kho tổng</div>
+                <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Hạn dùng &amp; Hàng cận date</div>
+                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Theo dõi hạn sử dụng</div>
               </div>
             </button>
             <button onclick="switchFromHub('wh-reorder')" data-tab="wh-reorder" class="hub-item flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/70 dark:border-gray-700/60 text-left active:translate-y-px transition-all hover:border-brand-500 min-h-[64px]">
@@ -7836,8 +7833,8 @@
                 <i data-lucide="alert-triangle" class="w-4.5 h-4.5 sm:w-5 sm:h-5"></i>
               </div>
               <div class="min-w-0 flex-1">
-                <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Cảnh Báo Tồn ROP</div>
-                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Ngưỡng đặt hàng an toàn</div>
+                <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Cảnh báo sắp hết hàng</div>
+                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Cần đặt bổ sung</div>
               </div>
             </button>
             <button onclick="switchFromHub('wh-leadtime')" data-tab="wh-leadtime" class="hub-item flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/70 dark:border-gray-700/60 text-left active:translate-y-px transition-all hover:border-brand-500 min-h-[64px]">
@@ -7845,8 +7842,8 @@
                 <i data-lucide="truck" class="w-4.5 h-4.5 sm:w-5 sm:h-5"></i>
               </div>
               <div class="min-w-0 flex-1">
-                <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Lead Time &amp; NCC</div>
-                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Độ trễ giao hàng NCC</div>
+                <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Tiến độ giao hàng NCC</div>
+                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Thời gian giao hàng</div>
               </div>
             </button>
             <button onclick="switchFromHub('wh-posap')" data-tab="wh-posap" class="hub-item flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/70 dark:border-gray-700/60 text-left active:translate-y-px transition-all hover:border-brand-500 min-h-[64px]">
@@ -7983,12 +7980,18 @@
       </div>
 
       <!-- Sheet Footer: Quick Actions -->
-      <div class="p-3 border-t border-gray-100 dark:border-gray-800/80 bg-gray-50 dark:bg-gray-900/40 flex items-center justify-between text-xs shrink-0">
-        <button onclick="toggleTheme()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-semibold text-gray-700 dark:text-gray-300 active:translate-y-px transition-transform">
-          <i data-lucide="moon" class="w-4 h-4"></i>
-          <span>Giao diện Sáng/Tối</span>
-        </button>
-        <button onclick="dangXuatAdmin(); closeMobileMenuHub();" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-bold active:translate-y-px transition-transform">
+      <div class="p-3 border-t border-gray-100 dark:border-gray-800/80 bg-gray-50 dark:bg-gray-900/40 flex items-center justify-between gap-2 text-xs shrink-0">
+        <div class="flex items-center gap-2">
+          <button onclick="toggleTheme()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-semibold text-gray-700 dark:text-gray-300 active:translate-y-px transition-transform">
+            <i data-lucide="moon" class="w-4 h-4"></i>
+            <span>Sáng/Tối</span>
+          </button>
+          <button type="button" onclick="closeMobileMenuHub(); openHelpGuideModal();" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-50 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-800/70 font-semibold text-brand-700 dark:text-brand-300 active:translate-y-px transition-transform">
+            <i data-lucide="help-circle" class="w-4 h-4"></i>
+            <span>Hướng dẫn</span>
+          </button>
+        </div>
+        <button onclick="dangXuatAdmin(); closeMobileMenuHub();" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-bold active:translate-y-px transition-transform">
           <i data-lucide="log-out" class="w-4 h-4"></i>
           <span>Đăng xuất</span>
         </button>
