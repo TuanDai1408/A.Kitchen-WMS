@@ -2,7 +2,7 @@
 <html lang="vi" class="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>A.Kitchen WMS - Quản lý kho</title>
   
   <!-- Favicon & PWA Metadata -->
@@ -4505,40 +4505,46 @@
         </div>
 
         <div id="whStockSubViewFefo" class="space-y-4">
-        <!-- Filter Bar (1 hàng gọn, không giãn trống, đồng bộ font-sans) -->
-        <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3 shadow-2xs flex flex-wrap lg:flex-nowrap items-center gap-3">
-          <div class="relative flex-1 min-w-[220px]">
-            <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-            <input 
-              type="text" 
-              id="fefoSearchInput" 
-              oninput="filterFefoLive()" 
-              placeholder="Tìm SKU, tên gia vị, mã lô..." 
-              class="input pl-9 w-full font-sans"
-            />
+        <!-- Filter Bar (Mặc định chỉ hiện Tìm kiếm; lọc phụ thu gọn) -->
+        <div class="table-card p-3 sm:p-4 space-y-2.5">
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1 min-w-0">
+              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input
+                type="text"
+                id="fefoSearchInput"
+                oninput="filterFefoLive()"
+                placeholder="Tìm mã hoặc tên hàng, mã lô..."
+                class="input pl-9 w-full font-sans"
+              />
+            </div>
+            <button onclick="resetFefoFilters()" class="btn btn-secondary btn-icon shrink-0" title="Đặt lại bộ lọc">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            </button>
           </div>
-
-          <select id="fefoCategoryFilter" onchange="filterFefoLive()" class="select font-sans w-full sm:w-auto min-w-fit whitespace-nowrap">
-            <option value="">Tất cả nhóm hàng</option>
-            <option value="Gia vị">Gia vị</option>
-            <option value="Vật tư tiêu hao">Vật tư tiêu hao</option>
-            <option value="CCDC">CCDC</option>
-          </select>
-
-          <select id="fefoBatchFilter" onchange="filterFefoLive()" class="select font-sans w-full sm:w-auto min-w-fit whitespace-nowrap">
-            <option value="">Tất cả lô hàng</option>
-          </select>
-
-          <select id="fefoStatusFilter" onchange="filterFefoLive()" class="select font-sans w-full sm:w-auto min-w-fit whitespace-nowrap">
-            <option value="">Tất cả trạng thái</option>
-            <option value="safe">An toàn</option>
-            <option value="yellow">Cận Date (≤ 15 ngày)</option>
-            <option value="red">Nguy cơ FEFO (≤ 7 ngày)</option>
-          </select>
-
-          <button onclick="resetFefoFilters()" class="btn btn-secondary btn-icon shrink-0" title="Đặt lại bộ lọc">
-            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-          </button>
+          <details class="border-t border-gray-100 dark:border-gray-800 pt-2">
+            <summary class="cursor-pointer select-none list-none inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-brand-600 dark:hover:text-brand-400">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+              <span>Lọc thêm (Nhóm, Lô, Hạn dùng)</span>
+            </summary>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2.5">
+              <select id="fefoCategoryFilter" onchange="filterFefoLive()" class="select font-sans w-full">
+                <option value="">Tất cả nhóm hàng</option>
+                <option value="Gia vị">Gia vị</option>
+                <option value="Vật tư tiêu hao">Vật tư tiêu hao</option>
+                <option value="CCDC">CCDC</option>
+              </select>
+              <select id="fefoBatchFilter" onchange="filterFefoLive()" class="select font-sans w-full">
+                <option value="">Tất cả lô hàng</option>
+              </select>
+              <select id="fefoStatusFilter" onchange="filterFefoLive()" class="select font-sans w-full">
+                <option value="">Tất cả trạng thái</option>
+                <option value="safe">An toàn</option>
+                <option value="yellow">Cận Date (≤ 15 ngày)</option>
+                <option value="red">Sắp hết hạn (≤ 7 ngày)</option>
+              </select>
+            </div>
+          </details>
         </div>
 
         <!-- Bulk Selection Indicator -->
@@ -4693,44 +4699,56 @@
           </button>
         </div>
 
-        <!-- Filter Bar -->
-        <div class="filter-bar">
-          <div class="field flex-1 min-w-[200px]">
-            <label class="field-label">Tìm kiếm mặt hàng</label>
-            <div class="relative">
-              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-              <input type="text" id="ropSearchInput" oninput="filterRopTable()" placeholder="Nhập mã SKU hoặc tên mặt hàng..." class="input pl-9 w-full">
+        <!-- Filter Bar (Mặc định chỉ hiện Tìm kiếm & Trạng thái; lọc phụ thu gọn) -->
+        <div class="table-card p-3 sm:p-4 space-y-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+            <div class="field sm:col-span-6">
+              <label class="field-label">Tìm kiếm mặt hàng</label>
+              <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" id="ropSearchInput" oninput="filterRopTable()" placeholder="Nhập mã hoặc tên mặt hàng..." class="input pl-9 w-full">
+              </div>
+            </div>
+            <div class="field sm:col-span-4">
+              <label class="field-label">Trạng thái</label>
+              <select id="ropStatusFilter" onchange="filterRopTable()" class="select w-full">
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="NEED_ACTION">Cần xử lý (Hết &amp; Đặt)</option>
+                <option value="HẾT HÀNG">Hết hàng</option>
+                <option value="CẦN ĐẶT">Cần đặt</option>
+                <option value="AN TOÀN">An toàn</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2 flex justify-end">
+              <button onclick="loadReorderROP()" class="btn btn-primary w-full sm:w-auto justify-center shrink-0">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i> Làm mới
+              </button>
             </div>
           </div>
-          <div class="field w-full sm:w-48">
-            <label class="field-label">Trạng thái ROP</label>
-            <select id="ropStatusFilter" onchange="filterRopTable()" class="select">
-              <option value="ALL">Tất cả trạng thái</option>
-              <option value="NEED_ACTION">Cần xử lý (Hết &amp; Đặt)</option>
-              <option value="HẾT HÀNG">Hết hàng</option>
-              <option value="CẦN ĐẶT">Cần đặt</option>
-              <option value="AN TOÀN">An toàn</option>
-            </select>
-          </div>
-          <div class="field w-full sm:w-48">
-            <label class="field-label">Nhóm ngành hàng</label>
-            <select id="ropCategoryFilter" onchange="filterRopTable()" class="select">
-              <option value="">Tất cả nhóm ngành</option>
-            </select>
-          </div>
-          <div class="field w-full sm:w-48">
-            <label class="field-label">Sắp xếp theo</label>
-            <select id="ropSortSelect" onchange="filterRopTable()" class="select">
-              <option value="PRIORITY">Ưu tiên cảnh báo</option>
-              <option value="SUGGEST_DESC">Đề xuất đặt cao → thấp</option>
-              <option value="STOCK_ASC">Tồn hiện tại thấp → cao</option>
-              <option value="USAGE_DESC">Tiêu thụ/ngày cao → thấp</option>
-              <option value="NAME_ASC">Tên mặt hàng A → Z</option>
-            </select>
-          </div>
-          <button onclick="loadReorderROP()" class="btn btn-primary self-end shrink-0">
-            <i data-lucide="refresh-cw" class="w-4 h-4"></i> Làm mới
-          </button>
+          <details class="border-t border-gray-100 dark:border-gray-800 pt-2">
+            <summary class="cursor-pointer select-none list-none inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-brand-600 dark:hover:text-brand-400">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+              <span>Lọc thêm (Nhóm ngành, Sắp xếp)</span>
+            </summary>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2.5">
+              <div class="field">
+                <label class="field-label">Nhóm ngành hàng</label>
+                <select id="ropCategoryFilter" onchange="filterRopTable()" class="select w-full">
+                  <option value="">Tất cả nhóm ngành</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label">Sắp xếp theo</label>
+                <select id="ropSortSelect" onchange="filterRopTable()" class="select w-full">
+                  <option value="PRIORITY">Ưu tiên cảnh báo</option>
+                  <option value="SUGGEST_DESC">Đề xuất đặt cao → thấp</option>
+                  <option value="STOCK_ASC">Tồn hiện tại thấp → cao</option>
+                  <option value="USAGE_DESC">Tiêu thụ/ngày cao → thấp</option>
+                  <option value="NAME_ASC">Tên mặt hàng A → Z</option>
+                </select>
+              </div>
+            </div>
+          </details>
         </div>
 
         <!-- Quick Status Filter Pills -->
