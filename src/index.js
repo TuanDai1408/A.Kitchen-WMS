@@ -753,15 +753,31 @@ async function buildUserPermissions(env, user) {
       WHERE user_email = ? AND status = 'APPROVED'
     `, [user.email]);
 
+    const extraRoles = [...new Set(
+      (approvedRequests || [])
+        .map(r => r.requested_role)
+        .filter(role => role && role !== user.role_code)
+    )];
+    const rolePermsByRole = new Map();
+    if (extraRoles.length > 0) {
+      const ph = extraRoles.map(() => '?').join(',');
+      const { rows: allExtraPerms } = await db.query(env, `
+        SELECT role_code, feature_code, can_view, can_create, can_edit, can_delete
+        FROM role_permissions
+        WHERE role_code IN (${ph})
+      `, extraRoles);
+      for (const p of (allExtraPerms || [])) {
+        const arr = rolePermsByRole.get(p.role_code) || [];
+        arr.push(p);
+        rolePermsByRole.set(p.role_code, arr);
+      }
+    }
+
     for (const req of (approvedRequests || [])) {
       if (req.requested_role && req.requested_role !== user.role_code) {
-        const { rows: rolePerms } = await db.query(env, `
-          SELECT feature_code, can_view, can_create, can_edit, can_delete
-          FROM role_permissions
-          WHERE role_code = ?
-        `, [req.requested_role]);
+        const rolePerms = rolePermsByRole.get(req.requested_role) || [];
 
-        (rolePerms || []).forEach(p => {
+        rolePerms.forEach(p => {
           const cv = p.can_view === 1 || p.can_view === true;
           const cc = p.can_create === 1 || p.can_create === true;
           const ce = p.can_edit === 1 || p.can_edit === true;
@@ -4535,6 +4551,8 @@ export default {
           const nowStr = formatDate(new Date());
           const updatedBy = String(auth.caller?.user?.full_name || auth.caller?.user?.email || 'Admin').slice(0, 120);
 
+          // Validate toàn bộ trước khi ghi DB để tránh ghi dở khi có item sai
+          const validatedItems = [];
           for (const item of items) {
             const siteCode = extractSiteCode(item.site_code || '').toUpperCase();
             if (!siteCode || siteCode === 'ALL') {
@@ -4548,40 +4566,56 @@ export default {
             if (!isValidTeamsWebhookUrl(webhookUrl)) {
               return new Response(JSON.stringify({ success: false, error: `Webhook URL của ${siteCode} phải là địa chỉ HTTPS chính thức của Microsoft Teams / Power Automate (*.webhook.office.com, *.logic.azure.com, *.api.powerplatform.com).` }), { status: 400, headers: corsHeaders });
             }
+            validatedItems.push({ item, siteCode, channelUrl, webhookUrl });
+          }
 
-            const existing = await db.queryOne(env, `SELECT * FROM site_teams_channels WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [siteCode]);
-            if (existing) {
-              await db.exec(env, `
-                UPDATE site_teams_channels
-                SET site_label = ?, channel_name = ?, channel_url = ?, webhook_url = ?, updated_by = ?, updated_at = ?
-                WHERE UPPER(site_code) = UPPER(?)
-              `, [
-                String(item.site_label || existing.site_label).trim().slice(0, 100),
-                String(item.channel_name || existing.channel_name).trim().slice(0, 160),
-                channelUrl || existing.channel_url,
-                webhookUrl,
-                updatedBy,
-                nowStr,
-                siteCode
-              ]);
-            } else {
-              if (!channelUrl) {
-                return new Response(JSON.stringify({ success: false, error: `Vui lòng nhập link kênh Teams cho site ${siteCode}.` }), { status: 400, headers: corsHeaders });
-              }
-              await db.exec(env, `
-                INSERT INTO site_teams_channels (site_code, site_label, channel_name, channel_url, webhook_url, sort_order, updated_by, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-              `, [
-                siteCode,
-                String(item.site_label || siteCode).trim().slice(0, 100),
-                String(item.channel_name || siteCode).trim().slice(0, 160),
-                channelUrl,
-                webhookUrl,
-                Number(item.sort_order) || 50,
-                updatedBy,
-                nowStr
-              ]);
+          const saveErr = await db.withClient(env, async (conn) => {
+            const { rows: existingRows } = await conn.query(`SELECT * FROM site_teams_channels`).catch(() => ({ rows: [] }));
+            const byCode = new Map();
+            for (const row of (existingRows || [])) {
+              byCode.set(String(row.site_code || '').toUpperCase(), row);
             }
+
+            for (const { item, siteCode, channelUrl, webhookUrl } of validatedItems) {
+              const existing = byCode.get(siteCode);
+              if (existing) {
+                await conn.exec(`
+                  UPDATE site_teams_channels
+                  SET site_label = ?, channel_name = ?, channel_url = ?, webhook_url = ?, updated_by = ?, updated_at = ?
+                  WHERE UPPER(site_code) = UPPER(?)
+                `, [
+                  String(item.site_label || existing.site_label).trim().slice(0, 100),
+                  String(item.channel_name || existing.channel_name).trim().slice(0, 160),
+                  channelUrl || existing.channel_url,
+                  webhookUrl,
+                  updatedBy,
+                  nowStr,
+                  siteCode
+                ]);
+              } else {
+                if (!channelUrl) {
+                  return `Vui lòng nhập link kênh Teams cho site ${siteCode}.`;
+                }
+                await conn.exec(`
+                  INSERT INTO site_teams_channels (site_code, site_label, channel_name, channel_url, webhook_url, sort_order, updated_by, updated_at)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                `, [
+                  siteCode,
+                  String(item.site_label || siteCode).trim().slice(0, 100),
+                  String(item.channel_name || siteCode).trim().slice(0, 160),
+                  channelUrl,
+                  webhookUrl,
+                  Number(item.sort_order) || 50,
+                  updatedBy,
+                  nowStr
+                ]);
+                byCode.set(siteCode, { site_code: siteCode, channel_url: channelUrl });
+              }
+            }
+            return null;
+          });
+          if (saveErr) {
+            return new Response(JSON.stringify({ success: false, error: saveErr }), { status: 400, headers: corsHeaders });
           }
 
           return new Response(JSON.stringify({ success: true, message: 'Đã lưu cấu hình kênh Microsoft Teams.' }), { headers: corsHeaders });
@@ -6491,22 +6525,24 @@ export default {
           await ensureLaborTables(env);
           const cleanShift = String(shiftCode || parsedReportData?.['Ca báo cáo'] || 'CA_HC').trim() || 'CA_HC';
           const cleanDate = String(reportDate || nowStr.slice(0, 10)).slice(0, 10);
-          for (const row of attList) {
-            const empCode = String(row.emp_code || '').trim();
-            const fullName = String(row.full_name || '').trim();
-            if (!empCode || !fullName) continue;
-            const workDays = Math.max(0, Number(row.work_days) || 0);
-            const otHours = Math.max(0, Number(row.ot_hours) || 0);
-            await db.exec(env, `
-              INSERT INTO catering_staff_attendance (
-                report_id, site_code, report_date, shift_code, emp_code, full_name, job_title, work_days, ot_hours
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            `, [
-              id, siteCodeUpper, cleanDate, cleanShift,
-              empCode, fullName, String(row.job_title || '').trim(),
-              workDays, otHours
-            ]);
-          }
+          await db.withClient(env, async (conn) => {
+            for (const row of attList) {
+              const empCode = String(row.emp_code || '').trim();
+              const fullName = String(row.full_name || '').trim();
+              if (!empCode || !fullName) continue;
+              const workDays = Math.max(0, Number(row.work_days) || 0);
+              const otHours = Math.max(0, Number(row.ot_hours) || 0);
+              await conn.exec(`
+                INSERT INTO catering_staff_attendance (
+                  report_id, site_code, report_date, shift_code, emp_code, full_name, job_title, work_days, ot_hours
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+              `, [
+                id, siteCodeUpper, cleanDate, cleanShift,
+                empCode, fullName, String(row.job_title || '').trim(),
+                workDays, otHours
+              ]);
+            }
+          });
         }
 
         return new Response(JSON.stringify({
@@ -8802,37 +8838,39 @@ export default {
             const body = await request.json().catch(() => ({}));
             const list = Array.isArray(body.employees) ? body.employees : [body];
             let saved = 0;
-            for (const emp of list) {
-              const empCode = String(emp.emp_code || '').trim();
-              const fullName = String(emp.full_name || '').trim();
-              if (!empCode || !fullName) continue;
-              const statusVal = String(emp.status || '').trim() || (emp.resign_date ? 'Đã nghỉ' : 'Đang làm việc');
-              await db.exec(env, `
-                INSERT INTO hr_employees (emp_code, full_name, job_title, gender, hire_date, birth_date, age, status, work_location, emp_type, phone, company_email, resign_date, notes, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
-                ON CONFLICT (emp_code) DO UPDATE SET
-                  full_name = EXCLUDED.full_name,
-                  job_title = EXCLUDED.job_title,
-                  gender = EXCLUDED.gender,
-                  hire_date = EXCLUDED.hire_date,
-                  birth_date = EXCLUDED.birth_date,
-                  age = EXCLUDED.age,
-                  status = EXCLUDED.status,
-                  work_location = EXCLUDED.work_location,
-                  emp_type = EXCLUDED.emp_type,
-                  phone = EXCLUDED.phone,
-                  company_email = EXCLUDED.company_email,
-                  resign_date = EXCLUDED.resign_date,
-                  notes = COALESCE(EXCLUDED.notes, hr_employees.notes),
-                  updated_at = NOW()
-              `, [
-                empCode, fullName, emp.job_title || '', emp.gender || '',
-                emp.hire_date || null, emp.birth_date || null, emp.age ? Number(emp.age) : null,
-                statusVal, emp.work_location || '', emp.emp_type || 'Fulltime',
-                emp.phone || '', emp.company_email || '', emp.resign_date || null, emp.notes || ''
-              ]);
-              saved++;
-            }
+            await db.withClient(env, async (conn) => {
+              for (const emp of list) {
+                const empCode = String(emp.emp_code || '').trim();
+                const fullName = String(emp.full_name || '').trim();
+                if (!empCode || !fullName) continue;
+                const statusVal = String(emp.status || '').trim() || (emp.resign_date ? 'Đã nghỉ' : 'Đang làm việc');
+                await conn.exec(`
+                  INSERT INTO hr_employees (emp_code, full_name, job_title, gender, hire_date, birth_date, age, status, work_location, emp_type, phone, company_email, resign_date, notes, updated_at)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+                  ON CONFLICT (emp_code) DO UPDATE SET
+                    full_name = EXCLUDED.full_name,
+                    job_title = EXCLUDED.job_title,
+                    gender = EXCLUDED.gender,
+                    hire_date = EXCLUDED.hire_date,
+                    birth_date = EXCLUDED.birth_date,
+                    age = EXCLUDED.age,
+                    status = EXCLUDED.status,
+                    work_location = EXCLUDED.work_location,
+                    emp_type = EXCLUDED.emp_type,
+                    phone = EXCLUDED.phone,
+                    company_email = EXCLUDED.company_email,
+                    resign_date = EXCLUDED.resign_date,
+                    notes = COALESCE(EXCLUDED.notes, hr_employees.notes),
+                    updated_at = NOW()
+                `, [
+                  empCode, fullName, emp.job_title || '', emp.gender || '',
+                  emp.hire_date || null, emp.birth_date || null, emp.age ? Number(emp.age) : null,
+                  statusVal, emp.work_location || '', emp.emp_type || 'Fulltime',
+                  emp.phone || '', emp.company_email || '', emp.resign_date || null, emp.notes || ''
+                ]);
+                saved++;
+              }
+            });
             return new Response(JSON.stringify({ success: true, saved }), { headers: corsHeaders });
           }
 
@@ -9433,25 +9471,27 @@ export default {
         const newCfg = { ...oldCfg };
         const changedKeys = [];
 
-        for (const [key, defVal] of Object.entries(DEFAULT_SYSTEM_CONFIG)) {
-          if (Object.prototype.hasOwnProperty.call(updates, key)) {
-            const parsed = parseSettingValue(updates[key], defVal);
-            // Basic sanity bounds
-            if (typeof defVal === 'number' && parsed < 0) continue;
-            const vType = typeof defVal;
-            await db.exec(env, `
-              INSERT INTO system_settings (setting_key, setting_value, value_type, updated_by, updated_at)
-              VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-              ON CONFLICT(setting_key) DO UPDATE SET
-                setting_value = EXCLUDED.setting_value,
-                value_type = EXCLUDED.value_type,
-                updated_by = EXCLUDED.updated_by,
-                updated_at = CURRENT_TIMESTAMP
-            `, [key, String(parsed), vType, requestorEmail]);
-            if (oldCfg[key] !== parsed) changedKeys.push(key);
-            newCfg[key] = parsed;
+        await db.withClient(env, async (conn) => {
+          for (const [key, defVal] of Object.entries(DEFAULT_SYSTEM_CONFIG)) {
+            if (Object.prototype.hasOwnProperty.call(updates, key)) {
+              const parsed = parseSettingValue(updates[key], defVal);
+              // Basic sanity bounds
+              if (typeof defVal === 'number' && parsed < 0) continue;
+              const vType = typeof defVal;
+              await conn.exec(`
+                INSERT INTO system_settings (setting_key, setting_value, value_type, updated_by, updated_at)
+                VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(setting_key) DO UPDATE SET
+                  setting_value = EXCLUDED.setting_value,
+                  value_type = EXCLUDED.value_type,
+                  updated_by = EXCLUDED.updated_by,
+                  updated_at = CURRENT_TIMESTAMP
+              `, [key, String(parsed), vType, requestorEmail]);
+              if (oldCfg[key] !== parsed) changedKeys.push(key);
+              newCfg[key] = parsed;
+            }
           }
-        }
+        });
 
         invalidateSystemConfigCache();
         invalidateMemoryCache('/api/system/config');
