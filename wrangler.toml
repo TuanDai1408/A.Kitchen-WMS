@@ -19,11 +19,11 @@ TASK_MAIL_FROM = "A.Kitchen Ops <noreply@mail.akitchen.site>"
 [triggers]
 crons = ["0 */12 * * *"]
 
-# Serve static frontend (HTML/Tailwind/JS) from public folder
+# Serve static frontend (HTML/Tailwind/JS) directly from Cloudflare Assets CDN; only run Worker for API routes
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = true
+run_worker_first = ["/api/*", "/fnb/*"]
 
 # Cloudflare D1 Database (SQLite on Edge)
 [[d1_databases]]
