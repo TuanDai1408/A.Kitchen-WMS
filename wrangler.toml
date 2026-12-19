@@ -25,6 +25,11 @@ directory = "./public"
 binding = "ASSETS"
 run_worker_first = ["/api/*", "/fnb/*"]
 
+# Cloudflare Hyperdrive (Edge PostgreSQL connection pooling for Supabase — caching disabled for real-time WMS writes)
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "4d935a13a3f54450bd0dbcb2ae9fe20a"
+
 # Cloudflare D1 Database (SQLite on Edge)
 [[d1_databases]]
 binding = "DB"
