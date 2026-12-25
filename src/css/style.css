@@ -2276,3 +2276,22 @@ html.ak-font-large {
   border-color: #e11d48 !important;
   animation: akFieldErrorPulse 1.2s ease-in-out 2;
 }
+
+/* 9. ERP Compact Table Density Mode & Shimmer Skeleton Loading */
+html.ak-table-compact .data-table td,
+html.ak-table-compact .data-table th {
+  padding-top: 0.35rem !important;
+  padding-bottom: 0.35rem !important;
+}
+
+@keyframes akSkeletonShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.ak-skeleton {
+  border-radius: 0.375rem;
+  background: linear-gradient(90deg, rgba(148, 163, 184, 0.14) 25%, rgba(148, 163, 184, 0.28) 50%, rgba(148, 163, 184, 0.14) 75%);
+  background-size: 200% 100%;
+  animation: akSkeletonShimmer 1.4s ease-in-out infinite;
+}
