@@ -10,6 +10,7 @@ const DIRTY_TAB_SELECTORS = ['#fnb-counts', '#fnb-kitchen-issue', '#portal-kiemk
 const RECENT_TABS_KEY = 'ak_recent_tabs';
 const COLLAPSED_CATS_KEY = 'ak_collapsed_sidebar_cats';
 const BC_DRAFT_KEY = 'ak_draft_bcForm';
+const TODAY_QUICK_COLLAPSED_KEY = 'ak_today_quick_collapsed';
 const BC_DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 let _hasUnsavedFormChanges = false;
 let _bcDraftTimer: number | null = null;
@@ -287,6 +288,99 @@ function closeTopmostOpenModal(): boolean {
   return true;
 }
 
+export function toggleTodayQuickActions(): void {
+  const grid = document.getElementById('todayQuickActionsGrid');
+  const btn = document.getElementById('btnToggleTodayQuick');
+  if (!grid) return;
+  const nextHidden = !grid.classList.contains('hidden');
+  grid.classList.toggle('hidden', nextHidden);
+  if (btn) btn.textContent = nextHidden ? 'Mở rộng' : 'Thu gọn';
+  try {
+    localStorage.setItem(TODAY_QUICK_COLLAPSED_KEY, nextHidden ? '1' : '0');
+  } catch (_) {}
+}
+
+export function renderTodayQuickActions(): void {
+  const card = document.getElementById('todayQuickActionsCard');
+  const grid = document.getElementById('todayQuickActionsGrid');
+  const greetEl = document.getElementById('todayQuickGreeting');
+  const dateEl = document.getElementById('todayQuickDateText');
+  const toggleBtn = document.getElementById('btnToggleTodayQuick');
+  if (!card || !grid) return;
+
+  const w = window as any;
+  const userName = String(w.gCurrentUser?.fullName || w.gCurrentUser?.full_name || '').trim();
+  const now = new Date();
+  const dayNames = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+  const dateStr = `${dayNames[now.getDay()]}, ${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+  if (greetEl) {
+    greetEl.textContent = userName ? `Chào ${userName} — Việc cần làm hôm nay` : 'Việc cần làm hôm nay';
+  }
+  if (dateEl) {
+    dateEl.textContent = `${dateStr} · Chọn nhanh 1 chạm để bắt đầu`;
+  }
+
+  const pendingNotifs = parseInt(document.getElementById('headerTaskBellCount')?.textContent || '0', 10) || 0;
+  const actions = [
+    {
+      tab: 'portal-baocao',
+      title: 'Báo cáo suất ăn hôm nay',
+      desc: 'Nhập số suất Sáng / Trưa / Chiều & gửi Teams',
+      badge: 'Hằng ngày',
+      accent: 'border-brand-200/90 dark:border-brand-800/70 bg-brand-50/40 dark:bg-brand-950/20 hover:border-brand-500',
+      badgeCls: 'bg-brand-100 text-brand-700 dark:bg-brand-950/70 dark:text-brand-300'
+    },
+    {
+      tab: 'bom-planner',
+      title: 'Đặt hàng theo thực đơn',
+      desc: 'Nhập số phần ăn tuần & xuất file đặt hàng',
+      badge: 'Thực đơn BOM',
+      accent: 'border-amber-200/90 dark:border-amber-800/70 bg-amber-50/40 dark:bg-amber-950/20 hover:border-amber-500',
+      badgeCls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+    },
+    {
+      tab: 'portal-voucher',
+      title: 'Tải lên chứng từ',
+      desc: 'Chụp ảnh hóa đơn, phiếu giao nhận nhanh',
+      badge: 'Chụp / Tải',
+      accent: 'border-emerald-200/90 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20 hover:border-emerald-500',
+      badgeCls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
+    },
+    {
+      tab: 'ops-tasks',
+      title: 'Công việc được giao',
+      desc: 'Xem, cập nhật tiến độ & nộp duyệt công việc',
+      badge: pendingNotifs > 0 ? `${pendingNotifs} thông báo mới` : 'Điều phối',
+      accent: 'border-indigo-200/90 dark:border-indigo-800/70 bg-indigo-50/40 dark:bg-indigo-950/20 hover:border-indigo-500',
+      badgeCls: pendingNotifs > 0
+        ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
+        : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300'
+    }
+  ].filter(a => typeof w.canAccessTab !== 'function' || w.canAccessTab(a.tab));
+
+  if (!actions.length) {
+    card.classList.add('hidden');
+    return;
+  }
+
+  card.classList.remove('hidden');
+  grid.innerHTML = actions.map(a => `
+    <button type="button" onclick="switchTab('${escUxHtml(a.tab)}')" class="text-left rounded-xl border p-3.5 transition-all active:scale-[0.99] cursor-pointer flex flex-col justify-between gap-2 ${a.accent}">
+      <div class="flex items-start justify-between gap-2">
+        <span class="text-xs sm:text-[13px] font-bold text-gray-900 dark:text-white leading-snug">${escUxHtml(a.title)}</span>
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${a.badgeCls}">${escUxHtml(a.badge)}</span>
+      </div>
+      <div class="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">${escUxHtml(a.desc)}</div>
+    </button>
+  `).join('');
+
+  try {
+    const isCollapsed = localStorage.getItem(TODAY_QUICK_COLLAPSED_KEY) === '1';
+    grid.classList.toggle('hidden', isCollapsed);
+    if (toggleBtn) toggleBtn.textContent = isCollapsed ? 'Mở rộng' : 'Thu gọn';
+  } catch (_) {}
+}
+
 export function initGlobalUxEnhancements(): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   const w = window as any;
@@ -369,9 +463,12 @@ export function initGlobalUxEnhancements(): void {
     }
   });
 
-  // 4. Sidebar usability: collapsible categories & recent tabs
+  // 4. Sidebar usability: collapsible categories, recent tabs & today's quick actions
   initSidebarCategoryCollapse();
-  setTimeout(() => renderSidebarRecentTabs(), 400);
+  setTimeout(() => {
+    renderSidebarRecentTabs();
+    renderTodayQuickActions();
+  }, 450);
 
   window.addEventListener('beforeunload', (e: BeforeUnloadEvent) => {
     if (_hasUnsavedFormChanges) {
@@ -388,6 +485,8 @@ export function initGlobalUxEnhancements(): void {
   w.checkBcFormDraftBanner = checkBcFormDraftBanner;
   w.restoreBcFormDraft = restoreBcFormDraft;
   w.clearBcFormDraft = clearBcFormDraft;
+  w.renderTodayQuickActions = renderTodayQuickActions;
+  w.toggleTodayQuickActions = toggleTodayQuickActions;
 }
 
 if (typeof document !== 'undefined') {

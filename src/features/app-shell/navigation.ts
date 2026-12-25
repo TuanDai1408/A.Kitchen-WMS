@@ -145,6 +145,9 @@ export function switchTab(tabId: string, btn?: HTMLElement, forceReload: boolean
     if (tabId === 'portal-baocao' && typeof w.checkBcFormDraftBanner === 'function') {
       setTimeout(() => w.checkBcFormDraftBanner(), 80);
     }
+    if (tabId === 'wh-dashboard' && typeof w.renderTodayQuickActions === 'function') {
+      setTimeout(() => w.renderTodayQuickActions(), 80);
+    }
   }
 
   // Close mobile drawer on tab click (< 1280px)
