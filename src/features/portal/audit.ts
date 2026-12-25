@@ -595,6 +595,10 @@ function updateAuditSlipTotals(): void {
 export function renderAuditSelectedSlip(): void {
   const slipBox = document.getElementById('kkSelectedSlip');
   const slipList = document.getElementById('kkSelectedSlipList');
+  const slipMobileWrap = document.getElementById('kkSelectedSlipMobileWrap');
+  const slipMobileList = document.getElementById('kkSelectedSlipMobileList');
+  const slipToggleText = document.getElementById('kkSlipToggleText');
+  const slipChevron = document.getElementById('kkSlipChevron');
   const selectedItems = auditRawItems.filter((it) => auditSelectedKeys.has(getAuditItemKey(it)));
   const count = selectedItems.length;
 
@@ -613,7 +617,11 @@ export function renderAuditSelectedSlip(): void {
   if (!slipBox || !slipList) return;
   if (count === 0) {
     slipBox.classList.add('hidden');
+    if (slipMobileWrap) slipMobileWrap.classList.add('hidden');
+    if (slipToggleText) slipToggleText.textContent = 'Xem danh sách';
+    if (slipChevron) slipChevron.style.transform = '';
     slipList.innerHTML = '';
+    if (slipMobileList) slipMobileList.innerHTML = '';
     return;
   }
 
@@ -660,6 +668,54 @@ export function renderAuditSelectedSlip(): void {
       </tr>
     `;
   }).join('');
+
+  if (slipMobileList) {
+    slipMobileList.innerHTML = selectedItems.map((it, idx) => {
+      const key = getAuditItemKey(it);
+      const keySafe = escapeHtml(key).replace(/'/g, '&#39;');
+      const tonDau = getOpeningQty(it);
+      const nhapKy = getReceiptQty(it);
+      const suDung = getUsageQty(it);
+      const tonThucTe = getActualClosingQty(it);
+      const price = getPriceVal(it);
+      const noteVal = auditNotesMap.get(key) || '';
+      return `
+        <div class="rounded-xl border border-emerald-200/70 dark:border-emerald-800/60 bg-white dark:bg-gray-900 p-2.5 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-gray-900 dark:text-white leading-snug truncate">${idx + 1}. ${escapeHtml(it.item_name)}</div>
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
+                <span class="font-mono font-semibold text-gray-700 dark:text-gray-300">${escapeHtml(it.item_code)}</span>
+                <span>${escapeHtml(it.unit || '')}</span>
+                <span>· Đầu kỳ: <b class="font-mono">${formatAuditQty(tonDau)}</b></span>
+                ${nhapKy > 0 ? `<span class="text-emerald-600 dark:text-emerald-400">· Nhập: <b class="font-mono">+${formatAuditQty(nhapKy)}</b></span>` : ''}
+              </div>
+            </div>
+            <button type="button" onclick="removeAuditSelectedItem('${keySafe}')" title="Bỏ chọn mặt hàng này" class="p-1 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <div>
+              <label class="block text-[10px] text-gray-400 mb-0.5">Sử dụng trong kỳ</label>
+              <input type="number" min="0" step="any" value="${formatInputNum(suDung)}"
+                class="input num text-right h-8 py-0.5 w-full text-xs font-mono"
+                oninput="onAuditChange(${it.id}, this.value, ${tonDau}, ${price}, 'slip')">
+            </div>
+            <div>
+              <label class="block text-[10px] text-blue-600 dark:text-blue-400 font-semibold mb-0.5">Tồn thực tế</label>
+              <input type="number" min="0" step="any" value="${formatInputNum(tonThucTe)}"
+                class="input num text-right h-8 py-0.5 w-full text-xs font-mono border-blue-200 dark:border-blue-800 bg-blue-50/30 dark:bg-blue-950/20"
+                oninput="onAuditActualChange(${it.id}, this.value, 'slip')">
+            </div>
+          </div>
+          <input type="text" value="${escapeHtml(noteVal)}" placeholder="Ghi chú kiểm kê..."
+            class="input h-8 py-0.5 px-2 text-xs w-full"
+            oninput="onAuditNoteChange('${keySafe}', this.value)">
+        </div>
+      `;
+    }).join('');
+  }
 
   if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
     lucide.createIcons();

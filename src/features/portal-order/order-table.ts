@@ -260,6 +260,10 @@ export function renderOrderCartSummary(): void {
   const card = document.getElementById('orderCartSummaryCard');
   const slip = document.getElementById('orderCartSelectedSlip');
   const tbody = document.getElementById('orderCartSummaryBody');
+  const mobileWrap = document.getElementById('orderCartSelectedSlipMobileWrap');
+  const mobileList = document.getElementById('orderCartSelectedSlipMobileList');
+  const toggleText = document.getElementById('orderCartSlipToggleText');
+  const chevron = document.getElementById('orderCartSlipChevron');
   const countEl = document.getElementById('orderCartItemCount');
   const footerCountEl = document.getElementById('orderCartFooterCount');
   const qtyEl = document.getElementById('orderCartTotalQty');
@@ -278,8 +282,12 @@ export function renderOrderCartSummary(): void {
 
   if (!selected.length) {
     slip?.classList.add('hidden');
+    if (mobileWrap) mobileWrap.classList.add('hidden');
+    if (toggleText) toggleText.textContent = 'Xem danh sách';
+    if (chevron) chevron.style.transform = '';
     adjustListHeightForSubTable(false, 'orderItemsScroll', 'orderMobileCards');
     tbody.innerHTML = '';
+    if (mobileList) mobileList.innerHTML = '';
     if (submitBtn) {
       submitBtn.disabled = true;
       submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
@@ -315,6 +323,29 @@ export function renderOrderCartSummary(): void {
       </tr>
     `;
   }).join('');
+
+  if (mobileList) {
+    mobileList.innerHTML = selected.map((it, idx) => {
+      const qty = Number(it.soLuongDat) || 0;
+      const price = Number(it.donGia) || 0;
+      const lineAmt = qty * price;
+      return `
+        <div class="rounded-xl border border-emerald-200/70 dark:border-emerald-800/60 bg-white dark:bg-gray-900 p-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-gray-900 dark:text-white leading-snug truncate">${idx + 1}. ${safeEscapeHtml(it.tenSP)}</div>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 text-[11px]">
+              <span class="font-mono text-gray-500 dark:text-gray-400">${safeEscapeHtml(it.maHang)}</span>
+              <span class="font-mono font-bold text-emerald-700 dark:text-emerald-400">${qty} ${safeEscapeHtml(it.dvt || '')}</span>
+              <span class="font-mono font-semibold text-brand-600 dark:text-brand-400 price-col">· ${fmtVND(lineAmt)}</span>
+            </div>
+          </div>
+          <button type="button" onclick="removeOrderCartItem('${safeEscapeHtml(it.maHang)}')" class="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0" title="Bỏ mặt hàng này">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `;
+    }).join('');
+  }
 
   const w = typeof window !== 'undefined' ? (window as any) : {};
   if (w.lucide && typeof w.lucide.createIcons === 'function') {

@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261225_1005">
+  <link rel="stylesheet" href="/assets/app.css?v=20261225_1015">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261225_1005"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261225_1015"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -4427,16 +4427,23 @@
           </div>
 
           <!-- Sticky Bottom Summary Bar & Action Button (Đồng bộ chuẩn Xuất kho & Đặt hàng) -->
-          <div id="wasteSummaryCard" class="p-4 sm:p-5 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-lg space-y-3 sticky bottom-20 lg:bottom-4 z-20">
-            <div id="wasteSelectedSlip" class="hidden rounded-xl border border-rose-200/80 dark:border-rose-800/70 bg-rose-50/40 dark:bg-rose-950/20 p-3 space-y-2">
+          <div id="wasteSummaryCard" class="p-3 lg:p-5 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md shadow-lg space-y-2 lg:space-y-3 sticky bottom-20 lg:bottom-4 z-20">
+            <div id="wasteSelectedSlip" class="hidden rounded-xl border border-rose-200/80 dark:border-rose-800/70 bg-rose-50/40 dark:bg-rose-950/20 p-2.5 lg:p-3 space-y-2">
               <div class="flex items-center justify-between gap-2 text-xs">
-                <span class="font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
-                  <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
-                  <span>Phiếu tóm tắt mặt hàng chọn hủy (<span id="wasteSlipCount" class="font-mono">0</span> món)</span>
-                </span>
-                <button type="button" onclick="resetDirectWasteSelection()" class="text-xs font-semibold text-gray-500 hover:text-rose-600 transition-colors">Bỏ chọn hết</button>
+                <button type="button" onclick="toggleMobileSelectedSlip('wasteSelectedSlipMobileWrap','wasteSlipToggleText','wasteSlipChevron')" class="flex items-center gap-1.5 font-bold text-rose-700 dark:text-rose-300 min-w-0 text-left lg:cursor-default cursor-pointer">
+                  <i data-lucide="clipboard-list" class="w-3.5 h-3.5 shrink-0"></i>
+                  <span class="truncate">Đã chọn hủy (<span id="wasteSlipCount" class="font-mono">0</span> món)</span>
+                  <span id="wasteSlipToggleText" class="lg:hidden inline-flex items-center px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-900/60 text-[10px] font-bold text-rose-700 dark:text-rose-200 shrink-0">Xem danh sách</span>
+                  <svg id="wasteSlipChevron" class="lg:hidden w-3.5 h-3.5 text-rose-700 dark:text-rose-300 shrink-0 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M18 15l-6-6-6 6"/></svg>
+                </button>
+                <button type="button" onclick="resetDirectWasteSelection()" class="text-xs font-semibold text-gray-500 hover:text-rose-600 transition-colors shrink-0">Bỏ chọn hết</button>
               </div>
-              <div class="max-h-[100px] lg:max-h-[140px] overflow-y-auto overflow-x-auto custom-scrollbar rounded-xl border border-rose-200/70 dark:border-rose-800/60 bg-white dark:bg-gray-900">
+              <!-- Mobile Compact Card List -->
+              <div id="wasteSelectedSlipMobileWrap" class="hidden lg:hidden max-h-[38vh] overflow-y-auto custom-scrollbar space-y-2 pr-0.5">
+                <div id="wasteSelectedSlipMobileList" class="space-y-2"></div>
+              </div>
+              <!-- Desktop Full Table -->
+              <div class="hidden lg:block max-h-[140px] overflow-y-auto overflow-x-auto custom-scrollbar rounded-xl border border-rose-200/70 dark:border-rose-800/60 bg-white dark:bg-gray-900">
                 <table class="w-full text-xs text-left">
                   <thead class="bg-rose-50/80 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200 font-bold uppercase text-[10px] sticky top-0 z-10 border-b border-rose-200/70 dark:border-rose-800/60">
                     <tr>
@@ -4456,34 +4463,34 @@
               </div>
             </div>
 
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div class="flex items-center gap-6 flex-wrap">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+              <div class="grid grid-cols-3 sm:flex sm:items-center gap-2 sm:gap-6">
                 <div>
-                  <div class="text-xs text-gray-400 font-semibold uppercase">Số mặt hàng hủy:</div>
-                  <div class="font-mono font-bold text-base text-gray-900 dark:text-white tabular-nums">
-                    <span id="wasteSlipTotalItems">0</span> món
+                  <div class="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase">Mặt hàng</div>
+                  <div class="font-mono font-bold text-sm sm:text-base text-gray-900 dark:text-white tabular-nums">
+                    <span id="wasteSlipTotalItems">0</span> <span class="text-xs font-medium">món</span>
                   </div>
                 </div>
                 <div>
-                  <div class="text-xs text-gray-400 font-semibold uppercase">Tổng SL hủy:</div>
-                  <div class="font-mono font-bold text-base text-rose-600 dark:text-rose-400 tabular-nums">
+                  <div class="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase">Tổng SL hủy</div>
+                  <div class="font-mono font-bold text-sm sm:text-base text-rose-600 dark:text-rose-400 tabular-nums">
                     <span id="wasteSlipTotalQty">0</span>
                   </div>
                 </div>
-                <div>
-                  <div class="text-xs text-gray-400 font-semibold uppercase">Tổng giá trị hủy:</div>
-                  <div class="font-mono font-bold text-base text-rose-600 dark:text-rose-400 tabular-nums">
+                <div class="text-right sm:text-left">
+                  <div class="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase">Giá trị hủy</div>
+                  <div class="font-mono font-bold text-sm sm:text-base text-rose-600 dark:text-rose-400 tabular-nums truncate">
                     <span id="wasteSlipTotalAmount">0 ₫</span>
                   </div>
                 </div>
               </div>
 
-              <div class="flex items-center gap-2.5">
-                <button type="button" onclick="resetDirectWasteSelection()" class="px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-bold text-xs hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="resetDirectWasteSelection()" class="px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-bold text-xs hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors shrink-0">
                   Làm mới
                 </button>
-                <button type="button" id="btnSubmitDirectWasteBottom" onclick="submitDirectWaste()" disabled class="px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white font-bold text-xs shadow-md shadow-rose-600/20 flex items-center gap-2 transition-all opacity-50 cursor-not-allowed">
-                  <i data-lucide="check-circle" class="w-4 h-4"></i>
+                <button type="button" id="btnSubmitDirectWasteBottom" onclick="submitDirectWaste()" disabled class="flex-1 sm:flex-initial justify-center px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white font-bold text-xs shadow-md shadow-rose-600/20 flex items-center gap-2 transition-all opacity-50 cursor-not-allowed">
+                  <i data-lucide="check-circle" class="w-4 h-4 shrink-0"></i>
                   <span id="btnSubmitDirectWasteBottomText">Xác nhận tạo biên bản hủy (0)</span>
                 </button>
               </div>
@@ -5908,17 +5915,24 @@
         </div>
 
         <!-- Sticky Bottom Summary Bar & Action Button (Thiết kế đồng bộ với tab Xuất kho sử dụng) -->
-        <div id="orderCartSummaryCard" class="p-4 sm:p-5 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-lg space-y-3 sticky bottom-20 lg:bottom-4 z-20">
-          <!-- Phiếu nhỏ dạng bảng hiển thị các mặt hàng đã chọn đặt -->
-          <div id="orderCartSelectedSlip" class="hidden rounded-xl border border-emerald-200/80 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20 p-3 space-y-2">
+        <div id="orderCartSummaryCard" class="p-3 lg:p-5 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md shadow-lg space-y-2 lg:space-y-3 sticky bottom-20 lg:bottom-4 z-20">
+          <!-- Phiếu nhỏ hiển thị các mặt hàng đã chọn đặt -->
+          <div id="orderCartSelectedSlip" class="hidden rounded-xl border border-emerald-200/80 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20 p-2.5 lg:p-3 space-y-2">
             <div class="flex items-center justify-between gap-2 text-xs">
-              <span class="font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-                <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
-                <span>Phiếu tóm tắt mặt hàng đặt mua (<span id="orderCartItemCount" class="font-mono">0</span> món)</span>
-              </span>
-              <button type="button" onclick="clearOrderCart()" class="text-xs font-semibold text-gray-500 hover:text-rose-600 transition-colors">Bỏ chọn hết</button>
+              <button type="button" onclick="toggleMobileSelectedSlip('orderCartSelectedSlipMobileWrap','orderCartSlipToggleText','orderCartSlipChevron')" class="flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-300 min-w-0 text-left lg:cursor-default cursor-pointer">
+                <i data-lucide="clipboard-list" class="w-3.5 h-3.5 shrink-0"></i>
+                <span class="truncate">Giỏ đặt mua (<span id="orderCartItemCount" class="font-mono">0</span> món)</span>
+                <span id="orderCartSlipToggleText" class="lg:hidden inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/60 text-[10px] font-bold text-emerald-700 dark:text-emerald-200 shrink-0">Xem danh sách</span>
+                <svg id="orderCartSlipChevron" class="lg:hidden w-3.5 h-3.5 text-emerald-700 dark:text-emerald-300 shrink-0 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M18 15l-6-6-6 6"/></svg>
+              </button>
+              <button type="button" onclick="clearOrderCart()" class="text-xs font-semibold text-gray-500 hover:text-rose-600 transition-colors shrink-0">Bỏ chọn hết</button>
             </div>
-            <div class="max-h-[100px] lg:max-h-[140px] overflow-y-auto overflow-x-auto custom-scrollbar rounded-xl border border-emerald-200/70 dark:border-emerald-800/60 bg-white dark:bg-gray-900">
+            <!-- Mobile Compact Card List -->
+            <div id="orderCartSelectedSlipMobileWrap" class="hidden lg:hidden max-h-[38vh] overflow-y-auto custom-scrollbar space-y-2 pr-0.5">
+              <div id="orderCartSelectedSlipMobileList" class="space-y-2"></div>
+            </div>
+            <!-- Desktop Full Table -->
+            <div class="hidden lg:block max-h-[140px] overflow-y-auto overflow-x-auto custom-scrollbar rounded-xl border border-emerald-200/70 dark:border-emerald-800/60 bg-white dark:bg-gray-900">
               <table class="w-full text-xs text-left">
                 <thead class="bg-emerald-50/80 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-bold uppercase text-[10px] sticky top-0 z-10 border-b border-emerald-200/70 dark:border-emerald-800/60">
                   <tr>
@@ -5937,34 +5951,34 @@
             </div>
           </div>
 
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div class="flex items-center gap-6 flex-wrap">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+            <div class="grid grid-cols-3 sm:flex sm:items-center gap-2 sm:gap-6">
               <div>
-                <div class="text-xs text-gray-400 font-semibold uppercase">Số mặt hàng đặt:</div>
-                <div class="font-mono font-bold text-base sm:text-lg text-gray-900 dark:text-white tabular-nums">
-                  <span id="orderCartFooterCount">0</span> món
+                <div class="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase">Mặt hàng</div>
+                <div class="font-mono font-bold text-sm sm:text-lg text-gray-900 dark:text-white tabular-nums">
+                  <span id="orderCartFooterCount">0</span> <span class="text-xs font-medium">món</span>
                 </div>
               </div>
               <div>
-                <div class="text-xs text-gray-400 font-semibold uppercase">Tổng số lượng đặt:</div>
-                <div class="font-mono font-bold text-base sm:text-lg text-emerald-600 dark:text-emerald-400 tabular-nums">
+                <div class="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase">Tổng SL</div>
+                <div class="font-mono font-bold text-sm sm:text-lg text-emerald-600 dark:text-emerald-400 tabular-nums">
                   <span id="orderCartTotalQty">0</span>
                 </div>
               </div>
-              <div>
-                <div class="text-xs text-gray-400 font-semibold uppercase">Tổng giá trị ước tính:</div>
-                <div class="font-mono font-bold text-base sm:text-lg text-brand-600 dark:text-brand-400 tabular-nums">
+              <div class="text-right sm:text-left">
+                <div class="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase">Ước tính</div>
+                <div class="font-mono font-bold text-sm sm:text-lg text-brand-600 dark:text-brand-400 tabular-nums truncate">
                   <span id="orderCartTotalAmount">0 ₫</span>
                 </div>
               </div>
             </div>
 
-            <div class="flex items-center gap-2.5">
-              <button type="button" onclick="clearOrderCart()" class="px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-bold text-xs hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="clearOrderCart()" class="px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-bold text-xs hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors shrink-0">
                 Làm mới
               </button>
-              <button type="button" id="btnSubmitPortalOrder" onclick="reviewOrder()" disabled class="px-6 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 active:scale-[0.99] text-white font-bold text-xs shadow-md shadow-brand-500/20 flex items-center gap-2 transition-all opacity-50 cursor-not-allowed">
-                <i data-lucide="check-circle" class="w-4 h-4"></i>
+              <button type="button" id="btnSubmitPortalOrder" onclick="reviewOrder()" disabled class="flex-1 sm:flex-initial justify-center px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 active:scale-[0.99] text-white font-bold text-xs shadow-md shadow-brand-500/20 flex items-center gap-2 transition-all opacity-50 cursor-not-allowed">
+                <i data-lucide="check-circle" class="w-4 h-4 shrink-0"></i>
                 <span>Xác Nhận Gửi Đơn Hàng</span>
               </button>
             </div>
@@ -7362,17 +7376,24 @@
           </div>
 
           <!-- Sticky Bottom Summary Bar & Bảng con hiển thị các mã đã chọn kiểm kê -->
-          <div class="p-4 sm:p-5 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-lg space-y-3 sticky bottom-20 lg:bottom-4 z-20">
+          <div class="p-3 lg:p-5 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md shadow-lg space-y-2 lg:space-y-3 sticky bottom-20 lg:bottom-4 z-20">
             <!-- Bảng con hiển thị các mã hàng user đã chọn -->
-            <div id="kkSelectedSlip" class="hidden rounded-xl border border-emerald-200/80 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20 p-3 space-y-2">
+            <div id="kkSelectedSlip" class="hidden rounded-xl border border-emerald-200/80 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20 p-2.5 lg:p-3 space-y-2">
               <div class="flex items-center justify-between gap-2 text-xs">
-                <span class="font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-                  <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
-                  <span>Danh sách mã hàng đã chọn kiểm kê (<span id="kkSlipCount" class="font-mono">0</span> món)</span>
-                </span>
-                <button type="button" onclick="clearAuditSelection()" class="text-xs font-semibold text-gray-500 hover:text-rose-600 transition-colors">Bỏ chọn hết</button>
+                <button type="button" onclick="toggleMobileSelectedSlip('kkSelectedSlipMobileWrap','kkSlipToggleText','kkSlipChevron')" class="flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-300 min-w-0 text-left lg:cursor-default cursor-pointer">
+                  <i data-lucide="clipboard-list" class="w-3.5 h-3.5 shrink-0"></i>
+                  <span class="truncate">Đã chọn kiểm kê (<span id="kkSlipCount" class="font-mono">0</span> món)</span>
+                  <span id="kkSlipToggleText" class="lg:hidden inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/60 text-[10px] font-bold text-emerald-700 dark:text-emerald-200 shrink-0">Xem danh sách</span>
+                  <svg id="kkSlipChevron" class="lg:hidden w-3.5 h-3.5 text-emerald-700 dark:text-emerald-300 shrink-0 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M18 15l-6-6-6 6"/></svg>
+                </button>
+                <button type="button" onclick="clearAuditSelection()" class="text-xs font-semibold text-gray-500 hover:text-rose-600 transition-colors shrink-0">Bỏ chọn hết</button>
               </div>
-              <div class="max-h-[120px] lg:max-h-[160px] overflow-y-auto overflow-x-auto custom-scrollbar rounded-xl border border-emerald-200/70 dark:border-emerald-800/60 bg-white dark:bg-gray-900">
+              <!-- Mobile Compact Card List -->
+              <div id="kkSelectedSlipMobileWrap" class="hidden lg:hidden max-h-[38vh] overflow-y-auto custom-scrollbar space-y-2 pr-0.5">
+                <div id="kkSelectedSlipMobileList" class="space-y-2"></div>
+              </div>
+              <!-- Desktop Full Table -->
+              <div class="hidden lg:block max-h-[160px] overflow-y-auto overflow-x-auto custom-scrollbar rounded-xl border border-emerald-200/70 dark:border-emerald-800/60 bg-white dark:bg-gray-900">
                 <table class="w-full text-xs text-left">
                   <thead class="bg-emerald-50/80 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-bold uppercase text-[10px] sticky top-0 z-10 border-b border-emerald-200/70 dark:border-emerald-800/60">
                     <tr>
@@ -7393,39 +7414,39 @@
               </div>
             </div>
 
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div class="flex items-center gap-5 flex-wrap">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3">
+              <div class="grid grid-cols-3 lg:flex lg:items-center gap-2 lg:gap-5">
                 <div>
-                  <div class="text-xs text-gray-400 font-semibold uppercase">Số mã đã chọn:</div>
-                  <div class="font-mono font-bold text-base sm:text-lg text-gray-900 dark:text-white tabular-nums">
-                    <span id="kkSelectedTotalItems">0</span> món
+                  <div class="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase">Đã chọn</div>
+                  <div class="font-mono font-bold text-sm sm:text-lg text-gray-900 dark:text-white tabular-nums">
+                    <span id="kkSelectedTotalItems">0</span> <span class="text-xs font-medium">món</span>
                   </div>
                 </div>
                 <div>
-                  <div class="text-xs text-gray-400 font-semibold uppercase">Tổng sử dụng trong kỳ:</div>
-                  <div class="font-mono font-bold text-base sm:text-lg text-teal-600 dark:text-teal-400 tabular-nums">
+                  <div class="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase">Sử dụng</div>
+                  <div class="font-mono font-bold text-sm sm:text-lg text-teal-600 dark:text-teal-400 tabular-nums">
                     <span id="kkSelectedTotalUsage">0</span>
                   </div>
                 </div>
-                <div>
-                  <div class="text-xs text-gray-400 font-semibold uppercase">Giá trị tồn thực tế:</div>
-                  <div class="font-mono font-bold text-base sm:text-lg text-brand-600 dark:text-brand-400 tabular-nums">
+                <div class="text-right lg:text-left">
+                  <div class="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase">Tồn thực tế</div>
+                  <div class="font-mono font-bold text-sm sm:text-lg text-brand-600 dark:text-brand-400 tabular-nums truncate">
                     <span id="kkSelectedTotalValue">0 ₫</span>
                   </div>
                 </div>
               </div>
 
-              <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
-                <input type="text" id="kkSlipNote" placeholder="Ghi chú phiếu kiểm kê..." class="input h-9 text-xs w-full sm:w-52">
-                <button type="button" onclick="clearAuditSelection()" class="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-bold text-xs hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors shrink-0">
+              <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                <input type="text" id="kkSlipNote" placeholder="Ghi chú phiếu kiểm kê..." class="input h-9 text-xs w-full sm:w-48">
+                <button type="button" onclick="clearAuditSelection()" class="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-bold text-xs hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors shrink-0">
                   Bỏ chọn
                 </button>
-                <button type="button" onclick="exportAuditExcel()" class="px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center gap-1.5 transition-colors shrink-0">
+                <button type="button" onclick="exportAuditExcel()" class="px-3 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center gap-1.5 transition-colors shrink-0">
                   <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-                  <span>Xuất Excel</span>
+                  <span class="hidden sm:inline">Xuất Excel</span>
                 </button>
-                <button type="button" id="btnSaveAuditBottom" onclick="saveAudit()" disabled class="px-5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 active:scale-[0.99] text-white font-bold text-xs shadow-md shadow-brand-500/20 flex items-center gap-2 transition-all opacity-50 cursor-not-allowed shrink-0">
-                  <i data-lucide="save" class="w-4 h-4"></i>
+                <button type="button" id="btnSaveAuditBottom" onclick="saveAudit()" disabled class="flex-1 sm:flex-initial justify-center px-4 sm:px-5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 active:scale-[0.99] text-white font-bold text-xs shadow-md shadow-brand-500/20 flex items-center gap-2 transition-all opacity-50 cursor-not-allowed shrink-0">
+                  <i data-lucide="save" class="w-4 h-4 shrink-0"></i>
                   <span>Lưu phiếu kiểm kê</span>
                 </button>
               </div>

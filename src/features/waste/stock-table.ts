@@ -343,6 +343,10 @@ export function updateWasteKPIs(): void {
   const slipWrap = document.getElementById('wasteSelectedSlip');
   const slipCount = document.getElementById('wasteSlipCount');
   const slipList = document.getElementById('wasteSelectedSlipList');
+  const slipMobileWrap = document.getElementById('wasteSelectedSlipMobileWrap');
+  const slipMobileList = document.getElementById('wasteSelectedSlipMobileList');
+  const slipToggleText = document.getElementById('wasteSlipToggleText');
+  const slipChevron = document.getElementById('wasteSlipChevron');
   const slipTotalItems = document.getElementById('wasteSlipTotalItems');
   const slipTotalQty = document.getElementById('wasteSlipTotalQty');
   const slipTotalAmt = document.getElementById('wasteSlipTotalAmount');
@@ -350,6 +354,11 @@ export function updateWasteKPIs(): void {
   const bottomBtnText = document.getElementById('btnSubmitDirectWasteBottomText');
 
   if (slipWrap) slipWrap.classList.toggle('hidden', selectedCount === 0);
+  if (selectedCount === 0 && slipMobileWrap) {
+    slipMobileWrap.classList.add('hidden');
+    if (slipToggleText) slipToggleText.textContent = 'Xem danh sách';
+    if (slipChevron) slipChevron.style.transform = '';
+  }
   adjustListHeightForSubTable(selectedCount > 0, 'fnbWasteStockScroll', 'fnbWasteStockMobileCards');
   if (slipCount) slipCount.textContent = String(selectedCount);
   if (slipTotalItems) slipTotalItems.textContent = String(selectedCount);
@@ -384,8 +393,30 @@ export function updateWasteKPIs(): void {
         </tr>
       `;
     }).join('');
-    if (window.lucide) window.lucide.createIcons();
   }
+  if (slipMobileList) {
+    slipMobileList.innerHTML = selectedItems.map((i, idx) => {
+      const uPrice = Number(i.unit_price) || 0;
+      const lineAmt = (Number(i.wasteQty) || 0) * uPrice;
+      return `
+        <div class="rounded-xl border border-rose-200/70 dark:border-rose-800/60 bg-white dark:bg-gray-900 p-2.5 flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-gray-900 dark:text-white leading-snug truncate">${idx + 1}. ${escapeHtml(i.name || i.code)}</div>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 text-[11px]">
+              <span class="font-mono text-rose-600 dark:text-rose-400 font-semibold">${escapeHtml(i.code)}</span>
+              <span class="font-mono font-bold text-rose-700 dark:text-rose-300">${Number(i.wasteQty).toLocaleString('vi-VN')} ${escapeHtml(i.unit || '')}</span>
+              <span class="font-mono text-gray-500 dark:text-gray-400 price-col">· ${Math.round(lineAmt).toLocaleString('vi-VN')} ₫</span>
+            </div>
+            <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 truncate">Lý do: ${escapeHtml(i.wasteReason || 'Hàng hỏng')}</div>
+          </div>
+          <button type="button" onclick="removeDirectWasteLine('${escapeHtml(i.code)}')" class="p-1 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0" title="Bỏ mặt hàng này">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `;
+    }).join('');
+  }
+  if ((slipList || slipMobileList) && window.lucide) window.lucide.createIcons();
 }
 
 export function removeDirectWasteLine(code: string): void {

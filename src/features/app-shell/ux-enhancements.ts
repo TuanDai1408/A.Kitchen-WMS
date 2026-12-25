@@ -288,6 +288,17 @@ function closeTopmostOpenModal(): boolean {
   return true;
 }
 
+export function toggleMobileSelectedSlip(wrapId: string, textId: string, chevronId: string): void {
+  if (typeof window !== 'undefined' && window.innerWidth >= 1024) return;
+  const wrap = document.getElementById(wrapId);
+  const textEl = document.getElementById(textId);
+  const chev = document.getElementById(chevronId);
+  if (!wrap) return;
+  const isNowHidden = wrap.classList.toggle('hidden');
+  if (textEl) textEl.textContent = isNowHidden ? 'Xem danh sách' : 'Thu gọn';
+  if (chev) chev.style.transform = isNowHidden ? '' : 'rotate(180deg)';
+}
+
 export function toggleTodayQuickActions(): void {
   const grid = document.getElementById('todayQuickActionsGrid');
   const btn = document.getElementById('btnToggleTodayQuick');
@@ -487,6 +498,7 @@ export function initGlobalUxEnhancements(): void {
   w.clearBcFormDraft = clearBcFormDraft;
   w.renderTodayQuickActions = renderTodayQuickActions;
   w.toggleTodayQuickActions = toggleTodayQuickActions;
+  w.toggleMobileSelectedSlip = toggleMobileSelectedSlip;
 }
 
 if (typeof document !== 'undefined') {
