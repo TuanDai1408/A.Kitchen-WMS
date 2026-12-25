@@ -318,7 +318,17 @@ export function updateKitchenIssueKPIs(): void {
   const slipWrap = document.getElementById('kitchenIssueSelectedSlip');
   const slipCount = document.getElementById('kitchenIssueSlipCount');
   const slipList = document.getElementById('kitchenIssueSelectedSlipList');
+  const slipMobileWrap = document.getElementById('kitchenIssueSelectedSlipMobileWrap');
+  const slipMobileList = document.getElementById('kitchenIssueSelectedSlipMobileList');
+  const slipToggleText = document.getElementById('kitchenIssueSlipToggleText');
+  const slipChevron = document.getElementById('kitchenIssueSlipChevron');
+
   if (slipWrap) slipWrap.classList.toggle('hidden', countItems === 0);
+  if (countItems === 0 && slipMobileWrap) {
+    slipMobileWrap.classList.add('hidden');
+    if (slipToggleText) slipToggleText.textContent = 'Xem danh sách';
+    if (slipChevron) slipChevron.style.transform = '';
+  }
   adjustListHeightForSubTable(countItems > 0, 'kitchenIssueItemsScroll', 'kitchenIssueItemsMobile');
   if (slipCount) slipCount.textContent = String(countItems);
   if (slipList) {
@@ -348,7 +358,36 @@ export function updateKitchenIssueKPIs(): void {
         </td>
       </tr>
     `).join('');
-    if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+  }
+  if (slipMobileList) {
+    slipMobileList.innerHTML = selectedList.map((l, idx) => `
+      <div class="rounded-xl border border-emerald-200/70 dark:border-emerald-800/60 bg-white dark:bg-gray-900 p-2.5 space-y-2">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-gray-900 dark:text-white leading-snug truncate">${idx + 1}. ${escapeHtml(l.item_name)}</div>
+            <div class="flex items-center gap-2 mt-0.5 text-[11px]">
+              <span class="font-mono text-brand-600 dark:text-brand-400 font-semibold">${escapeHtml(l.item_code)}</span>
+              <span class="font-mono font-bold text-emerald-700 dark:text-emerald-400">${formatNumber(l.qty)} ${escapeHtml(l.unit)}</span>
+              <span class="font-mono text-gray-500 dark:text-gray-400 price-col">· ${formatVND(l.amount)}</span>
+            </div>
+          </div>
+          <button type="button" onclick="removeKitchenSelectedLine('${l.item_code}')" class="p-1 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0" title="Bỏ mặt hàng này">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <input type="text" value="${escapeHtml(l.batch_hsd || '')}" placeholder="Số lô / HSD"
+            oninput="onKitchenLineBatchInput('${l.item_code}', this.value)"
+            class="w-full px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800 text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+          <input type="text" value="${escapeHtml(l.notes || '')}" placeholder="Ghi chú..."
+            oninput="onKitchenLineNoteInput('${l.item_code}', this.value)"
+            class="w-full px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800 text-xs text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-brand-500">
+        </div>
+      </div>
+    `).join('');
+  }
+  if ((slipList || slipMobileList) && typeof lucide !== 'undefined' && lucide.createIcons) {
+    lucide.createIcons();
   }
 
   const submitBtn = document.getElementById('btnSubmitKitchenIssue') as HTMLButtonElement | null;
@@ -360,6 +399,17 @@ export function updateKitchenIssueKPIs(): void {
       submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
     }
   }
+}
+
+export function toggleKitchenIssueSlipMobile(): void {
+  if (typeof window !== 'undefined' && window.innerWidth >= 1024) return;
+  const wrap = document.getElementById('kitchenIssueSelectedSlipMobileWrap');
+  const textEl = document.getElementById('kitchenIssueSlipToggleText');
+  const chev = document.getElementById('kitchenIssueSlipChevron');
+  if (!wrap) return;
+  const isNowHidden = wrap.classList.toggle('hidden');
+  if (textEl) textEl.textContent = isNowHidden ? 'Xem danh sách' : 'Thu gọn';
+  if (chev) chev.style.transform = isNowHidden ? '' : 'rotate(180deg)';
 }
 
 export function removeKitchenSelectedLine(itemCode: string): void {

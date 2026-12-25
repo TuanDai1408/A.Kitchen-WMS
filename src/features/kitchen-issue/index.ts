@@ -9,6 +9,7 @@ import {
   onKitchenLineNoteInput,
   onKitchenIssuePurposeChange,
   updateKitchenIssueKPIs,
+  toggleKitchenIssueSlipMobile,
   removeKitchenSelectedLine,
   resetKitchenIssueForm,
   submitCreateKitchenIssue
@@ -165,6 +166,7 @@ win.onKitchenLineBatchInput = onKitchenLineBatchInput;
 win.onKitchenLineNoteInput = onKitchenLineNoteInput;
 win.onKitchenIssuePurposeChange = onKitchenIssuePurposeChange;
 win.updateKitchenIssueKPIs = updateKitchenIssueKPIs;
+win.toggleKitchenIssueSlipMobile = toggleKitchenIssueSlipMobile;
 win.removeKitchenSelectedLine = removeKitchenSelectedLine;
 win.resetKitchenIssueForm = resetKitchenIssueForm;
 win.submitCreateKitchenIssue = submitCreateKitchenIssue;

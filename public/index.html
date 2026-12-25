@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261225_0955">
+  <link rel="stylesheet" href="/assets/app.css?v=20261225_1005">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261225_0955"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261225_1005"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -4111,18 +4111,27 @@
             </div>
           </div>
 
-          <!-- Sticky Bottom Summary Bar & Action Button (kèm Phiếu nhỏ danh sách mặt hàng đã chọn) -->
-          <div class="p-4 sm:p-5 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-lg space-y-3 sticky bottom-20 lg:bottom-4 z-20">
-            <!-- Phiếu nhỏ dạng bảng hiển thị các mặt hàng đã chọn định lượng xuất -->
-            <div id="kitchenIssueSelectedSlip" class="hidden rounded-xl border border-emerald-200/80 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20 p-3 space-y-2">
+          <!-- Sticky Bottom Summary Bar & Action Button (Desktop: mở sẵn bảng | Mobile: thu gọn 1 dòng, bấm để xổ thẻ gọn) -->
+          <div class="p-3 lg:p-5 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md shadow-lg space-y-2 lg:space-y-3 sticky bottom-20 lg:bottom-4 z-20">
+            <!-- Phiếu tóm tắt mặt hàng đã chọn -->
+            <div id="kitchenIssueSelectedSlip" class="hidden rounded-xl border border-emerald-200/80 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20 p-2.5 lg:p-3 space-y-2">
               <div class="flex items-center justify-between gap-2 text-xs">
-                <span class="font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-                  <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
-                  <span>Phiếu tóm tắt mặt hàng xuất kho (<span id="kitchenIssueSlipCount" class="font-mono">0</span> món)</span>
-                </span>
-                <button type="button" onclick="resetKitchenIssueForm()" class="text-xs font-semibold text-gray-500 hover:text-rose-600 transition-colors">Bỏ chọn hết</button>
+                <button type="button" onclick="toggleKitchenIssueSlipMobile()" class="flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-300 min-w-0 text-left lg:cursor-default cursor-pointer">
+                  <i data-lucide="clipboard-list" class="w-3.5 h-3.5 shrink-0"></i>
+                  <span class="truncate">Đã chọn (<span id="kitchenIssueSlipCount" class="font-mono">0</span> món)</span>
+                  <span id="kitchenIssueSlipToggleText" class="lg:hidden inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/60 text-[10px] font-bold text-emerald-700 dark:text-emerald-200 shrink-0">Xem danh sách</span>
+                  <svg id="kitchenIssueSlipChevron" class="lg:hidden w-3.5 h-3.5 text-emerald-700 dark:text-emerald-300 shrink-0 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M18 15l-6-6-6 6"/></svg>
+                </button>
+                <button type="button" onclick="resetKitchenIssueForm()" class="text-xs font-semibold text-gray-500 hover:text-rose-600 transition-colors shrink-0">Bỏ chọn hết</button>
               </div>
-              <div class="max-h-[100px] lg:max-h-[140px] overflow-y-auto overflow-x-auto custom-scrollbar rounded-xl border border-emerald-200/70 dark:border-emerald-800/60 bg-white dark:bg-gray-900">
+
+              <!-- Mobile Compact Card List (Thu gọn mặc định để không che màn hình) -->
+              <div id="kitchenIssueSelectedSlipMobileWrap" class="hidden lg:hidden max-h-[38vh] overflow-y-auto custom-scrollbar space-y-2 pr-0.5">
+                <div id="kitchenIssueSelectedSlipMobileList" class="space-y-2"></div>
+              </div>
+
+              <!-- Desktop Full Table (Giữ nguyên 100% trên màn hình lớn) -->
+              <div class="hidden lg:block max-h-[140px] overflow-y-auto overflow-x-auto custom-scrollbar rounded-xl border border-emerald-200/70 dark:border-emerald-800/60 bg-white dark:bg-gray-900">
                 <table class="w-full text-xs text-left">
                   <thead class="bg-emerald-50/80 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-bold uppercase text-[10px] sticky top-0 z-10 border-b border-emerald-200/70 dark:border-emerald-800/60">
                     <tr>
@@ -4143,35 +4152,35 @@
               </div>
             </div>
 
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div class="flex items-center gap-6 flex-wrap">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+              <div class="grid grid-cols-3 sm:flex sm:items-center gap-2 sm:gap-6">
                 <div>
-                  <div class="text-xs text-gray-400 font-semibold uppercase">Số mặt hàng xuất:</div>
-                  <div class="font-mono font-bold text-base sm:text-lg text-gray-900 dark:text-white tabular-nums">
-                    <span id="kitchenIssueTotalItems">0</span> món
+                  <div class="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase">Mặt hàng</div>
+                  <div class="font-mono font-bold text-sm sm:text-lg text-gray-900 dark:text-white tabular-nums">
+                    <span id="kitchenIssueTotalItems">0</span> <span class="text-xs font-medium">món</span>
                   </div>
                 </div>
                 <div>
-                  <div class="text-xs text-gray-400 font-semibold uppercase">Tổng định lượng xuất:</div>
-                  <div class="font-mono font-bold text-base sm:text-lg text-emerald-600 dark:text-emerald-400 tabular-nums">
+                  <div class="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase">Tổng SL</div>
+                  <div class="font-mono font-bold text-sm sm:text-lg text-emerald-600 dark:text-emerald-400 tabular-nums">
                     <span id="kitchenIssueTotalQty">0</span>
                   </div>
                 </div>
-                <div>
-                  <div class="text-xs text-gray-400 font-semibold uppercase">Tổng giá trị xuất kho:</div>
-                  <div class="font-mono font-bold text-base sm:text-lg text-brand-600 dark:text-brand-400 tabular-nums">
+                <div class="text-right sm:text-left">
+                  <div class="text-[10px] sm:text-xs text-gray-400 font-semibold uppercase">Giá trị</div>
+                  <div class="font-mono font-bold text-sm sm:text-lg text-brand-600 dark:text-brand-400 tabular-nums truncate">
                     <span id="kitchenIssueTotalAmount">0 ₫</span>
                   </div>
                 </div>
               </div>
 
-              <div class="flex items-center gap-2.5">
-                <button type="button" onclick="resetKitchenIssueForm()" class="px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-bold text-xs hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="resetKitchenIssueForm()" class="px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-bold text-xs hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors shrink-0">
                   Làm mới
                 </button>
-                <button type="button" id="btnSubmitKitchenIssue" onclick="submitCreateKitchenIssue()" disabled class="px-6 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 active:scale-[0.99] text-white font-bold text-xs shadow-md shadow-brand-500/20 flex items-center gap-2 transition-all opacity-50 cursor-not-allowed">
-                  <i data-lucide="check-circle" class="w-4 h-4"></i>
-                  <span>Xác Nhận &amp; Xuất Kho Sử Dụng</span>
+                <button type="button" id="btnSubmitKitchenIssue" onclick="submitCreateKitchenIssue()" disabled class="flex-1 sm:flex-initial justify-center px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 active:scale-[0.99] text-white font-bold text-xs shadow-md shadow-brand-500/20 flex items-center gap-2 transition-all opacity-50 cursor-not-allowed">
+                  <i data-lucide="check-circle" class="w-4 h-4 shrink-0"></i>
+                  <span>Xác Nhận &amp; Xuất Kho</span>
                 </button>
               </div>
             </div>
