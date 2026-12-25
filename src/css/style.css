@@ -2261,3 +2261,18 @@ table td {
       linear-gradient(to left, rgba(0, 0, 0, 0.32) 0%, rgba(0, 0, 0, 0) 100%);
   }
 }
+
+/* 8. Friendly Large-Font Accessibility Mode & Invalid Field Focus Highlight */
+html.ak-font-large {
+  font-size: 17.5px;
+}
+
+@keyframes akFieldErrorPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0); }
+  20%, 60% { box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.28); }
+}
+
+.ak-field-error-flash {
+  border-color: #e11d48 !important;
+  animation: akFieldErrorPulse 1.2s ease-in-out 2;
+}

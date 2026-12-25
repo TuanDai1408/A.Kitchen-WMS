@@ -30,7 +30,10 @@ import {
 import {
   isDarkModeActive,
   toggleTheme,
-  initTheme
+  initTheme,
+  isLargeFontActive,
+  toggleFontScale,
+  initFontScale
 } from './theme';
 
 import {
@@ -154,9 +157,12 @@ if (typeof window !== 'undefined') {
   w.closeSidebar = closeSidebar;
   w.toggleSidebar = toggleSidebar;
 
-  // Theme
+  // Theme & Font Scale
   w.isDarkModeActive = isDarkModeActive;
   w.toggleTheme = toggleTheme;
+  w.isLargeFontActive = isLargeFontActive;
+  w.toggleFontScale = toggleFontScale;
+  w.initFontScale = initFontScale;
 
   // Mobile Hub & Lightbox
   w.TAB_META = TAB_META;

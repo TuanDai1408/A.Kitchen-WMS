@@ -70,6 +70,10 @@ export function filterSidebarMenu(query: string): void {
     if (catHasVisible) {
       cat.classList.remove('hidden');
       (cat as HTMLElement).style.display = '';
+      if (q) {
+        const ul = cat.querySelector('ul');
+        if (ul) ul.classList.remove('hidden');
+      }
     } else {
       cat.classList.add('hidden');
       (cat as HTMLElement).style.display = 'none';

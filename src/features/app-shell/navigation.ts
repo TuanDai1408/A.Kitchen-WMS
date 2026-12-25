@@ -139,6 +139,12 @@ export function switchTab(tabId: string, btn?: HTMLElement, forceReload: boolean
   // Không lưu các màn hình thông báo hệ thống (tab-403/404/locked) vào localStorage để tránh user bị kẹt mãi ở màn hình chờ phân quyền sau khi đã được cấp quyền
   if (tabId !== 'tab-403' && tabId !== 'tab-404' && tabId !== 'tab-account-locked') {
     try { localStorage.setItem('orbit_active_tab', tabId); } catch (e) {}
+    if (typeof w.recordRecentTab === 'function') {
+      w.recordRecentTab(tabId);
+    }
+    if (tabId === 'portal-baocao' && typeof w.checkBcFormDraftBanner === 'function') {
+      setTimeout(() => w.checkBcFormDraftBanner(), 80);
+    }
   }
 
   // Close mobile drawer on tab click (< 1280px)
