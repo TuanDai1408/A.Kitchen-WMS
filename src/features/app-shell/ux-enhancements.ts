@@ -99,11 +99,11 @@ export function renderSidebarRecentTabs(activeTabId?: string): void {
   box.classList.remove('hidden');
   list.innerHTML = items.map(({ tabId, label }) => {
     const isAct = tabId === curTab;
-    return `<button type="button" onclick="switchTab('${escUxHtml(tabId)}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium truncate text-left transition-colors cursor-pointer border ${
+    return `<button type="button" onclick="switchTab('${escUxHtml(tabId)}')" class="w-full px-2.5 py-1.5 rounded-lg text-xs leading-snug break-words text-left transition-colors cursor-pointer border flex items-center justify-between gap-2 ${
       isAct
         ? 'bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 border-brand-200 dark:border-brand-800 font-semibold'
-        : 'bg-gray-50 dark:bg-gray-900/70 text-gray-700 dark:text-gray-300 border-gray-200/80 dark:border-gray-800 hover:border-brand-400 hover:text-brand-700 dark:hover:text-brand-300'
-    }" title="${escUxHtml(label)}">${escUxHtml(label)}</button>`;
+        : 'bg-gray-50 dark:bg-gray-900/70 text-gray-700 dark:text-gray-300 border-gray-200/80 dark:border-gray-800 hover:border-brand-400 hover:text-brand-700 dark:hover:text-brand-300 font-medium'
+    }" title="${escUxHtml(label)}"><span>${escUxHtml(label)}</span>${isAct ? '<span class="w-1.5 h-1.5 rounded-full bg-brand-500 shrink-0"></span>' : ''}</button>`;
   }).join('');
 }
 
