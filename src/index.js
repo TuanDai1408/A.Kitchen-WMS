@@ -1393,7 +1393,9 @@ export default {
 
       // 1.1 GET /api/branches (Tối ưu: RAM Cache 300s, không ghi DB trong GET)
       if (pathname === '/api/branches' && request.method === 'GET') {
-        const memBranches = !isNoCache ? getMemoryCache('api_branches') : null;
+        const includeInactive = searchParams.get('include_inactive') === '1';
+        const memKey = includeInactive ? 'api_branches_all' : 'api_branches';
+        const memBranches = !isNoCache ? getMemoryCache(memKey) : null;
         if (memBranches) {
           const resp = new Response(JSON.stringify(memBranches), { headers: corsHeaders });
           resp.headers.set('X-D1-Cache', 'RAM-HIT');
@@ -1410,6 +1412,7 @@ export default {
                 COALESCE(b.id, LOWER(s.site_code)) as id,
                 s.site_code as code,
                 COALESCE(b.name, s.site_name, s.name) as name,
+                s.name as short_name,
                 s.region,
                 COALESCE(b.address, 'Hệ thống căn tin Tân Long Group') as address,
                 COALESCE(b.phone, '0903.000.xxx') as phone,
@@ -1418,7 +1421,7 @@ export default {
                 s.site_type
               FROM sites s
               LEFT JOIN branches b ON LOWER(b.code) = LOWER(s.site_code)
-              WHERE s.site_name IS NOT NULL AND s.site_name != '' AND COALESCE(b.is_active, 1) = 1
+              WHERE s.site_name IS NOT NULL AND s.site_name != '' ${includeInactive ? '' : 'AND COALESCE(b.is_active, 1) = 1'}
               ORDER BY s.site_code
             `,
             pg: `
@@ -1426,6 +1429,7 @@ export default {
                 COALESCE(b.id, LOWER(s.site_code)) as id,
                 s.site_code as code,
                 COALESCE(b.name, s.site_name, s.name) as name,
+                s.name as short_name,
                 s.region,
                 COALESCE(b.address, 'Hệ thống căn tin Tân Long Group') as address,
                 COALESCE(b.phone, '0903.000.xxx') as phone,
@@ -1434,7 +1438,7 @@ export default {
                 s.site_type
               FROM sites s
               LEFT JOIN branches b ON LOWER(b.code) = LOWER(s.site_code)
-              WHERE s.site_name IS NOT NULL AND s.site_name != '' AND COALESCE(b.is_active, true) = true
+              WHERE s.site_name IS NOT NULL AND s.site_name != '' ${includeInactive ? '' : 'AND COALESCE(b.is_active, true) = true'}
               ORDER BY s.site_code
             `
           });
@@ -1445,11 +1449,246 @@ export default {
           }
 
           const responseData = { success: true, data: results };
-          setMemoryCache('api_branches', responseData, 300);
+          setMemoryCache(memKey, responseData, 300);
           return createCachedResponse(responseData, 300, corsHeaders, isNoCache, url, request, ctx, url.toString());
         } catch (dbErr) {
           console.warn('D1 limit or connection fallback for branches:', dbErr.message);
           return new Response(JSON.stringify({ success: true, data: MASTER_14_SITES_FALLBACK, fallback: true }), { headers: corsHeaders });
+        }
+      }
+
+      // 1.1.1 POST /api/branches - Thêm Site SACN mới (đồng bộ cả sites & branches)
+      if (pathname === '/api/branches' && request.method === 'POST') {
+        const auth = await requireCallerPermission(env, request, ['fnb-sites', 'sys-config'], 'create', 'Bạn không có quyền thêm Site mới');
+        if (!auth.ok) return auth.response;
+        try {
+          const body = await request.json().catch(() => ({}));
+          const rawCode = String(body.code || body.site_code || '').trim().toUpperCase().replace(/\s+/g, '');
+          const rawName = String(body.name || body.short_name || '').trim();
+          const region = String(body.region || 'Miền Nam').trim() || 'Miền Nam';
+          const siteType = String(body.site_type || 'SITE').trim() || 'SITE';
+          const address = String(body.address || '').trim() || 'Hệ thống căn tin Tân Long Group';
+          const phone = String(body.phone || '').trim() || '0900000000';
+          const budget = Math.max(0, Number(body.budget ?? 1000000) || 0);
+          const isActive = body.is_active === undefined ? true : Boolean(Number(body.is_active) !== 0 && body.is_active !== false);
+
+          if (!rawCode || !/^[A-Z0-9_-]{2,20}$/.test(rawCode)) {
+            return new Response(JSON.stringify({ success: false, error: 'Mã Site không hợp lệ (2–20 ký tự chữ/số, VD: K105).' }), { status: 400, headers: corsHeaders });
+          }
+          if (!rawName) {
+            return new Response(JSON.stringify({ success: false, error: 'Vui lòng nhập Tên Site.' }), { status: 400, headers: corsHeaders });
+          }
+
+          const shortName = rawName.toUpperCase().startsWith(rawCode + ' - ')
+            ? rawName.slice(rawCode.length + 3).trim()
+            : rawName;
+          const fullName = rawName.toUpperCase().startsWith(rawCode + ' - ')
+            ? rawName
+            : `${rawCode} - ${shortName}`;
+          const branchId = rawCode.toLowerCase();
+
+          const existing = await db.queryOne(env, `SELECT site_code FROM sites WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [rawCode]).catch(() => null);
+          if (existing) {
+            return new Response(JSON.stringify({ success: false, error: `Mã Site "${rawCode}" đã tồn tại trong hệ thống.` }), { status: 409, headers: corsHeaders });
+          }
+
+          await db.withTransaction(env, async (tx) => {
+            await tx.exec(`
+              INSERT INTO sites (site_code, name, site_name, region, budget_limit, site_type)
+              VALUES (?, ?, ?, ?, ?, ?)
+            `, [rawCode, shortName, fullName, region, budget, siteType]);
+
+            await tx.exec({
+              d1: `
+                INSERT INTO branches (id, code, name, address, phone, is_active)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (id) DO UPDATE SET
+                  code = excluded.code,
+                  name = excluded.name,
+                  address = excluded.address,
+                  phone = excluded.phone,
+                  is_active = excluded.is_active
+              `,
+              pg: `
+                INSERT INTO branches (id, code, name, address, phone, is_active)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (id) DO UPDATE SET
+                  code = excluded.code,
+                  name = excluded.name,
+                  address = excluded.address,
+                  phone = excluded.phone,
+                  is_active = excluded.is_active
+              `
+            }, [branchId, rawCode, fullName, address, phone, db.isPg(env) ? isActive : (isActive ? 1 : 0)]);
+          });
+
+          invalidateMemoryCache('api_branches');
+          invalidateMemoryCache('api_branches_all');
+          invalidateMemoryCache('/api/branches');
+          invalidateMemoryCache('/api/init');
+
+          await writeAuditLog(env, request, {
+            userEmail: auth.caller?.user?.email || '',
+            action: 'SITE_CREATE',
+            entityType: 'SITE',
+            entityId: rawCode,
+            summary: `Thêm Site mới: ${fullName} (${region})`,
+            newData: { code: rawCode, name: fullName, region, site_type: siteType, address, phone, budget, is_active: isActive ? 1 : 0 }
+          });
+
+          return new Response(JSON.stringify({
+            success: true,
+            data: { id: branchId, code: rawCode, name: fullName, short_name: shortName, region, site_type: siteType, address, phone, budget, is_active: isActive ? 1 : 0 },
+            message: `Đã thêm Site ${fullName}`
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi thêm Site mới' }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      // 1.1.2 PUT /api/branches - Cập nhật Site SACN (đồng bộ sites, branches và các bảng liên quan nếu đổi mã)
+      if (pathname === '/api/branches' && request.method === 'PUT') {
+        const auth = await requireCallerPermission(env, request, ['fnb-sites', 'sys-config'], 'edit', 'Bạn không có quyền chỉnh sửa Site');
+        if (!auth.ok) return auth.response;
+        try {
+          const body = await request.json().catch(() => ({}));
+          const originalCode = String(body.original_code || body.code || body.site_code || '').trim().toUpperCase().replace(/\s+/g, '');
+          const newCode = String(body.code || body.site_code || originalCode).trim().toUpperCase().replace(/\s+/g, '');
+          const rawName = String(body.name || body.short_name || '').trim();
+          const region = String(body.region || 'Miền Nam').trim() || 'Miền Nam';
+          const siteType = String(body.site_type || 'SITE').trim() || 'SITE';
+          const address = String(body.address || '').trim() || 'Hệ thống căn tin Tân Long Group';
+          const phone = String(body.phone || '').trim() || '0900000000';
+          const budget = Math.max(0, Number(body.budget ?? 1000000) || 0);
+          const isActive = body.is_active === undefined ? true : Boolean(Number(body.is_active) !== 0 && body.is_active !== false);
+
+          if (!originalCode || !newCode || !/^[A-Z0-9_-]{2,20}$/.test(newCode)) {
+            return new Response(JSON.stringify({ success: false, error: 'Mã Site không hợp lệ.' }), { status: 400, headers: corsHeaders });
+          }
+          if (!rawName) {
+            return new Response(JSON.stringify({ success: false, error: 'Vui lòng nhập Tên Site.' }), { status: 400, headers: corsHeaders });
+          }
+
+          const shortName = rawName.toUpperCase().startsWith(newCode + ' - ')
+            ? rawName.slice(newCode.length + 3).trim()
+            : (rawName.toUpperCase().startsWith(originalCode + ' - ') ? rawName.slice(originalCode.length + 3).trim() : rawName);
+          const fullName = `${newCode} - ${shortName}`;
+          const newBranchId = newCode.toLowerCase();
+
+          const oldSite = await db.queryOne(env, `SELECT * FROM sites WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [originalCode]).catch(() => null);
+          if (!oldSite) {
+            return new Response(JSON.stringify({ success: false, error: `Không tìm thấy Site "${originalCode}".` }), { status: 404, headers: corsHeaders });
+          }
+          if (newCode !== originalCode) {
+            const clash = await db.queryOne(env, `SELECT site_code FROM sites WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [newCode]).catch(() => null);
+            if (clash) {
+              return new Response(JSON.stringify({ success: false, error: `Mã Site "${newCode}" đã tồn tại.` }), { status: 409, headers: corsHeaders });
+            }
+          }
+
+          await db.withTransaction(env, async (tx) => {
+            await tx.exec(`
+              UPDATE sites
+              SET site_code = ?, name = ?, site_name = ?, region = ?, budget_limit = ?, site_type = ?
+              WHERE UPPER(site_code) = UPPER(?)
+            `, [newCode, shortName, fullName, region, budget, siteType, originalCode]);
+
+            const exBr = await tx.queryOne(`SELECT id FROM branches WHERE UPPER(code) = UPPER(?) LIMIT 1`, [originalCode]).catch(() => null);
+            const activeVal = db.isPg(env) ? isActive : (isActive ? 1 : 0);
+            if (exBr) {
+              await tx.exec(`
+                UPDATE branches
+                SET id = ?, code = ?, name = ?, address = ?, phone = ?, is_active = ?
+                WHERE UPPER(code) = UPPER(?)
+              `, [newBranchId, newCode, fullName, address, phone, activeVal, originalCode]);
+            } else {
+              await tx.exec(`
+                INSERT INTO branches (id, code, name, address, phone, is_active)
+                VALUES (?, ?, ?, ?, ?, ?)
+              `, [newBranchId, newCode, fullName, address, phone, activeVal]);
+            }
+
+            // Nếu đổi mã site -> đồng bộ các bảng vận hành liên quan
+            if (newCode !== originalCode) {
+              const syncUpdates = [
+                [`UPDATE bom_planner_weeks SET site_code = ? WHERE UPPER(site_code) = UPPER(?)`, [newCode, originalCode]],
+                [`UPDATE bom_planner_plans SET site_code = ? WHERE UPPER(site_code) = UPPER(?)`, [newCode, originalCode]],
+                [`UPDATE bom_planner_delivery_rules SET site_code = ? WHERE UPPER(site_code) = UPPER(?)`, [newCode, originalCode]],
+                [`UPDATE bom_planner_item_groups SET site_code = ? WHERE UPPER(site_code) = UPPER(?)`, [newCode, originalCode]],
+                [`UPDATE bom_planner_order_history SET site_code = ? WHERE UPPER(site_code) = UPPER(?)`, [newCode, originalCode]],
+                [`UPDATE app_users SET assigned_site = ? WHERE UPPER(TRIM(COALESCE(assigned_site,''))) = UPPER(?)`, [newCode, originalCode]],
+                [`UPDATE access_requests SET requested_site = ? WHERE UPPER(TRIM(COALESCE(requested_site,''))) = UPPER(?)`, [newCode, originalCode]]
+              ];
+              for (const [sql, params] of syncUpdates) {
+                await tx.trySavepoint(() => tx.exec(sql, params));
+              }
+            }
+          });
+
+          invalidateMemoryCache('api_branches');
+          invalidateMemoryCache('api_branches_all');
+          invalidateMemoryCache('/api/branches');
+          invalidateMemoryCache('/api/init');
+
+          await writeAuditLog(env, request, {
+            userEmail: auth.caller?.user?.email || '',
+            action: 'SITE_UPDATE',
+            entityType: 'SITE',
+            entityId: newCode,
+            summary: newCode !== originalCode ? `Đổi mã & cập nhật Site ${originalCode} → ${fullName}` : `Cập nhật thông tin Site ${fullName}`,
+            oldData: oldSite,
+            newData: { code: newCode, name: fullName, region, site_type: siteType, address, phone, budget, is_active: isActive ? 1 : 0 }
+          });
+
+          return new Response(JSON.stringify({
+            success: true,
+            data: { id: newBranchId, code: newCode, name: fullName, short_name: shortName, region, site_type: siteType, address, phone, budget, is_active: isActive ? 1 : 0 },
+            message: `Đã cập nhật Site ${fullName}`
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi cập nhật Site' }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      // 1.1.3 DELETE /api/branches?code=... - Xóa Site SACN
+      if (pathname === '/api/branches' && request.method === 'DELETE') {
+        const auth = await requireCallerPermission(env, request, ['fnb-sites', 'sys-config'], 'delete', 'Bạn không có quyền xóa Site');
+        if (!auth.ok) return auth.response;
+        try {
+          const targetCode = String(searchParams.get('code') || '').trim().toUpperCase();
+          if (!targetCode) {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu mã Site cần xóa.' }), { status: 400, headers: corsHeaders });
+          }
+          const oldSite = await db.queryOne(env, `SELECT * FROM sites WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [targetCode]).catch(() => null);
+          if (!oldSite) {
+            return new Response(JSON.stringify({ success: false, error: `Không tìm thấy Site "${targetCode}".` }), { status: 404, headers: corsHeaders });
+          }
+
+          await db.withTransaction(env, async (tx) => {
+            await tx.exec(`DELETE FROM sites WHERE UPPER(site_code) = UPPER(?)`, [targetCode]);
+            await tx.exec(`DELETE FROM branches WHERE UPPER(code) = UPPER(?) OR LOWER(id) = LOWER(?)`, [targetCode, targetCode]);
+          });
+
+          invalidateMemoryCache('api_branches');
+          invalidateMemoryCache('api_branches_all');
+          invalidateMemoryCache('/api/branches');
+          invalidateMemoryCache('/api/init');
+
+          await writeAuditLog(env, request, {
+            userEmail: auth.caller?.user?.email || '',
+            action: 'SITE_DELETE',
+            entityType: 'SITE',
+            entityId: targetCode,
+            summary: `Xóa Site ${oldSite.site_name || targetCode}`,
+            oldData: oldSite
+          });
+
+          return new Response(JSON.stringify({
+            success: true,
+            message: `Đã xóa Site ${oldSite.site_name || targetCode}`
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi xóa Site' }), { status: 500, headers: corsHeaders });
         }
       }
 
@@ -8308,7 +8547,7 @@ export default {
           { code: 'portal-kiemke', name: 'Kiểm Kê Tồn Kho Kỳ', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'check-square', color: 'blue' },
           
           // Nhóm 5: Hệ Thống
-          { code: 'fnb-sites', name: 'Danh Mục 14 Điểm Bán', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'building-2', color: 'purple' },
+          { code: 'fnb-sites', name: 'Danh mục Site SACN', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'building-2', color: 'purple' },
           { code: 'hr-employees', name: 'Quản Lý Nhân Sự', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'users', color: 'purple' },
           { code: 'ops-tasks', name: 'Giao Việc & Điều Phối Site', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'send', color: 'purple' },
           { code: 'user-matrix', name: 'Phân quyền tài khoản', group: 'sys-admin', groupName: 'Hệ Thống & Danh Mục', icon: 'users-cog', color: 'purple' },

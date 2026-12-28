@@ -81,7 +81,7 @@ export const ALL_TAB_GROUPS: TabCategoryGroup[] = [
     icon: 'settings',
     color: 'purple',
     tabs: [
-      { id: 'fnb-sites', name: 'Danh Mục 14 Điểm Bán', desc: 'Quản lý thông tin điểm bán, mã trạm và cấu hình hệ thống', icon: 'map-pin' },
+      { id: 'fnb-sites', name: 'Danh mục Site SACN', desc: 'Quản lý danh mục Site SACN, khu vực địa lý và cấu hình hệ thống', icon: 'map-pin' },
       { id: 'hr-employees', name: 'Quản Lý Nhân Sự', desc: 'Quản lý hồ sơ nhân sự, chức danh, nơi làm việc và trạng thái', icon: 'users' },
       { id: 'ops-tasks', name: 'Giao Việc & Điều Phối Site', desc: 'Giao task xuống site, nhắc việc qua email & popup, duyệt minh chứng', icon: 'send' },
       { id: 'user-matrix', name: 'Phân quyền tài khoản', desc: 'Ma trận phân quyền người dùng và kiểm soát truy cập', icon: 'shield' }
@@ -187,7 +187,7 @@ export const FEATURE_TITLES: Record<string, FeatureTitleInfo> = {
   'ops-tasks': { name: 'Giao Việc & Điều Phối Site', role: 'BEP_TRUONG', desc: 'Giao task xuống site, thông báo email & popup và theo dõi hoàn thành' },
 
   // Nhóm 5: Hệ Thống & Danh Mục
-  'fnb-sites': { name: 'Danh Mục 14 Điểm Bán', role: 'KHO_TRUONG', desc: 'Quản lý thông tin điểm bán, mã trạm và cấu hình hệ thống' },
+  'fnb-sites': { name: 'Danh mục Site SACN', role: 'KHO_TRUONG', desc: 'Quản lý danh mục Site SACN, khu vực địa lý và cấu hình hệ thống' },
   'hr-employees': { name: 'Quản Lý Nhân Sự', role: 'ADMIN', desc: 'Quản lý hồ sơ nhân sự, chức danh, điểm làm việc và tình trạng công tác' },
   'user-matrix': { name: 'Phân quyền tài khoản', role: 'ADMIN', desc: 'Ma trận phân quyền người dùng và kiểm soát truy cập' }
 };

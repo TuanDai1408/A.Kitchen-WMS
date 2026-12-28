@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261228_1430">
+  <link rel="stylesheet" href="/assets/app.css?v=20261228_1445">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261228_1430"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261228_1445"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -387,7 +387,7 @@
               <button onclick="switchTab('fnb-sites', this)" data-tab="fnb-sites" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
                 <div class="flex items-center gap-3.5 min-w-0">
                   <i data-lucide="building-2" class="menu-icon w-5 h-5 shrink-0 text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-200"></i>
-                  <span class="truncate">Danh Mục Điểm Bán</span>
+                  <span class="truncate">Danh mục Site SACN</span>
                 </div>
                 <span class="lock-icon hidden text-gray-400 shrink-0"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>
               </button>
@@ -1301,32 +1301,44 @@
         <!-- Page Header -->
         <div class="page-header">
           <div>
-            <div class="flex items-center gap-2 mb-1">
+            <div class="flex items-center gap-2 mb-1 flex-wrap">
               <span class="badge badge-brand">Master Data</span>
-              <h1 class="page-title">Danh mục điểm bán / bếp ăn vận hành</h1>
+              <h1 class="page-title">Danh mục Site SACN</h1>
               <span id="fnbSitesCountBadge" class="badge badge-neutral num">Toàn chuỗi</span>
             </div>
-            <p class="page-subtitle">Danh mục chính thức liên kết mã SAP, khu vực địa lý và hạn mức ngân sách vật tư tháng</p>
+            <p class="page-subtitle">Quản lý danh mục Site SACN, khu vực địa lý, địa chỉ và hạn mức ngân sách — tự động đồng bộ toàn hệ thống</p>
           </div>
-          <button onclick="loadFnbSites()" class="btn btn-secondary btn-icon" title="Tải lại dữ liệu">
-            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-          </button>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="openFnbSiteModal()" class="btn btn-primary text-xs">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Thêm Site mới</span>
+            </button>
+            <button type="button" onclick="loadFnbSites()" class="btn btn-secondary btn-icon" title="Tải lại dữ liệu">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+          </div>
         </div>
 
-        <!-- Filter Pills by Group (SITE / HUB / CANTEEN) -->
-        <div class="flex flex-wrap items-center gap-2 text-xs">
-          <button type="button" onclick="filterFnbSitesByGroup('ALL')" data-site-group="ALL" class="site-group-pill px-3 py-1.5 rounded-xl font-semibold border transition-all bg-brand-500 text-white border-brand-500 shadow-2xs">
-            Tất cả (<span id="siteCountAll" class="font-mono">0</span>)
-          </button>
-          <button type="button" onclick="filterFnbSitesByGroup('SITE')" data-site-group="SITE" class="site-group-pill px-3 py-1.5 rounded-xl font-semibold border transition-all bg-white dark:bg-gray-900 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/70 hover:bg-sky-50 dark:hover:bg-sky-950/30">
-            SITE (<span id="siteCountSite" class="font-mono">0</span>)
-          </button>
-          <button type="button" onclick="filterFnbSitesByGroup('HUB')" data-site-group="HUB" class="site-group-pill px-3 py-1.5 rounded-xl font-semibold border transition-all bg-white dark:bg-gray-900 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800/70 hover:bg-purple-50 dark:hover:bg-purple-950/30">
-            HUB (<span id="siteCountHub" class="font-mono">0</span>)
-          </button>
-          <button type="button" onclick="filterFnbSitesByGroup('CANTEEN')" data-site-group="CANTEEN" class="site-group-pill px-3 py-1.5 rounded-xl font-semibold border transition-all bg-white dark:bg-gray-900 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/70 hover:bg-amber-50 dark:hover:bg-amber-950/30">
-            CANTEEN (<span id="siteCountCanteen" class="font-mono">0</span>)
-          </button>
+        <!-- Filter Pills by Group (SITE / HUB / CANTEEN) + Quick Search -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="filterFnbSitesByGroup('ALL')" data-site-group="ALL" class="site-group-pill px-3 py-1.5 rounded-xl font-semibold border transition-all bg-brand-500 text-white border-brand-500 shadow-2xs">
+              Tất cả (<span id="siteCountAll" class="font-mono">0</span>)
+            </button>
+            <button type="button" onclick="filterFnbSitesByGroup('SITE')" data-site-group="SITE" class="site-group-pill px-3 py-1.5 rounded-xl font-semibold border transition-all bg-white dark:bg-gray-900 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/70 hover:bg-sky-50 dark:hover:bg-sky-950/30">
+              SITE (<span id="siteCountSite" class="font-mono">0</span>)
+            </button>
+            <button type="button" onclick="filterFnbSitesByGroup('HUB')" data-site-group="HUB" class="site-group-pill px-3 py-1.5 rounded-xl font-semibold border transition-all bg-white dark:bg-gray-900 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800/70 hover:bg-purple-50 dark:hover:bg-purple-950/30">
+              HUB (<span id="siteCountHub" class="font-mono">0</span>)
+            </button>
+            <button type="button" onclick="filterFnbSitesByGroup('CANTEEN')" data-site-group="CANTEEN" class="site-group-pill px-3 py-1.5 rounded-xl font-semibold border transition-all bg-white dark:bg-gray-900 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/70 hover:bg-amber-50 dark:hover:bg-amber-950/30">
+              CANTEEN (<span id="siteCountCanteen" class="font-mono">0</span>)
+            </button>
+          </div>
+          <div class="relative w-full sm:w-64">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="fnbSiteSearchInput" type="text" oninput="onFnbSiteSearch(this.value)" placeholder="Tìm mã site, tên, địa chỉ..." class="input-field h-9 pl-8 text-xs w-full">
+          </div>
         </div>
 
         <!-- Sites Master Table -->
@@ -1335,14 +1347,15 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th class="col-code">Mã SAP</th>
-                  <th>Tên điểm bán / Bếp vận hành</th>
+                  <th class="col-code">Mã Site</th>
+                  <th>Tên Site SACN</th>
                   <th class="text-center">Phân nhóm</th>
                   <th class="text-center">Vùng miền</th>
                   <th>Địa chỉ cơ sở</th>
-                  <th>Quản lý &amp; Hotline</th>
+                  <th>Hotline</th>
                   <th class="col-num text-right">Ngân sách CCDC</th>
                   <th class="col-badge text-center">Trạng thái</th>
+                  <th class="text-right w-28">Thao tác</th>
                 </tr>
               </thead>
               <tbody id="fnbSitesMasterTableBody">
@@ -8131,7 +8144,7 @@
                 <i data-lucide="building-2" class="w-4.5 h-4.5 sm:w-5 sm:h-5"></i>
               </div>
               <div class="min-w-0 flex-1">
-                <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Danh Mục Điểm Bán</div>
+                <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Danh mục Site SACN</div>
                 <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Danh sách Site SAP ERP</div>
               </div>
             </button>
@@ -11650,6 +11663,90 @@
       <div class="px-5 py-3 bg-gray-50 dark:bg-gray-800/60 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-2">
         <button type="button" onclick="closeBomRenameWeekModal()" class="px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 cursor-pointer">Hủy</button>
         <button id="btnBomConfirmRenameWeek" type="button" onclick="confirmRenameBomWeek()" class="px-4 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-xs cursor-pointer">Lưu tên mới</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Thêm / Sửa Site SACN -->
+  <div id="fnbSiteFormModal" style="z-index: 100025;" class="hidden fixed inset-0 bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeFnbSiteModal()">
+    <div class="w-full max-w-lg rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-brand-50 dark:bg-brand-950/50 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+            <i data-lucide="building-2" class="w-4 h-4"></i>
+          </span>
+          <div>
+            <h3 id="fnbSiteModalTitle" class="text-sm font-bold text-gray-900 dark:text-white">Thêm Site SACN mới</h3>
+            <p class="text-[11px] text-gray-500 dark:text-gray-400">Tự động cập nhật đồng bộ bộ lọc Header &amp; toàn hệ thống</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeFnbSiteModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-3.5 text-xs">
+        <input type="hidden" id="fnbSiteOriginalCode" value="">
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-4">
+            <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Mã Site <span class="text-rose-500">*</span></label>
+            <input id="fnbSiteCodeInput" type="text" placeholder="VD: K105" class="input-field w-full h-9 font-mono font-bold uppercase text-xs">
+          </div>
+          <div class="sm:col-span-8">
+            <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Tên Site SACN <span class="text-rose-500">*</span></label>
+            <input id="fnbSiteNameInput" type="text" placeholder="VD: MN A.Kitchen - IaChia" class="input-field w-full h-9 text-xs font-semibold">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Phân nhóm</label>
+            <select id="fnbSiteTypeInput" class="input-field w-full h-9 text-xs font-medium">
+              <option value="SITE">SITE</option>
+              <option value="HUB">HUB</option>
+              <option value="CANTEEN">CANTEEN</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Vùng miền</label>
+            <select id="fnbSiteRegionInput" class="input-field w-full h-9 text-xs font-medium">
+              <option value="Miền Nam">Miền Nam</option>
+              <option value="Miền Bắc">Miền Bắc</option>
+              <option value="Miền Trung">Miền Trung</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Trạng thái</label>
+            <select id="fnbSiteStatusInput" class="input-field w-full h-9 text-xs font-medium">
+              <option value="1">Đang sử dụng</option>
+              <option value="0">Tạm ngưng</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Địa chỉ cơ sở</label>
+          <textarea id="fnbSiteAddressInput" rows="2" placeholder="Nhập địa chỉ đầy đủ của trường / cơ sở..." class="input-field w-full py-2 text-xs"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Hotline</label>
+            <input id="fnbSitePhoneInput" type="text" placeholder="VD: 0900000000" class="input-field w-full h-9 text-xs font-mono">
+          </div>
+          <div>
+            <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Ngân sách CCDC / tháng (VNĐ)</label>
+            <input id="fnbSiteBudgetInput" type="number" min="0" step="100000" value="1000000" class="input-field w-full h-9 text-xs font-mono text-right">
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/40 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeFnbSiteModal()" class="btn btn-secondary text-xs h-9 px-3.5">Hủy</button>
+        <button id="btnSaveFnbSite" type="button" onclick="saveFnbSiteForm()" class="btn btn-primary text-xs h-9 px-4 font-bold">
+          <i data-lucide="save" class="w-3.5 h-3.5"></i>
+          <span>Lưu Site</span>
+        </button>
       </div>
     </div>
   </div>

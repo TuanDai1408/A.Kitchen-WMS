@@ -636,7 +636,7 @@ export const TAB_QUICK_GUIDES: Record<string, TabQuickGuide> = {
   },
   'fnb-sites': {
     tabId: 'fnb-sites',
-    title: 'Danh Mục 14 Điểm Bán',
+    title: 'Danh mục Site SACN',
     goal: 'Xem và quản lý thông tin mã site, vùng miền và cấu hình điểm bán.',
     steps: [
       'Tra cứu nhanh mã site (K001–K505, R515, K800...) và vùng miền trực thuộc.',

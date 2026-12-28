@@ -25,7 +25,12 @@ import {
 import {
   loadFnbSites,
   renderFnbSites,
-  filterFnbSitesByGroup
+  filterFnbSitesByGroup,
+  onFnbSiteSearch,
+  openFnbSiteModal,
+  closeFnbSiteModal,
+  saveFnbSiteForm,
+  confirmDeleteFnbSite
 } from './sites-master';
 
 import {
@@ -66,6 +71,11 @@ if (typeof window !== 'undefined') {
   w.loadFnbSites = loadFnbSites;
   w.renderFnbSites = renderFnbSites;
   w.filterFnbSitesByGroup = filterFnbSitesByGroup;
+  w.onFnbSiteSearch = onFnbSiteSearch;
+  w.openFnbSiteModal = openFnbSiteModal;
+  w.closeFnbSiteModal = closeFnbSiteModal;
+  w.saveFnbSiteForm = saveFnbSiteForm;
+  w.confirmDeleteFnbSite = confirmDeleteFnbSite;
 
   w.exportFnbChainExcel = exportFnbChainExcel;
   w.exportFnbPLExcel = exportFnbPLExcel;
