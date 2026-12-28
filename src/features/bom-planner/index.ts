@@ -273,8 +273,15 @@ function populateSysBomSiteSelector(activeSiteCode: string): void {
       }
     });
   }
-  if (!opts.some(x => x.code === 'K007')) {
-    opts.push({ code: 'K007', label: 'K007 - MN A.Kitchen - IaChia' });
+  for (const s of [
+    { code: 'K101', label: 'K101 - MN A.Kitchen - IaChia' },
+    { code: 'K102', label: 'K102 - MN A.Kitchen - IaDom' },
+    { code: 'K103', label: 'K103 - MN A.Kitchen - IaO' },
+    { code: 'K104', label: 'K104 - MN A.Kitchen - IaPnôn' }
+  ]) {
+    if (!opts.some(x => x.code === s.code)) {
+      opts.push(s);
+    }
   }
   if (activeSiteCode && !opts.some(x => x.code === activeSiteCode)) {
     opts.unshift({ code: activeSiteCode, label: activeSiteCode });
@@ -296,7 +303,7 @@ function getSelectedSiteCode(): string {
   const raw = sel?.value || (window as any).App?.currentBranch || (window as any).gCurrentSite || '';
   const match = String(raw).match(/^([A-Z]\d{3}|[A-Z0-9_-]+)/i);
   const code = (match ? match[1] : String(raw)).toUpperCase().trim();
-  if (!code || code === 'ALL') return gSysBomSelectedSite || 'K007';
+  if (!code || code === 'ALL') return gSysBomSelectedSite || 'K101';
   return code;
 }
 

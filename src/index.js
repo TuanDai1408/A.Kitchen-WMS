@@ -387,7 +387,7 @@ async function ensureBranchesSynced(env) {
           is_active = excluded.is_active
       `
     }).catch(() => {});
-    // 3. Đảm bảo K007 (IaChia) tồn tại & R515 thuộc Miền Bắc trong sites & branches
+    // 3. Đảm bảo các site Gia Lai (K101..K104) tồn tại & R515 thuộc Miền Bắc trong sites & branches
     await ensureSiteMasterUpdates(env);
   } catch (err) {
     console.error('ensureBranchesSynced notice:', err);
@@ -398,45 +398,51 @@ let _siteMasterUpdatesEnsured = false;
 async function ensureSiteMasterUpdates(env) {
   if (_siteMasterUpdatesEnsured) return;
   try {
-    const k007Name = 'K007 - MN A.Kitchen - IaChia';
-    const k007Address = 'Trường Phổ thông nội trú Tiểu học và Trung học cơ sở Ia Chia, xã Ia Chia, tỉnh Gia Lai';
+    const giaLaiSites = [
+      { code: 'K101', id: 'k101', shortName: 'MN A.Kitchen - IaChia', fullName: 'K101 - MN A.Kitchen - IaChia', address: 'Trường Phổ thông nội trú Tiểu học và Trung học cơ sở Ia Chia, xã Ia Chia, tỉnh Gia Lai' },
+      { code: 'K102', id: 'k102', shortName: 'MN A.Kitchen - IaDom', fullName: 'K102 - MN A.Kitchen - IaDom', address: 'Trường Phổ thông nội trú Tiểu học và Trung học cơ sở IaDom, xã IaDom, tỉnh Gia Lai' },
+      { code: 'K103', id: 'k103', shortName: 'MN A.Kitchen - IaO', fullName: 'K103 - MN A.Kitchen - IaO', address: 'Trường Phổ thông nội trú Tiểu học và Trung học cơ sở IaO, xã IaO, tỉnh Gia Lai' },
+      { code: 'K104', id: 'k104', shortName: 'MN A.Kitchen - IaPnôn', fullName: 'K104 - MN A.Kitchen - IaPnôn', address: 'Trường Phổ thông nội trú Tiểu học và Trung học cơ sở IaPnôn, xã IaPnôn, tỉnh Gia Lai' }
+    ];
     await db.withClient(env, async (conn) => {
-      // 1) Đảm bảo K007 có mặt trong sites & branches
-      const existingSite = await conn.queryOne(`SELECT site_code, name FROM sites WHERE UPPER(site_code) = 'K007' LIMIT 1`).catch(() => null);
-      if (!existingSite) {
-        await conn.exec(`
-          INSERT INTO sites (site_code, name, site_name, region, budget_limit, site_type)
-          VALUES ('K007', 'MN A.Kitchen - IaChia', ?, 'Miền Nam', 1000000, 'Trường học')
-        `, [k007Name]).catch(async () => {
+      // 1) Đảm bảo K101..K104 có mặt trong sites & branches
+      for (const s of giaLaiSites) {
+        const existingSite = await conn.queryOne(`SELECT site_code, name FROM sites WHERE UPPER(site_code) = UPPER(?) LIMIT 1`, [s.code]).catch(() => null);
+        if (!existingSite) {
           await conn.exec(`
-            INSERT INTO sites (site_code, site_name, region, budget_limit, site_type)
-            VALUES ('K007', ?, 'Miền Nam', 1000000, 'Trường học')
-          `, [k007Name]).catch(() => {});
-        });
-      } else if (!existingSite.name) {
-        await conn.exec(`UPDATE sites SET name = 'MN A.Kitchen - IaChia' WHERE UPPER(site_code) = 'K007'`).catch(() => {});
-      }
+            INSERT INTO sites (site_code, name, site_name, region, budget_limit, site_type)
+            VALUES (?, ?, ?, 'Miền Nam', 1000000, 'Trường học')
+          `, [s.code, s.shortName, s.fullName]).catch(async () => {
+            await conn.exec(`
+              INSERT INTO sites (site_code, site_name, region, budget_limit, site_type)
+              VALUES (?, ?, 'Miền Nam', 1000000, 'Trường học')
+            `, [s.code, s.fullName]).catch(() => {});
+          });
+        } else if (!existingSite.name) {
+          await conn.exec(`UPDATE sites SET name = ? WHERE UPPER(site_code) = UPPER(?)`, [s.shortName, s.code]).catch(() => {});
+        }
 
-      await conn.exec({
-        d1: `
-          INSERT INTO branches (id, code, name, address, phone, is_active)
-          VALUES ('k007', 'K007', ?, ?, '0900000000', 1)
-          ON CONFLICT (id) DO UPDATE SET
-            code = excluded.code,
-            name = excluded.name,
-            address = excluded.address,
-            is_active = excluded.is_active
-        `,
-        pg: `
-          INSERT INTO branches (id, code, name, address, phone, is_active)
-          VALUES ('k007', 'K007', ?, ?, '0900000000', true)
-          ON CONFLICT (id) DO UPDATE SET
-            code = excluded.code,
-            name = excluded.name,
-            address = excluded.address,
-            is_active = excluded.is_active
-        `
-      }, [k007Name, k007Address]).catch(() => {});
+        await conn.exec({
+          d1: `
+            INSERT INTO branches (id, code, name, address, phone, is_active)
+            VALUES (?, ?, ?, ?, '0900000000', 1)
+            ON CONFLICT (id) DO UPDATE SET
+              code = excluded.code,
+              name = excluded.name,
+              address = excluded.address,
+              is_active = excluded.is_active
+          `,
+          pg: `
+            INSERT INTO branches (id, code, name, address, phone, is_active)
+            VALUES (?, ?, ?, ?, '0900000000', true)
+            ON CONFLICT (id) DO UPDATE SET
+              code = excluded.code,
+              name = excluded.name,
+              address = excluded.address,
+              is_active = excluded.is_active
+          `
+        }, [s.id, s.code, s.fullName, s.address]).catch(() => {});
+      }
 
       // 2) Đổi vùng miền của R515 sang Miền Bắc
       await conn.exec(`
@@ -951,7 +957,10 @@ const MASTER_14_SITES_FALLBACK = [
   { code: 'K004', name: 'K004 - MN A.Kitchen - Thuận An', region: 'Miền Nam', budget: 7400000, address: 'Site vận hành A.Kitchen', phone: '0900000000', is_active: 1 },
   { code: 'K005', name: 'K005 - MN A.Kitchen - Hub Thuận An', region: 'Miền Nam', budget: 1000000, address: 'Site vận hành A.Kitchen', phone: '0900000000', is_active: 1 },
   { code: 'K006', name: 'K006 - MN A.Kitchen - PTNT Quảng Trực', region: 'Miền Nam', budget: 1000000, address: 'Site vận hành A.Kitchen', phone: '0900000000', is_active: 1 },
-  { code: 'K007', name: 'K007 - MN A.Kitchen - IaChia', region: 'Miền Nam', budget: 1000000, address: 'Trường Phổ thông nội trú Tiểu học và Trung học cơ sở Ia Chia, xã Ia Chia, tỉnh Gia Lai', phone: '0900000000', is_active: 1 },
+  { code: 'K101', name: 'K101 - MN A.Kitchen - IaChia', region: 'Miền Nam', budget: 1000000, address: 'Trường Phổ thông nội trú Tiểu học và Trung học cơ sở Ia Chia, xã Ia Chia, tỉnh Gia Lai', phone: '0900000000', is_active: 1 },
+  { code: 'K102', name: 'K102 - MN A.Kitchen - IaDom', region: 'Miền Nam', budget: 1000000, address: 'Trường Phổ thông nội trú Tiểu học và Trung học cơ sở IaDom, xã IaDom, tỉnh Gia Lai', phone: '0900000000', is_active: 1 },
+  { code: 'K103', name: 'K103 - MN A.Kitchen - IaO', region: 'Miền Nam', budget: 1000000, address: 'Trường Phổ thông nội trú Tiểu học và Trung học cơ sở IaO, xã IaO, tỉnh Gia Lai', phone: '0900000000', is_active: 1 },
+  { code: 'K104', name: 'K104 - MN A.Kitchen - IaPnôn', region: 'Miền Nam', budget: 1000000, address: 'Trường Phổ thông nội trú Tiểu học và Trung học cơ sở IaPnôn, xã IaPnôn, tỉnh Gia Lai', phone: '0900000000', is_active: 1 },
   { code: 'K500', name: 'K500 - MB A Kitchen Hòa Bình', region: 'Miền Bắc', budget: 1000000, address: 'Site vận hành A.Kitchen', phone: '0900000000', is_active: 1 },
   { code: 'K501', name: 'K501 - Site Julie Sandlau', region: 'Miền Bắc', budget: 3000000, address: 'Site vận hành A.Kitchen', phone: '0900000000', is_active: 1 },
   { code: 'K502', name: 'K502 - A.Kitchen - Miền Bắc', region: 'Miền Bắc', budget: 1000000, address: 'Site vận hành A.Kitchen', phone: '0900000000', is_active: 1 },
@@ -15318,7 +15327,7 @@ export default {
           if (!bomCanAllSites && bomAssignedSite && bomAssignedSite !== 'ALL') {
             return { siteCode: bomAssignedSite, forbidden: Boolean(reqCode && reqCode !== 'ALL' && reqCode !== bomAssignedSite) };
           }
-          return { siteCode: reqCode || 'K007', forbidden: false };
+          return { siteCode: reqCode || 'K101', forbidden: false };
         };
 
         if (pathname === '/api/bom-planner/state' && request.method === 'GET') {
