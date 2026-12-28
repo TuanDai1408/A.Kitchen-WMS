@@ -395,6 +395,38 @@ async function ensureBranchesSynced(env) {
 }
 
 let _siteMasterUpdatesEnsured = false;
+let _siteMonthlyBudgetsEnsured = false;
+async function ensureSiteMonthlyBudgetsTable(env) {
+  if (_siteMonthlyBudgetsEnsured) return;
+  try {
+    await db.exec(env, {
+      d1: `
+        CREATE TABLE IF NOT EXISTS site_monthly_budgets (
+          site_code TEXT NOT NULL,
+          month_key TEXT NOT NULL,
+          budget_limit REAL NOT NULL DEFAULT 0,
+          updated_by TEXT,
+          updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (site_code, month_key)
+        )
+      `,
+      pg: `
+        CREATE TABLE IF NOT EXISTS site_monthly_budgets (
+          site_code TEXT NOT NULL,
+          month_key TEXT NOT NULL,
+          budget_limit NUMERIC NOT NULL DEFAULT 0,
+          updated_by TEXT,
+          updated_at TIMESTAMPTZ DEFAULT NOW(),
+          PRIMARY KEY (site_code, month_key)
+        )
+      `
+    });
+    _siteMonthlyBudgetsEnsured = true;
+  } catch (err) {
+    console.warn('ensureSiteMonthlyBudgetsTable warning:', err?.message || err);
+  }
+}
+
 async function ensureSiteMasterUpdates(env) {
   if (_siteMasterUpdatesEnsured) return;
   try {
@@ -1394,7 +1426,8 @@ export default {
       // 1.1 GET /api/branches (Tối ưu: RAM Cache 300s, không ghi DB trong GET)
       if (pathname === '/api/branches' && request.method === 'GET') {
         const includeInactive = searchParams.get('include_inactive') === '1';
-        const memKey = includeInactive ? 'api_branches_all' : 'api_branches';
+        const curYm = new Date().toISOString().slice(0, 7);
+        const memKey = includeInactive ? `api_branches_all_${curYm}` : `api_branches_${curYm}`;
         const memBranches = !isNoCache ? getMemoryCache(memKey) : null;
         if (memBranches) {
           const resp = new Response(JSON.stringify(memBranches), { headers: corsHeaders });
@@ -1406,6 +1439,7 @@ export default {
           if (!_siteMasterUpdatesEnsured) {
             await ensureSiteMasterUpdates(env);
           }
+          await ensureSiteMonthlyBudgetsTable(env);
           let { rows: results } = await db.query(env, {
             d1: `
               SELECT 
@@ -1416,11 +1450,15 @@ export default {
                 s.region,
                 COALESCE(b.address, 'Hệ thống căn tin Tân Long Group') as address,
                 COALESCE(b.phone, '0903.000.xxx') as phone,
-                COALESCE(s.budget_limit, 10000000) as budget,
+                COALESCE(mb_cur.budget_limit, s.budget_limit, 10000000) as budget,
+                COALESCE(s.budget_limit, 10000000) as default_budget,
+                COALESCE(mb_cnt.cnt, 0) as monthly_budgets_count,
                 COALESCE(b.is_active, 1) as is_active,
                 s.site_type
               FROM sites s
               LEFT JOIN branches b ON LOWER(b.code) = LOWER(s.site_code)
+              LEFT JOIN site_monthly_budgets mb_cur ON UPPER(mb_cur.site_code) = UPPER(s.site_code) AND mb_cur.month_key = ?
+              LEFT JOIN (SELECT UPPER(site_code) AS sc, COUNT(*) AS cnt FROM site_monthly_budgets GROUP BY UPPER(site_code)) mb_cnt ON mb_cnt.sc = UPPER(s.site_code)
               WHERE s.site_name IS NOT NULL AND s.site_name != '' ${includeInactive ? '' : 'AND COALESCE(b.is_active, 1) = 1'}
               ORDER BY s.site_code
             `,
@@ -1433,27 +1471,124 @@ export default {
                 s.region,
                 COALESCE(b.address, 'Hệ thống căn tin Tân Long Group') as address,
                 COALESCE(b.phone, '0903.000.xxx') as phone,
-                COALESCE(s.budget_limit, 10000000) as budget,
+                COALESCE(mb_cur.budget_limit, s.budget_limit, 10000000) as budget,
+                COALESCE(s.budget_limit, 10000000) as default_budget,
+                COALESCE(mb_cnt.cnt, 0) as monthly_budgets_count,
                 CASE WHEN COALESCE(b.is_active, true) = true THEN 1 ELSE 0 END as is_active,
                 s.site_type
               FROM sites s
               LEFT JOIN branches b ON LOWER(b.code) = LOWER(s.site_code)
+              LEFT JOIN site_monthly_budgets mb_cur ON UPPER(mb_cur.site_code) = UPPER(s.site_code) AND mb_cur.month_key = ?
+              LEFT JOIN (SELECT UPPER(site_code) AS sc, COUNT(*) AS cnt FROM site_monthly_budgets GROUP BY UPPER(site_code)) mb_cnt ON mb_cnt.sc = UPPER(s.site_code)
               WHERE s.site_name IS NOT NULL AND s.site_name != '' ${includeInactive ? '' : 'AND COALESCE(b.is_active, true) = true'}
               ORDER BY s.site_code
             `
-          });
+          }, [curYm]);
 
           if (!results || results.length === 0) {
             await ensureBranchesSynced(env);
             results = MASTER_14_SITES_FALLBACK;
           }
 
-          const responseData = { success: true, data: results };
+          const responseData = { success: true, data: results, current_month: curYm };
           setMemoryCache(memKey, responseData, 300);
           return createCachedResponse(responseData, 300, corsHeaders, isNoCache, url, request, ctx, url.toString());
         } catch (dbErr) {
           console.warn('D1 limit or connection fallback for branches:', dbErr.message);
           return new Response(JSON.stringify({ success: true, data: MASTER_14_SITES_FALLBACK, fallback: true }), { headers: corsHeaders });
+        }
+      }
+
+      // 1.1.4 GET /api/branches/monthly-budgets - Lấy danh sách ngân sách định mức theo tháng
+      if (pathname === '/api/branches/monthly-budgets' && request.method === 'GET') {
+        try {
+          await ensureSiteMonthlyBudgetsTable(env);
+          const sc = String(searchParams.get('site_code') || '').trim().toUpperCase();
+          const { rows } = sc
+            ? await db.query(env, `SELECT site_code, month_key, budget_limit, updated_by, updated_at FROM site_monthly_budgets WHERE UPPER(site_code) = UPPER(?) ORDER BY month_key ASC`, [sc])
+            : await db.query(env, `SELECT site_code, month_key, budget_limit, updated_by, updated_at FROM site_monthly_budgets ORDER BY site_code ASC, month_key ASC`);
+          return new Response(JSON.stringify({ success: true, data: rows || [] }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi tải ngân sách theo tháng' }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      // 1.1.5 POST /api/branches/monthly-budgets/import - Import ngân sách định mức theo tháng từ file Excel
+      if (pathname === '/api/branches/monthly-budgets/import' && request.method === 'POST') {
+        const auth = await requireCallerPermission(env, request, ['fnb-sites', 'sys-config'], ['create', 'edit'], 'Bạn không có quyền import ngân sách định mức theo tháng');
+        if (!auth.ok) return auth.response;
+        try {
+          await ensureSiteMonthlyBudgetsTable(env);
+          const body = await request.json().catch(() => ({}));
+          const rawRows = Array.isArray(body.entries) ? body.entries : [];
+          const shouldFloor100k = body.floor_100k !== false;
+          const actor = String(auth.caller?.user?.email || request.headers.get('X-User-Email') || 'admin').trim().slice(0, 120);
+
+          if (!rawRows.length) {
+            return new Response(JSON.stringify({ success: false, error: 'File import không có dòng dữ liệu ngân sách hợp lệ.' }), { status: 400, headers: corsHeaders });
+          }
+
+          const normalized = [];
+          const touchedSites = new Set();
+          for (const r of rawRows) {
+            const sc = String(r.site_code || '').trim().toUpperCase().replace(/\s+/g, '');
+            const mk = normalizeMonth(String(r.month_key || '').trim());
+            if (!sc || !/^\d{4}-\d{2}$/.test(mk)) continue;
+            const rawVal = Number(r.budget_limit);
+            if (!Number.isFinite(rawVal) || rawVal < 0) continue;
+            const finalVal = shouldFloor100k ? Math.floor(rawVal / 100000) * 100000 : Math.round(rawVal);
+            normalized.push({ site_code: sc, month_key: mk, budget_limit: finalVal });
+            touchedSites.add(sc);
+          }
+
+          if (!normalized.length) {
+            return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy dòng hợp lệ nào (cần Mã Site & cột tháng dạng YYYY-MM).' }), { status: 400, headers: corsHeaders });
+          }
+
+          const nowIso = new Date().toISOString();
+          await db.withTransaction(env, async (tx) => {
+            // Batch upsert theo từng lô 40 dòng để chạy cực nhanh trên Hyperdrive
+            const BATCH = 40;
+            for (let i = 0; i < normalized.length; i += BATCH) {
+              const chunk = normalized.slice(i, i + BATCH);
+              const placeholders = chunk.map(() => '(?, ?, ?, ?, ?)').join(', ');
+              const params = [];
+              chunk.forEach((item) => {
+                params.push(item.site_code, item.month_key, item.budget_limit, actor, nowIso);
+              });
+              await tx.exec(`
+                INSERT INTO site_monthly_budgets (site_code, month_key, budget_limit, updated_by, updated_at)
+                VALUES ${placeholders}
+                ON CONFLICT (site_code, month_key) DO UPDATE SET
+                  budget_limit = EXCLUDED.budget_limit,
+                  updated_by = EXCLUDED.updated_by,
+                  updated_at = EXCLUDED.updated_at
+              `, params);
+            }
+          });
+
+          invalidateMemoryCache('api_branches');
+          invalidateMemoryCache('/api/branches');
+          invalidateMemoryCache('/api/init');
+          invalidateMemoryCache('/api/quota');
+
+          await writeAuditLog(env, request, {
+            userEmail: actor,
+            action: 'SITE_MONTHLY_BUDGET_IMPORT',
+            entityType: 'SITE_BUDGET',
+            entityId: Array.from(touchedSites).join(',').slice(0, 120),
+            summary: `Import ${normalized.length} mốc ngân sách định mức theo tháng cho ${touchedSites.size} Site (${Array.from(touchedSites).join(', ')})`
+          });
+
+          return new Response(JSON.stringify({
+            success: true,
+            importedCount: normalized.length,
+            siteCount: touchedSites.size,
+            sites: Array.from(touchedSites),
+            message: `Đã import ${normalized.length} mốc ngân sách định mức cho ${touchedSites.size} Site!`
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi import ngân sách theo tháng' }), { status: 500, headers: corsHeaders });
         }
       }
 
@@ -1617,7 +1752,8 @@ export default {
                 [`UPDATE bom_planner_item_groups SET site_code = ? WHERE UPPER(site_code) = UPPER(?)`, [newCode, originalCode]],
                 [`UPDATE bom_planner_order_history SET site_code = ? WHERE UPPER(site_code) = UPPER(?)`, [newCode, originalCode]],
                 [`UPDATE app_users SET assigned_site = ? WHERE UPPER(TRIM(COALESCE(assigned_site,''))) = UPPER(?)`, [newCode, originalCode]],
-                [`UPDATE access_requests SET requested_site = ? WHERE UPPER(TRIM(COALESCE(requested_site,''))) = UPPER(?)`, [newCode, originalCode]]
+                [`UPDATE access_requests SET requested_site = ? WHERE UPPER(TRIM(COALESCE(requested_site,''))) = UPPER(?)`, [newCode, originalCode]],
+                [`UPDATE site_monthly_budgets SET site_code = ? WHERE UPPER(site_code) = UPPER(?)`, [newCode, originalCode]]
               ];
               for (const [sql, params] of syncUpdates) {
                 await tx.trySavepoint(() => tx.exec(sql, params));
@@ -3610,16 +3746,31 @@ export default {
         let nganSach = 0;
         let region = '';
 
-        // Reuse 1 single DB connection for all 4 read queries in /api/quota (3-4x faster on Supabase)
+        // Reuse 1 single DB connection for all read queries in /api/quota (ưu tiên ngân sách định mức theo tháng nếu có)
+        await ensureSiteMonthlyBudgetsTable(env);
         const quotaDbResult = await db.withClient(env, async (conn) => {
           if (allSitesMode) {
-            const sumBudgetRow = await conn.queryOne(`SELECT COALESCE(SUM(budget_limit), 0) as total_budget FROM sites`).catch(() => null);
+            const sumBudgetRow = await conn.queryOne(`
+              SELECT COALESCE(SUM(COALESCE(mb.budget_limit, s.budget_limit, 0)), 0) as total_budget
+              FROM sites s
+              LEFT JOIN site_monthly_budgets mb
+                ON UPPER(mb.site_code) = UPPER(s.site_code) AND mb.month_key = ?
+            `, [normMonth]).catch(() => null);
             nganSach = Number(sumBudgetRow?.total_budget) || 0;
           } else {
             siteRow = await conn.queryOne(`
               SELECT * FROM sites WHERE site_name = ? OR site_code = ? OR name = ? LIMIT 1
             `, [site, siteCode, site]);
-            nganSach = siteRow ? (Number(siteRow.budget_limit) || 0) : 0;
+            const resolvedCode = String(siteRow?.site_code || siteCode || '').toUpperCase();
+            const monthlyRow = resolvedCode && normMonth
+              ? await conn.queryOne(
+                  `SELECT budget_limit FROM site_monthly_budgets WHERE UPPER(site_code) = UPPER(?) AND month_key = ? LIMIT 1`,
+                  [resolvedCode, normMonth]
+                ).catch(() => null)
+              : null;
+            nganSach = monthlyRow !== null && monthlyRow !== undefined
+              ? (Number(monthlyRow.budget_limit) || 0)
+              : (siteRow ? (Number(siteRow.budget_limit) || 0) : 0);
             region = siteRow ? siteRow.region : '';
           }
 

@@ -317,6 +317,194 @@ export async function confirmDeleteFnbSite(code: string): Promise<void> {
   }
 }
 
+function parseMonthHeaderKey(rawHeader: any): string | null {
+  if (rawHeader === null || rawHeader === undefined) return null;
+  if (rawHeader instanceof Date && !isNaN(rawHeader.getTime())) {
+    return `${rawHeader.getFullYear()}-${String(rawHeader.getMonth() + 1).padStart(2, '0')}`;
+  }
+  const s = String(rawHeader).trim();
+  if (!s) return null;
+  // YYYY-MM or YYYY/MM
+  let m = s.match(/^(\d{4})[-/](\d{1,2})$/);
+  if (m) return `${m[1]}-${String(Number(m[2])).padStart(2, '0')}`;
+  // MM/YYYY or MM-YYYY or T12/2026 or Tháng 12/2026
+  m = s.match(/^(?:t(?:h[aá]ng)?\s*)?(\d{1,2})[-/](\d{4})$/i);
+  if (m) return `${m[2]}-${String(Number(m[1])).padStart(2, '0')}`;
+  return null;
+}
+
+export async function downloadSiteMonthlyBudgetTemplate(): Promise<void> {
+  const w = window as any;
+  const XLSX = w.XLSX;
+  if (!XLSX) {
+    if (typeof showToast === 'function') showToast('Thư viện Excel đang tải, vui lòng thử lại sau vài giây.', 'warning');
+    return;
+  }
+
+  // Tạo sẵn 12 tháng tính từ tháng hiện tại
+  const now = new Date();
+  const months: string[] = [];
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+  }
+
+  const header = ['Mã Site', 'Tên Site', ...months];
+  const sampleSites = gAllSitesMaster.filter((s) => ['K101', 'K102', 'K103', 'K104'].includes(String(s.code || '').toUpperCase()));
+  const rowsToWrite = sampleSites.length ? sampleSites : gAllSitesMaster.slice(0, 4);
+
+  const dataRows = rowsToWrite.map((s) => {
+    const defBudget = Math.floor((Number(s.budget) || 1000000) / 100000) * 100000;
+    return [s.code, s.name, ...months.map(() => defBudget)];
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet([header, ...dataRows]);
+  ws['!cols'] = [{ wch: 12 }, { wch: 30 }, ...months.map(() => ({ wch: 14 }))];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'NganSach_TheoThang');
+  XLSX.writeFile(wb, 'Template_Ngan_Sach_Dinh_Muc_Theo_Thang.xlsx');
+  if (typeof showToast === 'function') showToast('Đã tải file mẫu Ngân sách định mức theo tháng!', 'success');
+}
+
+export async function handleSiteMonthlyBudgetImport(input: HTMLInputElement): Promise<void> {
+  const file = input?.files?.[0];
+  if (!file) return;
+  input.value = '';
+
+  const w = window as any;
+  const XLSX = w.XLSX;
+  if (!XLSX) {
+    if (typeof showToast === 'function') showToast('Chưa nạp thư viện đọc Excel (XLSX), vui lòng tải lại trang.', 'error');
+    return;
+  }
+
+  try {
+    if (typeof showLoading === 'function') showLoading('Đang đọc file ngân sách định mức theo tháng...');
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+    const firstSheetName = wb.SheetNames[0];
+    if (!firstSheetName) throw new Error('File Excel không có sheet nào.');
+    const ws = wb.Sheets[firstSheetName];
+    const rows: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+    if (rows.length < 2) throw new Error('File Excel chưa có dữ liệu (cần tối thiểu 1 dòng tiêu đề + 1 dòng site).');
+
+    // Tìm dòng tiêu đề có cột Mã Site & ít nhất 1 cột tháng
+    let headerRowIdx = -1;
+    let codeColIdx = 0;
+    const monthCols: Array<{ colIdx: number; monthKey: string }> = [];
+
+    for (let r = 0; r < Math.min(rows.length, 10); r++) {
+      const row = rows[r] || [];
+      const foundMonths: Array<{ colIdx: number; monthKey: string }> = [];
+      let foundCode = -1;
+      row.forEach((cell, cIdx) => {
+        const txt = String(cell ?? '').trim().toLowerCase();
+        if (foundCode === -1 && (txt === 'mã site' || txt === 'ma site' || txt === 'site_code' || txt === 'mã sap')) {
+          foundCode = cIdx;
+        }
+        const mk = parseMonthHeaderKey(cell);
+        if (mk) foundMonths.push({ colIdx: cIdx, monthKey: mk });
+      });
+      if (foundMonths.length > 0) {
+        headerRowIdx = r;
+        codeColIdx = foundCode >= 0 ? foundCode : 0;
+        monthCols.push(...foundMonths);
+        break;
+      }
+    }
+
+    if (headerRowIdx < 0 || !monthCols.length) {
+      throw new Error('Không tìm thấy cột tháng hợp lệ (định dạng YYYY-MM hoặc MM/YYYY, VD: 2026-12, 2027-01).');
+    }
+
+    const entries: Array<{ site_code: string; month_key: string; budget_limit: number }> = [];
+    for (let r = headerRowIdx + 1; r < rows.length; r++) {
+      const row = rows[r] || [];
+      const rawCode = String(row[codeColIdx] ?? '').trim().toUpperCase().replace(/\s+/g, '');
+      if (!rawCode || !/^[A-Z0-9_-]{2,20}$/.test(rawCode)) continue;
+      for (const mc of monthCols) {
+        const rawCell = row[mc.colIdx];
+        if (rawCell === '' || rawCell === null || rawCell === undefined) continue;
+        const num = typeof rawCell === 'number'
+          ? rawCell
+          : Number(String(rawCell).replace(/[^\d.-]/g, ''));
+        if (!Number.isFinite(num) || num < 0) continue;
+        const floored = Math.floor(num / 100000) * 100000;
+        entries.push({ site_code: rawCode, month_key: mc.monthKey, budget_limit: floored });
+      }
+    }
+
+    if (!entries.length) {
+      throw new Error('Không đọc được ô ngân sách hợp lệ nào từ file.');
+    }
+
+    if (typeof showLoading === 'function') showLoading(`Đang lưu ${entries.length} mốc ngân sách định mức...`);
+    const resp = await fetch('/api/branches/monthly-budgets/import', {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ entries, floor_100k: true })
+    });
+    const json = await resp.json();
+    if (!resp.ok || !json.success) {
+      throw new Error(json.error || 'Import ngân sách thất bại');
+    }
+
+    await syncGlobalSitesAfterCrud();
+    if (typeof showToast === 'function') {
+      showToast(json.message || `Đã import ${entries.length} mốc ngân sách định mức (làm tròn xuống hàng trăm nghìn)!`, 'success');
+    }
+  } catch (err: any) {
+    if (typeof showToast === 'function') showToast(err?.message || 'Lỗi import file ngân sách', 'error');
+  } finally {
+    if (typeof hideLoading === 'function') hideLoading();
+  }
+}
+
+export async function openSiteMonthlyBudgetModal(code: string): Promise<void> {
+  const modal = document.getElementById('fnbSiteMonthlyBudgetModal');
+  const titleEl = document.getElementById('fnbSiteMonthlyBudgetTitle');
+  const bodyEl = document.getElementById('fnbSiteMonthlyBudgetBody');
+  if (!modal || !bodyEl) return;
+
+  const site = gAllSitesMaster.find((s) => String(s.code || '').toUpperCase() === String(code).toUpperCase());
+  if (titleEl) titleEl.textContent = `Ngân sách định mức theo tháng — ${site ? site.name : code}`;
+  bodyEl.innerHTML = `<div class="col-span-full p-6 text-center text-gray-400">Đang tải danh sách tháng...</div>`;
+  modal.classList.remove('hidden');
+
+  try {
+    const resp = await fetch(`/api/branches/monthly-budgets?site_code=${encodeURIComponent(code)}`, { cache: 'no-store' });
+    const json = await resp.json();
+    const rows: any[] = Array.isArray(json?.data) ? json.data : [];
+    const curYm = new Date().toISOString().slice(0, 7);
+    if (!rows.length) {
+      bodyEl.innerHTML = `<div class="col-span-full p-6 text-center text-gray-400">Site này chưa cấu hình ngân sách riêng theo tháng — đang áp dụng mặc định cố định (${Number(site?.budget || 0).toLocaleString('vi-VN')} ₫/tháng).</div>`;
+      return;
+    }
+    bodyEl.innerHTML = rows.map((r) => {
+      const isCur = r.month_key === curYm;
+      const val = Number(r.budget_limit) || 0;
+      const [y, m] = String(r.month_key || '').split('-');
+      const label = m && y ? `T${m}/${y}` : r.month_key;
+      return `
+        <div class="rounded-xl border p-2.5 ${isCur ? 'border-brand-500 bg-brand-50/60 dark:bg-brand-950/40' : 'border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/50'}">
+          <div class="flex items-center justify-between gap-1">
+            <span class="font-mono font-bold text-[11px] ${isCur ? 'text-brand-600 dark:text-brand-400' : 'text-gray-500 dark:text-gray-400'}">${escHtml(label)}</span>
+            ${isCur ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-brand-500 text-white font-bold">Hiện tại</span>' : ''}
+          </div>
+          <div class="font-mono font-extrabold text-xs mt-1 ${val === 0 ? 'text-gray-400' : 'text-emerald-700 dark:text-emerald-400'}">${val.toLocaleString('vi-VN')} ₫</div>
+        </div>
+      `;
+    }).join('');
+  } catch (err: any) {
+    bodyEl.innerHTML = `<div class="col-span-full p-6 text-center text-rose-500">${escHtml(err?.message || 'Lỗi tải dữ liệu')}</div>`;
+  }
+}
+
+export function closeSiteMonthlyBudgetModal(): void {
+  const modal = document.getElementById('fnbSiteMonthlyBudgetModal');
+  if (modal) modal.classList.add('hidden');
+}
+
 export function renderFnbSites(sites: SiteMasterItem[]): void {
   if (sites && sites !== gAllSitesMaster) gAllSitesMaster = sites;
   const all = gAllSitesMaster || [];
@@ -391,7 +579,12 @@ export function renderFnbSites(sites: SiteMasterItem[]): void {
             </td>
             <td class="py-3 px-4 text-gray-500 dark:text-gray-400">${escHtml(s.address || 'Hệ thống căn tin Tân Long Group')}</td>
             <td class="py-3 px-3 font-mono tabular-nums text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">${escHtml(s.phone || '0900000000')}</td>
-            <td class="py-3 px-3 text-right font-mono tabular-nums font-bold text-gray-900 dark:text-white whitespace-nowrap">${Number(s.budget || 1000000).toLocaleString('vi-VN')} ₫</td>
+            <td class="py-3 px-3 text-right font-mono tabular-nums font-bold text-gray-900 dark:text-white whitespace-nowrap">
+              <div>${Number(s.budget ?? 1000000).toLocaleString('vi-VN')} ₫</div>
+              ${Number((s as any).monthly_budgets_count || 0) > 0
+                ? `<button type="button" onclick="openSiteMonthlyBudgetModal('${escHtml(s.code)}')" class="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[10px] font-sans font-semibold hover:bg-emerald-100 cursor-pointer">Theo tháng (${Number((s as any).monthly_budgets_count)}T)</button>`
+                : `<div class="text-[10px] font-sans font-normal text-gray-400">Cố định các tháng</div>`}
+            </td>
             <td class="py-3 px-3 text-center">${statusHtml}</td>
             <td class="py-3 px-3 text-right whitespace-nowrap">
               <div class="inline-flex items-center gap-1.5">
@@ -440,7 +633,10 @@ export function renderFnbSites(sites: SiteMasterItem[]): void {
             <div class="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-gray-800 text-xs gap-2">
               <div>
                 <span class="text-gray-400">Ngân sách:</span>
-                <span class="font-bold text-gray-900 dark:text-white font-mono tabular-nums ml-1">${Number(s.budget || 1000000).toLocaleString('vi-VN')} ₫</span>
+                <span class="font-bold text-gray-900 dark:text-white font-mono tabular-nums ml-1">${Number(s.budget ?? 1000000).toLocaleString('vi-VN')} ₫</span>
+                ${Number((s as any).monthly_budgets_count || 0) > 0
+                  ? `<button type="button" onclick="openSiteMonthlyBudgetModal('${escHtml(s.code)}')" class="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 text-[10px] font-semibold">Xem ${Number((s as any).monthly_budgets_count)}T</button>`
+                  : ''}
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button type="button" onclick="openFnbSiteModal('${escHtml(s.code)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300">Sửa</button>

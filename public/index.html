@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261228_1445">
+  <link rel="stylesheet" href="/assets/app.css?v=20261228_1515">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261228_1445"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261228_1515"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -1308,7 +1308,16 @@
             </div>
             <p class="page-subtitle">Quản lý danh mục Site SACN, khu vực địa lý, địa chỉ và hạn mức ngân sách — tự động đồng bộ toàn hệ thống</p>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex items-center gap-2 flex-wrap shrink-0">
+            <button type="button" onclick="downloadSiteMonthlyBudgetTemplate()" class="btn btn-secondary text-xs" title="Tải file Excel mẫu để nhập ngân sách định mức thay đổi theo từng tháng">
+              <i data-lucide="file-down" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+              <span>Tải mẫu NS tháng</span>
+            </button>
+            <button type="button" id="btnImportSiteMonthlyBudgets" onclick="document.getElementById('fnbSiteBudgetImportFile')?.click()" class="btn border border-emerald-200 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-semibold text-xs" title="Import file Excel ngân sách định mức theo tháng (tự động làm tròn xuống hàng trăm nghìn)">
+              <i data-lucide="file-up" class="w-4 h-4"></i>
+              <span>Import NS tháng</span>
+            </button>
+            <input id="fnbSiteBudgetImportFile" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleSiteMonthlyBudgetImport(this)">
             <button type="button" onclick="openFnbSiteModal()" class="btn btn-primary text-xs">
               <i data-lucide="plus" class="w-4 h-4"></i>
               <span>Thêm Site mới</span>
@@ -11663,6 +11672,26 @@
       <div class="px-5 py-3 bg-gray-50 dark:bg-gray-800/60 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-2">
         <button type="button" onclick="closeBomRenameWeekModal()" class="px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 cursor-pointer">Hủy</button>
         <button id="btnBomConfirmRenameWeek" type="button" onclick="confirmRenameBomWeek()" class="px-4 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-xs cursor-pointer">Lưu tên mới</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Xem Chi Tiết Ngân Sách Định Mức Theo Tháng -->
+  <div id="fnbSiteMonthlyBudgetModal" style="z-index: 100026;" class="hidden fixed inset-0 bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeSiteMonthlyBudgetModal()">
+    <div class="w-full max-w-2xl rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2 shrink-0">
+        <div>
+          <h3 id="fnbSiteMonthlyBudgetTitle" class="text-sm font-bold text-gray-900 dark:text-white">Ngân sách định mức theo tháng</h3>
+          <p id="fnbSiteMonthlyBudgetSub" class="text-[11px] text-gray-500 dark:text-gray-400">Tự động áp dụng khi kiểm tra hạn mức Đặt hàng vật tư theo tháng</p>
+        </div>
+        <button type="button" onclick="closeSiteMonthlyBudgetModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="fnbSiteMonthlyBudgetBody" class="p-4 overflow-y-auto custom-scrollbar grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 text-xs"></div>
+      <div class="px-5 py-3 border-t border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/40 flex items-center justify-between text-xs shrink-0">
+        <span class="text-gray-400">Các tháng không có trong danh sách sẽ dùng Ngân sách mặc định của Site.</span>
+        <button type="button" onclick="closeSiteMonthlyBudgetModal()" class="btn btn-secondary text-xs h-8 px-3">Đóng</button>
       </div>
     </div>
   </div>

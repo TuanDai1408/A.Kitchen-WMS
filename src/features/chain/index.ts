@@ -30,7 +30,11 @@ import {
   openFnbSiteModal,
   closeFnbSiteModal,
   saveFnbSiteForm,
-  confirmDeleteFnbSite
+  confirmDeleteFnbSite,
+  downloadSiteMonthlyBudgetTemplate,
+  handleSiteMonthlyBudgetImport,
+  openSiteMonthlyBudgetModal,
+  closeSiteMonthlyBudgetModal
 } from './sites-master';
 
 import {
@@ -76,6 +80,10 @@ if (typeof window !== 'undefined') {
   w.closeFnbSiteModal = closeFnbSiteModal;
   w.saveFnbSiteForm = saveFnbSiteForm;
   w.confirmDeleteFnbSite = confirmDeleteFnbSite;
+  w.downloadSiteMonthlyBudgetTemplate = downloadSiteMonthlyBudgetTemplate;
+  w.handleSiteMonthlyBudgetImport = handleSiteMonthlyBudgetImport;
+  w.openSiteMonthlyBudgetModal = openSiteMonthlyBudgetModal;
+  w.closeSiteMonthlyBudgetModal = closeSiteMonthlyBudgetModal;
 
   w.exportFnbChainExcel = exportFnbChainExcel;
   w.exportFnbPLExcel = exportFnbPLExcel;
