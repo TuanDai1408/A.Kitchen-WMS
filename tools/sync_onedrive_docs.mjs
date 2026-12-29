@@ -126,11 +126,38 @@ function buildOneDriveWebUrl(webBase, relSegments) {
   return encodedPath ? `${cleanBase}/${encodedPath}` : cleanBase;
 }
 
+function normalizeViSeg(raw) {
+  return String(raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .trim();
+}
+
+const FOLDER_NAME_SITE_MAP = [
+  { match: 'ia chia', code: 'K101' },
+  { match: 'iachia', code: 'K101' },
+  { match: 'ia dom', code: 'K102' },
+  { match: 'iadom', code: 'K102' },
+  { match: 'ia o', code: 'K103' },
+  { match: 'iao', code: 'K103' },
+  { match: 'ia pnon', code: 'K104' },
+  { match: 'iapnon', code: 'K104' },
+  { match: 'quang truc', code: 'K006' }
+];
+
 function extractSiteCodeFromSegments(segments) {
   const regex = /\b([KD][0-9]{3}|R[0-9]{3})\b/i;
   for (let i = 0; i < segments.length; i++) {
     const m = segments[i].match(regex);
     if (m) return { siteCode: m[1].toUpperCase(), siteIdx: i };
+    const norm = normalizeViSeg(segments[i]);
+    for (const rule of FOLDER_NAME_SITE_MAP) {
+      if (norm.includes(rule.match)) {
+        return { siteCode: rule.code, siteIdx: i };
+      }
+    }
   }
   return { siteCode: 'ALL', siteIdx: -1 };
 }
@@ -150,8 +177,9 @@ function walkDirectory(rootDir, webBase) {
 
     for (const entry of entries) {
       if (isIgnored(entry.name)) continue;
+      const cleanName = entry.name.normalize('NFC');
       const fullPath = path.join(currentDir, entry.name);
-      const nextRel = [...relSegments, entry.name];
+      const nextRel = [...relSegments, cleanName];
       const { siteCode, siteIdx } = extractSiteCodeFromSegments(nextRel);
 
       if (entry.isDirectory()) {
@@ -159,8 +187,23 @@ function walkDirectory(rootDir, webBase) {
         if (siteCode !== 'ALL' && siteIdx === nextRel.length - 1 && !siteRootFolders.has(siteCode)) {
           siteRootFolders.set(siteCode, {
             site_code: siteCode,
-            folder_name: entry.name,
+            folder_name: cleanName,
             onedrive_url: buildOneDriveWebUrl(webBase, nextRel)
+          });
+        } else if (siteCode !== 'ALL' && siteIdx >= 0 && nextRel.length - 1 > siteIdx) {
+          // Ghi nhận cả thư mục con (kể cả khi đang trống) để WebApp hiển thị đủ 100% cây thư mục như OneDrive
+          const parentSegs = nextRel.slice(siteIdx + 1, -1);
+          items.push({
+            site_code: siteCode,
+            folder_path: parentSegs.join('/'),
+            file_name: cleanName,
+            is_folder: 1,
+            file_ext: '',
+            file_size: 0,
+            onedrive_url: buildOneDriveWebUrl(webBase, nextRel),
+            source: 'onedrive_local_sync',
+            modified_by: os.userInfo().username || 'OneDriveSync',
+            modified_at: new Date().toISOString()
           });
         }
         recurse(fullPath, nextRel);
@@ -175,12 +218,12 @@ function walkDirectory(rootDir, webBase) {
           ? nextRel.slice(siteIdx + 1, -1)
           : nextRel.slice(0, -1);
         const folderPath = dirSegsAfterSite.join('/');
-        const ext = entry.name.includes('.') ? entry.name.split('.').pop().toLowerCase() : '';
+        const ext = cleanName.includes('.') ? cleanName.split('.').pop().toLowerCase() : '';
 
         items.push({
           site_code: siteCode,
           folder_path: folderPath,
-          file_name: entry.name,
+          file_name: cleanName,
           is_folder: 0,
           file_ext: ext,
           file_size: stat.size || 0,
