@@ -29,6 +29,8 @@ export interface SiteDocFolderConfig {
   updated_at?: string;
 }
 
+const ONEDRIVE_MASTER_ROOT_URL = 'https://tanlonggroup365-my.sharepoint.com/:f:/g/personal/daitt_sibafood_vn/cgoqm_oLc7_1Tall4FucwmYvEgUCFhYyseqS-eqiURrwhXg-LA';
+
 let sdItems: SiteDocItem[] = [];
 let sdRootFolder: SiteDocFolderConfig | null = null;
 let sdAllFolders: SiteDocFolderConfig[] = [];
@@ -260,7 +262,7 @@ export function renderSiteDocumentsView(): void {
         rootUrl = folderRec.onedrive_url.trim();
       }
     }
-    if (rootUrl && /^https?:\/\//i.test(rootUrl)) {
+    if (sdCurrentSite && sdCurrentSite !== 'ALL' && rootUrl && /^https?:\/\//i.test(rootUrl)) {
       elOpenRootBtn.href = rootUrl;
       elOpenRootBtn.style.display = '';
       elOpenRootBtn.classList.remove('hidden');
@@ -269,6 +271,12 @@ export function renderSiteDocumentsView(): void {
       elOpenRootBtn.style.display = 'none';
       elOpenRootBtn.classList.add('hidden');
     }
+  }
+
+  const masterRootBtn = document.getElementById('btnOpenOneDriveMasterRoot') as HTMLAnchorElement | null;
+  if (masterRootBtn) {
+    const dbAllRoot = sdAllFolders.find(f => String(f.site_code || '').toUpperCase() === 'ALL' && /^https?:\/\//i.test(f.onedrive_url || ''));
+    masterRootBtn.href = (dbAllRoot?.onedrive_url || ONEDRIVE_MASTER_ROOT_URL).trim();
   }
 
   // Render Breadcrumb
