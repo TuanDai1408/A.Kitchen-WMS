@@ -68,6 +68,25 @@ function getActiveDocsSite(): string {
   return pickCode(globalSel);
 }
 
+function canViewAllSitesDocs(): boolean {
+  const w = typeof window !== 'undefined' ? (window as any) : {};
+  const user = w.gCurrentUser;
+  if (!user) return false;
+  if (typeof w.canUserSwitchSite === 'function') {
+    return Boolean(w.canUserSwitchSite(user));
+  }
+  const role = String(user.role || user.role_code || '').toUpperCase();
+  return role === 'ADMIN' || role === 'MANAGER';
+}
+
+function getSiteRootFolderDisplayName(siteCode: string): string {
+  const sc = String(siteCode || '').trim().toUpperCase();
+  if (!sc || sc === 'ALL') return '';
+  const match = sdAllFolders.find(f => String(f.site_code || '').toUpperCase() === sc);
+  if (match?.folder_name && match.folder_name.trim()) return match.folder_name.trim();
+  return `Site ${sc}`;
+}
+
 function canManageSiteDocs(): boolean {
   const w = typeof window !== 'undefined' ? (window as any) : {};
   if (w.gCurrentUser?.role === 'ADMIN' || w.gCurrentUser?.role === 'MANAGER') return true;
@@ -273,10 +292,19 @@ export function renderSiteDocumentsView(): void {
     }
   }
 
+  const allowAllSites = canViewAllSitesDocs();
   const masterRootBtn = document.getElementById('btnOpenOneDriveMasterRoot') as HTMLAnchorElement | null;
   if (masterRootBtn) {
-    const dbAllRoot = sdAllFolders.find(f => String(f.site_code || '').toUpperCase() === 'ALL' && /^https?:\/\//i.test(f.onedrive_url || ''));
-    masterRootBtn.href = (dbAllRoot?.onedrive_url || ONEDRIVE_MASTER_ROOT_URL).trim();
+    if (allowAllSites) {
+      const dbAllRoot = sdAllFolders.find(f => String(f.site_code || '').toUpperCase() === 'ALL' && /^https?:\/\//i.test(f.onedrive_url || ''));
+      masterRootBtn.href = (dbAllRoot?.onedrive_url || ONEDRIVE_MASTER_ROOT_URL).trim();
+      masterRootBtn.style.display = '';
+      masterRootBtn.classList.remove('hidden');
+    } else {
+      masterRootBtn.removeAttribute('href');
+      masterRootBtn.style.display = 'none';
+      masterRootBtn.classList.add('hidden');
+    }
   }
 
   // Render Breadcrumb
@@ -376,11 +404,17 @@ export function renderSiteDocumentsView(): void {
     }
   } else {
     // Hierarchical folder browsing at sdCurrentPath
+    // Chỉ khi user có quyền xem tất cả điểm bán & đang ở chế độ ALL mới gom theo folder gốc từng site
+    const groupBySiteRoot = allowAllSites && sdCurrentSite === 'ALL';
     const subFoldersMap = new Map<string, { fullPath: string; siteCode: string; count: number; item?: SiteDocItem }>();
     const currentNorm = sdCurrentPath.replace(/^\/+|\/+$/g, '');
 
     for (const item of sdItems) {
-      const itemFolder = String(item.folder_path || '').replace(/^\/+|\/+$/g, '');
+      const rawItemFolder = String(item.folder_path || '').replace(/^\/+|\/+$/g, '');
+      const siteRootPrefix = groupBySiteRoot ? getSiteRootFolderDisplayName(item.site_code) : '';
+      const itemFolder = siteRootPrefix
+        ? (rawItemFolder ? `${siteRootPrefix}/${rawItemFolder}` : siteRootPrefix)
+        : rawItemFolder;
       const isFolder = Number(item.is_folder) === 1;
 
       if (currentNorm === '') {
