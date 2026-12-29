@@ -2,6 +2,25 @@ import { isMasterAccount, ALL_TAB_GROUPS, TAB_SUB_VIEWS } from '@/features/auth/
 import { getCurrentAppUser } from '@/features/auth/action-guards';
 import { getDefaultTabLabels, gCustomTabLabels, setCustomTabLabels } from '@/features/auth/rbac-session';
 import { showAppConfirmModal } from '@/features/app-shell/ui-feedback';
+import {
+  loadSysNvlItems,
+  onSysNvlFilterChange,
+  goSysNvlPage,
+  toggleSysNvlRowSelect,
+  toggleSysNvlSelectPage,
+  openSysNvlModal,
+  closeSysNvlModal,
+  onSysNvlTypeNameChange,
+  saveSysNvlItem,
+  deleteSysNvlItem,
+  bulkDeleteSysNvlItems,
+  exportSysNvlExcel,
+  openSysNvlImportModal,
+  closeSysNvlImportModal,
+  onSysNvlImportModeChange,
+  handleSysNvlImportFileSelect,
+  executeSysNvlImport
+} from './nvl-catalog';
 
 declare const showToast: (msg: string, type?: string) => void;
 declare const lucide: any;
@@ -572,7 +591,7 @@ const ENTITY_LABELS: Record<string, { label: string; badge: string }> = {
   VOUCHER: { label: 'Chứng từ kế toán', badge: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700' }
 };
 
-export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'onedrive' | 'restore' | 'tracking' | 'bom'): void {
+export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'onedrive' | 'restore' | 'tracking' | 'bom' | 'nvl'): void {
   const paramsBox = document.getElementById('sysConfigFormContainer');
   const labelsBox = document.getElementById('sysConfigLabelsContainer');
   const teamsBox = document.getElementById('sysConfigTeamsContainer');
@@ -580,6 +599,7 @@ export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'on
   const restoreBox = document.getElementById('sysConfigRestoreContainer');
   const trackingBox = document.getElementById('sysConfigTrackingContainer');
   const bomBox = document.getElementById('sysConfigBomContainer');
+  const nvlBox = document.getElementById('sysConfigNvlContainer');
   const headerActions = document.getElementById('sysConfigHeaderActions');
   const btnParams = document.getElementById('btnSubTabSysCfgParams');
   const btnLabels = document.getElementById('btnSubTabSysCfgLabels');
@@ -588,6 +608,7 @@ export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'on
   const btnRestore = document.getElementById('btnSubTabSysCfgRestore');
   const btnTracking = document.getElementById('btnSubTabSysCfgTracking');
   const btnBom = document.getElementById('btnSubTabSysCfgBom');
+  const btnNvl = document.getElementById('btnSubTabSysCfgNvl');
 
   const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-500 text-white shadow-xs flex items-center gap-1.5 transition-all cursor-pointer';
   const inactiveCls = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100/80 dark:bg-gray-800/80 text-gray-600 dark:text-gray-300 hover:bg-gray-200/70 dark:hover:bg-gray-700 flex items-center gap-1.5 transition-all cursor-pointer';
@@ -599,6 +620,7 @@ export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'on
   restoreBox?.classList.toggle('hidden', mode !== 'restore');
   trackingBox?.classList.toggle('hidden', mode !== 'tracking');
   bomBox?.classList.toggle('hidden', mode !== 'bom');
+  nvlBox?.classList.toggle('hidden', mode !== 'nvl');
   headerActions?.classList.toggle('hidden', mode !== 'params');
 
   if (btnParams) btnParams.className = mode === 'params' ? activeCls : inactiveCls;
@@ -608,6 +630,7 @@ export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'on
   if (btnRestore) btnRestore.className = mode === 'restore' ? activeCls : inactiveCls;
   if (btnTracking) btnTracking.className = mode === 'tracking' ? activeCls : inactiveCls;
   if (btnBom) btnBom.className = mode === 'bom' ? activeCls : inactiveCls;
+  if (btnNvl) btnNvl.className = mode === 'nvl' ? activeCls : inactiveCls;
 
   if (mode === 'labels') {
     renderTabLabelsEditor(true);
@@ -622,6 +645,8 @@ export function switchSysConfigSubView(mode: 'params' | 'labels' | 'teams' | 'on
   } else if (mode === 'bom') {
     const w = typeof window !== 'undefined' ? (window as any) : {};
     if (typeof w.loadBomPlannerState === 'function') w.loadBomPlannerState(true);
+  } else if (mode === 'nvl') {
+    loadSysNvlItems();
   }
 
   if (typeof lucide !== 'undefined' && lucide.createIcons) {
@@ -1435,4 +1460,21 @@ if (typeof window !== 'undefined') {
   w.recallSysTeamsMessage = recallSysTeamsMessage;
   w.deleteSysTeamsMessage = deleteSysTeamsMessage;
   w.deleteSysTeamsMessagesBulk = deleteSysTeamsMessagesBulk;
+  w.loadSysNvlItems = loadSysNvlItems;
+  w.onSysNvlFilterChange = onSysNvlFilterChange;
+  w.goSysNvlPage = goSysNvlPage;
+  w.toggleSysNvlRowSelect = toggleSysNvlRowSelect;
+  w.toggleSysNvlSelectPage = toggleSysNvlSelectPage;
+  w.openSysNvlModal = openSysNvlModal;
+  w.closeSysNvlModal = closeSysNvlModal;
+  w.onSysNvlTypeNameChange = onSysNvlTypeNameChange;
+  w.saveSysNvlItem = saveSysNvlItem;
+  w.deleteSysNvlItem = deleteSysNvlItem;
+  w.bulkDeleteSysNvlItems = bulkDeleteSysNvlItems;
+  w.exportSysNvlExcel = exportSysNvlExcel;
+  w.openSysNvlImportModal = openSysNvlImportModal;
+  w.closeSysNvlImportModal = closeSysNvlImportModal;
+  w.onSysNvlImportModeChange = onSysNvlImportModeChange;
+  w.handleSysNvlImportFileSelect = handleSysNvlImportFileSelect;
+  w.executeSysNvlImport = executeSysNvlImport;
 }

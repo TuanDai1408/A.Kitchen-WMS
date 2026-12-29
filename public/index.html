@@ -21,10 +21,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   
 <!-- Compiled Tailwind CSS v4 Build (Single Source of Truth) -->
-  <link rel="stylesheet" href="/assets/app.css?v=20261228_1515">
+  <link rel="stylesheet" href="/assets/app.css?v=20261229_1040">
   
   <!-- A.Kitchen Modern TypeScript Core Engine (ESBuild / TS Bundled) -->
-  <script type="module" src="/assets/wms-core.js?v=20261228_1515"></script>
+  <script type="module" src="/assets/wms-core.js?v=20261229_1040"></script>
   
   <!-- Pinned CDN Libraries -->
   <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
@@ -2313,6 +2313,10 @@
               <i data-lucide="chef-hat" class="w-3.5 h-3.5 shrink-0"></i>
               <span>BOM &amp; Rule giao</span>
             </button>
+            <button id="btnSubTabSysCfgNvl" type="button" onclick="switchSysConfigSubView('nvl')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100/80 dark:bg-gray-800/80 text-gray-600 dark:text-gray-300 hover:bg-gray-200/70 dark:hover:bg-gray-700 flex items-center gap-1.5 transition-all cursor-pointer">
+              <i data-lucide="package" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>Danh mục Vật tư ĐH</span>
+            </button>
             <button id="btnSubTabSysCfgTeams" type="button" onclick="switchSysConfigSubView('teams')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100/80 dark:bg-gray-800/80 text-gray-600 dark:text-gray-300 hover:bg-gray-200/70 dark:hover:bg-gray-700 flex items-center gap-1.5 transition-all cursor-pointer">
               <i data-lucide="users" class="w-3.5 h-3.5 shrink-0"></i>
               <span>Group Teams</span>
@@ -3247,6 +3251,99 @@
                     <tbody id="bomGroupItemsBody"></tbody>
                   </table>
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB-VIEW: DANH MỤC MÃ HÀNG HÓA & GIÁ CHO TAB ĐẶT HÀNG VẬT TƯ -->
+        <div id="sysConfigNvlContainer" class="hidden space-y-4">
+          <div class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-3.5 shadow-theme-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-gray-100 dark:border-gray-800">
+              <div>
+                <h3 class="text-sm font-bold text-gray-900 dark:text-white">Danh mục mã hàng hóa &amp; đơn giá (Tab Đặt hàng vật tư)</h3>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Thêm, sửa, xóa hoặc import Excel (Ghi đè / Cập nhật / Thêm mới) — tự động đồng bộ ngay sang tab Đặt hàng vật tư.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="exportSysNvlExcel(false)" class="btn btn-secondary text-xs h-9" title="Xuất toàn bộ danh mục hiện tại ra Excel để sửa giá rồi import lại">
+                  <i data-lucide="file-down" class="w-3.5 h-3.5 text-emerald-600"></i>
+                  <span>Xuất / Tải mẫu Excel</span>
+                </button>
+                <button type="button" onclick="openSysNvlImportModal()" class="btn border border-emerald-200 dark:border-emerald-800 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-semibold text-xs h-9">
+                  <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+                  <span>Import Excel</span>
+                </button>
+                <button type="button" onclick="openSysNvlModal()" class="btn btn-primary text-xs h-9 font-bold">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                  <span>Thêm mã hàng</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- KPIs nhanh -->
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold">Tổng: <b id="sysNvlTotalCount" class="font-mono text-gray-900 dark:text-white">0</b> mã</span>
+              <span class="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/60 font-semibold">CCDC: <b id="sysNvlCcdcCount" class="font-mono">0</b></span>
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 font-semibold">VTTH: <b id="sysNvlVtthCount" class="font-mono">0</b></span>
+              <span id="sysNvlRegionSummary" class="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60 font-mono font-semibold">MN: 0 · MB: 0</span>
+              <button id="btnSysNvlBulkDelete" type="button" onclick="bulkDeleteSysNvlItems()" class="hidden ml-auto px-3 py-1 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs items-center gap-1.5 cursor-pointer">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span id="sysNvlBulkDeleteLabel">Xóa đã chọn (0)</span>
+              </button>
+            </div>
+
+            <!-- Thanh lọc -->
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative flex-1 min-w-[200px]">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input id="sysNvlSearchInput" type="text" oninput="onSysNvlFilterChange()" placeholder="Tìm mã hàng, tên hàng hóa, ĐVT..." class="input-field h-9 pl-8 text-xs w-full">
+              </div>
+              <select id="sysNvlRegionFilter" onchange="onSysNvlFilterChange()" class="input-field h-9 text-xs font-medium">
+                <option value="ALL">Tất cả vùng miền</option>
+                <option value="Miền Nam">Miền Nam</option>
+                <option value="Miền Bắc">Miền Bắc</option>
+                <option value="Miền Trung">Miền Trung</option>
+              </select>
+              <select id="sysNvlTypeFilter" onchange="onSysNvlFilterChange()" class="input-field h-9 text-xs font-medium">
+                <option value="ALL">Tất cả nhóm hàng</option>
+                <option value="Công cụ dụng cụ">Công cụ dụng cụ</option>
+                <option value="Vật tư tiêu hao">Vật tư tiêu hao</option>
+              </select>
+              <button type="button" onclick="loadSysNvlItems(true)" class="btn btn-secondary btn-icon h-9 w-9 shrink-0" title="Tải lại">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+
+            <!-- Desktop Table -->
+            <div class="hidden lg:block overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+              <table class="data-table w-full text-xs">
+                <thead>
+                  <tr>
+                    <th class="w-10 text-center">
+                      <input id="sysNvlSelectPageChk" type="checkbox" onchange="toggleSysNvlSelectPage(this.checked)" class="w-4 h-4 rounded border-gray-300 text-brand-500 cursor-pointer">
+                    </th>
+                    <th class="w-32">Mã hàng</th>
+                    <th>Tên hàng hóa</th>
+                    <th class="w-40">Nhóm hàng</th>
+                    <th class="w-20 text-center">ĐVT</th>
+                    <th class="w-32 text-right">Đơn giá</th>
+                    <th class="w-28 text-center">Vùng miền</th>
+                    <th class="w-28 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="sysNvlTableBody"></tbody>
+              </table>
+            </div>
+
+            <!-- Mobile Cards -->
+            <div id="sysNvlMobileCards" class="lg:hidden space-y-2"></div>
+
+            <!-- Pagination -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-800 text-xs">
+              <span id="sysNvlPageInfo" class="text-gray-500 dark:text-gray-400">0 mã hàng</span>
+              <div class="flex items-center gap-1.5">
+                <button id="btnSysNvlPrevPage" type="button" onclick="goSysNvlPage(Number((document.getElementById('sysNvlPageInfo')?.textContent?.match(/Trang (\d+)/)?.[1]) || 1) - 1)" class="btn btn-secondary text-xs h-8 px-3 disabled:opacity-40">← Trước</button>
+                <button id="btnSysNvlNextPage" type="button" onclick="goSysNvlPage(Number((document.getElementById('sysNvlPageInfo')?.textContent?.match(/Trang (\d+)/)?.[1]) || 1) + 1)" class="btn btn-secondary text-xs h-8 px-3 disabled:opacity-40">Sau →</button>
               </div>
             </div>
           </div>
@@ -11672,6 +11769,114 @@
       <div class="px-5 py-3 bg-gray-50 dark:bg-gray-800/60 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-2">
         <button type="button" onclick="closeBomRenameWeekModal()" class="px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 cursor-pointer">Hủy</button>
         <button id="btnBomConfirmRenameWeek" type="button" onclick="confirmRenameBomWeek()" class="px-4 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold shadow-xs cursor-pointer">Lưu tên mới</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Thêm / Sửa Mã Hàng Hóa Đặt Hàng Vật Tư -->
+  <div id="sysNvlItemModal" style="z-index: 100027;" class="hidden fixed inset-0 bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeSysNvlModal()">
+    <div class="w-full max-w-lg rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2">
+        <h3 id="sysNvlModalTitle" class="text-sm font-bold text-gray-900 dark:text-white">Thêm mã hàng hóa mới</h3>
+        <button type="button" onclick="closeSysNvlModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <input type="hidden" id="sysNvlEditId" value="">
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-5">
+            <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Mã hàng <span class="text-rose-500">*</span></label>
+            <input id="sysNvlCodeInput" type="text" placeholder="VD: HP0000001" class="input-field w-full h-9 font-mono font-bold uppercase text-xs">
+          </div>
+          <div class="sm:col-span-7">
+            <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Vùng miền</label>
+            <select id="sysNvlRegionInput" class="input-field w-full h-9 text-xs font-medium">
+              <option value="Miền Nam">Miền Nam</option>
+              <option value="Miền Bắc">Miền Bắc</option>
+              <option value="Miền Trung">Miền Trung</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Tên hàng hóa <span class="text-rose-500">*</span></label>
+          <input id="sysNvlNameInput" type="text" placeholder="VD: Bấm kim số 10 Plus" class="input-field w-full h-9 text-xs font-semibold">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Nhóm hàng</label>
+            <select id="sysNvlTypeNameInput" onchange="onSysNvlTypeNameChange(this.value)" class="input-field w-full h-9 text-xs font-medium">
+              <option value="Công cụ dụng cụ">Công cụ dụng cụ</option>
+              <option value="Vật tư tiêu hao">Vật tư tiêu hao</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Mã nhóm</label>
+            <input id="sysNvlTypeCodeInput" type="text" value="Z310" placeholder="Z310 / Z320" class="input-field w-full h-9 font-mono uppercase text-xs">
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Đơn vị tính (ĐVT)</label>
+            <input id="sysNvlUnitInput" type="text" value="Cái" placeholder="Cái / Kg / Cuộn..." class="input-field w-full h-9 text-xs">
+          </div>
+          <div>
+            <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Đơn giá (VNĐ)</label>
+            <input id="sysNvlPriceInput" type="number" min="0" step="100" value="0" class="input-field w-full h-9 font-mono text-right text-xs font-bold">
+          </div>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/40 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeSysNvlModal()" class="btn btn-secondary text-xs h-9 px-3.5">Hủy</button>
+        <button id="btnSaveSysNvlItem" type="button" onclick="saveSysNvlItem()" class="btn btn-primary text-xs h-9 px-4 font-bold">Lưu mã hàng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Import Excel Danh Mục Vật Tư (3 chế độ: Cập nhật / Thêm mới / Ghi đè) -->
+  <div id="sysNvlImportModal" style="z-index: 100028;" class="hidden fixed inset-0 bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeSysNvlImportModal()">
+    <div class="w-full max-w-lg rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-bold text-gray-900 dark:text-white">Import danh mục vật tư &amp; đơn giá</h3>
+          <p class="text-[11px] text-gray-500 dark:text-gray-400">Hỗ trợ 3 chế độ: Cập nhật &amp; Thêm mới · Chỉ thêm mới · Ghi đè</p>
+        </div>
+        <button type="button" onclick="closeSysNvlImportModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3.5 text-xs">
+        <div>
+          <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Chế độ Import</label>
+          <select id="sysNvlImportModeSelect" onchange="onSysNvlImportModeChange()" class="input-field w-full h-9 text-xs font-semibold">
+            <option value="upsert" selected>Cập nhật &amp; Thêm mới (Khuyên dùng — cập nhật giá/tên mã cũ, thêm mã mới)</option>
+            <option value="append">Chỉ thêm mới (Giữ nguyên mã cũ, chỉ chèn mã chưa có)</option>
+            <option value="replace">Ghi đè toàn bộ (Xóa dữ liệu cũ theo phạm vi và nạp mới từ file)</option>
+          </select>
+        </div>
+        <div id="sysNvlImportScopeWrap" class="hidden">
+          <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Phạm vi ghi đè</label>
+          <select id="sysNvlImportScopeSelect" class="input-field w-full h-9 text-xs font-medium">
+            <option value="ALL">Ghi đè tất cả vùng miền</option>
+            <option value="Miền Nam">Chỉ ghi đè vùng Miền Nam</option>
+            <option value="Miền Bắc">Chỉ ghi đè vùng Miền Bắc</option>
+          </select>
+        </div>
+        <div id="sysNvlImportReplaceWarn" class="hidden rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 p-3 text-rose-700 dark:text-rose-300 text-[11px]">
+          <b>Lưu ý:</b> Chế độ Ghi đè sẽ xóa danh mục hiện tại trong phạm vi đã chọn và thay hoàn toàn bằng dữ liệu trong file Excel.
+        </div>
+        <div>
+          <label class="block font-semibold text-gray-700 dark:text-gray-300 mb-1">Chọn file Excel (.xlsx / .xls / .csv)</label>
+          <input id="sysNvlImportFileInput" type="file" accept=".xlsx,.xls,.csv" onchange="handleSysNvlImportFileSelect(this)" class="block w-full text-xs text-gray-600 dark:text-gray-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 cursor-pointer">
+        </div>
+        <div id="sysNvlImportPreview" class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/40 p-3 text-xs"></div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/40 flex items-center justify-between gap-2">
+        <button type="button" onclick="exportSysNvlExcel(true)" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">Tải file mẫu (.xlsx)</button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeSysNvlImportModal()" class="btn btn-secondary text-xs h-9 px-3.5">Hủy</button>
+          <button id="btnExecuteSysNvlImport" type="button" onclick="executeSysNvlImport()" disabled class="btn btn-primary text-xs h-9 px-4 font-bold disabled:opacity-40">Thực hiện Import</button>
+        </div>
       </div>
     </div>
   </div>

@@ -9825,6 +9825,303 @@ export default {
         }
       }
 
+      // ======================================================================
+      // QUẢN LÝ DANH MỤC MÃ HÀNG HÓA & GIÁ CHO TAB ĐẶT HÀNG VẬT TƯ (nvl_items)
+      // ======================================================================
+      if (pathname === '/api/system/nvl-items' && request.method === 'GET') {
+        const auth = await requireCallerPermission(env, request, ['sys-config', 'portal-order'], 'view', 'Bạn không có quyền xem danh mục vật tư đặt hàng');
+        if (!auth.ok) return auth.response;
+        try {
+          const { rows } = await db.query(env, `
+            SELECT id, item_code, name, type_code, type_name, unit, unit_price, region
+            FROM nvl_items
+            ORDER BY region ASC, type_name ASC, item_code ASC, id ASC
+          `);
+          return new Response(JSON.stringify({
+            success: true,
+            data: (rows || []).map(r => ({
+              id: Number(r.id),
+              item_code: String(r.item_code || '').trim(),
+              name: String(r.name || '').trim(),
+              type_code: String(r.type_code || '').trim(),
+              type_name: String(r.type_name || '').trim(),
+              unit: String(r.unit || '').trim(),
+              unit_price: Number(r.unit_price) || 0,
+              region: String(r.region || 'Miền Nam').trim()
+            }))
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi tải danh mục vật tư' }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      if (pathname === '/api/system/nvl-items' && request.method === 'POST') {
+        const auth = await requireCallerPermission(env, request, ['sys-config', 'portal-order'], 'create', 'Bạn không có quyền thêm mã vật tư đặt hàng');
+        if (!auth.ok) return auth.response;
+        try {
+          const body = await request.json().catch(() => ({}));
+          const itemCode = String(body.item_code || '').trim().toUpperCase();
+          const name = String(body.name || '').trim();
+          const typeName = String(body.type_name || 'Công cụ dụng cụ').trim();
+          const typeCode = String(body.type_code || (typeName.toLowerCase().includes('tiêu hao') ? 'Z320' : 'Z310')).trim().toUpperCase();
+          const unit = String(body.unit || 'Cái').trim();
+          const unitPrice = Math.max(0, Number(body.unit_price) || 0);
+          const region = String(body.region || 'Miền Nam').trim();
+
+          if (!itemCode || !name) {
+            return new Response(JSON.stringify({ success: false, error: 'Vui lòng nhập đầy đủ Mã hàng và Tên hàng hóa.' }), { status: 400, headers: corsHeaders });
+          }
+
+          const dup = await db.queryOne(
+            env,
+            `SELECT id FROM nvl_items WHERE UPPER(TRIM(COALESCE(item_code,''))) = UPPER(?) AND LOWER(TRIM(COALESCE(region,''))) = LOWER(?) LIMIT 1`,
+            [itemCode, region]
+          ).catch(() => null);
+          if (dup) {
+            return new Response(JSON.stringify({ success: false, error: `Mã hàng "${itemCode}" đã tồn tại ở vùng ${region}.` }), { status: 409, headers: corsHeaders });
+          }
+
+          const res = await db.exec(env, {
+            d1: `INSERT INTO nvl_items (item_code, name, type_code, type_name, unit, unit_price, region) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            pg: `INSERT INTO nvl_items (item_code, name, type_code, type_name, unit, unit_price, region) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`
+          }, [itemCode, name, typeCode, typeName, unit, unitPrice, region]);
+
+          invalidateMemoryCache('/api/quota');
+          await writeAuditLog(env, request, {
+            userEmail: auth.caller?.user?.email || '',
+            action: 'NVL_ITEM_CREATE',
+            entityType: 'NVL_ITEM',
+            entityId: itemCode,
+            summary: `Thêm mã vật tư đặt hàng ${itemCode} - ${name} (${region}, ${unitPrice.toLocaleString('vi-VN')} đ)`
+          });
+
+          return new Response(JSON.stringify({
+            success: true,
+            id: Number(res.lastRowId || 0),
+            message: `Đã thêm mã hàng ${itemCode} - ${name}`
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi thêm mã hàng' }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      if (pathname === '/api/system/nvl-items' && request.method === 'PUT') {
+        const auth = await requireCallerPermission(env, request, ['sys-config', 'portal-order'], 'edit', 'Bạn không có quyền sửa mã vật tư đặt hàng');
+        if (!auth.ok) return auth.response;
+        try {
+          const body = await request.json().catch(() => ({}));
+          const id = Number(body.id);
+          const itemCode = String(body.item_code || '').trim().toUpperCase();
+          const name = String(body.name || '').trim();
+          const typeName = String(body.type_name || 'Công cụ dụng cụ').trim();
+          const typeCode = String(body.type_code || (typeName.toLowerCase().includes('tiêu hao') ? 'Z320' : 'Z310')).trim().toUpperCase();
+          const unit = String(body.unit || 'Cái').trim();
+          const unitPrice = Math.max(0, Number(body.unit_price) || 0);
+          const region = String(body.region || 'Miền Nam').trim();
+
+          if (!id || !itemCode || !name) {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu ID, Mã hàng hoặc Tên hàng hóa.' }), { status: 400, headers: corsHeaders });
+          }
+
+          await db.exec(env, `
+            UPDATE nvl_items
+            SET item_code = ?, name = ?, type_code = ?, type_name = ?, unit = ?, unit_price = ?, region = ?
+            WHERE id = ?
+          `, [itemCode, name, typeCode, typeName, unit, unitPrice, region, id]);
+
+          invalidateMemoryCache('/api/quota');
+          await writeAuditLog(env, request, {
+            userEmail: auth.caller?.user?.email || '',
+            action: 'NVL_ITEM_UPDATE',
+            entityType: 'NVL_ITEM',
+            entityId: `${itemCode}#${id}`,
+            summary: `Cập nhật mã vật tư ${itemCode} - ${name} (${region}, ${unitPrice.toLocaleString('vi-VN')} đ)`
+          });
+
+          return new Response(JSON.stringify({
+            success: true,
+            message: `Đã cập nhật mã hàng ${itemCode}`
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi cập nhật mã hàng' }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      if (pathname === '/api/system/nvl-items' && request.method === 'DELETE') {
+        const auth = await requireCallerPermission(env, request, ['sys-config', 'portal-order'], 'delete', 'Bạn không có quyền xóa mã vật tư đặt hàng');
+        if (!auth.ok) return auth.response;
+        try {
+          const id = Number(searchParams.get('id'));
+          if (!id) {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu ID mã hàng cần xóa.' }), { status: 400, headers: corsHeaders });
+          }
+          await db.exec(env, `DELETE FROM nvl_items WHERE id = ?`, [id]);
+          invalidateMemoryCache('/api/quota');
+          await writeAuditLog(env, request, {
+            userEmail: auth.caller?.user?.email || '',
+            action: 'NVL_ITEM_DELETE',
+            entityType: 'NVL_ITEM',
+            entityId: String(id),
+            summary: `Xóa mã vật tư đặt hàng #${id}`
+          });
+          return new Response(JSON.stringify({ success: true, message: 'Đã xóa mã hàng khỏi danh mục đặt hàng.' }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi xóa mã hàng' }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      if (pathname === '/api/system/nvl-items/bulk-delete' && request.method === 'POST') {
+        const auth = await requireCallerPermission(env, request, ['sys-config', 'portal-order'], 'delete', 'Bạn không có quyền xóa hàng loạt mã vật tư');
+        if (!auth.ok) return auth.response;
+        try {
+          const body = await request.json().catch(() => ({}));
+          const ids = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter(n => Number.isFinite(n) && n > 0);
+          if (!ids.length) {
+            return new Response(JSON.stringify({ success: false, error: 'Chưa chọn mã hàng nào để xóa.' }), { status: 400, headers: corsHeaders });
+          }
+          await db.withTransaction(env, async (tx) => {
+            const BATCH = 100;
+            for (let i = 0; i < ids.length; i += BATCH) {
+              const chunk = ids.slice(i, i + BATCH);
+              const ph = chunk.map(() => '?').join(', ');
+              await tx.exec(`DELETE FROM nvl_items WHERE id IN (${ph})`, chunk);
+            }
+          });
+          invalidateMemoryCache('/api/quota');
+          await writeAuditLog(env, request, {
+            userEmail: auth.caller?.user?.email || '',
+            action: 'NVL_ITEM_BULK_DELETE',
+            entityType: 'NVL_ITEM',
+            entityId: `BULK_${ids.length}`,
+            summary: `Xóa hàng loạt ${ids.length} mã vật tư đặt hàng`
+          });
+          return new Response(JSON.stringify({ success: true, deletedCount: ids.length, message: `Đã xóa ${ids.length} mã hàng.` }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi xóa hàng loạt' }), { status: 500, headers: corsHeaders });
+        }
+      }
+
+      if (pathname === '/api/system/nvl-items/import' && request.method === 'POST') {
+        const auth = await requireCallerPermission(env, request, ['sys-config', 'portal-order'], ['create', 'edit'], 'Bạn không có quyền import danh mục vật tư đặt hàng');
+        if (!auth.ok) return auth.response;
+        try {
+          const body = await request.json().catch(() => ({}));
+          const mode = ['replace', 'upsert', 'append'].includes(body.mode) ? body.mode : 'upsert';
+          const scopeRegion = String(body.scope_region || 'ALL').trim();
+          const rawItems = Array.isArray(body.items) ? body.items : [];
+          if (!rawItems.length) {
+            return new Response(JSON.stringify({ success: false, error: 'File import không có dòng hàng hóa hợp lệ.' }), { status: 400, headers: corsHeaders });
+          }
+
+          // Chuẩn hóa & khử trùng ngay trong file theo (item_code, region)
+          const dedupMap = new Map();
+          for (const r of rawItems) {
+            const itemCode = String(r.item_code || '').trim().toUpperCase();
+            const name = String(r.name || '').trim();
+            if (!itemCode || !name) continue;
+            const typeName = String(r.type_name || 'Công cụ dụng cụ').trim();
+            const typeCode = String(r.type_code || (typeName.toLowerCase().includes('tiêu hao') ? 'Z320' : 'Z310')).trim().toUpperCase();
+            const unit = String(r.unit || 'Cái').trim();
+            const unitPrice = Math.max(0, Number(r.unit_price) || 0);
+            const region = String(r.region || (scopeRegion !== 'ALL' ? scopeRegion : 'Miền Nam')).trim();
+            dedupMap.set(`${itemCode}::${region.toLowerCase()}`, { item_code: itemCode, name, type_code: typeCode, type_name: typeName, unit, unit_price: unitPrice, region });
+          }
+          const cleanItems = Array.from(dedupMap.values());
+          if (!cleanItems.length) {
+            return new Response(JSON.stringify({ success: false, error: 'Không có dòng nào đủ Mã hàng & Tên hàng hóa.' }), { status: 400, headers: corsHeaders });
+          }
+
+          let insertedCount = 0;
+          let updatedCount = 0;
+          let skippedCount = 0;
+          let deletedCount = 0;
+
+          await db.withTransaction(env, async (tx) => {
+            if (mode === 'replace') {
+              if (scopeRegion && scopeRegion !== 'ALL') {
+                const delRes = await tx.exec(`DELETE FROM nvl_items WHERE LOWER(TRIM(COALESCE(region,''))) = LOWER(?)`, [scopeRegion]);
+                deletedCount = Number(delRes?.rowCount) || 0;
+              } else {
+                const delRes = await tx.exec(`DELETE FROM nvl_items`);
+                deletedCount = Number(delRes?.rowCount) || 0;
+              }
+              const BATCH = 50;
+              for (let i = 0; i < cleanItems.length; i += BATCH) {
+                const chunk = cleanItems.slice(i, i + BATCH);
+                const ph = chunk.map(() => '(?, ?, ?, ?, ?, ?, ?)').join(', ');
+                const params = [];
+                chunk.forEach(it => params.push(it.item_code, it.name, it.type_code, it.type_name, it.unit, it.unit_price, it.region));
+                await tx.exec(`INSERT INTO nvl_items (item_code, name, type_code, type_name, unit, unit_price, region) VALUES ${ph}`, params);
+              }
+              insertedCount = cleanItems.length;
+            } else {
+              const existingRes = await tx.query(`SELECT id, item_code, region FROM nvl_items`);
+              const existingMap = new Map();
+              (existingRes.rows || []).forEach(r => {
+                const k = `${String(r.item_code || '').trim().toUpperCase()}::${String(r.region || '').trim().toLowerCase()}`;
+                if (!existingMap.has(k)) existingMap.set(k, Number(r.id));
+              });
+
+              const toInsert = [];
+              for (const it of cleanItems) {
+                const k = `${it.item_code}::${it.region.toLowerCase()}`;
+                const exId = existingMap.get(k);
+                if (exId) {
+                  if (mode === 'upsert') {
+                    await tx.exec(`
+                      UPDATE nvl_items
+                      SET name = ?, type_code = ?, type_name = ?, unit = ?, unit_price = ?, region = ?
+                      WHERE id = ?
+                    `, [it.name, it.type_code, it.type_name, it.unit, it.unit_price, it.region, exId]);
+                    updatedCount++;
+                  } else {
+                    skippedCount++;
+                  }
+                } else {
+                  toInsert.push(it);
+                }
+              }
+
+              const BATCH = 50;
+              for (let i = 0; i < toInsert.length; i += BATCH) {
+                const chunk = toInsert.slice(i, i + BATCH);
+                const ph = chunk.map(() => '(?, ?, ?, ?, ?, ?, ?)').join(', ');
+                const params = [];
+                chunk.forEach(it => params.push(it.item_code, it.name, it.type_code, it.type_name, it.unit, it.unit_price, it.region));
+                await tx.exec(`INSERT INTO nvl_items (item_code, name, type_code, type_name, unit, unit_price, region) VALUES ${ph}`, params);
+              }
+              insertedCount = toInsert.length;
+            }
+          });
+
+          invalidateMemoryCache('/api/quota');
+          const modeLabel = mode === 'replace' ? 'Ghi đè' : (mode === 'upsert' ? 'Cập nhật & Thêm mới' : 'Chỉ thêm mới');
+          await writeAuditLog(env, request, {
+            userEmail: auth.caller?.user?.email || '',
+            action: 'NVL_ITEM_IMPORT',
+            entityType: 'NVL_ITEM',
+            entityId: mode.toUpperCase(),
+            summary: `Import danh mục vật tư (${modeLabel}): thêm ${insertedCount}, cập nhật ${updatedCount}, bỏ qua ${skippedCount}, xóa cũ ${deletedCount}`
+          });
+
+          return new Response(JSON.stringify({
+            success: true,
+            mode,
+            insertedCount,
+            updatedCount,
+            skippedCount,
+            deletedCount,
+            message: mode === 'replace'
+              ? `Đã ghi đè thành công ${insertedCount} mã hàng (thay thế ${deletedCount} dòng cũ)!`
+              : (mode === 'upsert'
+                  ? `Import xong: cập nhật ${updatedCount} mã, thêm mới ${insertedCount} mã!`
+                  : `Import xong: thêm mới ${insertedCount} mã, bỏ qua ${skippedCount} mã đã tồn tại!`)
+          }), { headers: corsHeaders });
+        } catch (err) {
+          return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi import danh mục vật tư' }), { status: 500, headers: corsHeaders });
+        }
+      }
+
       if (pathname === '/api/system/config' && request.method === 'GET') {
         const cfg = await getSystemConfig(env);
         const { rows, catRows } = await db.withClient(env, async (conn) => {
