@@ -2411,17 +2411,76 @@ button.nav-btn,
 }
 
 @media (hover: hover) {
+  /* 1. Cards & KPIs subtle elevation + icon pop */
   .kpi-card,
   .kpi-card-hero,
+  .data-card,
+  .hub-item,
   #todayQuickActionsGrid > button {
     transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 0.18s ease,
-                border-color 0.15s ease;
+                box-shadow 0.2s ease,
+                border-color 0.18s ease,
+                background-color 0.18s ease;
   }
   .kpi-card:hover,
+  .kpi-card-hero:hover,
+  .data-card:hover,
+  .hub-item:hover,
   #todayQuickActionsGrid > button:hover {
     transform: translateY(-2px);
-    box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.16);
+    box-shadow: 0 10px 22px -12px rgba(15, 23, 42, 0.18);
+  }
+  :is(.dark *) .kpi-card:hover,
+  :is(.dark *) .data-card:hover,
+  :is(.dark *) .hub-item:hover,
+  .dark .kpi-card:hover,
+  .dark .data-card:hover,
+  .dark .hub-item:hover {
+    box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.55);
+  }
+  .kpi-card .kpi-icon,
+  .kpi-card-hero .kpi-icon,
+  .hub-item .hub-icon-wrap {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .kpi-card:hover .kpi-icon,
+  .kpi-card-hero:hover .kpi-icon,
+  .hub-item:hover .hub-icon-wrap {
+    transform: scale(1.08);
+  }
+
+  /* 2. Buttons & Header controls gentle lift */
+  .btn:hover:not(:disabled),
+  .header-control:hover:not(:disabled),
+  .site-group-pill:hover {
+    transform: translateY(-1px);
+  }
+  .btn-primary:hover:not(:disabled) {
+    box-shadow: 0 6px 16px -6px rgba(30, 64, 175, 0.45);
+  }
+  .btn-secondary:hover:not(:disabled),
+  .header-control:hover:not(:disabled) {
+    box-shadow: 0 4px 12px -6px rgba(15, 23, 42, 0.14);
+  }
+
+  /* 3. Sidebar navigation smooth horizontal glide + icon micro-zoom */
+  #sidebar .nav-btn:not(.active):hover,
+  #sidebarRecentList > button:hover {
+    transform: translateX(3px);
+  }
+  #sidebar .nav-btn .menu-icon {
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s ease;
+  }
+  #sidebar .nav-btn:hover .menu-icon {
+    transform: scale(1.1);
+  }
+
+  /* 4. Data table rows crisp hover highlight with left accent bar */
+  .data-table tbody tr {
+    transition: background-color 0.14s ease, box-shadow 0.14s ease;
+  }
+  .data-table tbody tr:hover {
+    box-shadow: inset 3px 0 0 rgba(59, 130, 246, 0.55);
   }
 }
 
