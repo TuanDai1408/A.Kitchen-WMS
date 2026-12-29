@@ -1893,22 +1893,24 @@ table tbody tr {
   contain-intrinsic-size: 0 110px;
 }
 
-/* WMS Tab Panel Management with Lightweight GPU Opacity Fade */
+/* WMS Tab Panel Management with Smooth GPU Fade + Subtle Lift */
 .tab-panel {
   display: none !important;
 }
 .tab-panel.active {
   display: block !important;
   contain: layout paint style;
-  animation: tabFadeIn 0.12s ease-out forwards;
+  animation: tabFadeIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes tabFadeIn {
   from {
-    opacity: 0.92;
+    opacity: 0;
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
+    transform: none;
   }
 }
 
@@ -2294,4 +2296,155 @@ html.ak-table-compact .data-table th {
   background: linear-gradient(90deg, rgba(148, 163, 184, 0.14) 25%, rgba(148, 163, 184, 0.28) 50%, rgba(148, 163, 184, 0.14) 75%);
   background-size: 200% 100%;
   animation: akSkeletonShimmer 1.4s ease-in-out infinite;
+}
+
+/* 10. Smooth 60-120 FPS GPU Micro-Animations (Modals, Toasts, Dropdowns, Tactile Buttons) */
+@keyframes akBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes akModalPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes akToastSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes akSlideDownBanner {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes akSheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes akDropIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Modal backdrop & card entrance */
+[id$="Modal"]:not(.hidden),
+[id^="modal"]:not(.hidden) {
+  animation: akBackdropIn 0.15s ease-out both;
+}
+
+[id$="Modal"]:not(.hidden) > div,
+[id^="modal"]:not(.hidden) > div {
+  animation: akModalPopIn 0.19s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Mobile Menu Hub bottom sheet entrance */
+#mobileMenuHubModal:not(.hidden) > div:last-child {
+  animation: akSheetSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Toast, Network Banner & Notification Dropdown */
+#toast:not(.hidden) {
+  animation: akToastSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+#akNetworkBanner:not(.hidden) {
+  animation: akSlideDownBanner 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+#headerTaskNotifDropdown:not(.hidden) {
+  animation: akDropIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Mobile collapsible selected slips smooth reveal */
+[id$="SelectedSlipMobileWrap"]:not(.hidden) {
+  animation: akSheetSlideUp 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Tactile button press & subtle card hover elevation */
+.btn,
+button.nav-btn,
+.hub-item,
+#todayQuickActionsGrid > button {
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 0.15s ease,
+              border-color 0.15s ease,
+              box-shadow 0.18s ease,
+              color 0.15s ease;
+}
+
+.btn:active:not(:disabled),
+#todayQuickActionsGrid > button:active {
+  transform: scale(0.975);
+}
+
+@media (hover: hover) {
+  .kpi-card,
+  .kpi-card-hero,
+  #todayQuickActionsGrid > button {
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.18s ease,
+                border-color 0.15s ease;
+  }
+  .kpi-card:hover,
+  #todayQuickActionsGrid > button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.16);
+  }
+}
+
+/* Smooth focus ring transitions for inputs & selects */
+input,
+select,
+textarea {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+/* Respect OS Reduced Motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .tab-panel.active,
+  [id$="Modal"]:not(.hidden),
+  [id^="modal"]:not(.hidden),
+  [id$="Modal"]:not(.hidden) > div,
+  [id^="modal"]:not(.hidden) > div,
+  #toast:not(.hidden),
+  #akNetworkBanner:not(.hidden),
+  #headerTaskNotifDropdown:not(.hidden),
+  [id$="SelectedSlipMobileWrap"]:not(.hidden),
+  .ak-skeleton {
+    animation: none !important;
+    transition: none !important;
+  }
 }
