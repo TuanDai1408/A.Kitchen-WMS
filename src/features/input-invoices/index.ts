@@ -42,6 +42,11 @@ export interface InputInvoiceLine {
   credit_account?: string | null;
   vat_account?: string | null;
   updated_at?: string | null;
+  po_matched?: boolean;
+  po_order_qty?: number | null;
+  po_unit_price?: number | null;
+  qty_diff?: number | null;
+  price_diff?: number | null;
 }
 
 interface GroupedVoucher {
@@ -130,6 +135,30 @@ function getCatBadge(code?: string | null, name?: string | null): string {
   return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold ${cls}" title="${esc(name || c)}">${esc(c)}</span>`;
 }
 
+function isPoLineDiff(r: InputInvoiceLine): boolean {
+  if (!r.po_matched) return false;
+  return Math.abs(Number(r.qty_diff || 0)) > 0.001 || Math.abs(Number(r.price_diff || 0)) > 10;
+}
+
+function getPoReconBadge(r: InputInvoiceLine): string {
+  if (!r.po_matched) {
+    return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400">Không qua PO</span>`;
+  }
+  const qd = Number(r.qty_diff || 0);
+  const pd = Number(r.price_diff || 0);
+  const hasQDiff = Math.abs(qd) > 0.001;
+  const hasPDiff = Math.abs(pd) > 10;
+  const tooltip = `PO: SL ${fmtNum(r.po_order_qty)} × ${fmtMoney(r.po_unit_price)} | Thực tế: SL ${fmtNum(r.purchase_quantity)} × ${fmtMoney(r.unit_price)}`;
+
+  if (!hasQDiff && !hasPDiff) {
+    return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60" title="${esc(tooltip)}">✓ Khớp PO</span>`;
+  }
+  const parts: string[] = [];
+  if (hasQDiff) parts.push(`SL ${qd > 0 ? '+' : ''}${fmtNum(qd)}`);
+  if (hasPDiff) parts.push(`Giá ${pd > 0 ? '+' : ''}${Math.round(pd).toLocaleString('vi-VN')}₫`);
+  return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/60 whitespace-nowrap" title="${esc(tooltip)}">${esc(parts.join(' • '))}</span>`;
+}
+
 function getSiteBadge(code?: string | null, name?: string | null): string {
   const c = (code || '').trim().toUpperCase();
   if (!c) {
@@ -188,7 +217,7 @@ export async function loadInputInvoices(forceReload = false): Promise<void> {
   const tbody = document.getElementById('inInvItemsTbody');
   const vtbody = document.getElementById('inInvVouchersTbody');
   const mob = document.getElementById('inInvMobileCards');
-  if (tbody) tbody.innerHTML = `<tr><td colspan="12" class="p-8 text-center text-gray-400">Đang tải dữ liệu hóa đơn đầu vào (${site === 'ALL' ? 'Toàn chuỗi' : 'Site ' + site})...</td></tr>`;
+  if (tbody) tbody.innerHTML = `<tr><td colspan="13" class="p-8 text-center text-gray-400">Đang tải dữ liệu hóa đơn đầu vào (${site === 'ALL' ? 'Toàn chuỗi' : 'Site ' + site})...</td></tr>`;
   if (vtbody) vtbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-gray-400">Đang tải dữ liệu...</td></tr>`;
   if (mob) mob.innerHTML = `<div class="p-6 text-center text-gray-400 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800">Đang tải dữ liệu hóa đơn đầu vào...</div>`;
 
@@ -225,7 +254,7 @@ export async function loadInputInvoices(forceReload = false): Promise<void> {
     applyInputInvoiceFilters();
   } catch (err: any) {
     const msg = `Lỗi tải hóa đơn đầu vào: ${err?.message || 'Không xác định'}`;
-    if (tbody) tbody.innerHTML = `<tr><td colspan="12" class="p-8 text-center text-rose-500">${esc(msg)}</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="13" class="p-8 text-center text-rose-500">${esc(msg)}</td></tr>`;
     if (vtbody) vtbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-rose-500">${esc(msg)}</td></tr>`;
     if (mob) mob.innerHTML = `<div class="p-6 text-center text-rose-500 bg-white dark:bg-white/3 rounded-2xl border border-rose-200">${esc(msg)}</div>`;
     if (typeof (window as any).showToast === 'function') (window as any).showToast(msg, 'error');
@@ -259,8 +288,18 @@ export function applyInputInvoiceFilters(): void {
   const q = ((document.getElementById('inInvSearchInput') as HTMLInputElement | null)?.value || '').trim().toLowerCase();
   const cat = ((document.getElementById('inInvCategorySelect') as HTMLSelectElement | null)?.value || '').trim();
   const sup = ((document.getElementById('inInvSupplierSelect') as HTMLSelectElement | null)?.value || '').trim().toUpperCase();
+  const invStatus = ((document.getElementById('inInvStatusSelect') as HTMLSelectElement | null)?.value || 'ALL').trim();
+  const poRecon = ((document.getElementById('inInvPoReconSelect') as HTMLSelectElement | null)?.value || 'ALL').trim();
 
   gInputInvFiltered = gInputInvRaw.filter(r => {
+    const hasInv = Boolean((r.inv_no || '').trim());
+    if (invStatus === 'HAS_INV' && !hasInv) return false;
+    if (invStatus === 'NO_INV' && hasInv) return false;
+
+    if (poRecon === 'DIFF' && !isPoLineDiff(r)) return false;
+    if (poRecon === 'MATCHED_OK' && (!r.po_matched || isPoLineDiff(r))) return false;
+    if (poRecon === 'NO_PO' && r.po_matched) return false;
+
     if (cat === 'UNCAT') {
       if ((r.inventory_item_category_code || '').trim() !== '') return false;
     } else if (cat) {
@@ -334,7 +373,6 @@ function updateKpis(): void {
   const voucherCount = gInputInvGrouped.length;
   const invSet = new Set(rows.map(r => r.inv_no).filter(Boolean));
   const itemSet = new Set(rows.map(r => r.inventory_item_code).filter(Boolean));
-  const supSet = new Set(rows.map(r => r.account_object_code).filter(Boolean));
   let sumPurchase = 0;
   let sumVat = 0;
   let sumDiscount = 0;
@@ -349,10 +387,13 @@ function updateKpis(): void {
     const el = document.getElementById(id);
     if (el) el.textContent = val;
   };
+  const missingInvVouchers = gInputInvGrouped.filter(g => !g.inv_no).length;
+  const poDiffLines = rows.filter(isPoLineDiff).length;
+
   setTxt('inInvKpiVouchers', voucherCount.toLocaleString('vi-VN'));
-  setTxt('inInvKpiVouchersSub', `${invSet.size.toLocaleString('vi-VN')} số HĐ • ${supSet.size.toLocaleString('vi-VN')} NCC`);
+  setTxt('inInvKpiVouchersSub', `${invSet.size.toLocaleString('vi-VN')} có HĐ • ${missingInvVouchers.toLocaleString('vi-VN')} chưa có số HĐ`);
   setTxt('inInvKpiItems', rows.length.toLocaleString('vi-VN'));
-  setTxt('inInvKpiItemsSub', `${itemSet.size.toLocaleString('vi-VN')} mã hàng hóa`);
+  setTxt('inInvKpiItemsSub', `${itemSet.size.toLocaleString('vi-VN')} mã hàng${poDiffLines > 0 ? ` • ${poDiffLines} dòng lệch PO` : ''}`);
   setTxt('inInvKpiPurchase', fmtMoney(sumPurchase));
   setTxt('inInvKpiGrand', fmtMoney(sumGrand));
   setTxt('inInvKpiVatSub', `Gồm VAT: ${fmtMoney(sumVat)}`);
@@ -397,7 +438,7 @@ function renderItemsView(slice: InputInvoiceLine[], startIdx: number): void {
 
   if (!slice.length) {
     const emptyMsg = 'Không có dòng hàng hóa đơn đầu vào nào khớp bộ lọc hiện tại.';
-    if (tbody) tbody.innerHTML = `<tr><td colspan="12" class="p-8 text-center text-gray-400">${emptyMsg}</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="13" class="p-8 text-center text-gray-400">${emptyMsg}</td></tr>`;
     if (mob) mob.innerHTML = `<div class="p-6 text-center text-gray-400 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800">${emptyMsg}</div>`;
     return;
   }
@@ -434,6 +475,7 @@ function renderItemsView(slice: InputInvoiceLine[], startIdx: number): void {
           <td class="text-right text-xs text-gray-600 dark:text-gray-300 num price-col">${fmtMoney(r.unit_price)}</td>
           <td class="text-right text-xs font-medium text-gray-800 dark:text-gray-200 num price-col">${fmtMoney(pa)}</td>
           <td class="text-right text-xs font-bold text-emerald-700 dark:text-emerald-400 num price-col" title="VAT: ${fmtMoney(va)}">${fmtMoney(grand)}</td>
+          <td class="text-center whitespace-nowrap">${getPoReconBadge(r)}</td>
         </tr>
       `;
     }).join('');
@@ -456,8 +498,9 @@ function renderItemsView(slice: InputInvoiceLine[], startIdx: number): void {
               ${getCatBadge(r.inventory_item_category_code, r.inventory_item_category_name)}
             </div>
           </div>
-          <div class="text-[11px] text-gray-500 dark:text-gray-400 truncate">
-            NCC: <span class="font-medium text-gray-700 dark:text-gray-300">${esc(r.account_object_name || '—')}</span>
+          <div class="flex items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400">
+            <span class="truncate">NCC: <span class="font-medium text-gray-700 dark:text-gray-300">${esc(r.account_object_name || '—')}</span></span>
+            <span class="shrink-0">${getPoReconBadge(r)}</span>
           </div>
           <div class="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-gray-800 text-xs">
             <button type="button" onclick="openInputInvoiceDetailModal('${esc(r.refid || r.refno)}')" class="font-mono font-semibold text-brand-600 dark:text-brand-400">
@@ -591,6 +634,7 @@ export function openInputInvoiceDetailModal(voucherKey: string): void {
             <th class="text-right w-28">Tiền hàng</th>
             <th class="text-right w-24">VAT</th>
             <th class="text-right w-28">Tổng cộng</th>
+            <th class="text-center w-36">Đối chiếu PO</th>
           </tr>
         </thead>
         <tbody>
@@ -611,6 +655,7 @@ export function openInputInvoiceDetailModal(voucherKey: string): void {
                 <td class="text-right font-medium num">${fmtMoney(pa)}</td>
                 <td class="text-right text-gray-500 num">${fmtMoney(va)}</td>
                 <td class="text-right font-bold text-emerald-700 dark:text-emerald-400 num">${fmtMoney(grand)}</td>
+                <td class="text-center whitespace-nowrap">${getPoReconBadge(l)}</td>
               </tr>
             `;
           }).join('')}
@@ -647,6 +692,10 @@ export function resetInputInvoiceFilters(): void {
     const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null;
     if (el) el.value = '';
   });
+  const stEl = document.getElementById('inInvStatusSelect') as HTMLSelectElement | null;
+  if (stEl) stEl.value = 'ALL';
+  const poEl = document.getElementById('inInvPoReconSelect') as HTMLSelectElement | null;
+  if (poEl) poEl.value = 'ALL';
   applyInputInvoiceFilters();
 }
 

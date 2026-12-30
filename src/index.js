@@ -12575,82 +12575,111 @@ export default {
           const search = String(searchParams.get('search') || '').trim();
 
           let q = `
+            WITH po_agg AS (
+              SELECT
+                UPPER(TRIM(po_number)) AS po_num,
+                UPPER(TRIM(article)) AS art_code,
+                SUM(COALESCE(order_qty, 0)) AS po_order_qty,
+                MAX(COALESCE(net_price, 0)) AS po_unit_price
+              FROM wms.sap_po_items
+              GROUP BY UPPER(TRIM(po_number)), UPPER(TRIM(article))
+            )
             SELECT
-              purchase_ledger_id,
-              refid,
-              refno,
-              reftype,
-              posted_date::text AS posted_date,
-              refdate::text AS refdate,
-              inv_date::text AS inv_date,
-              inv_no,
-              inv_series,
-              inv_template_no,
-              stock_code,
-              stock_name,
-              account_object_code,
-              account_object_name,
-              identification_number,
-              inventory_item_code,
-              inventory_item_name,
-              inventory_item_category_code,
-              inventory_item_category_name,
-              description,
-              journal_memo,
-              unit_name,
-              main_unit_name,
-              purchase_quantity,
-              main_quantity,
-              unit_price,
-              main_unit_price,
-              purchase_amount,
-              discount_amount,
-              vat_amount,
-              inward_amount,
-              return_quantity,
-              return_amount,
-              debit_account,
-              credit_account,
-              vat_account,
-              updated_at::text AS updated_at
-            FROM wms.misa_pu_voucher_details
+              v.purchase_ledger_id,
+              v.refid,
+              v.refno,
+              v.reftype,
+              v.posted_date::text AS posted_date,
+              v.refdate::text AS refdate,
+              v.inv_date::text AS inv_date,
+              v.inv_no,
+              v.inv_series,
+              v.inv_template_no,
+              v.stock_code,
+              v.stock_name,
+              v.account_object_code,
+              v.account_object_name,
+              v.identification_number,
+              v.inventory_item_code,
+              v.inventory_item_name,
+              v.inventory_item_category_code,
+              v.inventory_item_category_name,
+              v.description,
+              v.journal_memo,
+              v.unit_name,
+              v.main_unit_name,
+              v.purchase_quantity,
+              v.main_quantity,
+              v.unit_price,
+              v.main_unit_price,
+              v.purchase_amount,
+              v.discount_amount,
+              v.vat_amount,
+              v.inward_amount,
+              v.return_quantity,
+              v.return_amount,
+              v.debit_account,
+              v.credit_account,
+              v.vat_account,
+              v.updated_at::text AS updated_at,
+              po.po_order_qty,
+              po.po_unit_price,
+              CASE WHEN po.po_num IS NOT NULL THEN 1 ELSE 0 END AS po_matched
+            FROM wms.misa_pu_voucher_details v
+            LEFT JOIN po_agg po
+              ON UPPER(TRIM(COALESCE(v.refno, ''))) = po.po_num
+             AND UPPER(TRIM(COALESCE(v.inventory_item_code, ''))) = po.art_code
             WHERE 1=1
           `;
           const params = [];
           if (siteCode !== 'ALL') {
-            q += ` AND UPPER(COALESCE(stock_code, '')) = UPPER(?)`;
+            q += ` AND UPPER(COALESCE(v.stock_code, '')) = UPPER(?)`;
             params.push(siteCode);
           }
           if (/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) {
-            q += ` AND COALESCE(inv_date, refdate, posted_date) >= ?::date`;
+            q += ` AND COALESCE(v.inv_date, v.refdate, v.posted_date) >= ?::date`;
             params.push(fromDate);
           }
           if (/^\d{4}-\d{2}-\d{2}$/.test(toDate)) {
-            q += ` AND COALESCE(inv_date, refdate, posted_date) <= ?::date`;
+            q += ` AND COALESCE(v.inv_date, v.refdate, v.posted_date) <= ?::date`;
             params.push(toDate);
           }
           if (category === 'UNCAT') {
-            q += ` AND COALESCE(TRIM(inventory_item_category_code), '') = ''`;
+            q += ` AND COALESCE(TRIM(v.inventory_item_category_code), '') = ''`;
           } else if (category) {
-            q += ` AND UPPER(COALESCE(inventory_item_category_code, '')) = UPPER(?)`;
+            q += ` AND UPPER(COALESCE(v.inventory_item_category_code, '')) = UPPER(?)`;
             params.push(category);
           }
           if (supplier) {
-            q += ` AND UPPER(COALESCE(account_object_code, '')) = UPPER(?)`;
+            q += ` AND UPPER(COALESCE(v.account_object_code, '')) = UPPER(?)`;
             params.push(supplier);
           }
           if (search) {
             q += ` AND (
-              inv_no ILIKE ? OR refno ILIKE ? OR account_object_name ILIKE ? OR account_object_code ILIKE ?
-              OR inventory_item_code ILIKE ? OR inventory_item_name ILIKE ? OR description ILIKE ? OR stock_code ILIKE ?
+              v.inv_no ILIKE ? OR v.refno ILIKE ? OR v.account_object_name ILIKE ? OR v.account_object_code ILIKE ?
+              OR v.inventory_item_code ILIKE ? OR v.inventory_item_name ILIKE ? OR v.description ILIKE ? OR v.stock_code ILIKE ?
             )`;
             const like = `%${search}%`;
             params.push(like, like, like, like, like, like, like, like);
           }
-          q += ` ORDER BY COALESCE(inv_date, refdate, posted_date) DESC, refno DESC, purchase_ledger_id DESC LIMIT 5000`;
+          q += ` ORDER BY COALESCE(v.inv_date, v.refdate, v.posted_date) DESC, v.refno DESC, v.purchase_ledger_id DESC LIMIT 5000`;
 
           const { rows } = await db.query(env, q, params);
-          const list = rows || [];
+          const list = (rows || []).map(r => {
+            const matched = r.po_matched === 1 || r.po_matched === true;
+            const poQty = matched ? Number(r.po_order_qty || 0) : null;
+            const poPrice = matched ? Number(r.po_unit_price || 0) : null;
+            const qtyDiff = matched ? Math.round((Number(r.purchase_quantity || 0) - poQty) * 1000) / 1000 : null;
+            const priceDiff = matched ? Math.round((Number(r.unit_price || 0) - poPrice) * 100) / 100 : null;
+            return {
+              ...r,
+              po_matched: matched,
+              po_order_qty: poQty,
+              po_unit_price: poPrice,
+              qty_diff: qtyDiff,
+              price_diff: priceDiff
+            };
+          });
 
           const invSet = new Set();
           const voucherSet = new Set();

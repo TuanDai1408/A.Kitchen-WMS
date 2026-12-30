@@ -8033,6 +8033,23 @@
               <option value="">Tất cả loại hàng</option>
             </select>
           </div>
+          <div class="field min-w-[155px]">
+            <label class="field-label">Trạng thái hóa đơn</label>
+            <select id="inInvStatusSelect" onchange="applyInputInvoiceFilters()" class="select">
+              <option value="ALL">Tất cả chứng từ</option>
+              <option value="HAS_INV">Đã có số hóa đơn</option>
+              <option value="NO_INV">Chưa có số hóa đơn</option>
+            </select>
+          </div>
+          <div class="field min-w-[155px]">
+            <label class="field-label">Đối chiếu PO</label>
+            <select id="inInvPoReconSelect" onchange="applyInputInvoiceFilters()" class="select">
+              <option value="ALL">Tất cả</option>
+              <option value="DIFF">Lệch SL / Lệch giá PO</option>
+              <option value="MATCHED_OK">Khớp PO (SL &amp; Giá)</option>
+              <option value="NO_PO">Không qua PO</option>
+            </select>
+          </div>
           <div class="field min-w-[180px] flex-1">
             <label class="field-label">Nhà cung cấp</label>
             <select id="inInvSupplierSelect" onchange="applyInputInvoiceFilters()" class="select">
@@ -8085,10 +8102,11 @@
                   <th class="col-num text-right w-28 price-col">Đơn giá</th>
                   <th class="col-num text-right w-28 price-col">Tiền hàng</th>
                   <th class="col-num text-right w-32 price-col">Tổng (gồm VAT)</th>
+                  <th class="text-center w-36">Đối chiếu PO</th>
                 </tr>
               </thead>
               <tbody id="inInvItemsTbody">
-                <tr><td colspan="12" class="p-8 text-center text-gray-400">Chọn tab để tải dữ liệu hóa đơn đầu vào...</td></tr>
+                <tr><td colspan="13" class="p-8 text-center text-gray-400">Chọn tab để tải dữ liệu hóa đơn đầu vào...</td></tr>
               </tbody>
             </table>
           </div>
