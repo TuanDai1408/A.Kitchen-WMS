@@ -828,7 +828,7 @@ export function applyUserSessionToUI(): void {
     'wh-stock': { title: 'Hạn Dùng', icon: 'calendar-clock' },
     'wh-reorder': { title: 'Đặt Hàng Kho', icon: 'shopping-bag' },
     'wh-leadtime': { title: 'Leadtime', icon: 'timer' },
-    'wh-posap': { title: 'PO SAP', icon: 'file-spreadsheet' },
+    'wh-posap': { title: 'Tồn kho & Quản lý Lô', icon: 'file-spreadsheet' },
     'portal-voucher': { title: 'Tải Chứng Từ', icon: 'file-check-2' },
     'portal-search': { title: 'Tra Cứu', icon: 'search' },
     'portal-baocao': { title: 'Suất Ăn', icon: 'bar-chart-3' },

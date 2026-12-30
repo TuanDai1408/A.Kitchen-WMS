@@ -366,7 +366,7 @@
               </button>
             </li>
             <li>
-              <button onclick="switchTab('portal-kiemke', this)" data-tab="portal-kiemke" title="Chốt kiểm kê tồn kho định kỳ đối chiếu với SAP" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
+              <button onclick="switchTab('portal-kiemke', this)" data-tab="portal-kiemke" title="Chốt kiểm kê tồn kho định kỳ đối chiếu với SAP / MISA" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
                 <div class="flex items-center gap-3.5 min-w-0">
                   <i data-lucide="check-square" class="menu-icon w-5 h-5 shrink-0 text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-200"></i>
                   <span class="truncate">Kiểm Kê Tồn Kho Kỳ</span>
@@ -757,7 +757,7 @@
           </div>
           <div class="relative flex-1 min-w-[220px]">
             <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-            <input type="text" id="searchChainSiteInput" oninput="onSearchChainSite(this.value)" placeholder="Tìm mã SAP hoặc tên điểm bán..." class="input pl-9 w-full">
+            <input type="text" id="searchChainSiteInput" oninput="onSearchChainSite(this.value)" placeholder="Tìm mã site hoặc tên điểm bán..." class="input pl-9 w-full">
           </div>
         </div>
 
@@ -776,7 +776,7 @@
               <thead>
                 <tr>
                   <th class="text-center w-12">Hạng</th>
-                  <th>Điểm bán &amp; Mã SAP</th>
+                  <th>Điểm bán &amp; Mã Site</th>
                   <th class="text-center">Vùng</th>
                   <th class="col-num text-right">Doanh thu thuần</th>
                   <th class="col-num text-right">Mục tiêu</th>
@@ -3425,7 +3425,7 @@
           <div class="kpi-card-hero">
             <div class="kpi-header">
               <div>
-                <span class="kpi-label">Giá trị tồn kho (SAP)</span>
+                <span class="kpi-label">Giá trị tồn kho hệ thống</span>
                 <p class="kpi-sub mt-0.5">Theo giá bình quân kho tổng</p>
               </div>
               <div class="kpi-icon"><i data-lucide="circle-dollar-sign" class="size-5"></i></div>
@@ -5149,7 +5149,7 @@
           </button>
           <button id="whInvTabBtnSap" onclick="switchWhInvSubView('sap')" class="pb-2.5 pt-1 border-b-2 border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium text-xs flex items-center gap-2 shrink-0 transition-all">
             <i data-lucide="database" class="w-4 h-4"></i>
-            <span>Tồn kho hệ thống (SAP)</span>
+            <span>Tồn kho hệ thống (SAP/MISA)</span>
             <span id="whInvBadgeSapDate" class="badge badge-brand text-xs px-1.5 py-0.2 hidden">—</span>
           </button>
         </div>
@@ -5350,7 +5350,7 @@
               <label class="field-label">Phân loại đơn</label>
               <select id="whReceivedOrdersTypeFilter" onchange="filterWhReceivedOrdersTable()" class="select">
                 <option value="ALL">Tất cả loại đơn</option>
-                <option value="PO">Đơn đặt hàng PO (SAP)</option>
+                <option value="PO">Đơn đặt hàng PO (SAP/MISA)</option>
                 <option value="DIRECT">Nhập mua trực tiếp (PR / Chợ)</option>
               </select>
             </div>
@@ -5413,7 +5413,7 @@
         </div>
         <!-- End VIEW 2 -->
 
-        <!-- VIEW 3: Tồn kho hệ thống (SAP - MB52 Daily) -->
+        <!-- VIEW 3: Tồn kho hệ thống (SAP / MISA Daily) -->
         <div id="whInvSapView" class="space-y-4 hidden">
           <!-- Filter Bar -->
           <div class="filter-bar">
@@ -5427,17 +5427,17 @@
               <label class="field-label">Tìm kiếm nguyên liệu / Site</label>
               <div class="relative">
                 <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                <input type="text" id="whSapSearchInput" oninput="filterWhSapStockTable()" placeholder="Mã hàng SAP, tên hàng, nhóm, site..." class="input pl-9 w-full">
+                <input type="text" id="whSapSearchInput" oninput="filterWhSapStockTable()" placeholder="Mã hàng, tên hàng, nhóm, site..." class="input pl-9 w-full">
               </div>
             </div>
             <div class="field min-w-[170px] flex-1">
-              <label class="field-label">Kho lưu trữ (SLoc)</label>
+              <label class="field-label">Kho lưu trữ (SLoc / MISA)</label>
               <select id="whSapSlinhSelect" onchange="filterWhSapStockTable()" class="select">
-                <option value="">Tất cả kho lưu trữ (SLoc)</option>
+                <option value="">Tất cả kho lưu trữ</option>
               </select>
             </div>
             <div class="field min-w-[165px]">
-              <label class="field-label">Trạng thái tồn SAP</label>
+              <label class="field-label">Trạng thái tồn hệ thống</label>
               <select id="whSapStatusSelect" onchange="filterWhSapStockTable()" class="select">
                 <option value="ALL">Tất cả mã hàng</option>
                 <option value="IN_STOCK">Còn tồn kho (&gt; 0)</option>
@@ -5476,8 +5476,8 @@
             <div class="kpi-card">
               <div class="kpi-header">
                 <div>
-                  <span class="kpi-label">Tổng SL tồn SAP</span>
-                  <p class="kpi-sub mt-0.5">Unrestricted-Use Stock</p>
+                  <span class="kpi-label">Tổng SL tồn hệ thống</span>
+                  <p class="kpi-sub mt-0.5">Đồng bộ SAP / MISA</p>
                 </div>
                 <div class="kpi-icon"><i data-lucide="layers" class="size-5"></i></div>
               </div>
@@ -5489,8 +5489,8 @@
             <div class="kpi-card">
               <div class="kpi-header">
                 <div>
-                  <span class="kpi-label">Tổng giá trị tồn SAP</span>
-                  <p class="kpi-sub mt-0.5">Value Unrestricted (VNĐ)</p>
+                  <span class="kpi-label">Tổng giá trị tồn hệ thống</span>
+                  <p class="kpi-sub mt-0.5">Tổng giá trị tồn (VNĐ)</p>
                 </div>
                 <div class="kpi-icon"><i data-lucide="circle-dollar-sign" class="size-5"></i></div>
               </div>
@@ -5517,7 +5517,7 @@
           <div class="table-card p-5 space-y-3">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2 border-b border-gray-100 dark:border-gray-800">
               <div class="text-xs text-gray-500 dark:text-gray-400">
-                Hiển thị <span id="whSapRowCount" class="font-bold text-gray-900 dark:text-white num">0</span> dòng tồn kho SAP (MB52)
+                Hiển thị <span id="whSapRowCount" class="font-bold text-gray-900 dark:text-white num">0</span> dòng tồn kho hệ thống (SAP / MISA)
               </div>
               <div id="whSapSyncHint" class="text-xs text-gray-400 italic">
                 Chỉ tải dữ liệu trong vòng 30 ngày gần nhất để tối ưu tốc độ
@@ -5531,17 +5531,17 @@
                     <th class="text-center w-10">STT</th>
                     <th class="text-center w-24">Ngày tồn</th>
                     <th class="w-36">Điểm bán</th>
-                    <th class="w-28">Kho (SLoc)</th>
-                    <th class="col-code w-32">Mã hàng (SAP)</th>
+                    <th class="w-28">Kho / Nguồn</th>
+                    <th class="col-code w-32">Mã hàng</th>
                     <th class="min-w-[180px]">Tên hàng hóa</th>
                     <th class="text-center w-16">ĐVT</th>
-                    <th class="col-num text-right w-28">SL tồn SAP</th>
+                    <th class="col-num text-right w-28">SL tồn hệ thống</th>
                     <th class="col-num text-right w-28 price-col">Đơn giá BQ</th>
-                    <th class="col-num text-right w-32 price-col">Giá trị tồn SAP</th>
+                    <th class="col-num text-right w-32 price-col">Giá trị tồn</th>
                   </tr>
                 </thead>
                 <tbody id="whSapTableBody">
-                  <tr><td colspan="10" class="p-8 text-center text-gray-400 dark:text-gray-500">Chọn tab để tải dữ liệu tồn kho hệ thống SAP...</td></tr>
+                  <tr><td colspan="10" class="p-8 text-center text-gray-400 dark:text-gray-500">Chọn tab để tải dữ liệu tồn kho hệ thống (SAP / MISA)...</td></tr>
                 </tbody>
               </table>
             </div>
@@ -8254,7 +8254,7 @@
               </div>
               <div class="min-w-0 flex-1">
                 <div class="font-bold text-gray-900 dark:text-white text-xs leading-snug break-words">Danh mục Site SACN</div>
-                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Danh sách Site SAP ERP</div>
+                <div class="text-xs text-gray-500 leading-tight line-clamp-1 mt-0.5">Danh sách Site hệ thống (SAP / MISA)</div>
               </div>
             </button>
             <button onclick="switchFromHub('ops-tasks')" data-tab="ops-tasks" class="hub-item flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/70 dark:border-gray-700/60 text-left active:translate-y-px transition-all hover:border-brand-500 min-h-[64px]">
@@ -8408,7 +8408,7 @@
         <div class="p-3 rounded-xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/40 flex items-start gap-2.5">
           <i data-lucide="info" class="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5"></i>
           <p class="text-xs text-blue-800 dark:text-blue-300">
-            Hệ thống hiển thị số lượng theo đơn đặt hàng SAP. Bạn có thể <strong>sửa đổi cột "SL Thực Nhập"</strong>, nhập <strong>Số Lô SX</strong> và <strong>Hạn Dùng (EXP)</strong> bằng các nút bấm nhanh (+1T, +6T, +1N, +2N) để tự động quản lý xuất kho FEFO chuẩn xác.
+            Hệ thống hiển thị số lượng theo đơn đặt hàng hệ thống (SAP / MISA). Bạn có thể <strong>sửa đổi cột "SL Thực Nhập"</strong>, nhập <strong>Số Lô SX</strong> và <strong>Hạn Dùng (EXP)</strong> bằng các nút bấm nhanh (+1T, +6T, +1N, +2N) để tự động quản lý xuất kho FEFO chuẩn xác.
           </p>
         </div>
 
@@ -8484,7 +8484,7 @@
               <h3 class="font-bold text-base text-gray-900 dark:text-white">Nhập Hàng Thủ Công (Ngoài PO / PR)</h3>
               <span id="manualReceiptSiteBadge" class="px-2 py-0.5 rounded-full text-xs font-bold font-mono bg-brand-50 text-brand-600 dark:bg-brand-950/60 dark:text-brand-300 border border-brand-200/60">K001</span>
             </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Dành cho hàng mua trực tiếp tại chợ, nhà cung cấp lẻ hoặc hàng bổ sung đột xuất chưa tạo đơn PO/PR từ SAP.</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Dành cho hàng mua trực tiếp tại chợ, nhà cung cấp lẻ hoặc hàng bổ sung đột xuất chưa tạo đơn PO/PR từ SAP / MISA.</p>
           </div>
         </div>
         <button onclick="closeManualReceiptModal()" class="p-2 rounded-full text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 bg-gray-100 dark:bg-gray-800 transition-colors">
@@ -9769,7 +9769,7 @@
             <span id="detailSafetyStock" class="text-base sm:text-lg font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-0.5 block">0</span>
           </div>
           <div class="p-3.5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/40">
-            <span class="text-blue-700 dark:text-blue-400 block text-xs">Giá Chuẩn SAP</span>
+            <span class="text-blue-700 dark:text-blue-400 block text-xs">Giá chuẩn hệ thống</span>
             <span id="detailStandardCost" class="text-base sm:text-lg font-bold font-mono tabular-nums text-brand-600 dark:text-brand-400 mt-0.5 block">0 ₫</span>
           </div>
           <div class="p-3.5 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/40">
@@ -10292,7 +10292,7 @@
             <li><b>Tồn kho hiện tại:</b> Trừ đúng số lượng đã nhập của phiếu này (<span class="font-mono">Tồn mới = Tồn hiện tại - SL nhập</span>).</li>
             <li><b>Xuất kho sử dụng &amp; Hủy hàng:</b> Các phiếu xuất sử dụng / hủy hàng đã lập vẫn được giữ nguyên (không bị mất lịch sử trừ kho).</li>
             <li><b>Kiểm kê:</b> Phiếu kiểm kê cũ vẫn giữ nguyên làm lịch sử đối chiếu; nếu đã kiểm kê sau ngày nhập, bạn nên kiểm kê lại sau khi hủy.</li>
-            <li><b>Đơn PO/PR:</b> Nếu có liên kết SAP PO/PR, trạng thái đơn sẽ mở lại về <b>Chờ nhập</b> để nhập lại khi cần.</li>
+            <li><b>Đơn PO/PR:</b> Nếu có liên kết PO/PR (SAP / MISA), trạng thái đơn sẽ mở lại về <b>Chờ nhập</b> để nhập lại khi cần.</li>
           </ul>
         </div>
 
@@ -11022,7 +11022,7 @@
         <div class="space-y-3">
           <div class="field">
             <label class="field-label">Tiêu đề công việc <span class="text-rose-500">*</span></label>
-            <input type="text" id="taskModalTitle" placeholder="VD: Xuất báo cáo tồn kho cuối ngày & đối soát SAP..." class="input text-xs font-semibold">
+            <input type="text" id="taskModalTitle" placeholder="VD: Xuất báo cáo tồn kho cuối ngày & đối soát SAP / MISA..." class="input text-xs font-semibold">
           </div>
           <div class="field">
             <label class="field-label">Hướng dẫn / Yêu cầu (tùy chọn)</label>

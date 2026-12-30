@@ -225,7 +225,7 @@ export const HELP_TRACKS: GuideTrack[] = [
     shortLabel: 'Kho Tổng',
     audience: 'Quản lý kho tổng, Điều phối tồn kho & cung ứng',
     duration: '4 phút đọc',
-    summary: 'Kiểm soát vòng đời hàng hóa toàn kho tổng: tổng quan tồn kho, xuất theo FEFO, cảnh báo ROP, lead time NCC và quản lý lô PO SAP.',
+    summary: 'Kiểm soát vòng đời hàng hóa toàn kho tổng: tổng quan tồn kho, xuất theo FEFO, cảnh báo ROP, lead time NCC và quản lý lô PO (SAP / MISA).',
     icon: 'warehouse',
     steps: [
       {
@@ -269,13 +269,13 @@ export const HELP_TRACKS: GuideTrack[] = [
       },
       {
         id: 'wms-leadtime-posap',
-        title: 'Lead Time NCC, Tồn Kho & Quản Lý Lô (PO SAP) & Kiểm Kê Kỳ',
-        goal: 'Đánh giá tốc độ giao hàng của NCC, đối soát số lượng nhập lô PO SAP và cân chỉnh tồn kho kỳ.',
+        title: 'Lead Time NCC, Tồn Kho & Quản Lý Lô (SAP / MISA) & Kiểm Kê Kỳ',
+        goal: 'Đánh giá tốc độ giao hàng của NCC, đối soát số lượng nhập lô PO (SAP / MISA) và cân chỉnh tồn kho kỳ.',
         where: 'Menu "Kho vận & WMS" → chọn "Lead Time & NCC" / "Tồn Kho & Quản Lý Lô", và "Kiểm Kê Tồn Kho Kỳ" trong nhóm Portal.',
         inputs: [
           'Lead Time & NCC: Kiểm tra độ trễ giao hàng trung bình của từng nhà cung cấp.',
-          'Tồn Kho & Quản Lý Lô: Tra cứu thẻ kho xuất nhập, số lượng đã nhập từ PO SAP và thông tin từng lô.',
-          'Kiểm Kê Tồn Kho Kỳ: Đối chiếu tồn sổ sách SAP và số thực kiểm để cân chỉnh cuối kỳ.'
+          'Tồn Kho & Quản Lý Lô: Tra cứu thẻ kho xuất nhập, số lượng đã nhập từ PO (SAP / MISA) và thông tin từng lô.',
+          'Kiểm Kê Tồn Kho Kỳ: Đối chiếu tồn sổ sách hệ thống (SAP / MISA) và số thực kiểm để cân chỉnh cuối kỳ.'
         ],
         result: 'Số liệu kho tổng luôn khớp giữa thực tế, hệ thống và nhà cung cấp.',
         targetTab: 'wh-posap',
@@ -569,7 +569,7 @@ export const TAB_QUICK_GUIDES: Record<string, TabQuickGuide> = {
   'wh-posap': {
     tabId: 'wh-posap',
     title: 'Tồn Kho & Quản Lý Lô',
-    goal: 'Tra cứu số lượng nhập từ PO SAP, thẻ kho xuất nhập và chi tiết từng lô hàng.',
+    goal: 'Tra cứu số lượng nhập từ PO (SAP / MISA), thẻ kho xuất nhập và chi tiết từng lô hàng.',
     steps: [
       'Tìm theo mã hàng / tên sản phẩm hoặc chọn mục con thẻ kho – quản lý lô.',
       'Đối chiếu số lượng đã nhập với chứng từ giao nhận thực tế.'
@@ -614,7 +614,7 @@ export const TAB_QUICK_GUIDES: Record<string, TabQuickGuide> = {
   'portal-kiemke': {
     tabId: 'portal-kiemke',
     title: 'Kiểm Kê Tồn Kho Kỳ',
-    goal: 'Đối soát tồn kho cuối kỳ giữa sổ sách SAP và số lượng kiểm đếm thực tế.',
+    goal: 'Đối soát tồn kho cuối kỳ giữa sổ sách hệ thống (SAP / MISA) và số lượng kiểm đếm thực tế.',
     steps: [
       'Chọn ngày SAP / kỳ kiểm kê và lọc theo ngành hàng.',
       'Nhập số lượng thực kiểm (hoặc Import file Excel) → kiểm tra chênh lệch → bấm Lưu.'

@@ -198,7 +198,7 @@ export async function loadAudit(dateOverride?: string): Promise<void> {
   const sapDateSel = document.getElementById('kkSapDateSelect') as HTMLSelectElement | null;
   const monthVal = (document.getElementById('kkMonth') as HTMLInputElement | null)?.value || '';
   const requestedDate = dateOverride !== undefined ? dateOverride : (sapDateSel?.value || '');
-  if (typeof showLoading === 'function') showLoading('Tải tồn kho hệ thống SAP (MB52) cho kiểm kê...');
+  if (typeof showLoading === 'function') showLoading('Tải tồn kho hệ thống (SAP / MISA) cho kiểm kê...');
 
   auditSelectedKeys.clear();
   auditNotesMap.clear();
@@ -247,7 +247,7 @@ export async function loadAudit(dateOverride?: string): Promise<void> {
           sapDateSel.value = activeOpeningDate;
         }
       } else {
-        sapDateSel.innerHTML = '<option value="">Không có ngày SAP</option>';
+        sapDateSel.innerHTML = '<option value="">Không có ngày chốt tồn</option>';
       }
     }
 
@@ -291,7 +291,7 @@ export async function loadAudit(dateOverride?: string): Promise<void> {
       auditItems = [];
       syncAppAudit();
 
-      if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="p-8 text-center text-gray-400 dark:text-gray-500 text-xs">Điểm bán này chưa có dữ liệu tồn kho trong bảng SAP (wms.mb52_stock_daily).</td></tr>';
+      if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="p-8 text-center text-gray-400 dark:text-gray-500 text-xs">Điểm bán này chưa có dữ liệu tồn kho hệ thống (SAP / MISA).</td></tr>';
       if (mob) mob.innerHTML = '<div class="p-6 text-center text-gray-400 dark:text-gray-500 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800 text-xs">Điểm bán này chưa có mặt hàng nào.</div>';
       updateAuditCounts(0, 0);
       renderAuditSelectedSlip();

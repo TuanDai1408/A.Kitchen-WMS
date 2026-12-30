@@ -117,7 +117,7 @@ export const TAB_SUB_VIEWS: Record<string, SubTabConfigItem[]> = {
   'wh-posap': [
     { id: 'subtab:wh-posap:balance', label: 'Cân đối tồn kho', btnId: 'whInvTabBtnBalance', switchFn: 'switchWhInvSubView', switchArg: 'balance' },
     { id: 'subtab:wh-posap:receipts', label: 'Đơn hàng PO/PR đã nhập', btnId: 'whInvTabBtnReceipts', switchFn: 'switchWhInvSubView', switchArg: 'receipts' },
-    { id: 'subtab:wh-posap:sap', label: 'Tồn kho SAP (MB52)', btnId: 'whInvTabBtnSap', switchFn: 'switchWhInvSubView', switchArg: 'sap' }
+    { id: 'subtab:wh-posap:sap', label: 'Tồn kho hệ thống (SAP/MISA)', btnId: 'whInvTabBtnSap', switchFn: 'switchWhInvSubView', switchArg: 'sap' }
   ],
   'portal-voucher': [
     { id: 'subtab:portal-voucher:upload', label: 'Tải lên chứng từ', btnId: 'btnSubTabVoucherUpload', switchFn: 'switchVoucherSubView', switchArg: 'upload' },

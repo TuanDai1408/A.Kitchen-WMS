@@ -347,8 +347,8 @@ const CURATED_SCREEN_TOURS: Record<string, TourStep[]> = {
     {
       selector: '#whInvTabBtnBalance',
       sectionLabel: 'Tồn kho & quản lý lô',
-      title: '1. Chuyển đổi mục Tồn kho / Phiếu nhập / SAP',
-      description: 'Chuyển nhanh giữa bảng số dư tồn kho hiện tại, danh sách đơn đã nhập và đối soát dữ liệu SAP.'
+      title: '1. Chuyển đổi mục Tồn kho / Phiếu nhập / Hệ thống',
+      description: 'Chuyển nhanh giữa bảng số dư tồn kho hiện tại, danh sách đơn đã nhập và đối soát dữ liệu hệ thống (SAP / MISA).'
     },
     {
       selector: '#whInvSearchInput',

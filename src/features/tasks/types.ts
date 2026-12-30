@@ -229,7 +229,7 @@ export const TASK_TEMPLATES: TaskTemplate[] = [
     label: 'Xuất & Chốt Tồn Kho',
     shortLabel: 'Tồn kho',
     defaultTitle: 'Kiểm kê & Xuất báo cáo tồn kho cuối ngày/kỳ',
-    defaultDesc: 'Kiểm đếm thực tế tại kho điểm bán, đối chiếu số liệu tồn SAP (MB52) và xuất file báo cáo tồn kho.',
+    defaultDesc: 'Kiểm đếm thực tế tại kho điểm bán, đối chiếu số liệu tồn kho hệ thống (SAP / MISA) và xuất file báo cáo tồn kho.',
     targetTab: 'portal-kiemke',
     targetTabLabel: 'Kiểm Kê Tồn Kho Kỳ',
     defaultPriority: 'HIGH',
@@ -237,7 +237,7 @@ export const TASK_TEMPLATES: TaskTemplate[] = [
     requireEvidence: true,
     icon: 'clipboard-check',
     checklist: [
-      'Xuất dữ liệu tồn kho SAP mới nhất (tab Tồn Kho)',
+      'Xuất dữ liệu tồn kho hệ thống (SAP / MISA) mới nhất (tab Tồn Kho)',
       'Kiểm đếm thực tế các nhóm hàng chính tại site',
       'Lưu phiếu kiểm kê và ghi rõ nguyên nhân nếu có chênh lệch'
     ]
@@ -435,7 +435,7 @@ export const TARGET_TAB_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'Không liên kết tab (Thực hiện trực tiếp tại đây)' },
   { value: 'bom-planner', label: 'BOM & Đặt Hàng Bếp' },
   { value: 'portal-kiemke', label: 'Kiểm Kê Tồn Kho Kỳ' },
-  { value: 'wh-posap', label: 'Tồn Kho Hệ Thống (SAP) & Quản Lý Lô' },
+  { value: 'wh-posap', label: 'Tồn Kho Hệ Thống (SAP/MISA) & Quản Lý Lô' },
   { value: 'fnb-counts', label: 'Kiểm Kê Hằng Ngày' },
   { value: 'fnb-waste', label: 'Hủy Hàng & Hao Hụt' },
   { value: 'fnb-receipts', label: 'Nhập Kho Tại Site' },

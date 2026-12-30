@@ -93,10 +93,10 @@ export async function loadWhSapStock(dateOverride?: string): Promise<void> {
   const tbody = document.getElementById('whSapTableBody');
   const mob = document.getElementById('whSapMobileCards');
   if (tbody) {
-    tbody.innerHTML = '<tr><td colspan="10" class="p-8 text-center text-gray-400 dark:text-gray-500">Đang tải dữ liệu tồn kho hệ thống SAP (trong 30 ngày gần nhất)...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" class="p-8 text-center text-gray-400 dark:text-gray-500">Đang tải dữ liệu tồn kho hệ thống SAP / MISA (trong 30 ngày gần nhất)...</td></tr>';
   }
   if (mob) {
-    mob.innerHTML = '<div class="p-8 text-center text-gray-400 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800">Đang tải dữ liệu tồn kho SAP...</div>';
+    mob.innerHTML = '<div class="p-8 text-center text-gray-400 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800">Đang tải dữ liệu tồn kho hệ thống...</div>';
   }
 
   try {
@@ -108,7 +108,7 @@ export async function loadWhSapStock(dateOverride?: string): Promise<void> {
     const res = await fetch(`/api/wh/sap-stock?${params.toString()}`);
     const json = await res.json();
     if (!json.success) {
-      throw new Error(json.error || 'Không tải được dữ liệu tồn kho SAP');
+      throw new Error(json.error || 'Không tải được dữ liệu tồn kho hệ thống');
     }
 
     gWhSapStockData = json.data || [];
@@ -161,7 +161,7 @@ export async function loadWhSapStock(dateOverride?: string): Promise<void> {
         }
       });
       const sortedSlinh = Array.from(slinhMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-      slinhSelect.innerHTML = '<option value="">Tất cả kho lưu trữ (SLoc)</option>' +
+      slinhSelect.innerHTML = '<option value="">Tất cả kho lưu trữ</option>' +
         sortedSlinh.map(([code, desc]) =>
           `<option value="${escapeHtml(code)}">${escapeHtml(desc ? `${code} - ${desc}` : code)}</option>`
         ).join('');
@@ -179,7 +179,7 @@ export async function loadWhSapStock(dateOverride?: string): Promise<void> {
       const syncTime = formatSyncTimeVi(activeInfo?.last_synced_at);
       const countDays = (gWhSapMeta.available_dates || []).length;
       syncHintEl.textContent = syncTime
-        ? `Đồng bộ SAP lúc ${syncTime} • Phạm vi tối ưu: ${countDays} ngày gần nhất (≤ 30 ngày)`
+        ? `Đồng bộ SAP / MISA lúc ${syncTime} • Phạm vi tối ưu: ${countDays} ngày gần nhất (≤ 30 ngày)`
         : `Phạm vi tối ưu: ${countDays} ngày gần nhất (≤ 30 ngày)`;
     }
 
@@ -187,7 +187,7 @@ export async function loadWhSapStock(dateOverride?: string): Promise<void> {
   } catch (e: any) {
     console.error('loadWhSapStock error:', e);
     if (tbody) {
-      tbody.innerHTML = `<tr><td colspan="10" class="p-8 text-center text-rose-500">Lỗi tải dữ liệu tồn kho SAP: ${escapeHtml(e.message || 'Không xác định')}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="10" class="p-8 text-center text-rose-500">Lỗi tải dữ liệu tồn kho hệ thống: ${escapeHtml(e.message || 'Không xác định')}</td></tr>`;
     }
     if (mob) {
       mob.innerHTML = `<div class="p-6 text-center text-rose-500 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800">Lỗi tải dữ liệu: ${escapeHtml(e.message || 'Không xác định')}</div>`;
@@ -281,7 +281,7 @@ function renderWhSapStockPage(): void {
 
   if (!list.length) {
     paginateList([], 1, whSapPageSize, WH_SAP_PAGINATION_IDS);
-    const msg = 'Không có dữ liệu tồn kho SAP khớp bộ lọc tại thời điểm đã chọn.';
+    const msg = 'Không có dữ liệu tồn kho hệ thống khớp bộ lọc tại thời điểm đã chọn.';
     if (tbody) tbody.innerHTML = `<tr><td colspan="10" class="p-8 text-center text-gray-400 dark:text-gray-500">${msg}</td></tr>`;
     if (mob) mob.innerHTML = `<div class="p-8 text-center text-gray-400 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800">${msg}</div>`;
     return;
@@ -353,7 +353,7 @@ function renderWhSapStockPage(): void {
               <span class="font-medium text-gray-700 dark:text-gray-300">${escapeHtml(r.base_uom || '—')}</span>
             </div>
             <div class="text-right">
-              <span class="text-[10px] text-gray-400 block">Tồn SAP</span>
+              <span class="text-[10px] text-gray-400 block">Tồn hệ thống</span>
               <span class="num font-mono ${qtyCls}">${formatNumber(qty, 2)}</span>
             </div>
             <div class="text-right">
@@ -377,14 +377,14 @@ function renderWhSapStockPage(): void {
 export async function exportWhSapStockToExcel(): Promise<void> {
   const list = gWhSapFilteredData.length ? gWhSapFilteredData : gWhSapStockData;
   if (!list || !list.length) {
-    if (typeof showToast === 'function') showToast('Không có dữ liệu tồn kho SAP để xuất Excel!', 'warning');
+    if (typeof showToast === 'function') showToast('Không có dữ liệu tồn kho hệ thống để xuất Excel!', 'warning');
     return;
   }
 
   const siteCode = gWhSapMeta?.site || getActiveSapSite();
   const activeDate = gWhSapMeta?.active_date || (list[0]?.stock_date ? String(list[0].stock_date).slice(0, 10) : new Date().toISOString().slice(0, 10));
   const safeDate = activeDate.replace(/-/g, '');
-  const fileName = `A.Kitchen_TonKho_SAP_${siteCode}_${safeDate}.xlsx`;
+  const fileName = `A.Kitchen_TonKho_HeThong_${siteCode}_${safeDate}.xlsx`;
   const siteFullLabel = siteCode === 'ALL' ? 'Tất cả điểm bán (Toàn chuỗi)' : getSiteFullLabel(siteCode);
 
   try {
@@ -399,7 +399,7 @@ export async function exportWhSapStockToExcel(): Promise<void> {
     if (typeof showToast === 'function') showToast('Thư viện xuất Excel chưa sẵn sàng!', 'error');
   } catch (err: any) {
     console.error('exportWhSapStockToExcel error:', err);
-    if (typeof showToast === 'function') showToast('Lỗi xuất Excel tồn kho SAP: ' + err.message, 'error');
+    if (typeof showToast === 'function') showToast('Lỗi xuất Excel tồn kho hệ thống: ' + err.message, 'error');
   }
 }
 
@@ -415,7 +415,7 @@ async function exportSapWithExcelJS(
   wb.created = new Date();
   wb.modified = new Date();
 
-  const ws = wb.addWorksheet('TonKho_SAP', {
+  const ws = wb.addWorksheet('TonKho_HeThong', {
     views: [{ showGridLines: false, state: 'frozen', xSplit: 0, ySplit: 10 }],
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
   });
@@ -442,7 +442,7 @@ async function exportSapWithExcelJS(
   ws.getCell('C2').alignment = { vertical: 'middle', horizontal: 'left' };
 
   ws.mergeCells('C3:M3');
-  ws.getCell('C3').value = 'Nguồn dữ liệu: Tồn kho hệ thống SAP (MB52 Daily Snapshot)';
+  ws.getCell('C3').value = 'Nguồn dữ liệu: Tồn kho hệ thống (SAP MB52 & MISA Daily Snapshot)';
   ws.getCell('C3').font = { name: 'Aptos', size: 9.5, italic: true, color: { argb: 'FF6B7280' } };
   ws.getCell('C3').alignment = { vertical: 'middle', horizontal: 'left' };
 
@@ -452,7 +452,7 @@ async function exportSapWithExcelJS(
   ws.getRow(4).height = 10;
 
   ws.mergeCells('A5:M5');
-  ws.getCell('A5').value = 'BÁO CÁO TỒN KHO HỆ THỐNG (SAP - MB52)';
+  ws.getCell('A5').value = 'BÁO CÁO TỒN KHO HỆ THỐNG (SAP / MISA)';
   ws.getCell('A5').font = { name: 'Aptos', size: 15, bold: true, color: { argb: 'FF1F4E79' } };
   ws.getCell('A5').alignment = { vertical: 'middle', horizontal: 'center' };
   ws.getRow(5).height = 26;
@@ -477,7 +477,7 @@ async function exportSapWithExcelJS(
   }
 
   ws.mergeCells('A8:D8');
-  ws.getCell('A8').value = `Tổng mã SAP: ${list.length.toLocaleString('vi-VN')} (${inStockSkus.toLocaleString('vi-VN')} mã còn tồn > 0)`;
+  ws.getCell('A8').value = `Tổng mã hàng: ${list.length.toLocaleString('vi-VN')} (${inStockSkus.toLocaleString('vi-VN')} mã còn tồn > 0)`;
   ws.getCell('A8').font = { name: 'Aptos', size: 10, bold: true, color: { argb: 'FF1F4E79' } };
 
   ws.mergeCells('E8:H8');
@@ -485,7 +485,7 @@ async function exportSapWithExcelJS(
   ws.getCell('E8').font = { name: 'Aptos', size: 10, bold: true, color: { argb: 'FF047857' } };
 
   ws.mergeCells('I8:M8');
-  ws.getCell('I8').value = `Tổng giá trị tồn SAP: ${Math.round(totalVal).toLocaleString('vi-VN')} ₫`;
+  ws.getCell('I8').value = `Tổng giá trị tồn hệ thống: ${Math.round(totalVal).toLocaleString('vi-VN')} ₫`;
   ws.getCell('I8').font = { name: 'Aptos', size: 10, bold: true, color: { argb: 'FF1F4E79' } };
   ws.getCell('I8').alignment = { horizontal: 'right', vertical: 'middle' };
   ws.getRow(8).height = 20;
@@ -499,15 +499,15 @@ async function exportSapWithExcelJS(
     'Ngày Tồn Kho',
     'Mã Site',
     'Tên Điểm Bán',
-    'Mã Kho (SLoc)',
+    'Mã Kho / Nguồn',
     'Tên Kho Lưu Trữ',
-    'Mã Hàng (SAP)',
+    'Mã Hàng',
     'Tên Hàng Hóa / Nguyên Liệu',
     'Nhóm Hàng',
     'ĐVT',
-    'SL Tồn SAP',
+    'SL Tồn Hệ Thống',
     'Đơn Giá BQ (VNĐ)',
-    'Giá Trị Tồn SAP (VNĐ)'
+    'Giá Trị Tồn (VNĐ)'
   ];
 
   const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E79' } };
@@ -594,7 +594,7 @@ async function exportSapWithExcelJS(
     'TỔNG CỘNG',
     '',
     '',
-    `Tổng cộng ${list.length.toLocaleString('vi-VN')} dòng tồn kho SAP`,
+    `Tổng cộng ${list.length.toLocaleString('vi-VN')} dòng tồn kho hệ thống`,
     '',
     '',
     '',
@@ -661,7 +661,7 @@ async function exportSapWithExcelJS(
   URL.revokeObjectURL(url);
 
   if (typeof showToast === 'function') {
-    showToast(`Đã xuất file Excel tồn kho SAP: ${fileName}`, 'success');
+    showToast(`Đã xuất file Excel tồn kho hệ thống: ${fileName}`, 'success');
   }
 }
 
@@ -674,9 +674,9 @@ function exportSapWithXlsxFallback(
   const wb = XLSX.utils.book_new();
   const rows: any[][] = [
     ['CÔNG TY CỔ PHẦN SUẤT ĂN CÔNG NGHIỆP A.KITCHEN'],
-    [`BÁO CÁO TỒN KHO HỆ THỐNG SAP (MB52) - Ngày: ${formatDateVi(activeDate)} - ${siteFullLabel}`],
+    [`BÁO CÁO TỒN KHO HỆ THỐNG (SAP / MISA) - Ngày: ${formatDateVi(activeDate)} - ${siteFullLabel}`],
     [],
-    ['STT', 'Ngày Tồn Kho', 'Mã Site', 'Tên Điểm Bán', 'Mã Kho (SLoc)', 'Tên Kho', 'Mã Hàng (SAP)', 'Tên Hàng Hóa', 'Nhóm Hàng', 'ĐVT', 'SL Tồn SAP', 'Đơn Giá BQ', 'Giá Trị Tồn SAP']
+    ['STT', 'Ngày Tồn Kho', 'Mã Site', 'Tên Điểm Bán', 'Mã Kho / Nguồn', 'Tên Kho', 'Mã Hàng', 'Tên Hàng Hóa', 'Nhóm Hàng', 'ĐVT', 'SL Tồn Hệ Thống', 'Đơn Giá BQ', 'Giá Trị Tồn']
   ];
   let sumQty = 0;
   let sumVal = 0;
@@ -704,10 +704,10 @@ function exportSapWithXlsxFallback(
   });
   rows.push(['TỔNG CỘNG', '', '', `${list.length} dòng`, '', '', '', '', '', '', sumQty, '', sumVal]);
   const ws = XLSX.utils.aoa_to_sheet(rows);
-  XLSX.utils.book_append_sheet(wb, ws, 'TonKho_SAP');
+  XLSX.utils.book_append_sheet(wb, ws, 'TonKho_HeThong');
   XLSX.writeFile(wb, fileName);
   if (typeof showToast === 'function') {
-    showToast(`Đã xuất file Excel tồn kho SAP: ${fileName}`, 'success');
+    showToast(`Đã xuất file Excel tồn kho hệ thống: ${fileName}`, 'success');
   }
 }
 
