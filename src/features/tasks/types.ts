@@ -434,6 +434,7 @@ export const TASK_PRIORITY_META: Record<TaskPriority, { label: string; textClass
 export const TARGET_TAB_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'Không liên kết tab (Thực hiện trực tiếp tại đây)' },
   { value: 'bom-planner', label: 'BOM & Đặt Hàng Bếp' },
+  { value: 'fnb-input-invoices', label: 'Hóa Đơn Đầu Vào' },
   { value: 'portal-kiemke', label: 'Kiểm Kê Tồn Kho Kỳ' },
   { value: 'wh-posap', label: 'Tồn Kho Hệ Thống (SAP/MISA) & Quản Lý Lô' },
   { value: 'fnb-counts', label: 'Kiểm Kê Hằng Ngày' },

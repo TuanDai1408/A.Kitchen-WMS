@@ -25,6 +25,7 @@ export const TAB_META: Record<string, TabMetadata> = {
 
   // Nhóm 4: Cổng Thông Tin & Đặt Hàng -> mobTab: 'portal-voucher' hoặc 'portal-baocao'
   'portal-voucher': { title: 'Tải Lên Chứng Từ', mobTab: 'portal-voucher' },
+  'fnb-input-invoices': { title: 'Hóa Đơn Đầu Vào', mobTab: 'portal-voucher' },
   'portal-docs': { title: 'Kho Tài Liệu Site', mobTab: 'portal-voucher' },
   'portal-search': { title: 'Tra Cứu Chứng Từ', mobTab: 'portal-voucher' },
   'portal-order': { title: 'Đặt Hàng Vật Tư', mobTab: 'portal-voucher' },

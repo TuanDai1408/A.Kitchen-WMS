@@ -167,7 +167,7 @@ export function resolveUserFeaturePermission(
     const khoFeatures = [
       'fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-sites',
       'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap',
-      'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao', 'bom-planner', 'ops-tasks', 'view-prices'
+      'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao', 'bom-planner', 'fnb-input-invoices', 'ops-tasks', 'view-prices'
     ];
     if (khoFeatures.includes(feature.code)) {
       return { isGranted: true, type: 'ROLE_DEFAULT', label: 'Role', badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' };
@@ -181,7 +181,7 @@ export function resolveUserFeaturePermission(
       return { isGranted: true, type: 'ROLE_DEFAULT', label: 'Role', badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' };
     }
   } else if (user.role_code === 'KE_TOAN') {
-    const keToanFeatures = ['fnb-stock', 'fnb-sites', 'portal-baocao', 'portal-voucher', 'portal-search', 'ops-tasks', 'view-prices'];
+    const keToanFeatures = ['fnb-stock', 'fnb-sites', 'fnb-input-invoices', 'portal-baocao', 'portal-voucher', 'portal-search', 'ops-tasks', 'view-prices'];
     if (keToanFeatures.includes(feature.code)) {
       return { isGranted: true, type: 'ROLE_DEFAULT', label: 'Role', badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' };
     }

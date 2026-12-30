@@ -162,6 +162,9 @@ const FEATURE_NAME_TO_CODE = {
   'Chứng Từ Thu Chi & Hóa Đơn': 'portal-voucher',
   'Tạo & Duyệt Chứng Từ': 'portal-voucher',
   'Tải Lên Chứng Từ': 'portal-voucher',
+  'fnb-input-invoices': 'fnb-input-invoices',
+  'Hóa Đơn Đầu Vào': 'fnb-input-invoices',
+  'Hóa đơn đầu vào': 'fnb-input-invoices',
   'portal-search': 'portal-search',
   'Tra Cứu Báo Cáo Chuyên Sâu': 'portal-search',
   'portal-order': 'portal-order',
@@ -682,7 +685,7 @@ async function getSystemConfig(env) {
 const ALL_SYSTEM_FEATURES = [
   'fnb-chain', 'fnb-pl', 'fnb-pos', 'fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-waste',
   'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap',
-  'portal-voucher', 'portal-docs', 'portal-search', 'portal-order', 'portal-history', 'portal-baocao', 'bom-planner', 'portal-kiemke', 'ops-tasks',
+  'portal-voucher', 'fnb-input-invoices', 'portal-docs', 'portal-search', 'portal-order', 'portal-history', 'portal-baocao', 'bom-planner', 'portal-kiemke', 'ops-tasks',
   'fnb-sites', 'hr-employees', 'user-matrix', 'view-prices'
 ];
 
@@ -725,7 +728,7 @@ async function buildUserPermissions(env, user) {
 
     // Quyền cơ bản nếu chưa có trong role_permissions
     if (user.role_code === 'KHO_TRUONG') {
-      ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-sites', 'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap', 'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao', 'bom-planner', 'portal-docs', 'ops-tasks', 'view-prices'].forEach(f => {
+      ['fnb-stock', 'fnb-counts', 'fnb-receipts', 'fnb-kitchen-issue', 'fnb-sites', 'wh-dashboard', 'wh-stock', 'wh-reorder', 'wh-leadtime', 'wh-posap', 'fnb-input-invoices', 'portal-kiemke', 'portal-history', 'portal-order', 'portal-baocao', 'bom-planner', 'portal-docs', 'ops-tasks', 'view-prices'].forEach(f => {
         if (!permissions[f] || !permissions[f].canView) {
           permissions[f] = { canView: true, canCreate: true, canEdit: true, canDelete: false };
         }
@@ -737,7 +740,7 @@ async function buildUserPermissions(env, user) {
         }
       });
     } else if (user.role_code === 'KE_TOAN') {
-      ['fnb-stock', 'fnb-sites', 'portal-baocao', 'portal-voucher', 'portal-docs', 'portal-search', 'ops-tasks', 'view-prices'].forEach(f => {
+      ['fnb-stock', 'fnb-sites', 'fnb-input-invoices', 'portal-baocao', 'portal-voucher', 'portal-docs', 'portal-search', 'ops-tasks', 'view-prices'].forEach(f => {
         if (!permissions[f] || !permissions[f].canView) {
           permissions[f] = { canView: true, canCreate: true, canEdit: true, canDelete: false };
         }
@@ -8689,6 +8692,7 @@ export default {
           
           // Nhóm 4: Portal Nghiệp Vụ
           { code: 'portal-voucher', name: 'Tải Lên Chứng Từ', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'file-text', color: 'blue' },
+          { code: 'fnb-input-invoices', name: 'Hóa Đơn Đầu Vào', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'receipt', color: 'blue' },
           { code: 'portal-search', name: 'Tra Cứu Chứng Từ', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'search', color: 'blue' },
           { code: 'portal-order', name: 'Đặt Hàng Vật Tư', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'shopping-bag', color: 'blue' },
           { code: 'portal-history', name: 'Lịch Sử Đặt Hàng', group: 'portal-ops', groupName: 'Portal Nghiệp Vụ', icon: 'history', color: 'blue' },
@@ -12556,6 +12560,151 @@ export default {
           } catch (e) {
             return new Response(JSON.stringify({ success: false, error: 'Lỗi xóa phiếu kiểm kê: ' + e.message }), { status: 500, headers: corsHeaders });
           }
+        }
+      }
+
+      // 3.64 HÓA ĐƠN ĐẦU VÀO & SỔ CHI TIẾT MUA HÀNG MISA (GET /api/fnb/input-invoices)
+      if ((pathname === '/api/fnb/input-invoices' || pathname === '/fnb/input-invoices') && request.method === 'GET') {
+        try {
+          const rawSite = searchParams.get('site') || searchParams.get('site_code') || 'ALL';
+          const siteCode = isAllSites(rawSite) ? 'ALL' : extractSiteCode(rawSite);
+          const fromDate = String(searchParams.get('from') || '').trim().slice(0, 10);
+          const toDate = String(searchParams.get('to') || '').trim().slice(0, 10);
+          const category = String(searchParams.get('category') || '').trim();
+          const supplier = String(searchParams.get('supplier') || '').trim();
+          const search = String(searchParams.get('search') || '').trim();
+
+          let q = `
+            SELECT
+              purchase_ledger_id,
+              refid,
+              refno,
+              reftype,
+              posted_date::text AS posted_date,
+              refdate::text AS refdate,
+              inv_date::text AS inv_date,
+              inv_no,
+              inv_series,
+              inv_template_no,
+              stock_code,
+              stock_name,
+              account_object_code,
+              account_object_name,
+              identification_number,
+              inventory_item_code,
+              inventory_item_name,
+              inventory_item_category_code,
+              inventory_item_category_name,
+              description,
+              journal_memo,
+              unit_name,
+              main_unit_name,
+              purchase_quantity,
+              main_quantity,
+              unit_price,
+              main_unit_price,
+              purchase_amount,
+              discount_amount,
+              vat_amount,
+              inward_amount,
+              return_quantity,
+              return_amount,
+              debit_account,
+              credit_account,
+              vat_account,
+              updated_at::text AS updated_at
+            FROM wms.misa_pu_voucher_details
+            WHERE 1=1
+          `;
+          const params = [];
+          if (siteCode !== 'ALL') {
+            q += ` AND UPPER(COALESCE(stock_code, '')) = UPPER(?)`;
+            params.push(siteCode);
+          }
+          if (/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) {
+            q += ` AND COALESCE(inv_date, refdate, posted_date) >= ?::date`;
+            params.push(fromDate);
+          }
+          if (/^\d{4}-\d{2}-\d{2}$/.test(toDate)) {
+            q += ` AND COALESCE(inv_date, refdate, posted_date) <= ?::date`;
+            params.push(toDate);
+          }
+          if (category === 'UNCAT') {
+            q += ` AND COALESCE(TRIM(inventory_item_category_code), '') = ''`;
+          } else if (category) {
+            q += ` AND UPPER(COALESCE(inventory_item_category_code, '')) = UPPER(?)`;
+            params.push(category);
+          }
+          if (supplier) {
+            q += ` AND UPPER(COALESCE(account_object_code, '')) = UPPER(?)`;
+            params.push(supplier);
+          }
+          if (search) {
+            q += ` AND (
+              inv_no ILIKE ? OR refno ILIKE ? OR account_object_name ILIKE ? OR account_object_code ILIKE ?
+              OR inventory_item_code ILIKE ? OR inventory_item_name ILIKE ? OR description ILIKE ? OR stock_code ILIKE ?
+            )`;
+            const like = `%${search}%`;
+            params.push(like, like, like, like, like, like, like, like);
+          }
+          q += ` ORDER BY COALESCE(inv_date, refdate, posted_date) DESC, refno DESC, purchase_ledger_id DESC LIMIT 5000`;
+
+          const { rows } = await db.query(env, q, params);
+          const list = rows || [];
+
+          const invSet = new Set();
+          const voucherSet = new Set();
+          const supSet = new Set();
+          const itemSet = new Set();
+          const catMap = new Map();
+          const supMap = new Map();
+          let totalQty = 0;
+          let totalPurchase = 0;
+          let totalVat = 0;
+          let totalDiscount = 0;
+          let latestUpdatedAt = '';
+
+          for (const r of list) {
+            if (r.inv_no) invSet.add(`${r.inv_no}|${r.account_object_code || ''}`);
+            if (r.refno) voucherSet.add(r.refno);
+            if (r.account_object_code) {
+              supSet.add(r.account_object_code);
+              if (!supMap.has(r.account_object_code)) supMap.set(r.account_object_code, r.account_object_name || r.account_object_code);
+            }
+            if (r.inventory_item_code) itemSet.add(r.inventory_item_code);
+            const cc = (r.inventory_item_category_code || '').trim();
+            if (cc && !catMap.has(cc)) catMap.set(cc, r.inventory_item_category_name || cc);
+            totalQty += Number(r.purchase_quantity || 0);
+            totalPurchase += Number(r.purchase_amount || 0);
+            totalVat += Number(r.vat_amount || 0);
+            totalDiscount += Number(r.discount_amount || 0);
+            if (r.updated_at && r.updated_at > latestUpdatedAt) latestUpdatedAt = r.updated_at;
+          }
+
+          return new Response(JSON.stringify({
+            success: true,
+            data: list,
+            summary: {
+              total_lines: list.length,
+              distinct_invoices: invSet.size,
+              distinct_vouchers: voucherSet.size,
+              distinct_suppliers: supSet.size,
+              distinct_items: itemSet.size,
+              total_qty: Math.round(totalQty * 1000) / 1000,
+              total_purchase_amount: Math.round(totalPurchase),
+              total_vat_amount: Math.round(totalVat),
+              total_discount_amount: Math.round(totalDiscount),
+              total_grand_amount: Math.round(totalPurchase + totalVat - totalDiscount),
+              latest_updated_at: latestUpdatedAt
+            },
+            facets: {
+              categories: Array.from(catMap.entries()).map(([code, name]) => ({ code, name })).sort((a, b) => a.code.localeCompare(b.code)),
+              suppliers: Array.from(supMap.entries()).map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+            }
+          }), { headers: corsHeaders });
+        } catch (err) {
+          console.error('GET /api/fnb/input-invoices error:', err);
+          return new Response(JSON.stringify({ success: false, error: err.message || 'Lỗi tải hóa đơn đầu vào' }), { headers: corsHeaders, status: 500 });
         }
       }
 

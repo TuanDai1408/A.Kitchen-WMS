@@ -330,6 +330,15 @@
               </button>
             </li>
             <li>
+              <button onclick="switchTab('fnb-input-invoices', this)" data-tab="fnb-input-invoices" title="Kiểm soát hóa đơn đầu vào & chi tiết hàng hóa mua vào theo site, NCC, loại hàng, số lượng và giá trị" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
+                <div class="flex items-center gap-3.5 min-w-0">
+                  <i data-lucide="receipt" class="menu-icon w-5 h-5 shrink-0 text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-200"></i>
+                  <span class="truncate">Hóa Đơn Đầu Vào</span>
+                </div>
+                <span class="lock-icon hidden text-gray-400 shrink-0"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>
+              </button>
+            </li>
+            <li>
               <button onclick="switchTab('portal-docs', this)" data-tab="portal-docs" title="Tra cứu hồ sơ, quy trình, tài liệu từng điểm bán đồng bộ từ OneDrive" class="nav-btn group menu-item w-full relative flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition-all text-left menu-item-inactive text-gray-700 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-white">
                 <div class="flex items-center gap-3.5 min-w-0">
                   <i data-lucide="folder-open" class="menu-icon w-5 h-5 shrink-0 text-gray-500 group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:text-gray-200"></i>
@@ -7928,6 +7937,224 @@
           </div>
         </div>
       </section>
+
+      <!-- ======================================================================
+           TAB: HÓA ĐƠN ĐẦU VÀO (MISA CHỨNG TỪ MUA HÀNG & CHI TIẾT HÀNG HÓA)
+           ====================================================================== -->
+      <section id="fnb-input-invoices" class="tab-panel space-y-4">
+        <!-- Header + View Toggle -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+              <i data-lucide="receipt" class="w-5 h-5 text-brand-500"></i>
+              <span>Hóa Đơn Đầu Vào</span>
+            </h2>
+            <p id="inInvSyncHint" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              Đồng bộ từ Chứng từ mua hàng MISA • Đầy đủ Site/Kho, NCC, Loại hàng, Số lượng &amp; Giá trị
+            </p>
+          </div>
+          <div class="inline-flex items-center p-1 rounded-xl bg-white dark:bg-white/[0.04] border border-gray-200 dark:border-gray-800 shadow-theme-xs self-start sm:self-auto">
+            <button type="button" id="inInvBtnViewItems" onclick="switchInputInvoicesView('items')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-brand-500 text-white shadow-theme-xs">
+              <i data-lucide="list" class="w-3.5 h-3.5"></i> Chi tiết hàng hóa
+            </button>
+            <button type="button" id="inInvBtnViewVouchers" onclick="switchInputInvoicesView('vouchers')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Theo hóa đơn / CT
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <div>
+                <span class="kpi-label">Chứng từ / Hóa đơn</span>
+                <p class="kpi-sub mt-0.5" id="inInvKpiVouchersSub">0 số HĐ • 0 NCC</p>
+              </div>
+              <div class="kpi-icon"><i data-lucide="file-check-2" class="size-5"></i></div>
+            </div>
+            <div class="kpi-body">
+              <span class="kpi-value num" id="inInvKpiVouchers">0</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <div>
+                <span class="kpi-label">Dòng hàng hóa</span>
+                <p class="kpi-sub mt-0.5" id="inInvKpiItemsSub">0 mã hàng hóa</p>
+              </div>
+              <div class="kpi-icon"><i data-lucide="package" class="size-5"></i></div>
+            </div>
+            <div class="kpi-body">
+              <span class="kpi-value num text-brand-600 dark:text-brand-400" id="inInvKpiItems">0</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <div>
+                <span class="kpi-label">Tiền hàng (chưa VAT)</span>
+                <p class="kpi-sub mt-0.5">Giá trị mua vào</p>
+              </div>
+              <div class="kpi-icon"><i data-lucide="banknote" class="size-5"></i></div>
+            </div>
+            <div class="kpi-body">
+              <span class="kpi-value num text-amber-600 dark:text-amber-400" id="inInvKpiPurchase">0 ₫</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <div>
+                <span class="kpi-label">Tổng thanh toán</span>
+                <p class="kpi-sub mt-0.5" id="inInvKpiVatSub">Gồm VAT: 0 ₫</p>
+              </div>
+              <div class="kpi-icon"><i data-lucide="circle-dollar-sign" class="size-5"></i></div>
+            </div>
+            <div class="kpi-body">
+              <span class="kpi-value num text-emerald-600 dark:text-emerald-400" id="inInvKpiGrand">0 ₫</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="filter-bar">
+          <div class="field min-w-[140px]">
+            <label class="field-label">Từ ngày</label>
+            <input type="date" id="inInvFromDate" onchange="loadInputInvoices(true)" class="input">
+          </div>
+          <div class="field min-w-[140px]">
+            <label class="field-label">Đến ngày</label>
+            <input type="date" id="inInvToDate" onchange="loadInputInvoices(true)" class="input">
+          </div>
+          <div class="field flex-1 min-w-[200px]">
+            <label class="field-label">Tìm kiếm</label>
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input type="text" id="inInvSearchInput" oninput="applyInputInvoiceFilters()" placeholder="Số HĐ, số CT, mã/tên hàng, NCC..." class="input pl-9 w-full">
+            </div>
+          </div>
+          <div class="field min-w-[155px]">
+            <label class="field-label">Loại / Nhóm hàng</label>
+            <select id="inInvCategorySelect" onchange="applyInputInvoiceFilters()" class="select">
+              <option value="">Tất cả loại hàng</option>
+            </select>
+          </div>
+          <div class="field min-w-[180px] flex-1">
+            <label class="field-label">Nhà cung cấp</label>
+            <select id="inInvSupplierSelect" onchange="applyInputInvoiceFilters()" class="select">
+              <option value="">Tất cả nhà cung cấp</option>
+            </select>
+          </div>
+          <div class="flex items-end gap-2 shrink-0">
+            <button type="button" onclick="resetInputInvoiceFilters()" class="btn btn-secondary h-10 px-3" title="Đặt lại bộ lọc">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            </button>
+            <button type="button" onclick="exportInputInvoicesToExcel()" class="btn btn-secondary h-10 px-3.5">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel
+            </button>
+            <button type="button" onclick="loadInputInvoices(true)" class="btn btn-primary h-10 px-3.5">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i> Tải lại
+            </button>
+          </div>
+        </div>
+
+        <!-- Table Card -->
+        <div class="table-card p-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2 border-b border-gray-100 dark:border-gray-800">
+            <div class="text-xs text-gray-500 dark:text-gray-400">
+              Hiển thị <span id="inInvRowCount" class="font-bold text-gray-900 dark:text-white num">0</span> bản ghi
+            </div>
+            <div class="flex items-center gap-2 text-xs text-gray-500">
+              <span>Hiển thị:</span>
+              <select onchange="changeInputInvoicesPageSize(this.value)" class="select h-8 py-0 px-2 text-xs w-20">
+                <option value="25">25</option>
+                <option value="50" selected>50</option>
+                <option value="100">100</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- View 1: Chi tiết hàng hóa (Desktop) -->
+          <div id="inInvItemsTableWrap" class="hidden lg:block table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="text-center w-10">STT</th>
+                  <th class="text-center w-24">Ngày HĐ/CT</th>
+                  <th class="w-32">Số HĐ / CT</th>
+                  <th class="w-24">Kho / Site</th>
+                  <th class="w-48">Nhà cung cấp</th>
+                  <th class="min-w-[200px]">Hàng hóa</th>
+                  <th class="w-24">Loại hàng</th>
+                  <th class="text-center w-16">ĐVT</th>
+                  <th class="col-num text-right w-20">SL</th>
+                  <th class="col-num text-right w-28 price-col">Đơn giá</th>
+                  <th class="col-num text-right w-28 price-col">Tiền hàng</th>
+                  <th class="col-num text-right w-32 price-col">Tổng (gồm VAT)</th>
+                </tr>
+              </thead>
+              <tbody id="inInvItemsTbody">
+                <tr><td colspan="12" class="p-8 text-center text-gray-400">Chọn tab để tải dữ liệu hóa đơn đầu vào...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- View 2: Tổng hợp theo Hóa đơn / Chứng từ (Desktop) -->
+          <div id="inInvVouchersTableWrap" class="hidden lg:hidden table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="text-center w-10">STT</th>
+                  <th class="text-center w-24">Ngày HĐ/CT</th>
+                  <th class="w-36">Số HĐ / Chứng từ</th>
+                  <th class="w-32">Kho / Site</th>
+                  <th class="min-w-[220px]">Nhà cung cấp</th>
+                  <th class="text-center w-24">Mặt hàng</th>
+                  <th class="col-num text-right w-32 price-col">Tiền hàng</th>
+                  <th class="col-num text-right w-28 price-col">Thuế VAT</th>
+                  <th class="col-num text-right w-44 price-col">Tổng thanh toán</th>
+                </tr>
+              </thead>
+              <tbody id="inInvVouchersTbody">
+                <tr><td colspan="9" class="p-8 text-center text-gray-400">Đang tải...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Mobile Cards -->
+          <div id="inInvMobileCards" class="lg:hidden space-y-2.5"></div>
+
+          <!-- Pagination -->
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between pt-3 gap-2 text-xs text-gray-500 border-t border-gray-100 dark:border-gray-800">
+            <div id="inInvPageInfo">Đang tải...</div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="inInvPrevBtn" onclick="changeInputInvoicesPage(-1)" class="btn btn-secondary h-8 px-3 text-xs">← Trước</button>
+              <button type="button" id="inInvNextBtn" onclick="changeInputInvoicesPage(1)" class="btn btn-secondary h-8 px-3 text-xs">Sau →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Modal Chi Tiết Hóa Đơn Đầu Vào -->
+      <div id="modalInputInvoiceDetail" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-6" onclick="if(event.target===this) closeInputInvoiceDetailModal()">
+        <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl w-full max-w-5xl max-h-[88vh] flex flex-col overflow-hidden">
+          <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-gray-100 dark:border-gray-800">
+            <div class="min-w-0">
+              <h3 id="inInvModalTitle" class="text-base font-bold text-gray-900 dark:text-white truncate">Chi tiết hóa đơn đầu vào</h3>
+              <p id="inInvModalSub" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5"></p>
+            </div>
+            <button type="button" onclick="closeInputInvoiceDetailModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-white/10">
+              <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+          </div>
+          <div id="inInvModalBody" class="p-5 overflow-y-auto flex-1"></div>
+          <div class="flex justify-end px-5 py-3 border-t border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-white/[0.02]">
+            <button type="button" onclick="closeInputInvoiceDetailModal()" class="btn btn-secondary h-9 px-4 text-xs">Đóng</button>
+          </div>
+        </div>
+      </div>
 
       </div>
     </main>

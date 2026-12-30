@@ -25,5 +25,6 @@ export * from '@/features/app-shell';
 export * from '@/features/auth';
 export * from '@/features/tasks';
 export * from '@/features/bom-planner';
+export * from '@/features/input-invoices';
 
 console.log('A.Kitchen WMS TypeScript Core v1.0 initialized.');

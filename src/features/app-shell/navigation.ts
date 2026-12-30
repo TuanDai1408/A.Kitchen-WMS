@@ -232,6 +232,7 @@ export function switchTab(tabId: string, btn?: HTMLElement, forceReload: boolean
         if (tabId === 'portal-docs' && typeof w.loadSiteDocuments === 'function') w.loadSiteDocuments(false);
         if (tabId === 'ops-tasks' && typeof w.loadOpsTasks === 'function') w.loadOpsTasks();
         if (tabId === 'bom-planner' && typeof w.loadBomPlannerState === 'function') w.loadBomPlannerState(false);
+        if (tabId === 'fnb-input-invoices' && typeof w.loadInputInvoices === 'function') w.loadInputInvoices(false);
       }, 0);
     });
   }
@@ -794,6 +795,7 @@ export function onGlobalBranchChange(code?: string): void {
     if (activeTab === 'portal-docs' && typeof w.loadSiteDocuments === 'function') w.loadSiteDocuments(true);
     if (activeTab === 'ops-tasks' && typeof w.loadOpsTasks === 'function') w.loadOpsTasks();
     if (activeTab === 'bom-planner' && typeof w.loadBomPlannerState === 'function') w.loadBomPlannerState(true);
+    if (activeTab === 'fnb-input-invoices' && typeof w.loadInputInvoices === 'function') w.loadInputInvoices(true);
     if (activeTab === 'sys-config') {
       const bomCfgEl = document.getElementById('sysConfigBomContainer');
       if (bomCfgEl && !bomCfgEl.classList.contains('hidden') && typeof w.loadBomPlannerState === 'function') {
