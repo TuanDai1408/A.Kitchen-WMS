@@ -1,3 +1,5 @@
+import { getGlobalDateRange } from '@/features/app-shell/navigation';
+
 /**
  * Tab Hóa Đơn Đầu Vào (MISA Chứng từ mua hàng / Sổ chi tiết mua hàng)
  * Đầy đủ: Site/Kho, NCC, Số HĐ, Số CT, Ngày, Mã & Tên hàng chuẩn A.Kitchen, Loại/Nhóm hàng, SL, Đơn giá, Thành tiền, VAT.
@@ -69,7 +71,7 @@ let gInputInvView: 'items' | 'vouchers' = 'items';
 let gInputInvPage = 1;
 let gInputInvPageSize = 50;
 let gInputInvLoadedOnce = false;
-let gInputInvLoadedSite = '';
+let gInputInvLoadedKey = '';
 
 function esc(v: unknown): string {
   return String(v ?? '')
@@ -173,7 +175,12 @@ export function switchInputInvoicesView(view: 'items' | 'vouchers'): void {
 
 export async function loadInputInvoices(forceReload = false): Promise<void> {
   const site = getActiveHeaderSite();
-  if (gInputInvLoadedOnce && !forceReload && gInputInvLoadedSite === site && gInputInvRaw.length > 0) {
+  const range = typeof getGlobalDateRange === 'function' ? getGlobalDateRange() : { startDate: '', endDate: '' };
+  const fromDate = String(range?.startDate || '').trim().slice(0, 10);
+  const toDate = String(range?.endDate || '').trim().slice(0, 10);
+  const loadKey = `${site}|${fromDate}|${toDate}`;
+
+  if (gInputInvLoadedOnce && !forceReload && gInputInvLoadedKey === loadKey && gInputInvRaw.length > 0) {
     applyInputInvoiceFilters();
     return;
   }
@@ -185,13 +192,10 @@ export async function loadInputInvoices(forceReload = false): Promise<void> {
   if (vtbody) vtbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-gray-400">Đang tải dữ liệu...</td></tr>`;
   if (mob) mob.innerHTML = `<div class="p-6 text-center text-gray-400 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800">Đang tải dữ liệu hóa đơn đầu vào...</div>`;
 
-  const fromEl = document.getElementById('inInvFromDate') as HTMLInputElement | null;
-  const toEl = document.getElementById('inInvToDate') as HTMLInputElement | null;
-
   const params = new URLSearchParams();
   params.set('site', site);
-  if (fromEl?.value) params.set('from', fromEl.value);
-  if (toEl?.value) params.set('to', toEl.value);
+  if (fromDate) params.set('from', fromDate);
+  if (toDate) params.set('to', toDate);
 
   try {
     const resp = await fetch(`/api/fnb/input-invoices?${params.toString()}`, { cache: 'no-store' });
@@ -202,7 +206,7 @@ export async function loadInputInvoices(forceReload = false): Promise<void> {
 
     gInputInvRaw = Array.isArray(json.data) ? json.data : [];
     gInputInvLoadedOnce = true;
-    gInputInvLoadedSite = site;
+    gInputInvLoadedKey = loadKey;
 
     // Populate category & supplier filter selects
     populateFacets(json.facets || { categories: [], suppliers: [] });
@@ -212,9 +216,10 @@ export async function loadInputInvoices(forceReload = false): Promise<void> {
     if (hint) {
       const latest = json.summary?.latest_updated_at;
       const siteBadge = site === 'ALL' ? 'Toàn chuỗi (MISA)' : `Site ${site}`;
+      const rangeBadge = fromDate && toDate ? `Kỳ: ${fmtDateVi(fromDate)} – ${fmtDateVi(toDate)}` : 'Toàn bộ thời gian';
       hint.textContent = latest
-        ? `${siteBadge} • Đồng bộ MISA gần nhất: ${String(latest).slice(0, 16).replace('T', ' ')}`
-        : `${siteBadge} • Nguồn: Chứng từ mua hàng MISA`;
+        ? `${siteBadge} • ${rangeBadge} • Đồng bộ MISA: ${String(latest).slice(0, 16).replace('T', ' ')}`
+        : `${siteBadge} • ${rangeBadge} • Nguồn: Chứng từ mua hàng MISA`;
     }
 
     applyInputInvoiceFilters();
@@ -637,12 +642,12 @@ export function changeInputInvoicesPageSize(size: number): void {
 }
 
 export function resetInputInvoiceFilters(): void {
-  const ids = ['inInvSearchInput', 'inInvFromDate', 'inInvToDate', 'inInvCategorySelect', 'inInvSupplierSelect'];
+  const ids = ['inInvSearchInput', 'inInvCategorySelect', 'inInvSupplierSelect'];
   ids.forEach(id => {
     const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null;
     if (el) el.value = '';
   });
-  loadInputInvoices(true);
+  applyInputInvoiceFilters();
 }
 
 export async function exportInputInvoicesToExcel(): Promise<void> {

@@ -232,7 +232,7 @@ export function switchTab(tabId: string, btn?: HTMLElement, forceReload: boolean
         if (tabId === 'portal-docs' && typeof w.loadSiteDocuments === 'function') w.loadSiteDocuments(false);
         if (tabId === 'ops-tasks' && typeof w.loadOpsTasks === 'function') w.loadOpsTasks();
         if (tabId === 'bom-planner' && typeof w.loadBomPlannerState === 'function') w.loadBomPlannerState(false);
-        if (tabId === 'fnb-input-invoices' && typeof w.loadInputInvoices === 'function') w.loadInputInvoices(false);
+        if (tabId === 'fnb-input-invoices' && typeof w.loadInputInvoices === 'function') w.loadInputInvoices(Boolean(forceReload));
       }, 0);
     });
   }
