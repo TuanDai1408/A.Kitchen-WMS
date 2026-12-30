@@ -69,10 +69,53 @@ interface GroupedVoucher {
   total_grand: number;
 }
 
+export interface MisaEinvoiceHeader {
+  invoice_id: string;
+  invoice_date?: string | null;
+  template_no_series?: string | null;
+  series?: string | null;
+  invoice_no?: string | null;
+  seller_tax_code?: string | null;
+  seller_name?: string | null;
+  currency_id?: string | null;
+  total_amount_without_vat: number;
+  total_vat_amount: number;
+  total_discount_amount?: number;
+  total_amount: number;
+  status?: number | null;
+  status_invoice?: number | null;
+  status_posted_invoice?: number | null;
+  item_count: number;
+  is_posted: number;
+  matched_refnos?: string | null;
+  matched_stocks?: string | null;
+  hint_refno?: string | null;
+  hint_stocks?: string | null;
+}
+
+interface MisaEinvoiceItem {
+  id: string;
+  line_number?: number | null;
+  item_code?: string | null;
+  item_name?: string | null;
+  unit_name?: string | null;
+  quantity: number;
+  unit_price: number;
+  amount_without_vat: number;
+  vat_rate?: number;
+  vat_amount: number;
+  discount_amount?: number;
+  amount: number;
+  nature_text?: string | null;
+}
+
 let gInputInvRaw: InputInvoiceLine[] = [];
 let gInputInvFiltered: InputInvoiceLine[] = [];
 let gInputInvGrouped: GroupedVoucher[] = [];
-let gInputInvView: 'items' | 'vouchers' = 'items';
+let gEinvoicesRaw: MisaEinvoiceHeader[] = [];
+let gEinvoicesFiltered: MisaEinvoiceHeader[] = [];
+let gEinvoicesSummary = { total_einvoices: 0, posted_count: 0, unposted_count: 0, hint_count: 0, unposted_amount: 0, total_amount: 0 };
+let gInputInvView: 'items' | 'vouchers' | 'einvoices' = 'items';
 let gInputInvPage = 1;
 let gInputInvPageSize = 50;
 let gInputInvLoadedOnce = false;
@@ -167,30 +210,35 @@ function getSiteBadge(code?: string | null, name?: string | null): string {
   return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300 border border-brand-200/70 dark:border-brand-800/60" title="${esc(name || c)}">${esc(c)}</span>`;
 }
 
-export function switchInputInvoicesView(view: 'items' | 'vouchers'): void {
+export function switchInputInvoicesView(view: 'items' | 'vouchers' | 'einvoices'): void {
   gInputInvView = view;
   gInputInvPage = 1;
-  const btnItems = document.getElementById('inInvBtnViewItems');
-  const btnVouchers = document.getElementById('inInvBtnViewVouchers');
+  const btnMap: Record<'items' | 'vouchers' | 'einvoices', HTMLElement | null> = {
+    items: document.getElementById('inInvBtnViewItems'),
+    vouchers: document.getElementById('inInvBtnViewVouchers'),
+    einvoices: document.getElementById('inInvBtnViewEinvoices'),
+  };
   const wrapItems = document.getElementById('inInvItemsTableWrap');
   const wrapVouchers = document.getElementById('inInvVouchersTableWrap');
+  const wrapEinvoices = document.getElementById('inInvEinvoicesTableWrap');
+  const einvNotice = document.getElementById('inInvEinvoicesNotice');
+  const einvFilterField = document.getElementById('inInvEinvStatusField');
 
   const activeCls = ['bg-brand-500', 'text-white', 'shadow-theme-xs'];
   const inactiveCls = ['text-gray-600', 'dark:text-gray-300', 'hover:bg-gray-100', 'dark:hover:bg-white/5'];
 
-  if (btnItems && btnVouchers) {
-    if (view === 'items') {
-      btnItems.classList.add(...activeCls);
-      btnItems.classList.remove(...inactiveCls);
-      btnVouchers.classList.remove(...activeCls);
-      btnVouchers.classList.add(...inactiveCls);
+  (['items', 'vouchers', 'einvoices'] as const).forEach(k => {
+    const b = btnMap[k];
+    if (!b) return;
+    if (k === view) {
+      b.classList.add(...activeCls);
+      b.classList.remove(...inactiveCls);
     } else {
-      btnVouchers.classList.add(...activeCls);
-      btnVouchers.classList.remove(...inactiveCls);
-      btnItems.classList.remove(...activeCls);
-      btnItems.classList.add(...inactiveCls);
+      b.classList.remove(...activeCls);
+      b.classList.add(...inactiveCls);
     }
-  }
+  });
+
   if (wrapItems) {
     wrapItems.classList.toggle('lg:block', view === 'items');
     wrapItems.classList.toggle('lg:hidden', view !== 'items');
@@ -199,6 +247,21 @@ export function switchInputInvoicesView(view: 'items' | 'vouchers'): void {
     wrapVouchers.classList.toggle('lg:block', view === 'vouchers');
     wrapVouchers.classList.toggle('lg:hidden', view !== 'vouchers');
   }
+  if (wrapEinvoices) {
+    wrapEinvoices.classList.toggle('lg:block', view === 'einvoices');
+    wrapEinvoices.classList.toggle('lg:hidden', view !== 'einvoices');
+  }
+  if (einvNotice) {
+    einvNotice.classList.toggle('hidden', view !== 'einvoices');
+  }
+  if (einvFilterField) {
+    einvFilterField.classList.toggle('hidden', view !== 'einvoices');
+  }
+  document.querySelectorAll('#fnb-input-invoices .in-inv-pu-filter').forEach(el => {
+    el.classList.toggle('hidden', view === 'einvoices');
+  });
+
+  updateKpis();
   renderInputInvoicesPage();
 }
 
@@ -216,9 +279,11 @@ export async function loadInputInvoices(forceReload = false): Promise<void> {
 
   const tbody = document.getElementById('inInvItemsTbody');
   const vtbody = document.getElementById('inInvVouchersTbody');
+  const etbody = document.getElementById('inInvEinvoicesTbody');
   const mob = document.getElementById('inInvMobileCards');
   if (tbody) tbody.innerHTML = `<tr><td colspan="13" class="p-8 text-center text-gray-400">Đang tải dữ liệu hóa đơn đầu vào (${site === 'ALL' ? 'Toàn chuỗi' : 'Site ' + site})...</td></tr>`;
   if (vtbody) vtbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-gray-400">Đang tải dữ liệu...</td></tr>`;
+  if (etbody) etbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-gray-400">Đang tải danh sách HĐĐT (Tổng cục Thuế)...</td></tr>`;
   if (mob) mob.innerHTML = `<div class="p-6 text-center text-gray-400 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800">Đang tải dữ liệu hóa đơn đầu vào...</div>`;
 
   const params = new URLSearchParams();
@@ -226,8 +291,15 @@ export async function loadInputInvoices(forceReload = false): Promise<void> {
   if (fromDate) params.set('from', fromDate);
   if (toDate) params.set('to', toDate);
 
+  const einvParams = new URLSearchParams();
+  if (fromDate) einvParams.set('from', fromDate);
+  if (toDate) einvParams.set('to', toDate);
+
   try {
-    const resp = await fetch(`/api/fnb/input-invoices?${params.toString()}`, { cache: 'no-store' });
+    const [resp, einvResp] = await Promise.all([
+      fetch(`/api/fnb/input-invoices?${params.toString()}`, { cache: 'no-store' }),
+      fetch(`/api/fnb/input-invoices/einvoices?${einvParams.toString()}`, { cache: 'no-store' }).catch(() => null),
+    ]);
     const json = await resp.json();
     if (!resp.ok || !json.success) {
       throw new Error(json.error || `HTTP ${resp.status}`);
@@ -236,6 +308,23 @@ export async function loadInputInvoices(forceReload = false): Promise<void> {
     gInputInvRaw = Array.isArray(json.data) ? json.data : [];
     gInputInvLoadedOnce = true;
     gInputInvLoadedKey = loadKey;
+
+    if (einvResp && einvResp.ok) {
+      const einvJson = await einvResp.json();
+      if (einvJson && einvJson.success) {
+        gEinvoicesRaw = Array.isArray(einvJson.data) ? einvJson.data : [];
+        gEinvoicesSummary = einvJson.summary || gEinvoicesSummary;
+      }
+    }
+
+    // Update unposted badge on button
+    const badge = document.getElementById('inInvUnpostedBadge');
+    if (badge) {
+      const cnt = Number(gEinvoicesSummary.unposted_count || 0);
+      badge.textContent = cnt.toLocaleString('vi-VN');
+      badge.classList.toggle('hidden', cnt <= 0);
+      badge.title = `${cnt} hóa đơn điện tử từ TCT chưa hạch toán thành Chứng từ mua hàng`;
+    }
 
     // Populate category & supplier filter selects
     populateFacets(json.facets || { categories: [], suppliers: [] });
@@ -246,9 +335,12 @@ export async function loadInputInvoices(forceReload = false): Promise<void> {
       const latest = json.summary?.latest_updated_at;
       const siteBadge = site === 'ALL' ? 'Toàn chuỗi (MISA)' : `Site ${site}`;
       const rangeBadge = fromDate && toDate ? `Kỳ: ${fmtDateVi(fromDate)} – ${fmtDateVi(toDate)}` : 'Toàn bộ thời gian';
+      const einvNote = gEinvoicesSummary.total_einvoices > 0
+        ? ` • TCT: ${gEinvoicesSummary.total_einvoices} HĐĐT (${gEinvoicesSummary.unposted_count} chưa hạch toán)`
+        : '';
       hint.textContent = latest
-        ? `${siteBadge} • ${rangeBadge} • Đồng bộ MISA: ${String(latest).slice(0, 16).replace('T', ' ')}`
-        : `${siteBadge} • ${rangeBadge} • Nguồn: Chứng từ mua hàng MISA`;
+        ? `${siteBadge} • ${rangeBadge}${einvNote} • Đồng bộ: ${String(latest).slice(0, 16).replace('T', ' ')}`
+        : `${siteBadge} • ${rangeBadge}${einvNote}`;
     }
 
     applyInputInvoiceFilters();
@@ -363,12 +455,64 @@ export function applyInputInvoiceFilters(): void {
   }
   gInputInvGrouped = Array.from(map.values()).sort((a, b) => (b.doc_date || '').localeCompare(a.doc_date || '') || b.refno.localeCompare(a.refno));
 
+  // Filter e-invoices (TCT / MISA meInvoice)
+  const einvStatus = ((document.getElementById('inInvEinvStatusSelect') as HTMLSelectElement | null)?.value || 'UNPOSTED').trim();
+  gEinvoicesFiltered = gEinvoicesRaw.filter(e => {
+    const isPosted = Number(e.is_posted) === 1;
+    if (einvStatus === 'UNPOSTED' && isPosted) return false;
+    if (einvStatus === 'POSTED' && !isPosted) return false;
+    if (einvStatus === 'HINT' && (isPosted || !e.hint_refno)) return false;
+    if (q) {
+      const hay = [
+        e.invoice_no, e.template_no_series, e.series,
+        e.seller_name, e.seller_tax_code,
+        e.matched_refnos, e.matched_stocks, e.hint_refno, e.hint_stocks
+      ].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
   updateKpis();
   gInputInvPage = 1;
   renderInputInvoicesPage();
 }
 
 function updateKpis(): void {
+  const setTxt = (id: string, val: string) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+
+  if (gInputInvView === 'einvoices') {
+    const list = gEinvoicesFiltered;
+    let sumNoVat = 0;
+    let sumVat = 0;
+    let sumGrand = 0;
+    let sumItems = 0;
+    let unposted = 0;
+    let hintCnt = 0;
+    for (const e of list) {
+      sumNoVat += Number(e.total_amount_without_vat || 0);
+      sumVat += Number(e.total_vat_amount || 0);
+      sumGrand += Number(e.total_amount || 0);
+      sumItems += Number(e.item_count || 0);
+      if (Number(e.is_posted) !== 1) {
+        unposted++;
+        if (e.hint_refno) hintCnt++;
+      }
+    }
+    setTxt('inInvKpiVouchers', list.length.toLocaleString('vi-VN'));
+    setTxt('inInvKpiVouchersSub', `${unposted} chưa hạch toán${hintCnt > 0 ? ` • ${hintCnt} gợi ý khớp CT` : ''} / ${gEinvoicesSummary.total_einvoices} tổng HĐĐT`);
+    setTxt('inInvKpiItems', sumItems.toLocaleString('vi-VN'));
+    setTxt('inInvKpiItemsSub', `Tổng dòng hàng trên ${list.length} HĐĐT`);
+    setTxt('inInvKpiPurchase', fmtMoney(sumNoVat));
+    setTxt('inInvKpiGrand', fmtMoney(sumGrand));
+    setTxt('inInvKpiVatSub', `Gồm VAT: ${fmtMoney(sumVat)}`);
+    setTxt('inInvRowCount', list.length.toLocaleString('vi-VN'));
+    return;
+  }
+
   const rows = gInputInvFiltered;
   const voucherCount = gInputInvGrouped.length;
   const invSet = new Set(rows.map(r => r.inv_no).filter(Boolean));
@@ -383,10 +527,6 @@ function updateKpis(): void {
   }
   const sumGrand = sumPurchase + sumVat - sumDiscount;
 
-  const setTxt = (id: string, val: string) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = val;
-  };
   const missingInvVouchers = gInputInvGrouped.filter(g => !g.inv_no).length;
   const poDiffLines = rows.filter(isPoLineDiff).length;
 
@@ -401,7 +541,11 @@ function updateKpis(): void {
 }
 
 export function renderInputInvoicesPage(): void {
-  const totalCount = gInputInvView === 'items' ? gInputInvFiltered.length : gInputInvGrouped.length;
+  const totalCount = gInputInvView === 'items'
+    ? gInputInvFiltered.length
+    : gInputInvView === 'vouchers'
+      ? gInputInvGrouped.length
+      : gEinvoicesFiltered.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / gInputInvPageSize));
   if (gInputInvPage > totalPages) gInputInvPage = totalPages;
   const startIdx = (gInputInvPage - 1) * gInputInvPageSize;
@@ -423,8 +567,10 @@ export function renderInputInvoicesPage(): void {
 
   if (gInputInvView === 'items') {
     renderItemsView(gInputInvFiltered.slice(startIdx, endIdx), startIdx);
-  } else {
+  } else if (gInputInvView === 'vouchers') {
     renderVouchersView(gInputInvGrouped.slice(startIdx, endIdx), startIdx);
+  } else {
+    renderEinvoicesView(gEinvoicesFiltered.slice(startIdx, endIdx), startIdx);
   }
 
   if (typeof (window as any).lucide !== 'undefined' && (window as any).lucide.createIcons) {
@@ -675,6 +821,163 @@ export function closeInputInvoiceDetailModal(): void {
   modal.classList.remove('flex');
 }
 
+function getEinvoiceStatusBadge(e: MisaEinvoiceHeader): string {
+  if (Number(e.is_posted) === 1) {
+    const refInfo = [e.matched_refnos, e.matched_stocks ? `(${e.matched_stocks})` : ''].filter(Boolean).join(' ');
+    return `<div class="space-y-0.5">
+      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">✓ Đã hạch toán</span>
+      ${refInfo ? `<div class="text-[11px] text-gray-500 font-mono truncate max-w-[200px]" title="${esc(refInfo)}">${esc(refInfo)}</div>` : ''}
+    </div>`;
+  }
+  if (e.hint_refno) {
+    const hintInfo = `${e.hint_refno}${e.hint_stocks ? ' (' + e.hint_stocks + ')' : ''}`;
+    return `<div class="space-y-0.5">
+      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/60">Gợi ý khớp CT</span>
+      <div class="text-[11px] text-sky-700 dark:text-sky-300 font-mono truncate max-w-[200px]" title="Khớp số tiền với chứng từ chưa gắn số HĐ: ${esc(hintInfo)}">${esc(hintInfo)}</div>
+    </div>`;
+  }
+  return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">Chưa hạch toán</span>`;
+}
+
+function renderEinvoicesView(slice: MisaEinvoiceHeader[], startIdx: number): void {
+  const tbody = document.getElementById('inInvEinvoicesTbody');
+  const mob = document.getElementById('inInvMobileCards');
+
+  if (!slice.length) {
+    const emptyMsg = 'Không có hóa đơn điện tử nào khớp bộ lọc hiện tại.';
+    if (tbody) tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-gray-400">${emptyMsg}</td></tr>`;
+    if (mob) mob.innerHTML = `<div class="p-6 text-center text-gray-400 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800">${emptyMsg}</div>`;
+    return;
+  }
+
+  if (tbody) {
+    tbody.innerHTML = slice.map((e, i) => `
+      <tr class="hover:bg-gray-50/80 dark:hover:bg-white/[0.03] transition-colors">
+        <td class="text-center text-xs text-gray-400 num">${startIdx + i + 1}</td>
+        <td class="text-center text-xs font-medium whitespace-nowrap num">${fmtDateVi(e.invoice_date)}</td>
+        <td class="whitespace-nowrap">
+          <button type="button" onclick="openEinvoiceDetailModal('${esc(e.invoice_id)}')" class="text-left group">
+            <div class="font-mono text-xs font-bold text-brand-600 dark:text-brand-400 group-hover:underline">HĐ ${esc(e.invoice_no || '—')}</div>
+            <div class="text-[11px] text-gray-400 font-mono">${esc(e.template_no_series || e.series || '')}</div>
+          </button>
+        </td>
+        <td class="max-w-[260px]">
+          <div class="text-xs font-semibold text-gray-900 dark:text-white truncate" title="${esc(e.seller_name)}">${esc(e.seller_name || '—')}</div>
+          <div class="text-[11px] text-gray-400 font-mono">MST: ${esc(e.seller_tax_code || '—')}</div>
+        </td>
+        <td class="text-center">
+          <button type="button" onclick="openEinvoiceDetailModal('${esc(e.invoice_id)}')" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-brand-50 hover:text-brand-700 dark:bg-gray-800 dark:text-gray-200 transition-colors num">${Number(e.item_count || 0)} dòng</button>
+        </td>
+        <td class="text-right text-xs font-medium text-gray-800 dark:text-gray-200 num price-col">${fmtMoney(e.total_amount_without_vat)}</td>
+        <td class="text-right text-xs text-gray-500 dark:text-gray-400 num price-col">${fmtMoney(e.total_vat_amount)}</td>
+        <td class="text-right text-xs font-bold text-emerald-700 dark:text-emerald-400 num price-col">${fmtMoney(e.total_amount)}</td>
+        <td>${getEinvoiceStatusBadge(e)}</td>
+      </tr>
+    `).join('');
+  }
+
+  if (mob) {
+    mob.innerHTML = slice.map(e => `
+      <div onclick="openEinvoiceDetailModal('${esc(e.invoice_id)}')" class="cursor-pointer bg-white dark:bg-white/[0.03] rounded-2xl border border-gray-200/80 dark:border-gray-800 p-3.5 shadow-theme-xs space-y-2">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="font-mono text-xs font-bold text-brand-600 dark:text-brand-400">HĐ ${esc(e.invoice_no || '—')} <span class="text-gray-400 font-normal">${esc(e.template_no_series || '')}</span></div>
+            <div class="text-[11px] text-gray-400">${fmtDateVi(e.invoice_date)} • ${Number(e.item_count || 0)} dòng hàng</div>
+          </div>
+          ${getEinvoiceStatusBadge(e)}
+        </div>
+        <div class="text-xs font-semibold text-gray-900 dark:text-white">${esc(e.seller_name || '—')}</div>
+        <div class="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-gray-800 text-xs">
+          <span class="text-gray-500 font-mono">MST: ${esc(e.seller_tax_code || '—')}</span>
+          <span class="font-bold text-emerald-700 dark:text-emerald-400 num price-col">${fmtMoney(e.total_amount)}</span>
+        </div>
+      </div>
+    `).join('');
+  }
+}
+
+export async function openEinvoiceDetailModal(invoiceId: string): Promise<void> {
+  const e = gEinvoicesRaw.find(x => x.invoice_id === invoiceId);
+  if (!e) return;
+  const modal = document.getElementById('modalInputInvoiceDetail');
+  const title = document.getElementById('inInvModalTitle');
+  const sub = document.getElementById('inInvModalSub');
+  const body = document.getElementById('inInvModalBody');
+  if (!modal || !title || !sub || !body) return;
+
+  title.textContent = `HĐĐT số ${e.invoice_no || '—'}${e.template_no_series ? ' • ' + e.template_no_series : ''}`;
+  sub.textContent = `Ngày HĐ: ${fmtDateVi(e.invoice_date)} • ${e.seller_name || '—'} (MST: ${e.seller_tax_code || '—'})`;
+
+  const headerHtml = `
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+      <div class="p-3 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/70 dark:border-gray-800">
+        <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Nhà cung cấp (trên HĐĐT)</div>
+        <div class="text-sm font-bold text-gray-900 dark:text-white mt-0.5">${esc(e.seller_name || '—')}</div>
+        <div class="text-xs text-gray-500 font-mono mt-0.5">MST: ${esc(e.seller_tax_code || '—')}</div>
+      </div>
+      <div class="p-3 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-200/70 dark:border-gray-800">
+        <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Trạng thái hạch toán MISA</div>
+        <div class="mt-1">${getEinvoiceStatusBadge(e)}</div>
+      </div>
+      <div class="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50">
+        <div class="text-[11px] uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-semibold">Tổng thanh toán HĐĐT</div>
+        <div class="text-lg font-bold text-emerald-700 dark:text-emerald-300 mt-0.5 num">${fmtMoney(e.total_amount)}</div>
+        <div class="text-xs text-gray-600 dark:text-gray-400 mt-0.5 num">Tiền hàng: ${fmtMoney(e.total_amount_without_vat)} • VAT: ${fmtMoney(e.total_vat_amount)}</div>
+      </div>
+    </div>
+    <div id="inInvEinvModalItems" class="p-6 text-center text-xs text-gray-400">Đang tải chi tiết dòng hàng trên hóa đơn điện tử...</div>
+  `;
+  body.innerHTML = headerHtml;
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+
+  try {
+    const resp = await fetch(`/api/fnb/input-invoices/einvoice-items?invoice_id=${encodeURIComponent(invoiceId)}`, { cache: 'no-store' });
+    const json = await resp.json();
+    const items: MisaEinvoiceItem[] = (resp.ok && json.success && Array.isArray(json.data)) ? json.data : [];
+    const wrap = document.getElementById('inInvEinvModalItems');
+    if (!wrap) return;
+    if (!items.length) {
+      wrap.innerHTML = `<div class="p-6 text-center text-xs text-gray-400">Hóa đơn này chưa có dữ liệu chi tiết dòng hàng.</div>`;
+      return;
+    }
+    wrap.className = 'overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800';
+    wrap.innerHTML = `
+      <table class="data-table text-xs">
+        <thead>
+          <tr>
+            <th class="text-center w-10">#</th>
+            <th class="min-w-[240px]">Tên hàng hóa / dịch vụ (theo HĐĐT)</th>
+            <th class="text-center w-16">ĐVT</th>
+            <th class="text-right w-20">SL</th>
+            <th class="text-right w-28">Đơn giá</th>
+            <th class="text-right w-28">Tiền hàng</th>
+            <th class="text-right w-24">VAT</th>
+            <th class="text-right w-32">Tổng cộng</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map((it, idx) => `
+            <tr>
+              <td class="text-center text-gray-400 num">${it.line_number || idx + 1}</td>
+              <td class="font-medium text-gray-900 dark:text-white">${esc(it.item_name || '—')}</td>
+              <td class="text-center">${esc(it.unit_name || '—')}</td>
+              <td class="text-right font-semibold num">${fmtNum(it.quantity)}</td>
+              <td class="text-right num">${fmtMoney(it.unit_price)}</td>
+              <td class="text-right font-medium num">${fmtMoney(it.amount_without_vat)}</td>
+              <td class="text-right text-gray-500 num">${fmtMoney(it.vat_amount)}</td>
+              <td class="text-right font-bold text-emerald-700 dark:text-emerald-400 num">${fmtMoney(it.amount)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch (err: any) {
+    const wrap = document.getElementById('inInvEinvModalItems');
+    if (wrap) wrap.innerHTML = `<div class="p-6 text-center text-xs text-rose-500">Lỗi tải chi tiết HĐĐT: ${esc(err?.message || 'Không xác định')}</div>`;
+  }
+}
+
 export function changeInputInvoicesPage(delta: number): void {
   gInputInvPage = Math.max(1, gInputInvPage + delta);
   renderInputInvoicesPage();
@@ -696,11 +999,52 @@ export function resetInputInvoiceFilters(): void {
   if (stEl) stEl.value = 'ALL';
   const poEl = document.getElementById('inInvPoReconSelect') as HTMLSelectElement | null;
   if (poEl) poEl.value = 'ALL';
+  const einvEl = document.getElementById('inInvEinvStatusSelect') as HTMLSelectElement | null;
+  if (einvEl) einvEl.value = 'UNPOSTED';
   applyInputInvoiceFilters();
 }
 
 export async function exportInputInvoicesToExcel(): Promise<void> {
   const w = window as any;
+  if (gInputInvView === 'einvoices') {
+    const list = gEinvoicesFiltered;
+    if (!list.length) {
+      if (typeof w.showToast === 'function') w.showToast('Không có dữ liệu HĐĐT để xuất Excel!', 'warning');
+      return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const fileName = `A.Kitchen_HDDT_TCT_${today}.xlsx`;
+    try {
+      if (typeof w.XLSX !== 'undefined') {
+        const sheetData = list.map((e, i) => ({
+          STT: i + 1,
+          'Ngày HĐ': fmtDateVi(e.invoice_date),
+          'Số HĐ': e.invoice_no || '',
+          'Ký Hiệu': e.template_no_series || e.series || '',
+          'MST NCC': e.seller_tax_code || '',
+          'Nhà Cung Cấp': e.seller_name || '',
+          'Số Dòng Hàng': Number(e.item_count || 0),
+          'Tiền Hàng': Number(e.total_amount_without_vat || 0),
+          'Thuế VAT': Number(e.total_vat_amount || 0),
+          'Tổng Thanh Toán': Number(e.total_amount || 0),
+          'Trạng Thái Hạch Toán': Number(e.is_posted) === 1
+            ? `Đã hạch toán (${e.matched_refnos || ''})`
+            : e.hint_refno
+              ? `Gợi ý khớp CT chưa gắn số HĐ (${e.hint_refno})`
+              : 'Chưa hạch toán',
+        }));
+        const ws = w.XLSX.utils.json_to_sheet(sheetData);
+        const wb = w.XLSX.utils.book_new();
+        w.XLSX.utils.book_append_sheet(wb, ws, 'HDDT_TCT');
+        w.XLSX.writeFile(wb, fileName);
+        if (typeof w.showToast === 'function') w.showToast(`Đã xuất file Excel HĐĐT: ${fileName}`, 'success');
+      }
+    } catch (err: any) {
+      if (typeof w.showToast === 'function') w.showToast('Lỗi xuất Excel: ' + (err?.message || 'Không xác định'), 'error');
+    }
+    return;
+  }
+
   const rows = gInputInvFiltered;
   if (!rows.length) {
     if (typeof w.showToast === 'function') w.showToast('Không có dữ liệu hóa đơn đầu vào để xuất Excel!', 'warning');
@@ -849,6 +1193,7 @@ export function initInputInvoicesGlobals(): void {
   w.applyInputInvoiceFilters = applyInputInvoiceFilters;
   w.switchInputInvoicesView = switchInputInvoicesView;
   w.openInputInvoiceDetailModal = openInputInvoiceDetailModal;
+  w.openEinvoiceDetailModal = openEinvoiceDetailModal;
   w.closeInputInvoiceDetailModal = closeInputInvoiceDetailModal;
   w.changeInputInvoicesPage = changeInputInvoicesPage;
   w.changeInputInvoicesPageSize = changeInputInvoicesPageSize;

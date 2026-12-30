@@ -12737,6 +12737,182 @@ export default {
         }
       }
 
+      // 3.64b HÓA ĐƠN ĐIỆN TỬ ĐẦU VÀO TỪ TỔNG CỤC THUẾ / MISA MEINVOICE (ĐỐI CHIẾU CHƯA HẠCH TOÁN)
+      if ((pathname === '/api/fnb/input-invoices/einvoices' || pathname === '/fnb/input-invoices/einvoices') && request.method === 'GET') {
+        try {
+          const fromDate = (searchParams.get('from') || '').trim();
+          const toDate = (searchParams.get('to') || '').trim();
+
+          const conds = [];
+          const binds = [];
+          if (/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) {
+            conds.push(`ih.invoice_date >= ?`);
+            binds.push(fromDate);
+          }
+          if (/^\d{4}-\d{2}-\d{2}$/.test(toDate)) {
+            conds.push(`ih.invoice_date <= ?`);
+            binds.push(toDate);
+          }
+          const whereSql = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
+
+          const sql = `
+            WITH dtl_cnt AS (
+              SELECT invoice_id, COUNT(*) AS item_count
+              FROM wms.misa_invoice_details
+              GROUP BY invoice_id
+            ),
+            pu_with_inv AS (
+              SELECT
+                LTRIM(RTRIM(COALESCE(inv_no, ''))) AS raw_inv,
+                CASE WHEN LTRIM(RTRIM(COALESCE(inv_no, ''))) ~ '^[0-9]+$'
+                     THEN LTRIM(LTRIM(RTRIM(inv_no)), '0')
+                     ELSE UPPER(LTRIM(RTRIM(COALESCE(inv_no, '')))) END AS norm_inv,
+                STRING_AGG(DISTINCT refno, ', ') AS refnos,
+                STRING_AGG(DISTINCT NULLIF(UPPER(TRIM(COALESCE(stock_code, ''))), ''), ', ') AS stock_codes
+              FROM wms.misa_pu_voucher_details
+              WHERE LTRIM(RTRIM(COALESCE(inv_no, ''))) <> ''
+              GROUP BY 1, 2
+            ),
+            pu_no_inv AS (
+              SELECT
+                refno,
+                STRING_AGG(DISTINCT NULLIF(UPPER(TRIM(COALESCE(stock_code, ''))), ''), ', ') AS stock_codes,
+                SUM(COALESCE(purchase_amount, 0) + COALESCE(vat_amount, 0) - COALESCE(discount_amount, 0)) AS grand_amt
+              FROM wms.misa_pu_voucher_details
+              WHERE LTRIM(RTRIM(COALESCE(inv_no, ''))) = ''
+              GROUP BY refno
+            ),
+            ih_base AS (
+              SELECT
+                ih.invoice_id,
+                TO_CHAR(ih.invoice_date, 'YYYY-MM-DD') AS invoice_date,
+                ih.template_no_series,
+                ih.series,
+                ih.invoice_no,
+                CASE WHEN LTRIM(RTRIM(COALESCE(ih.invoice_no, ''))) ~ '^[0-9]+$'
+                     THEN LTRIM(LTRIM(RTRIM(ih.invoice_no)), '0')
+                     ELSE UPPER(LTRIM(RTRIM(COALESCE(ih.invoice_no, '')))) END AS norm_inv,
+                ih.seller_tax_code,
+                ih.seller_name,
+                ih.currency_id,
+                COALESCE(ih.total_amount_without_vat, 0) AS total_amount_without_vat,
+                COALESCE(ih.total_vat_amount, 0) AS total_vat_amount,
+                COALESCE(ih.total_discount_amount, 0) AS total_discount_amount,
+                COALESCE(ih.total_amount, 0) AS total_amount,
+                ih.status,
+                ih.status_invoice,
+                ih.status_posted_invoice,
+                COALESCE(dc.item_count, 0) AS item_count
+              FROM wms.misa_invoice_headers ih
+              LEFT JOIN dtl_cnt dc ON dc.invoice_id = ih.invoice_id
+              ${whereSql}
+            )
+            SELECT
+              b.invoice_id,
+              b.invoice_date,
+              b.template_no_series,
+              b.series,
+              b.invoice_no,
+              b.seller_tax_code,
+              b.seller_name,
+              b.currency_id,
+              b.total_amount_without_vat,
+              b.total_vat_amount,
+              b.total_discount_amount,
+              b.total_amount,
+              b.status,
+              b.status_invoice,
+              b.status_posted_invoice,
+              b.item_count,
+              CASE WHEN pi.norm_inv IS NOT NULL THEN 1 ELSE 0 END AS is_posted,
+              COALESCE(pi.refnos, '') AS matched_refnos,
+              COALESCE(pi.stock_codes, '') AS matched_stocks,
+              CASE WHEN pi.norm_inv IS NULL THEN COALESCE((
+                SELECT pni.refno FROM pu_no_inv pni
+                WHERE ABS(pni.grand_amt - b.total_amount) <= 100 AND b.total_amount > 0
+                ORDER BY ABS(pni.grand_amt - b.total_amount) ASC
+                LIMIT 1
+              ), '') ELSE '' END AS hint_refno,
+              CASE WHEN pi.norm_inv IS NULL THEN COALESCE((
+                SELECT pni.stock_codes FROM pu_no_inv pni
+                WHERE ABS(pni.grand_amt - b.total_amount) <= 100 AND b.total_amount > 0
+                ORDER BY ABS(pni.grand_amt - b.total_amount) ASC
+                LIMIT 1
+              ), '') ELSE '' END AS hint_stocks
+            FROM ih_base b
+            LEFT JOIN (
+              SELECT norm_inv,
+                     STRING_AGG(DISTINCT refnos, ', ') AS refnos,
+                     STRING_AGG(DISTINCT NULLIF(stock_codes, ''), ', ') AS stock_codes
+              FROM pu_with_inv
+              WHERE norm_inv <> ''
+              GROUP BY norm_inv
+            ) pi ON b.norm_inv <> '' AND pi.norm_inv = b.norm_inv
+            ORDER BY b.invoice_date DESC NULLS LAST, b.invoice_no DESC
+            LIMIT 2000
+          `;
+
+          const rowsRes = await env.DB.prepare(sql).bind(...binds).all();
+          const list = rowsRes.results || [];
+          let postedCount = 0;
+          let unpostedCount = 0;
+          let hintCount = 0;
+          let unpostedAmt = 0;
+          let totalAmt = 0;
+          for (const r of list) {
+            const amt = Number(r.total_amount || 0);
+            totalAmt += amt;
+            if (Number(r.is_posted) === 1) {
+              postedCount++;
+            } else {
+              unpostedCount++;
+              unpostedAmt += amt;
+              if (r.hint_refno) hintCount++;
+            }
+          }
+
+          return new Response(JSON.stringify({
+            success: true,
+            data: list,
+            summary: {
+              total_einvoices: list.length,
+              posted_count: postedCount,
+              unposted_count: unpostedCount,
+              hint_count: hintCount,
+              unposted_amount: Math.round(unpostedAmt),
+              total_amount: Math.round(totalAmt),
+            }
+          }), { headers: corsHeaders });
+        } catch (err) {
+          console.error('GET /api/fnb/input-invoices/einvoices error:', err);
+          return new Response(JSON.stringify({ success: false, error: err.message || 'Lỗi tải danh sách HĐĐT' }), { headers: corsHeaders, status: 500 });
+        }
+      }
+
+      // 3.64c CHI TIẾT DÒNG HÀNG CỦA 1 HÓA ĐƠN ĐIỆN TỬ (MISA MEINVOICE)
+      if ((pathname === '/api/fnb/input-invoices/einvoice-items' || pathname === '/fnb/input-invoices/einvoice-items') && request.method === 'GET') {
+        try {
+          const invoiceId = (searchParams.get('invoice_id') || '').trim();
+          if (!invoiceId) {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu invoice_id' }), { headers: corsHeaders, status: 400 });
+          }
+          const rowsRes = await env.DB.prepare(`
+            SELECT
+              id, invoice_id, line_number, item_code, item_name, unit_name,
+              quantity, unit_price, amount_without_vat, vat_rate, vat_amount,
+              discount_rate, discount_amount, amount_after_discount, amount,
+              nature_text, is_promotion
+            FROM wms.misa_invoice_details
+            WHERE invoice_id = ?
+            ORDER BY line_number ASC NULLS LAST, id ASC
+          `).bind(invoiceId).all();
+          return new Response(JSON.stringify({ success: true, data: rowsRes.results || [] }), { headers: corsHeaders });
+        } catch (err) {
+          console.error('GET /api/fnb/input-invoices/einvoice-items error:', err);
+          return new Response(JSON.stringify({ success: false, error: err.message || 'Lỗi tải chi tiết HĐĐT' }), { headers: corsHeaders, status: 500 });
+        }
+      }
+
       // 3.65 DANH SÁCH ĐƠN ĐẶT HÀNG PO/PR TỪ SAP (CHO NHẬP HÀNG ĐIỂM BÁN)
       if (pathname === '/api/fnb/po-list' || pathname === '/fnb/po-list') {
         const siteCode = searchParams.get('site_code');

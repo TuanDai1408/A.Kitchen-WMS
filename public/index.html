@@ -7953,12 +7953,16 @@
               Đồng bộ từ Chứng từ mua hàng MISA • Đầy đủ Site/Kho, NCC, Loại hàng, Số lượng &amp; Giá trị
             </p>
           </div>
-          <div class="inline-flex items-center p-1 rounded-xl bg-white dark:bg-white/[0.04] border border-gray-200 dark:border-gray-800 shadow-theme-xs self-start sm:self-auto">
+          <div class="inline-flex flex-wrap items-center p-1 rounded-xl bg-white dark:bg-white/[0.04] border border-gray-200 dark:border-gray-800 shadow-theme-xs self-start sm:self-auto gap-0.5">
             <button type="button" id="inInvBtnViewItems" onclick="switchInputInvoicesView('items')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-brand-500 text-white shadow-theme-xs">
               <i data-lucide="list" class="w-3.5 h-3.5"></i> Chi tiết hàng hóa
             </button>
             <button type="button" id="inInvBtnViewVouchers" onclick="switchInputInvoicesView('vouchers')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5">
               <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Theo hóa đơn / CT
+            </button>
+            <button type="button" id="inInvBtnViewEinvoices" onclick="switchInputInvoicesView('einvoices')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5">
+              <i data-lucide="file-warning" class="w-3.5 h-3.5"></i> HĐĐT (TCT)
+              <span id="inInvUnpostedBadge" class="hidden inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 num">0</span>
             </button>
           </div>
         </div>
@@ -8027,13 +8031,13 @@
               <input type="text" id="inInvSearchInput" oninput="applyInputInvoiceFilters()" placeholder="Số HĐ, số CT, mã/tên hàng, NCC..." class="input pl-9 w-full">
             </div>
           </div>
-          <div class="field min-w-[155px]">
+          <div class="field min-w-[155px] in-inv-pu-filter">
             <label class="field-label">Loại / Nhóm hàng</label>
             <select id="inInvCategorySelect" onchange="applyInputInvoiceFilters()" class="select">
               <option value="">Tất cả loại hàng</option>
             </select>
           </div>
-          <div class="field min-w-[155px]">
+          <div class="field min-w-[155px] in-inv-pu-filter">
             <label class="field-label">Trạng thái hóa đơn</label>
             <select id="inInvStatusSelect" onchange="applyInputInvoiceFilters()" class="select">
               <option value="ALL">Tất cả chứng từ</option>
@@ -8041,7 +8045,7 @@
               <option value="NO_INV">Chưa có số hóa đơn</option>
             </select>
           </div>
-          <div class="field min-w-[155px]">
+          <div class="field min-w-[155px] in-inv-pu-filter">
             <label class="field-label">Đối chiếu PO</label>
             <select id="inInvPoReconSelect" onchange="applyInputInvoiceFilters()" class="select">
               <option value="ALL">Tất cả</option>
@@ -8050,10 +8054,19 @@
               <option value="NO_PO">Không qua PO</option>
             </select>
           </div>
-          <div class="field min-w-[180px] flex-1">
+          <div class="field min-w-[180px] flex-1 in-inv-pu-filter">
             <label class="field-label">Nhà cung cấp</label>
             <select id="inInvSupplierSelect" onchange="applyInputInvoiceFilters()" class="select">
               <option value="">Tất cả nhà cung cấp</option>
+            </select>
+          </div>
+          <div id="inInvEinvStatusField" class="field min-w-[210px] hidden">
+            <label class="field-label">Trạng thái hạch toán MISA</label>
+            <select id="inInvEinvStatusSelect" onchange="applyInputInvoiceFilters()" class="select">
+              <option value="UNPOSTED">Chưa hạch toán chứng từ</option>
+              <option value="HINT">Gợi ý khớp CT chưa gắn số HĐ</option>
+              <option value="POSTED">Đã hạch toán chứng từ</option>
+              <option value="ALL">Tất cả HĐĐT (TCT)</option>
             </select>
           </div>
           <div class="flex items-end gap-2 shrink-0">
@@ -8128,6 +8141,32 @@
                 </tr>
               </thead>
               <tbody id="inInvVouchersTbody">
+                <tr><td colspan="9" class="p-8 text-center text-gray-400">Đang tải...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- View 3: Hóa đơn điện tử (TCT / MISA meInvoice - bao gồm chưa hạch toán) -->
+          <div id="inInvEinvoicesNotice" class="hidden rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+            <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400"></i>
+            <span>Danh sách toàn bộ <strong>Hóa đơn điện tử (Tổng cục Thuế)</strong> đồng bộ về MISA. Các hóa đơn chưa hạch toán thành Chứng từ mua hàng sẽ chưa có thông tin Kho/Site nên hiển thị chung toàn công ty để Admin theo dõi &amp; nhắc kế toán hạch toán.</span>
+          </div>
+          <div id="inInvEinvoicesTableWrap" class="hidden lg:hidden table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="text-center w-10">STT</th>
+                  <th class="text-center w-24">Ngày HĐ</th>
+                  <th class="w-36">Số HĐ / Ký hiệu</th>
+                  <th class="min-w-[240px]">Nhà cung cấp &amp; MST</th>
+                  <th class="text-center w-20">Dòng hàng</th>
+                  <th class="col-num text-right w-32 price-col">Tiền hàng</th>
+                  <th class="col-num text-right w-28 price-col">Thuế VAT</th>
+                  <th class="col-num text-right w-36 price-col">Tổng thanh toán</th>
+                  <th class="w-52">Trạng thái hạch toán</th>
+                </tr>
+              </thead>
+              <tbody id="inInvEinvoicesTbody">
                 <tr><td colspan="9" class="p-8 text-center text-gray-400">Đang tải...</td></tr>
               </tbody>
             </table>
