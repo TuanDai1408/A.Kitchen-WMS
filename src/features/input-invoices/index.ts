@@ -43,6 +43,8 @@ export interface InputInvoiceLine {
   vat_account?: string | null;
   updated_at?: string | null;
   po_matched?: boolean;
+  po_number?: string | null;
+  po_doc_date?: string | null;
   po_order_qty?: number | null;
   po_unit_price?: number | null;
   qty_diff?: number | null;
@@ -191,15 +193,22 @@ function getPoReconBadge(r: InputInvoiceLine): string {
   const pd = Number(r.price_diff || 0);
   const hasQDiff = Math.abs(qd) > 0.001;
   const hasPDiff = Math.abs(pd) > 10;
-  const tooltip = `PO: SL ${fmtNum(r.po_order_qty)} × ${fmtMoney(r.po_unit_price)} | Thực tế: SL ${fmtNum(r.purchase_quantity)} × ${fmtMoney(r.unit_price)}`;
+  const poLabel = r.po_number ? `PO ${r.po_number}${r.po_doc_date ? ' (' + fmtDateVi(r.po_doc_date) + ')' : ''}` : 'PO';
+  const tooltip = `${poLabel}: SL ${fmtNum(r.po_order_qty)} × ${fmtMoney(r.po_unit_price)} | Thực tế: SL ${fmtNum(r.purchase_quantity)} × ${fmtMoney(r.unit_price)}`;
 
   if (!hasQDiff && !hasPDiff) {
-    return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60" title="${esc(tooltip)}">✓ Khớp PO</span>`;
+    return `<div class="inline-flex flex-col items-center gap-0.5" title="${esc(tooltip)}">
+      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">✓ Khớp PO</span>
+      ${r.po_number ? `<span class="text-[10px] font-mono text-gray-400">${esc(r.po_number)}</span>` : ''}
+    </div>`;
   }
   const parts: string[] = [];
   if (hasQDiff) parts.push(`SL ${qd > 0 ? '+' : ''}${fmtNum(qd)}`);
   if (hasPDiff) parts.push(`Giá ${pd > 0 ? '+' : ''}${Math.round(pd).toLocaleString('vi-VN')}₫`);
-  return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/60 whitespace-nowrap" title="${esc(tooltip)}">${esc(parts.join(' • '))}</span>`;
+  return `<div class="inline-flex flex-col items-center gap-0.5" title="${esc(tooltip)}">
+    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/60 whitespace-nowrap">${esc(parts.join(' • '))}</span>
+    ${r.po_number ? `<span class="text-[10px] font-mono text-gray-400">${esc(r.po_number)}</span>` : ''}
+  </div>`;
 }
 
 function getSiteBadge(code?: string | null, name?: string | null): string {

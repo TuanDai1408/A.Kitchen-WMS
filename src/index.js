@@ -12575,14 +12575,21 @@ export default {
           const search = String(searchParams.get('search') || '').trim();
 
           let q = `
-            WITH po_agg AS (
+            WITH misa_po AS (
               SELECT
-                UPPER(TRIM(po_number)) AS po_num,
-                UPPER(TRIM(article)) AS art_code,
+                po_number,
+                UPPER(TRIM(COALESCE(article, ''))) AS art_code,
+                UPPER(TRIM(COALESCE(supplier_code, ''))) AS sup_code,
+                UPPER(TRIM(COALESCE(supplier_name, ''))) AS sup_name,
+                MAX(doc_date) AS doc_date,
                 SUM(COALESCE(order_qty, 0)) AS po_order_qty,
-                MAX(COALESCE(net_price, 0)) AS po_unit_price
+                CASE WHEN SUM(COALESCE(order_qty, 0)) > 0
+                     THEN SUM(COALESCE(order_qty, 0) * COALESCE(net_price, 0)) / SUM(COALESCE(order_qty, 0))
+                     ELSE MAX(COALESCE(net_price, 0)) END AS po_unit_price
               FROM wms.sap_po_items
-              GROUP BY UPPER(TRIM(po_number)), UPPER(TRIM(article))
+              WHERE po_number LIKE 'ĐMH%'
+                AND doc_date IS NOT NULL
+              GROUP BY po_number, UPPER(TRIM(COALESCE(article, ''))), UPPER(TRIM(COALESCE(supplier_code, ''))), UPPER(TRIM(COALESCE(supplier_name, '')))
             )
             SELECT
               v.purchase_ledger_id,
@@ -12622,13 +12629,32 @@ export default {
               v.credit_account,
               v.vat_account,
               v.updated_at::text AS updated_at,
+              po.po_number,
+              po.doc_date::text AS po_doc_date,
               po.po_order_qty,
               po.po_unit_price,
-              CASE WHEN po.po_num IS NOT NULL THEN 1 ELSE 0 END AS po_matched
+              CASE WHEN po.po_number IS NOT NULL THEN 1 ELSE 0 END AS po_matched
             FROM wms.misa_pu_voucher_details v
-            LEFT JOIN po_agg po
-              ON UPPER(TRIM(COALESCE(v.refno, ''))) = po.po_num
-             AND UPPER(TRIM(COALESCE(v.inventory_item_code, ''))) = po.art_code
+            LEFT JOIN LATERAL (
+              SELECT p.po_number, p.doc_date, p.po_order_qty, p.po_unit_price
+              FROM misa_po p
+              WHERE p.art_code <> ''
+                AND p.art_code = UPPER(TRIM(COALESCE(v.inventory_item_code, '')))
+                AND (
+                  (p.sup_code <> '' AND p.sup_code = UPPER(TRIM(COALESCE(v.account_object_code, ''))))
+                  OR (p.sup_name <> '' AND p.sup_name = UPPER(TRIM(COALESCE(v.account_object_name, ''))))
+                )
+                AND COALESCE(v.posted_date, v.refdate, v.inv_date) IS NOT NULL
+                AND (COALESCE(v.posted_date, v.refdate, v.inv_date) - p.doc_date) BETWEEN -7 AND 45
+              ORDER BY
+                CASE WHEN ABS(p.po_order_qty - COALESCE(v.purchase_quantity, 0)) <= 0.001
+                      AND ABS(p.po_unit_price - COALESCE(v.unit_price, 0)) <= 10 THEN 0
+                     WHEN ABS(p.po_order_qty - COALESCE(v.purchase_quantity, 0)) <= 0.001 THEN 1
+                     WHEN ABS(p.po_unit_price - COALESCE(v.unit_price, 0)) <= 10 THEN 2
+                     ELSE 3 END,
+                ABS(COALESCE(v.posted_date, v.refdate, v.inv_date) - p.doc_date) ASC
+              LIMIT 1
+            ) po ON TRUE
             WHERE 1=1
           `;
           const params = [];
@@ -12674,6 +12700,8 @@ export default {
             return {
               ...r,
               po_matched: matched,
+              po_number: matched ? (r.po_number || '') : '',
+              po_doc_date: matched ? (r.po_doc_date || '') : '',
               po_order_qty: poQty,
               po_unit_price: poPrice,
               qty_diff: qtyDiff,
@@ -12746,11 +12774,11 @@ export default {
           const conds = [];
           const binds = [];
           if (/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) {
-            conds.push(`ih.invoice_date >= ?`);
+            conds.push(`ih.invoice_date >= ?::date`);
             binds.push(fromDate);
           }
           if (/^\d{4}-\d{2}-\d{2}$/.test(toDate)) {
-            conds.push(`ih.invoice_date <= ?`);
+            conds.push(`ih.invoice_date <= ?::date`);
             binds.push(toDate);
           }
           const whereSql = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
@@ -12852,8 +12880,8 @@ export default {
             LIMIT 2000
           `;
 
-          const rowsRes = await env.DB.prepare(sql).bind(...binds).all();
-          const list = rowsRes.results || [];
+          const { rows: listRows } = await db.query(env, sql, binds);
+          const list = listRows || [];
           let postedCount = 0;
           let unpostedCount = 0;
           let hintCount = 0;
@@ -12896,7 +12924,7 @@ export default {
           if (!invoiceId) {
             return new Response(JSON.stringify({ success: false, error: 'Thiếu invoice_id' }), { headers: corsHeaders, status: 400 });
           }
-          const rowsRes = await env.DB.prepare(`
+          const { rows: itemRows } = await db.query(env, `
             SELECT
               id, invoice_id, line_number, item_code, item_name, unit_name,
               quantity, unit_price, amount_without_vat, vat_rate, vat_amount,
@@ -12905,8 +12933,8 @@ export default {
             FROM wms.misa_invoice_details
             WHERE invoice_id = ?
             ORDER BY line_number ASC NULLS LAST, id ASC
-          `).bind(invoiceId).all();
-          return new Response(JSON.stringify({ success: true, data: rowsRes.results || [] }), { headers: corsHeaders });
+          `, [invoiceId]);
+          return new Response(JSON.stringify({ success: true, data: itemRows || [] }), { headers: corsHeaders });
         } catch (err) {
           console.error('GET /api/fnb/input-invoices/einvoice-items error:', err);
           return new Response(JSON.stringify({ success: false, error: err.message || 'Lỗi tải chi tiết HĐĐT' }), { headers: corsHeaders, status: 500 });
