@@ -271,8 +271,8 @@ async function exportWasteWithExcelJS(waste: WasteExportSlip, fileName: string, 
     row.getCell(8).alignment = { vertical: 'middle', horizontal: 'left' };
 
     row.getCell(5).numFmt = '#,##0.##';
-    row.getCell(6).numFmt = '#,##0" ₫"';
-    row.getCell(7).numFmt = '#,##0" ₫"';
+    row.getCell(6).numFmt = '#,##0" ₫"';
+    row.getCell(7).numFmt = '#,##0" ₫"';
 
     for (let col = 1; col <= 8; col++) {
       const cell = row.getCell(col);
@@ -307,7 +307,7 @@ async function exportWasteWithExcelJS(waste: WasteExportSlip, fileName: string, 
   totalRow.getCell(7).alignment = { vertical: 'middle', horizontal: 'right' };
 
   totalRow.getCell(5).numFmt = '#,##0.##';
-  totalRow.getCell(7).numFmt = '#,##0" ₫"';
+  totalRow.getCell(7).numFmt = '#,##0" ₫"';
 
   const totalFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
   const totalBorder = {

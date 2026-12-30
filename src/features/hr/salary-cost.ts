@@ -668,7 +668,7 @@ function renderHrLaborCostTables(data: HrDailyLaborResponse): void {
     if (el) el.textContent = txt;
   };
 
-  setTxt('hrCostKpiTotal', `${fmtMoney(data.totals.total_labor_cost)} ₫`);
+  setTxt('hrCostKpiTotal', `${fmtMoney(data.totals.total_labor_cost)} ₫`);
   setTxt('hrCostKpiWorkDays', String(data.totals.total_work_days || 0));
   setTxt('hrCostKpiOtHours', String(data.totals.total_ot_hours || 0));
   setTxt('hrCostKpiMissing', String(data.totals.missing_salary_count || 0));
@@ -686,9 +686,9 @@ function renderHrLaborCostTables(data: HrDailyLaborResponse): void {
           <td class="p-2.5 text-right font-mono text-xs">${r.staff_present}</td>
           <td class="p-2.5 text-right font-mono text-xs font-semibold">${Math.round(r.total_work_days * 100) / 100}</td>
           <td class="p-2.5 text-right font-mono text-xs text-amber-600 dark:text-amber-400">${Math.round(r.total_ot_hours * 100) / 100}</td>
-          <td class="p-2.5 text-right font-mono text-xs">${fmtMoney(r.regular_cost)} ₫</td>
-          <td class="p-2.5 text-right font-mono text-xs text-amber-700 dark:text-amber-400">${fmtMoney(r.ot_cost)} ₫</td>
-          <td class="p-2.5 text-right font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">${fmtMoney(r.total_cost)} ₫</td>
+          <td class="p-2.5 text-right font-mono text-xs">${fmtMoney(r.regular_cost)} ₫</td>
+          <td class="p-2.5 text-right font-mono text-xs text-amber-700 dark:text-amber-400">${fmtMoney(r.ot_cost)} ₫</td>
+          <td class="p-2.5 text-right font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">${fmtMoney(r.total_cost)} ₫</td>
         </tr>
       `).join('');
     }
@@ -715,11 +715,11 @@ function renderHrLaborCostTables(data: HrDailyLaborResponse): void {
             <td class="p-2.5 text-right font-mono text-xs font-semibold">${r.work_days}</td>
             <td class="p-2.5 text-right font-mono text-xs text-amber-600 dark:text-amber-400">${r.ot_hours}</td>
             <td class="p-2.5 text-right font-mono text-xs price-col ${missingRate ? 'text-rose-600 font-bold' : ''}">
-              ${missingRate ? 'Chưa cài lương' : `${fmtMoney(unitDayTotal)} ₫`}
+              ${missingRate ? 'Chưa cài lương' : `${fmtMoney(unitDayTotal)} ₫`}
             </td>
-            <td class="p-2.5 text-right font-mono text-xs price-col">${fmtMoney(r.ot_hourly_rate)} ₫</td>
-            <td class="p-2.5 text-right font-mono text-xs font-semibold text-amber-700 dark:text-amber-400 price-col">${fmtMoney(otCostVal)} ₫</td>
-            <td class="p-2.5 text-right font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400 price-col">${fmtMoney(r.total_cost)} ₫</td>
+            <td class="p-2.5 text-right font-mono text-xs price-col">${fmtMoney(r.ot_hourly_rate)} ₫</td>
+            <td class="p-2.5 text-right font-mono text-xs font-semibold text-amber-700 dark:text-amber-400 price-col">${fmtMoney(otCostVal)} ₫</td>
+            <td class="p-2.5 text-right font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400 price-col">${fmtMoney(r.total_cost)} ₫</td>
           </tr>
         `;
       }).join('');

@@ -258,7 +258,7 @@ export function renderManualReceiptLinesTable(): void {
       btnClear.classList.remove('flex');
     }
     if (kpiQty) kpiQty.textContent = '0';
-    if (kpiAmount) kpiAmount.textContent = '0 đ';
+    if (kpiAmount) kpiAmount.textContent = '0 đ';
     return;
   }
 
@@ -309,7 +309,7 @@ export function renderManualReceiptLinesTable(): void {
                    class="w-24 text-right py-1.5 px-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 font-mono text-xs tabular-nums text-gray-900 dark:text-white outline-none focus:border-brand-500">
           </td>
           <td id="manualLineTotal_${idx}" class="py-2.5 px-2.5 text-right font-mono font-bold text-xs tabular-nums text-brand-600 dark:text-brand-400 whitespace-nowrap price-col">
-            ${lineTotal > 0 ? Math.round(lineTotal).toLocaleString('vi-VN') + ' đ' : '0 đ'}
+            ${lineTotal > 0 ? Math.round(lineTotal).toLocaleString('vi-VN') + ' đ' : '0 đ'}
           </td>
           <td class="py-2.5 px-2 text-center">
             <input type="text" value="${escapeHtml(item.batch_code || '')}" placeholder="Lô..." 
@@ -370,7 +370,7 @@ export function renderManualReceiptLinesTable(): void {
           </div>
           <div class="flex items-center justify-between text-xs pt-1.5 border-t border-gray-100 dark:border-gray-800">
             <span class="text-gray-400 text-[11px]">Thành tiền:</span>
-            <span class="num font-bold text-emerald-600 dark:text-emerald-400 text-sm font-mono">${lineTotal > 0 ? Math.round(lineTotal).toLocaleString('vi-VN') + ' ₫' : '0 ₫'}</span>
+            <span class="num font-bold text-emerald-600 dark:text-emerald-400 text-sm font-mono">${lineTotal > 0 ? Math.round(lineTotal).toLocaleString('vi-VN') + ' ₫' : '0 ₫'}</span>
           </div>
           <div class="grid grid-cols-2 gap-2 text-xs pt-1">
             <input type="text" value="${escapeHtml(item.batch_code || '')}" placeholder="Mã lô..." 
@@ -386,7 +386,7 @@ export function renderManualReceiptLinesTable(): void {
   }
 
   if (kpiQty) kpiQty.textContent = grandQty > 0 ? (Number.isInteger(grandQty) ? String(grandQty) : grandQty.toFixed(1)) : '0';
-  if (kpiAmount) kpiAmount.textContent = grandTotal > 0 ? Math.round(grandTotal).toLocaleString('vi-VN') + ' đ' : '0 đ';
+  if (kpiAmount) kpiAmount.textContent = grandTotal > 0 ? Math.round(grandTotal).toLocaleString('vi-VN') + ' đ' : '0 đ';
 
   if (window.lucide) window.lucide.createIcons();
 }
@@ -414,14 +414,14 @@ export function updateManualTotals(): void {
     grandTotal += lineTotal;
     const tdTotal = document.getElementById(`manualLineTotal_${idx}`);
     if (tdTotal) {
-      tdTotal.textContent = lineTotal > 0 ? Math.round(lineTotal).toLocaleString('vi-VN') + ' đ' : '0 đ';
+      tdTotal.textContent = lineTotal > 0 ? Math.round(lineTotal).toLocaleString('vi-VN') + ' đ' : '0 đ';
     }
   });
 
   const kpiQty = document.getElementById('manualSummaryTotalQty');
   const kpiAmount = document.getElementById('manualSummaryTotalAmount');
   if (kpiQty) kpiQty.textContent = grandQty.toFixed(1);
-  if (kpiAmount) kpiAmount.textContent = Math.round(grandTotal).toLocaleString('vi-VN') + ' đ';
+  if (kpiAmount) kpiAmount.textContent = Math.round(grandTotal).toLocaleString('vi-VN') + ' đ';
 }
 
 export function onManualLineBatchChange(idx: number, val: string): void {

@@ -187,13 +187,13 @@ export function renderFnbWasteStockTable(): void {
             ${escapeHtml(item.unit || 'Phần')}
           </td>
           <td class="py-3 px-3 text-right tabular-nums text-xs text-gray-600 dark:text-gray-300 font-mono price-col">
-            ${Math.round(uPrice).toLocaleString('vi-VN')} ₫
+            ${Math.round(uPrice).toLocaleString('vi-VN')} ₫
           </td>
           <td class="py-3 px-3 text-right tabular-nums text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20 font-mono">
             ${bQty.toFixed(1)}
           </td>
           <td class="py-3 px-3 text-right tabular-nums text-xs text-gray-600 dark:text-gray-300 font-mono price-col">
-            ${Math.round(stockVal).toLocaleString('vi-VN')} ₫
+            ${Math.round(stockVal).toLocaleString('vi-VN')} ₫
           </td>
           <td class="py-3 px-3 text-center bg-rose-50/30 dark:bg-rose-950/20">
             <input type="number" step="0.01" min="0" max="${bQty}" value="${wQty > 0 ? wQty : ''}" placeholder="0"
@@ -206,7 +206,7 @@ export function renderFnbWasteStockTable(): void {
             </select>
           </td>
           <td id="wasteLineTotal_${escapeHtml(item.code)}" class="py-3 px-3 text-right tabular-nums text-xs font-bold text-rose-600 dark:text-rose-400 font-mono price-col">
-            ${lineAmt > 0 ? Math.round(lineAmt).toLocaleString('vi-VN') + ' ₫' : '0 ₫'}
+            ${lineAmt > 0 ? Math.round(lineAmt).toLocaleString('vi-VN') + ' ₫' : '0 ₫'}
           </td>
           <td class="py-3 px-3">
             <input type="text" placeholder="Ghi chú..." value="${escapeHtml(item.wasteNote || '')}"
@@ -235,7 +235,7 @@ export function renderFnbWasteStockTable(): void {
             </div>
             <div class="text-right">
               <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 tabular-nums font-mono">Tồn: ${bQty.toFixed(1)} ${escapeHtml(item.unit || '')}</span>
-              <div class="text-xs text-gray-400 tabular-nums font-mono">${Math.round(uPrice).toLocaleString('vi-VN')} ₫ / ${escapeHtml(item.unit || '')}</div>
+              <div class="text-xs text-gray-400 tabular-nums font-mono">${Math.round(uPrice).toLocaleString('vi-VN')} ₫ / ${escapeHtml(item.unit || '')}</div>
             </div>
           </div>
 
@@ -249,7 +249,7 @@ export function renderFnbWasteStockTable(): void {
             <div>
               <label class="block text-xs font-medium text-gray-500 mb-1">Thành Tiền Hủy</label>
               <div id="mobWasteLineTotal_${escapeHtml(item.code)}" class="py-1.5 px-2 rounded-xl bg-gray-50 dark:bg-gray-800 text-xs font-bold text-rose-600 dark:text-rose-400 tabular-nums text-right font-mono">
-                ${lineAmt > 0 ? Math.round(lineAmt).toLocaleString('vi-VN') + ' ₫' : '0 ₫'}
+                ${lineAmt > 0 ? Math.round(lineAmt).toLocaleString('vi-VN') + ' ₫' : '0 ₫'}
               </div>
             </div>
           </div>
@@ -288,10 +288,10 @@ export function onWasteLineQtyChange(code: string, val: string): void {
   const lineAmt = item.wasteQty * (Number(item.unit_price) || 0);
 
   const td = document.getElementById(`wasteLineTotal_${code}`);
-  if (td) td.textContent = lineAmt > 0 ? Math.round(lineAmt).toLocaleString('vi-VN') + ' ₫' : '0 ₫';
+  if (td) td.textContent = lineAmt > 0 ? Math.round(lineAmt).toLocaleString('vi-VN') + ' ₫' : '0 ₫';
 
   const mobTd = document.getElementById(`mobWasteLineTotal_${code}`);
-  if (mobTd) mobTd.textContent = lineAmt > 0 ? Math.round(lineAmt).toLocaleString('vi-VN') + ' ₫' : '0 ₫';
+  if (mobTd) mobTd.textContent = lineAmt > 0 ? Math.round(lineAmt).toLocaleString('vi-VN') + ' ₫' : '0 ₫';
 
   updateWasteKPIs();
 }
@@ -331,7 +331,7 @@ export function updateWasteKPIs(): void {
       const c = formatCompactVND(totalEstAmt);
       kpiEst.innerHTML = `${c.val}<span class="kpi-unit">${c.unit}</span>`;
     } else {
-      kpiEst.textContent = '0 ₫';
+      kpiEst.textContent = '0 ₫';
     }
   }
 
@@ -363,7 +363,7 @@ export function updateWasteKPIs(): void {
   if (slipCount) slipCount.textContent = String(selectedCount);
   if (slipTotalItems) slipTotalItems.textContent = String(selectedCount);
   if (slipTotalQty) slipTotalQty.textContent = Number(totalQty.toFixed(2)).toLocaleString('vi-VN');
-  if (slipTotalAmt) slipTotalAmt.textContent = `${Math.round(totalEstAmt).toLocaleString('vi-VN')} ₫`;
+  if (slipTotalAmt) slipTotalAmt.textContent = `${Math.round(totalEstAmt).toLocaleString('vi-VN')} ₫`;
   if (bottomBtn) {
     bottomBtn.disabled = (selectedCount === 0);
     bottomBtn.classList.toggle('opacity-50', selectedCount === 0);
@@ -382,8 +382,8 @@ export function updateWasteKPIs(): void {
           <td class="py-1.5 px-2.5 font-semibold text-gray-900 dark:text-white max-w-[200px] truncate">${escapeHtml(i.name || i.code)}</td>
           <td class="py-1.5 px-2 text-center text-gray-500">${escapeHtml(i.unit || '')}</td>
           <td class="py-1.5 px-2.5 text-right font-mono font-bold text-rose-600 dark:text-rose-400">${Number(i.wasteQty).toLocaleString('vi-VN')}</td>
-          <td class="py-1.5 px-2.5 text-right font-mono text-gray-500 price-col">${Math.round(uPrice).toLocaleString('vi-VN')} ₫</td>
-          <td class="py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 dark:text-white price-col">${Math.round(lineAmt).toLocaleString('vi-VN')} ₫</td>
+          <td class="py-1.5 px-2.5 text-right font-mono text-gray-500 price-col">${Math.round(uPrice).toLocaleString('vi-VN')} ₫</td>
+          <td class="py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 dark:text-white price-col">${Math.round(lineAmt).toLocaleString('vi-VN')} ₫</td>
           <td class="py-1.5 px-2.5 hidden sm:table-cell text-gray-500 truncate max-w-[160px]">${escapeHtml(i.wasteReason || 'Hàng hỏng')}</td>
           <td class="py-1.5 px-2 text-center">
             <button type="button" onclick="removeDirectWasteLine('${escapeHtml(i.code)}')" class="p-1 rounded-md text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Bỏ mặt hàng này">
@@ -405,7 +405,7 @@ export function updateWasteKPIs(): void {
             <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 text-[11px]">
               <span class="font-mono text-rose-600 dark:text-rose-400 font-semibold">${escapeHtml(i.code)}</span>
               <span class="font-mono font-bold text-rose-700 dark:text-rose-300">${Number(i.wasteQty).toLocaleString('vi-VN')} ${escapeHtml(i.unit || '')}</span>
-              <span class="font-mono text-gray-500 dark:text-gray-400 price-col">· ${Math.round(lineAmt).toLocaleString('vi-VN')} ₫</span>
+              <span class="font-mono text-gray-500 dark:text-gray-400 price-col">· ${Math.round(lineAmt).toLocaleString('vi-VN')} ₫</span>
             </div>
             <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 truncate">Lý do: ${escapeHtml(i.wasteReason || 'Hàng hỏng')}</div>
           </div>

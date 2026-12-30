@@ -485,7 +485,7 @@ async function exportSapWithExcelJS(
   ws.getCell('E8').font = { name: 'Aptos', size: 10, bold: true, color: { argb: 'FF047857' } };
 
   ws.mergeCells('I8:M8');
-  ws.getCell('I8').value = `Tổng giá trị tồn hệ thống: ${Math.round(totalVal).toLocaleString('vi-VN')} ₫`;
+  ws.getCell('I8').value = `Tổng giá trị tồn hệ thống: ${Math.round(totalVal).toLocaleString('vi-VN')} ₫`;
   ws.getCell('I8').font = { name: 'Aptos', size: 10, bold: true, color: { argb: 'FF1F4E79' } };
   ws.getCell('I8').alignment = { horizontal: 'right', vertical: 'middle' };
   ws.getRow(8).height = 20;
@@ -612,7 +612,7 @@ async function exportSapWithExcelJS(
   totalRow.getCell(11).alignment = { vertical: 'middle', horizontal: 'right' };
   totalRow.getCell(13).alignment = { vertical: 'middle', horizontal: 'right' };
   totalRow.getCell(11).numFmt = '#,##0.###';
-  totalRow.getCell(13).numFmt = '#,##0" ₫"';
+  totalRow.getCell(13).numFmt = '#,##0" ₫"';
 
   const totalFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
   const totalBorder = {

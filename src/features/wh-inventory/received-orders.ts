@@ -98,7 +98,7 @@ export function renderWhReceivedOrdersTable(): void {
 
   if (kpiCount) kpiCount.textContent = String(list.length);
   if (kpiQty) kpiQty.textContent = formatNumber(totalQty, 1);
-  if (kpiAmt) kpiAmt.textContent = Math.round(totalAmount).toLocaleString('vi-VN') + ' ₫';
+  if (kpiAmt) kpiAmt.textContent = Math.round(totalAmount).toLocaleString('vi-VN') + ' ₫';
   if (countText) countText.textContent = String(list.length);
 
   if (!list.length) {
@@ -116,7 +116,7 @@ export function renderWhReceivedOrdersTable(): void {
       const isDirect = o.doc_type === 'DIRECT';
       const badgeDocType = isDirect ? '<span class="badge badge-neutral text-xs">Trực tiếp</span>' : (o.doc_type === 'PR' ? '<span class="badge badge-brand text-xs">Đơn PR</span>' : '<span class="badge badge-brand text-xs">Đơn PO</span>');
       const formattedDate = formatDate(o.receipt_date);
-      const amtStr = Math.round(Number(o.total_amount) || 0).toLocaleString('vi-VN') + ' ₫';
+      const amtStr = Math.round(Number(o.total_amount) || 0).toLocaleString('vi-VN') + ' ₫';
 
       return `
         <tr class="hover:bg-gray-50/70 dark:hover:bg-gray-800/40 transition-colors">
@@ -165,7 +165,7 @@ export function renderWhReceivedOrdersTable(): void {
       const isDirect = o.doc_type === 'DIRECT';
       const badgeDocType = isDirect ? '<span class="badge badge-neutral text-xs">Trực tiếp</span>' : (o.doc_type === 'PR' ? '<span class="badge badge-brand text-xs">Đơn PR</span>' : '<span class="badge badge-brand text-xs">Đơn PO</span>');
       const formattedDate = formatDate(o.receipt_date);
-      const amtStr = Math.round(Number(o.total_amount) || 0).toLocaleString('vi-VN') + ' ₫';
+      const amtStr = Math.round(Number(o.total_amount) || 0).toLocaleString('vi-VN') + ' ₫';
 
       return `
         <div class="data-card">
@@ -301,7 +301,7 @@ export async function openWhReceivedOrderDetail(receiptId: string, poNumber: str
       if (dateEl) dateEl.textContent = formatDate(orderInfo.receipt_date);
       if (supEl) supEl.textContent = orderInfo.supplier || '—';
       if (byEl) byEl.textContent = orderInfo.created_by || 'Thủ kho';
-      if (amtEl) amtEl.textContent = Math.round(Number(orderInfo.total_amount) || 0).toLocaleString('vi-VN') + ' ₫';
+      if (amtEl) amtEl.textContent = Math.round(Number(orderInfo.total_amount) || 0).toLocaleString('vi-VN') + ' ₫';
       gWhCurrentReceivedDetail.receiptCode = orderInfo.receipt_code;
       gWhCurrentReceivedDetail.totalAmount = orderInfo.total_amount;
     }
@@ -359,8 +359,8 @@ export async function openWhReceivedOrderDetail(receiptId: string, poNumber: str
             <td class="font-medium text-xs text-gray-900 dark:text-white">${escapeHtml(l.item_name || l.item_code)}</td>
             <td class="text-center text-xs font-semibold text-gray-600 dark:text-gray-300">${escapeHtml(l.unit || 'Phần')}</td>
             <td class="col-num text-right num font-bold text-emerald-600 dark:text-emerald-400 text-xs">${formatNumber(qty, 1)}</td>
-            <td class="col-num text-right num text-xs price-col">${Math.round(price).toLocaleString('vi-VN')} ₫</td>
-            <td class="col-num text-right num font-semibold text-gray-900 dark:text-white text-xs price-col">${Math.round(amt).toLocaleString('vi-VN')} ₫</td>
+            <td class="col-num text-right num text-xs price-col">${Math.round(price).toLocaleString('vi-VN')} ₫</td>
+            <td class="col-num text-right num font-semibold text-gray-900 dark:text-white text-xs price-col">${Math.round(amt).toLocaleString('vi-VN')} ₫</td>
             <td class="text-center font-mono text-xs text-gray-700 dark:text-gray-300">${escapeHtml(l.batch_code || '—')}</td>
             <td class="col-date text-center num text-xs text-gray-600 dark:text-gray-400">${expStr}</td>
           </tr>
@@ -421,7 +421,7 @@ export async function confirmCancelReceivedOrder(receiptId: string, poNumber: st
   }
 
   const codeDisplay = receiptCode || poNumber || 'đơn hàng này';
-  const amtDisplay = totalAmount ? (Math.round(totalAmount).toLocaleString('vi-VN') + ' ₫') : '0 ₫';
+  const amtDisplay = totalAmount ? (Math.round(totalAmount).toLocaleString('vi-VN') + ' ₫') : '0 ₫';
 
   _pendingCancelReceipt = { receiptId, poNumber, receiptCode, totalAmount, hasConflicts: false };
 

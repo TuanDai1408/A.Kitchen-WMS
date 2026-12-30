@@ -387,7 +387,7 @@ async function exportCountSlipWithExcelJS(
     }
     row.getCell(noteColIdx).alignment = { vertical: 'middle', horizontal: 'left' };
 
-    row.getCell(5).numFmt = '#,##0" ₫"';
+    row.getCell(5).numFmt = '#,##0" ₫"';
     if (hasFullPeriodCols) {
       row.getCell(6).numFmt = '#,##0.###';
       row.getCell(7).numFmt = '#,##0.###';
@@ -399,8 +399,8 @@ async function exportCountSlipWithExcelJS(
       row.getCell(7).numFmt = '#,##0.###';
     }
     row.getCell(diffQtyColIdx).numFmt = '+#,##0.###;-#,##0.###;0';
-    row.getCell(diffValColIdx).numFmt = '+#,##0" ₫";-#,##0" ₫";0" ₫"';
-    row.getCell(valColIdx).numFmt = '#,##0" ₫"';
+    row.getCell(diffValColIdx).numFmt = '+#,##0" ₫";-#,##0" ₫";0" ₫"';
+    row.getCell(valColIdx).numFmt = '#,##0" ₫"';
 
     for (let col = 1; col <= totalCols; col++) {
       const cell = row.getCell(col);
@@ -477,8 +477,8 @@ async function exportCountSlipWithExcelJS(
     totalRow.getCell(7).numFmt = '#,##0.###';
   }
   totalRow.getCell(diffQtyColIdx).numFmt = '+#,##0.###;-#,##0.###;0';
-  totalRow.getCell(diffValColIdx).numFmt = '+#,##0" ₫";-#,##0" ₫";0" ₫"';
-  totalRow.getCell(valColIdx).numFmt = '#,##0" ₫"';
+  totalRow.getCell(diffValColIdx).numFmt = '+#,##0" ₫";-#,##0" ₫";0" ₫"';
+  totalRow.getCell(valColIdx).numFmt = '#,##0" ₫"';
 
   const totalFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
   const totalBorder = {

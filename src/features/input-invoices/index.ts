@@ -134,8 +134,8 @@ function esc(v: unknown): string {
 
 function fmtMoney(n: unknown): string {
   const num = Number(n || 0);
-  if (!Number.isFinite(num)) return '0 ₫';
-  return Math.round(num).toLocaleString('vi-VN') + ' ₫';
+  if (!Number.isFinite(num)) return '0 ₫';
+  return Math.round(num).toLocaleString('vi-VN') + ' ₫';
 }
 
 function fmtNum(n: unknown, maxDec = 3): string {

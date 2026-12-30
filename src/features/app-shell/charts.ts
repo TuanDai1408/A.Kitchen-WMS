@@ -60,7 +60,7 @@ export function initTailadminCharts(): void {
       grid: { borderColor: gridBorder, strokeDashArray: 4 },
       tooltip: {
         theme: isDark ? 'dark' : 'light',
-        y: { formatter: (val: number) => `${val.toLocaleString('vi-VN')} Triệu ₫` }
+        y: { formatter: (val: number) => `${val.toLocaleString('vi-VN')} Triệu ₫` }
       }
     };
     chartInboundOutbound = new ApexCharts(elBar, optionsBar);
@@ -125,8 +125,8 @@ export function initTailadminCharts(): void {
   if (elTrend && !chartValueTrend) {
     const optionsTrend = {
       series: [
-        { name: 'Tổng giá trị tồn (Triệu ₫)', data: [1050, 1120, 1080, 1190, 1220, 1180, 1258] },
-        { name: 'Định mức tối thiểu (Triệu ₫)', data: [800, 800, 800, 800, 800, 800, 800] }
+        { name: 'Tổng giá trị tồn (Triệu ₫)', data: [1050, 1120, 1080, 1190, 1220, 1180, 1258] },
+        { name: 'Định mức tối thiểu (Triệu ₫)', data: [800, 800, 800, 800, 800, 800, 800] }
       ],
       colors: ['#19723C', '#F59E0B'],
       chart: {
@@ -171,7 +171,7 @@ export function initTailadminCharts(): void {
       },
       tooltip: {
         theme: isDark ? 'dark' : 'light',
-        y: { formatter: (val: number) => `${val.toLocaleString('vi-VN')} Triệu ₫` }
+        y: { formatter: (val: number) => `${val.toLocaleString('vi-VN')} Triệu ₫` }
       }
     };
     chartValueTrend = new ApexCharts(elTrend, optionsTrend);
@@ -208,24 +208,24 @@ export function changeTrendPeriod(period: TrendPeriod | string, btn?: HTMLElemen
       xaxis: { categories: ['13/11', '14/11', '15/11', '16/11', '17/11', '18/11', '19/11'] }
     });
     chartValueTrend.updateSeries([
-      { name: 'Tổng giá trị tồn (Triệu ₫)', data: [1050, 1120, 1080, 1190, 1220, 1180, 1258] },
-      { name: 'Định mức tối thiểu (Triệu ₫)', data: [800, 800, 800, 800, 800, 800, 800] }
+      { name: 'Tổng giá trị tồn (Triệu ₫)', data: [1050, 1120, 1080, 1190, 1220, 1180, 1258] },
+      { name: 'Định mức tối thiểu (Triệu ₫)', data: [800, 800, 800, 800, 800, 800, 800] }
     ]);
   } else if (period === 'month') {
     chartValueTrend.updateOptions({
       xaxis: { categories: ['Tuần 1', 'Tuần 2', 'Tuần 3', 'Tuần 4'] }
     });
     chartValueTrend.updateSeries([
-      { name: 'Tổng giá trị tồn (Triệu ₫)', data: [1020, 1150, 1190, 1258] },
-      { name: 'Định mức tối thiểu (Triệu ₫)', data: [800, 800, 800, 800] }
+      { name: 'Tổng giá trị tồn (Triệu ₫)', data: [1020, 1150, 1190, 1258] },
+      { name: 'Định mức tối thiểu (Triệu ₫)', data: [800, 800, 800, 800] }
     ]);
   } else if (period === 'quarter') {
     chartValueTrend.updateOptions({
       xaxis: { categories: ['Quý 1', 'Quý 2', 'Quý 3', 'Quý 4 (Hiện tại)'] }
     });
     chartValueTrend.updateSeries([
-      { name: 'Tổng giá trị tồn (Triệu ₫)', data: [950, 1080, 1160, 1258] },
-      { name: 'Định mức tối thiểu (Triệu ₫)', data: [800, 800, 800, 800] }
+      { name: 'Tổng giá trị tồn (Triệu ₫)', data: [950, 1080, 1160, 1258] },
+      { name: 'Định mức tối thiểu (Triệu ₫)', data: [800, 800, 800, 800] }
     ]);
   }
 }
@@ -236,8 +236,8 @@ export function updateAuditKpisAndChart(items: any[]): void {
   if (!items || !items.length) {
     renderKpi('kkMetricTotalSkus', { value: 0, unit: 'Mã', isCurrency: false });
     renderKpi('kkMetricMatchRate', { text: '100%', sub: 'Độ tin cậy cao' });
-    renderKpi('kkMetricDiffValue', { text: '0 ₫', rawFull: '0 ₫', sub: 'Theo giá vốn' });
-    if (closingSubEl) closingSubEl.textContent = 'Tồn thực tế: 0 ₫';
+    renderKpi('kkMetricDiffValue', { text: '0 ₫', rawFull: '0 ₫', sub: 'Theo giá vốn' });
+    if (closingSubEl) closingSubEl.textContent = 'Tồn thực tế: 0 ₫';
     renderKpi('kkMetricDiffCount', { value: 0, unit: 'Mã', isCurrency: false, sub: 'Biên bản giải trình' });
     if (chartAuditComparison) {
       chartAuditComparison.updateOptions({ xaxis: { categories: [] } });
@@ -299,10 +299,10 @@ export function updateAuditKpisAndChart(items: any[]): void {
 
   const matchRate = total > 0 ? ((matchCount / total) * 100).toFixed(1) : '100.0';
   const roundedDiff = Math.round(totalDiffValue);
-  const diffFormatted = (roundedDiff > 0 ? '+' : '') + roundedDiff.toLocaleString('vi-VN') + ' ₫';
+  const diffFormatted = (roundedDiff > 0 ? '+' : '') + roundedDiff.toLocaleString('vi-VN') + ' ₫';
   const diffTooltip = diffCount > 0
-    ? `Lệch ròng: ${diffFormatted} | Thừa: +${Math.round(totalPositiveDiff).toLocaleString('vi-VN')} ₫ | Thiếu: ${Math.round(totalNegativeDiff).toLocaleString('vi-VN')} ₫`
-    : 'Khớp sổ sách (0 ₫)';
+    ? `Lệch ròng: ${diffFormatted} | Thừa: +${Math.round(totalPositiveDiff).toLocaleString('vi-VN')} ₫ | Thiếu: ${Math.round(totalNegativeDiff).toLocaleString('vi-VN')} ₫`
+    : 'Khớp sổ sách (0 ₫)';
 
   renderKpi('kkMetricTotalSkus', { value: total, unit: 'Mã', isCurrency: false, sub: 'Theo site' });
   renderKpi('kkMetricMatchRate', {
@@ -323,7 +323,7 @@ export function updateAuditKpisAndChart(items: any[]): void {
     diffValEl.classList.toggle('dark:text-emerald-400', roundedDiff > 0);
   }
   if (closingSubEl) {
-    closingSubEl.textContent = `Tồn thực tế: ${Math.round(totalClosingValue).toLocaleString('vi-VN')} ₫`;
+    closingSubEl.textContent = `Tồn thực tế: ${Math.round(totalClosingValue).toLocaleString('vi-VN')} ₫`;
   }
   renderKpi('kkMetricDiffCount', {
     value: diffCount,

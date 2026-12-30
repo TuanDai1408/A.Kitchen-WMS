@@ -180,7 +180,7 @@ export function renderSysNvlTable(): void {
               <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border ${typeCls}">${esc(it.type_name || it.type_code)}</span>
             </td>
             <td class="text-center text-gray-600 dark:text-gray-300 whitespace-nowrap">${esc(it.unit)}</td>
-            <td class="text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">${Math.round(it.unit_price).toLocaleString('vi-VN')} ₫</td>
+            <td class="text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">${Math.round(it.unit_price).toLocaleString('vi-VN')} ₫</td>
             <td class="text-center whitespace-nowrap">
               <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${regCls}">${esc(it.region)}</span>
             </td>
@@ -207,7 +207,7 @@ export function renderSysNvlTable(): void {
               <div class="font-mono font-bold text-xs text-brand-600 dark:text-brand-400">${esc(it.item_code)} · <span class="text-gray-500 font-normal">${esc(it.region)}</span></div>
               <div class="text-xs font-bold text-gray-900 dark:text-white mt-0.5">${esc(it.name)}</div>
             </div>
-            <span class="font-mono font-extrabold text-xs text-emerald-700 dark:text-emerald-400 shrink-0">${Math.round(it.unit_price).toLocaleString('vi-VN')} ₫</span>
+            <span class="font-mono font-extrabold text-xs text-emerald-700 dark:text-emerald-400 shrink-0">${Math.round(it.unit_price).toLocaleString('vi-VN')} ₫</span>
           </div>
           <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-gray-200/70 dark:border-gray-800 text-[11px]">
             <span class="text-gray-500">${esc(it.type_name)} · ĐVT: <b>${esc(it.unit)}</b></span>
@@ -452,7 +452,7 @@ export async function handleSysNvlImportFileSelect(input: HTMLInputElement): Pro
     if (btn) btn.disabled = false;
     if (preview) {
       const sampleHtml = parsed.slice(0, 4).map((x) =>
-        `<div class="flex items-center justify-between gap-2 text-[11px] py-0.5"><span class="truncate"><b>${esc(x.item_code)}</b> — ${esc(x.name)} (${esc(x.region)})</span><span class="font-mono font-bold text-emerald-700 dark:text-emerald-400 shrink-0">${Math.round(x.unit_price).toLocaleString('vi-VN')} ₫/${esc(x.unit)}</span></div>`
+        `<div class="flex items-center justify-between gap-2 text-[11px] py-0.5"><span class="truncate"><b>${esc(x.item_code)}</b> — ${esc(x.name)} (${esc(x.region)})</span><span class="font-mono font-bold text-emerald-700 dark:text-emerald-400 shrink-0">${Math.round(x.unit_price).toLocaleString('vi-VN')} ₫/${esc(x.unit)}</span></div>`
       ).join('');
       preview.innerHTML = `
         <div class="font-bold text-emerald-700 dark:text-emerald-400 mb-1">Đã đọc hợp lệ ${parsed.length} mã hàng hóa từ "${esc(file.name)}":</div>

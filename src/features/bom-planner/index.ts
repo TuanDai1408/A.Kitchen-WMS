@@ -1230,7 +1230,7 @@ function renderOrderOutputTable(): void {
   setTxt('bomKpiDishes', `${week.dishes.length} món`);
   setTxt('bomKpiIngs', `${summaryRows.length} mã NVL`);
   setTxt('bomKpiTrips', `${tripExports.length} chuyến`);
-  setTxt('bomKpiAmount', `${fmtMoney(totalAmount)} đ`);
+  setTxt('bomKpiAmount', `${fmtMoney(totalAmount)} đ`);
 
   // Trip filter pills
   const tripPills = document.getElementById('bomOrderTripPills');
@@ -2220,7 +2220,7 @@ export function renderBomGroupItemsPanel(): void {
         <td class="font-mono text-[11px] text-gray-500">${esc(it.code || '—')}</td>
         <td class="font-semibold text-gray-900 dark:text-white">${esc(it.name)}</td>
         <td class="text-center text-gray-600 dark:text-gray-300">${esc(it.unit || '—')}</td>
-        <td class="text-right font-mono text-gray-700 dark:text-gray-200">${it.unitPrice ? fmtMoney(it.unitPrice) + ' đ' : '—'}</td>
+        <td class="text-right font-mono text-gray-700 dark:text-gray-200">${it.unitPrice ? fmtMoney(it.unitPrice) + ' đ' : '—'}</td>
         <td class="text-center text-[11px] text-gray-500">${it.weekCount}/${gBomWeeks.length} tuần</td>
         <td class="text-center">
           ${otherGroups.length ? `

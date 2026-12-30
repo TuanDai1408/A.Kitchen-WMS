@@ -13,20 +13,20 @@ export function fmtCompactVND(n: number | string | null | undefined): { v: strin
   const num = Number(n);
   const abs = Math.abs(num);
   const sign = num < 0 ? '-' : '';
-  const full = num.toLocaleString('vi-VN') + ' ₫';
+  const full = num.toLocaleString('vi-VN') + ' ₫';
 
   if (abs >= 1e9) {
     const formatted = (abs / 1e9).toLocaleString('vi-VN', {
       minimumFractionDigits: 0,
       maximumFractionDigits: 2
     });
-    return { v: sign + formatted, u: 'tỷ ₫', full };
+    return { v: sign + formatted, u: 'tỷ ₫', full };
   } else if (abs >= 1e6) {
     const formatted = (abs / 1e6).toLocaleString('vi-VN', {
       minimumFractionDigits: 0,
       maximumFractionDigits: 1
     });
-    return { v: sign + formatted, u: 'tr ₫', full };
+    return { v: sign + formatted, u: 'tr ₫', full };
   } else {
     const formatted = abs.toLocaleString('vi-VN');
     return { v: sign + formatted, u: '₫', full };

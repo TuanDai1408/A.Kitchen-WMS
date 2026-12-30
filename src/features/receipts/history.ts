@@ -366,7 +366,7 @@ function renderEditReceiptLines(): void {
     l.amount = Math.max(0, Number(l.qty) || 0) * Math.max(0, Number(l.unit_price) || 0);
     totalAmount += l.amount;
   });
-  if (totalEl) totalEl.textContent = `${Math.round(totalAmount).toLocaleString('vi-VN')} ₫`;
+  if (totalEl) totalEl.textContent = `${Math.round(totalAmount).toLocaleString('vi-VN')} ₫`;
 
   if (!tbody) return;
   if (!_editReceiptData.lines.length) {
@@ -392,7 +392,7 @@ function renderEditReceiptLines(): void {
       <td class="p-2.5">
         <input type="date" value="${escapeHtml(l.exp_date)}" onchange="onEditReceiptLineExpChange(${idx}, this.value)" class="w-32 px-2 py-1 font-mono rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs">
       </td>
-      <td class="p-2.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 price-col">${Math.round(l.amount).toLocaleString('vi-VN')} ₫</td>
+      <td class="p-2.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 price-col">${Math.round(l.amount).toLocaleString('vi-VN')} ₫</td>
       <td class="p-2.5 text-center">
         <button type="button" onclick="removeEditReceiptLine(${idx})" class="p-1 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Bỏ dòng">
           <i data-lucide="x" class="w-3.5 h-3.5"></i>

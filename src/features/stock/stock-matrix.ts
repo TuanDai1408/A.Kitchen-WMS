@@ -96,7 +96,7 @@ export function renderFnbStock(): void {
   const kpiNoOp = document.getElementById('fnbStockKpiNoOpening');
 
   if (kpiItems) kpiItems.textContent = displayRows.length.toLocaleString('vi-VN');
-  if (kpiValue) kpiValue.textContent = Math.round(totalChainValue).toLocaleString('vi-VN') + ' đ';
+  if (kpiValue) kpiValue.textContent = Math.round(totalChainValue).toLocaleString('vi-VN') + ' đ';
   if (kpiNeg) kpiNeg.textContent = negativeCount.toLocaleString('vi-VN');
   if (kpiNoOp) kpiNoOp.textContent = noOpeningCount.toLocaleString('vi-VN');
 
@@ -144,7 +144,7 @@ export function renderFnbStock(): void {
               <div class="text-xs tabular-nums text-gray-400 mt-0.5 flex items-center gap-2">
                 <span>${r.code}</span>
                 <span>•</span>
-                <span>Giá: ${r.price ? Number(r.price).toLocaleString('vi-VN') + ' đ' : '--'}</span>
+                <span>Giá: ${r.price ? Number(r.price).toLocaleString('vi-VN') + ' đ' : '--'}</span>
               </div>
             </td>
             <td class="py-3 px-3 text-center font-medium text-gray-600 dark:text-gray-300 text-xs">${r.unit}</td>
@@ -242,7 +242,7 @@ export function renderFnbStock(): void {
               </div>
               <div class="text-right shrink-0">
                 <span class="px-2 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-semibold tabular-nums">${r.unit}</span>
-                <div class="text-xs text-gray-400 tabular-nums mt-1">${r.price ? Number(r.price).toLocaleString('vi-VN') + ' đ' : ''}</div>
+                <div class="text-xs text-gray-400 tabular-nums mt-1">${r.price ? Number(r.price).toLocaleString('vi-VN') + ' đ' : ''}</div>
               </div>
             </div>
 

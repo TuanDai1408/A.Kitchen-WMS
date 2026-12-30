@@ -288,8 +288,8 @@ async function exportReceiptWithExcelJS(receipt: ReceiptExportSlip, fileName: st
     row.getCell(10).alignment = { vertical: 'middle', horizontal: 'left' };
 
     row.getCell(5).numFmt = '#,##0.##';
-    row.getCell(8).numFmt = '#,##0" ₫"';
-    row.getCell(9).numFmt = '#,##0" ₫"';
+    row.getCell(8).numFmt = '#,##0" ₫"';
+    row.getCell(9).numFmt = '#,##0" ₫"';
 
     for (let col = 1; col <= 10; col++) {
       const cell = row.getCell(col);
@@ -326,7 +326,7 @@ async function exportReceiptWithExcelJS(receipt: ReceiptExportSlip, fileName: st
   totalRow.getCell(9).alignment = { vertical: 'middle', horizontal: 'right' };
 
   totalRow.getCell(5).numFmt = '#,##0.##';
-  totalRow.getCell(9).numFmt = '#,##0" ₫"';
+  totalRow.getCell(9).numFmt = '#,##0" ₫"';
 
   const totalFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
   const totalBorder = {

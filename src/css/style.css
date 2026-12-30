@@ -2507,3 +2507,23 @@ textarea {
     transition: none !important;
   }
 }
+
+/* Giữ số tiền + đơn vị ₫ trên cùng 1 dòng (không xuống hàng) */
+.num,
+.price-col,
+.kpi-value,
+.kpi-value-compact,
+.kpi-value-hero,
+.kpi-stat,
+.stat-value {
+  white-space: nowrap;
+}
+.kpi-value,
+.kpi-value-compact {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+@media (max-width: 639px) {
+  .kpi-value { font-size: clamp(1rem, 4.6vw, 1.5rem); }
+}

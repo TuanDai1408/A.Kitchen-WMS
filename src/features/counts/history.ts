@@ -51,7 +51,7 @@ export function renderCountsHistoryInto(
           : (diffItems > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-500 dark:text-gray-400'));
       const diffValText = roundedDiff === 0 && diffItems > 0
         ? '0 đ (bù trừ)'
-        : `${roundedDiff > 0 ? '+' : ''}${roundedDiff.toLocaleString('vi-VN')} đ`;
+        : `${roundedDiff > 0 ? '+' : ''}${roundedDiff.toLocaleString('vi-VN')} đ`;
       const countDateStr = c.count_date ? String(c.count_date).slice(0, 10) : '—';
       const createdBy = c.created_by_display || c.created_by || '—';
       return `
@@ -106,8 +106,8 @@ export function renderCountsHistoryInto(
           ? 'text-emerald-600 dark:text-emerald-400'
           : (diffItems > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-900 dark:text-white'));
       const diffValText = roundedDiff === 0 && diffItems > 0
-        ? '0 ₫ (bù trừ)'
-        : `${roundedDiff > 0 ? '+' : ''}${roundedDiff.toLocaleString('vi-VN')} ₫`;
+        ? '0 ₫ (bù trừ)'
+        : `${roundedDiff > 0 ? '+' : ''}${roundedDiff.toLocaleString('vi-VN')} ₫`;
       const countDateStr = c.count_date ? String(c.count_date).slice(0, 10) : '—';
       const createdBy = c.created_by_display || c.created_by || '—';
       return `

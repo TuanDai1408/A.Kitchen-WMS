@@ -90,11 +90,11 @@ export function addWasteLineRow(): void {
         </div>
         <div>
           <label class="block text-xs text-gray-500 mb-0.5">Đơn Giá</label>
-          <div class="waste-modal-price py-1 px-2 text-xs tabular-nums text-gray-600 dark:text-gray-300 font-mono">0 ₫</div>
+          <div class="waste-modal-price py-1 px-2 text-xs tabular-nums text-gray-600 dark:text-gray-300 font-mono">0 ₫</div>
         </div>
         <div>
           <label class="block text-xs text-gray-500 mb-0.5">Thành Tiền</label>
-          <div class="waste-modal-amt py-1 px-2 text-xs font-bold tabular-nums text-rose-600 text-right font-mono">0 ₫</div>
+          <div class="waste-modal-amt py-1 px-2 text-xs font-bold tabular-nums text-rose-600 text-right font-mono">0 ₫</div>
         </div>
       </div>
     </div>
@@ -112,7 +112,7 @@ export function onWasteModalItemSelect(rowId: string, sel: HTMLSelectElement): v
   const stock = Number(opt?.getAttribute('data-stock')) || 0;
 
   const priceEl = row.querySelector('.waste-modal-price');
-  if (priceEl) priceEl.textContent = Math.round(price).toLocaleString('vi-VN') + ' ₫';
+  if (priceEl) priceEl.textContent = Math.round(price).toLocaleString('vi-VN') + ' ₫';
 
   const qtyInput = row.querySelector('.waste-modal-qty') as HTMLInputElement | null;
   if (qtyInput) {
@@ -133,7 +133,7 @@ export function onWasteModalLineQtyInput(rowId: string, val: string): void {
   const amt = qty * price;
 
   const amtEl = row.querySelector('.waste-modal-amt');
-  if (amtEl) amtEl.textContent = amt > 0 ? Math.round(amt).toLocaleString('vi-VN') + ' ₫' : '0 ₫';
+  if (amtEl) amtEl.textContent = amt > 0 ? Math.round(amt).toLocaleString('vi-VN') + ' ₫' : '0 ₫';
 
   recalculateWasteModalTotal();
 }
@@ -151,7 +151,7 @@ export function recalculateWasteModalTotal(): void {
     total += (qty * price);
   });
   const totalEl = document.getElementById('wasteModalTotalAmount');
-  if (totalEl) totalEl.textContent = total > 0 ? Math.round(total).toLocaleString('vi-VN') + ' ₫' : '0 ₫';
+  if (totalEl) totalEl.textContent = total > 0 ? Math.round(total).toLocaleString('vi-VN') + ' ₫' : '0 ₫';
 }
 
 export async function submitCreateWaste(): Promise<void> {

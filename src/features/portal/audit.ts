@@ -76,8 +76,8 @@ function formatSignedAuditQty(val: number): string {
 
 function formatSignedAuditMoney(val: number): string {
   const rounded = Math.round(Number(val) || 0);
-  if (rounded === 0) return '0 ₫';
-  return `${rounded > 0 ? '+' : ''}${rounded.toLocaleString('vi-VN')} ₫`;
+  if (rounded === 0) return '0 ₫';
+  return `${rounded > 0 ? '+' : ''}${rounded.toLocaleString('vi-VN')} ₫`;
 }
 
 function getDiffColorClass(val: number): string {
@@ -558,17 +558,17 @@ function updateAuditSlipTotals(): void {
   if (slipCountEl) slipCountEl.textContent = String(count);
   if (totalItemsEl) totalItemsEl.textContent = String(count);
   if (totalUsageEl) totalUsageEl.textContent = formatAuditQty(totalUsage);
-  if (totalValEl) totalValEl.textContent = Math.round(totalValue).toLocaleString('vi-VN') + ' ₫';
+  if (totalValEl) totalValEl.textContent = Math.round(totalValue).toLocaleString('vi-VN') + ' ₫';
 
   if (totalDiffValEl) {
     const rounded = Math.round(totalDiffVal);
     totalDiffValEl.textContent = formatSignedAuditMoney(rounded);
     if (diffItemCount > 0 && rounded === 0) {
-      totalDiffValEl.title = `Có ${diffItemCount} mã lệch tự bù trừ (Thừa: +${Math.round(positiveDiff).toLocaleString('vi-VN')} ₫ | Thiếu: ${Math.round(negativeDiff).toLocaleString('vi-VN')} ₫)`;
+      totalDiffValEl.title = `Có ${diffItemCount} mã lệch tự bù trừ (Thừa: +${Math.round(positiveDiff).toLocaleString('vi-VN')} ₫ | Thiếu: ${Math.round(negativeDiff).toLocaleString('vi-VN')} ₫)`;
     } else if (diffItemCount > 0) {
-      totalDiffValEl.title = `${diffItemCount} mã lệch (Thừa: +${Math.round(positiveDiff).toLocaleString('vi-VN')} ₫ | Thiếu: ${Math.round(negativeDiff).toLocaleString('vi-VN')} ₫)`;
+      totalDiffValEl.title = `${diffItemCount} mã lệch (Thừa: +${Math.round(positiveDiff).toLocaleString('vi-VN')} ₫ | Thiếu: ${Math.round(negativeDiff).toLocaleString('vi-VN')} ₫)`;
     } else {
-      totalDiffValEl.title = 'Khớp sổ sách (0 ₫)';
+      totalDiffValEl.title = 'Khớp sổ sách (0 ₫)';
     }
   }
   if (totalDiffWrap) {
@@ -764,7 +764,7 @@ export function renderAuditList(items?: AuditItem[]): void {
             </div>
           </td>
           <td class="text-center text-gray-600 dark:text-gray-300 font-medium text-xs">${escapeHtml(it.unit || '')}</td>
-          <td class="col-num text-right num font-mono text-xs price-col">${price > 0 ? Math.round(price).toLocaleString('vi-VN') + ' ₫' : '<span class="text-gray-400">0 ₫</span>'}</td>
+          <td class="col-num text-right num font-mono text-xs price-col">${price > 0 ? Math.round(price).toLocaleString('vi-VN') + ' ₫' : '<span class="text-gray-400">0 ₫</span>'}</td>
           <td class="col-num text-right num font-medium text-gray-900 dark:text-white font-mono text-xs">${formatAuditQty(tonDau)}</td>
           <td class="col-num text-right num font-mono text-xs ${nhapKy > 0 ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'text-gray-400 dark:text-gray-500'}">${nhapKy > 0 ? '+' + formatAuditQty(nhapKy) : formatAuditQty(nhapKy)}</td>
           <td class="text-right">
@@ -804,7 +804,7 @@ export function renderAuditList(items?: AuditItem[]): void {
                 class="mt-0.5 w-4 h-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500 cursor-pointer shrink-0">
               <div class="min-w-0">
                 <div class="font-medium text-sm text-gray-900 dark:text-white">${escapeHtml(it.item_name)}</div>
-                <div class="code text-gray-400 mt-0.5 text-xs font-mono">Mã: ${escapeHtml(it.item_code)} • ĐVT: ${escapeHtml(it.unit || '')} • Giá: <span class="num">${Math.round(price).toLocaleString('vi-VN')} ₫</span></div>
+                <div class="code text-gray-400 mt-0.5 text-xs font-mono">Mã: ${escapeHtml(it.item_code)} • ĐVT: ${escapeHtml(it.unit || '')} • Giá: <span class="num">${Math.round(price).toLocaleString('vi-VN')} ₫</span></div>
               </div>
             </div>
             <span class="badge badge-neutral shrink-0 max-w-[120px] truncate text-xs">${escapeHtml(catLabel)}</span>

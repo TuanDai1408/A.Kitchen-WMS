@@ -274,8 +274,8 @@ export function updateTailadminDashboard(d: DashboardSummaryData): void {
           xaxis: { categories }
         });
         chartInboundOutbound.updateSeries([
-          { name: 'Nhập kho (Tr ₫)', data: inbound },
-          { name: 'Xuất kho (Tr ₫)', data: outbound }
+          { name: 'Nhập kho (Tr ₫)', data: inbound },
+          { name: 'Xuất kho (Tr ₫)', data: outbound }
         ]);
       } catch (err) {
         console.warn('Chart update notice:', err);

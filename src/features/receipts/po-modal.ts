@@ -153,7 +153,7 @@ export function renderReceiptLinesTable(): void {
             </div>
           </td>
           <td id="receiptLineTotal_${idx}" class="py-2.5 px-3 text-right tabular-nums text-xs font-bold text-gray-900 dark:text-white price-col">
-            ${lineTotal > 0 ? Math.round(lineTotal).toLocaleString('vi-VN') + ' đ' : '0 đ'}
+            ${lineTotal > 0 ? Math.round(lineTotal).toLocaleString('vi-VN') + ' đ' : '0 đ'}
           </td>
           <td class="py-2.5 px-3">
             <input type="text" value="${escapeHtml(item.note || '')}" placeholder="Ghi chú..." 
@@ -197,7 +197,7 @@ export function renderReceiptLinesTable(): void {
             </div>
             <div>
               <span class="text-gray-400 block text-[11px]">Thành tiền:</span>
-              <span id="receiptLineTotalMob_${idx}" class="num font-bold text-brand-600 dark:text-brand-400">${lineTotal > 0 ? Math.round(lineTotal).toLocaleString('vi-VN') + ' ₫' : '0 ₫'}</span>
+              <span id="receiptLineTotalMob_${idx}" class="num font-bold text-brand-600 dark:text-brand-400">${lineTotal > 0 ? Math.round(lineTotal).toLocaleString('vi-VN') + ' ₫' : '0 ₫'}</span>
             </div>
           </div>
 
@@ -248,7 +248,7 @@ export function renderReceiptLinesTable(): void {
   }
 
   if (totalEl) {
-    totalEl.textContent = (grandTotal > 0 ? Math.round(grandTotal).toLocaleString('vi-VN') + ' đ' : '0 đ');
+    totalEl.textContent = (grandTotal > 0 ? Math.round(grandTotal).toLocaleString('vi-VN') + ' đ' : '0 đ');
   }
 
   if (window.lucide) window.lucide.createIcons();
@@ -264,11 +264,11 @@ export function onReceiptLineQtyChange(idx: number, val: string): void {
 
   const tdTotal = document.getElementById(`receiptLineTotal_${idx}`);
   if (tdTotal) {
-    tdTotal.textContent = lineTotal > 0 ? Math.round(lineTotal).toLocaleString('vi-VN') + ' đ' : '0 đ';
+    tdTotal.textContent = lineTotal > 0 ? Math.round(lineTotal).toLocaleString('vi-VN') + ' đ' : '0 đ';
   }
   const mobTotal = document.getElementById(`receiptLineTotalMob_${idx}`);
   if (mobTotal) {
-    mobTotal.textContent = lineTotal > 0 ? Math.round(lineTotal).toLocaleString('vi-VN') + ' ₫' : '0 ₫';
+    mobTotal.textContent = lineTotal > 0 ? Math.round(lineTotal).toLocaleString('vi-VN') + ' ₫' : '0 ₫';
   }
 
   // Recalculate grand total
@@ -278,7 +278,7 @@ export function onReceiptLineQtyChange(idx: number, val: string): void {
   });
   const totalEl = document.getElementById('receiptModalTotalAmount');
   if (totalEl) {
-    totalEl.textContent = grandTotal > 0 ? Math.round(grandTotal).toLocaleString('vi-VN') + ' đ' : '0 đ';
+    totalEl.textContent = grandTotal > 0 ? Math.round(grandTotal).toLocaleString('vi-VN') + ' đ' : '0 đ';
   }
 }
 

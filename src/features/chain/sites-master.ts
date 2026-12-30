@@ -477,7 +477,7 @@ export async function openSiteMonthlyBudgetModal(code: string): Promise<void> {
     const rows: any[] = Array.isArray(json?.data) ? json.data : [];
     const curYm = new Date().toISOString().slice(0, 7);
     if (!rows.length) {
-      bodyEl.innerHTML = `<div class="col-span-full p-6 text-center text-gray-400">Site này chưa cấu hình ngân sách riêng theo tháng — đang áp dụng mặc định cố định (${Number(site?.budget || 0).toLocaleString('vi-VN')} ₫/tháng).</div>`;
+      bodyEl.innerHTML = `<div class="col-span-full p-6 text-center text-gray-400">Site này chưa cấu hình ngân sách riêng theo tháng — đang áp dụng mặc định cố định (${Number(site?.budget || 0).toLocaleString('vi-VN')} ₫/tháng).</div>`;
       return;
     }
     bodyEl.innerHTML = rows.map((r) => {
@@ -491,7 +491,7 @@ export async function openSiteMonthlyBudgetModal(code: string): Promise<void> {
             <span class="font-mono font-bold text-[11px] ${isCur ? 'text-brand-600 dark:text-brand-400' : 'text-gray-500 dark:text-gray-400'}">${escHtml(label)}</span>
             ${isCur ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-brand-500 text-white font-bold">Hiện tại</span>' : ''}
           </div>
-          <div class="font-mono font-extrabold text-xs mt-1 ${val === 0 ? 'text-gray-400' : 'text-emerald-700 dark:text-emerald-400'}">${val.toLocaleString('vi-VN')} ₫</div>
+          <div class="font-mono font-extrabold text-xs mt-1 ${val === 0 ? 'text-gray-400' : 'text-emerald-700 dark:text-emerald-400'}">${val.toLocaleString('vi-VN')} ₫</div>
         </div>
       `;
     }).join('');
@@ -580,7 +580,7 @@ export function renderFnbSites(sites: SiteMasterItem[]): void {
             <td class="py-3 px-4 text-gray-500 dark:text-gray-400">${escHtml(s.address || 'Hệ thống căn tin Tân Long Group')}</td>
             <td class="py-3 px-3 font-mono tabular-nums text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">${escHtml(s.phone || '0900000000')}</td>
             <td class="py-3 px-3 text-right font-mono tabular-nums font-bold text-gray-900 dark:text-white whitespace-nowrap">
-              <div>${Number(s.budget ?? 1000000).toLocaleString('vi-VN')} ₫</div>
+              <div>${Number(s.budget ?? 1000000).toLocaleString('vi-VN')} ₫</div>
               ${Number((s as any).monthly_budgets_count || 0) > 0
                 ? `<button type="button" onclick="openSiteMonthlyBudgetModal('${escHtml(s.code)}')" class="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[10px] font-sans font-semibold hover:bg-emerald-100 cursor-pointer">Theo tháng (${Number((s as any).monthly_budgets_count)}T)</button>`
                 : `<div class="text-[10px] font-sans font-normal text-gray-400">Cố định các tháng</div>`}
@@ -633,7 +633,7 @@ export function renderFnbSites(sites: SiteMasterItem[]): void {
             <div class="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-gray-800 text-xs gap-2">
               <div>
                 <span class="text-gray-400">Ngân sách:</span>
-                <span class="font-bold text-gray-900 dark:text-white font-mono tabular-nums ml-1">${Number(s.budget ?? 1000000).toLocaleString('vi-VN')} ₫</span>
+                <span class="font-bold text-gray-900 dark:text-white font-mono tabular-nums ml-1">${Number(s.budget ?? 1000000).toLocaleString('vi-VN')} ₫</span>
                 ${Number((s as any).monthly_budgets_count || 0) > 0
                   ? `<button type="button" onclick="openSiteMonthlyBudgetModal('${escHtml(s.code)}')" class="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 text-[10px] font-semibold">Xem ${Number((s as any).monthly_budgets_count)}T</button>`
                   : ''}

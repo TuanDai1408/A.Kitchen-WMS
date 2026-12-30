@@ -3,8 +3,8 @@
  */
 
 export function formatVND(n: number | null | undefined): string {
-  if (n === null || n === undefined || isNaN(n)) return '0 ₫';
-  return Math.round(n).toLocaleString('vi-VN') + ' ₫';
+  if (n === null || n === undefined || isNaN(n)) return '0 ₫';
+  return Math.round(n).toLocaleString('vi-VN') + ' ₫';
 }
 
 export function formatCompactVND(n: number | null | undefined): { val: string; unit: string; full: string } {
@@ -14,20 +14,20 @@ export function formatCompactVND(n: number | null | undefined): { val: string; u
   const num = Number(n);
   const abs = Math.abs(num);
   const sign = num < 0 ? '-' : '';
-  const full = num.toLocaleString('vi-VN') + ' ₫';
+  const full = num.toLocaleString('vi-VN') + ' ₫';
 
   if (abs >= 1e9) {
     const formatted = (abs / 1e9).toLocaleString('vi-VN', {
       minimumFractionDigits: 0,
       maximumFractionDigits: 2
     });
-    return { val: sign + formatted, unit: 'tỷ ₫', full };
+    return { val: sign + formatted, unit: 'tỷ ₫', full };
   } else if (abs >= 1e6) {
     const formatted = (abs / 1e6).toLocaleString('vi-VN', {
       minimumFractionDigits: 0,
       maximumFractionDigits: 1
     });
-    return { val: sign + formatted, unit: 'tr ₫', full };
+    return { val: sign + formatted, unit: 'tr ₫', full };
   } else {
     return { val: sign + abs.toLocaleString('vi-VN'), unit: '₫', full };
   }

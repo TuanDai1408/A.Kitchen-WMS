@@ -186,7 +186,7 @@ export function renderFnbCountsTable(): void {
   const diffEl = document.getElementById('fnbCountMetricDiff');
   if (diffEl) diffEl.textContent = String(diffCount);
   const diffValEl = document.getElementById('fnbCountMetricDiffVal');
-  if (diffValEl) diffValEl.textContent = (totalDiffVal > 0 ? '+' : '') + Math.round(totalDiffVal).toLocaleString('vi-VN') + ' đ';
+  if (diffValEl) diffValEl.textContent = (totalDiffVal > 0 ? '+' : '') + Math.round(totalDiffVal).toLocaleString('vi-VN') + ' đ';
 
   // Desktop Table
   if (tbody) {
