@@ -69,6 +69,7 @@ let gInputInvView: 'items' | 'vouchers' = 'items';
 let gInputInvPage = 1;
 let gInputInvPageSize = 50;
 let gInputInvLoadedOnce = false;
+let gInputInvLoadedSite = '';
 
 function esc(v: unknown): string {
   return String(v ?? '')
@@ -103,16 +104,14 @@ function getEffectiveDate(r: InputInvoiceLine): string {
 
 function getActiveHeaderSite(): string {
   const w = window as any;
-  if (typeof w.getSelectedSiteCode === 'function') {
-    const s = String(w.getSelectedSiteCode() || '').trim().toUpperCase();
-    if (s) return s;
-  }
-  const sel = document.getElementById('globalSiteSelect') as HTMLSelectElement | null;
-  if (sel?.value) {
-    const m = sel.value.match(/\b([KDR]\d{3})\b/i);
-    return m ? m[1].toUpperCase() : sel.value.trim().toUpperCase();
-  }
-  return 'ALL';
+  const globalSel = (document.getElementById('globalBranchSelect') as HTMLSelectElement | null)?.value;
+  const globalSaved = localStorage.getItem('orbit_user_site');
+  const appBranch = w.App?.currentBranch ? String(w.App.currentBranch) : '';
+  const raw = String(globalSel || globalSaved || appBranch || 'ALL').trim();
+  if (!raw || raw.toUpperCase() === 'ALL' || raw.toLowerCase().includes('tất cả')) return 'ALL';
+  const m = raw.match(/\b([KDR]\d{3})\b/i);
+  if (m) return m[1].toUpperCase();
+  return raw.split('-')[0].trim().toUpperCase() || 'ALL';
 }
 
 function getCatBadge(code?: string | null, name?: string | null): string {
@@ -173,7 +172,8 @@ export function switchInputInvoicesView(view: 'items' | 'vouchers'): void {
 }
 
 export async function loadInputInvoices(forceReload = false): Promise<void> {
-  if (gInputInvLoadedOnce && !forceReload && gInputInvRaw.length > 0) {
+  const site = getActiveHeaderSite();
+  if (gInputInvLoadedOnce && !forceReload && gInputInvLoadedSite === site && gInputInvRaw.length > 0) {
     applyInputInvoiceFilters();
     return;
   }
@@ -181,11 +181,10 @@ export async function loadInputInvoices(forceReload = false): Promise<void> {
   const tbody = document.getElementById('inInvItemsTbody');
   const vtbody = document.getElementById('inInvVouchersTbody');
   const mob = document.getElementById('inInvMobileCards');
-  if (tbody) tbody.innerHTML = `<tr><td colspan="12" class="p-8 text-center text-gray-400">Đang tải dữ liệu hóa đơn đầu vào từ MISA...</td></tr>`;
+  if (tbody) tbody.innerHTML = `<tr><td colspan="12" class="p-8 text-center text-gray-400">Đang tải dữ liệu hóa đơn đầu vào (${site === 'ALL' ? 'Toàn chuỗi' : 'Site ' + site})...</td></tr>`;
   if (vtbody) vtbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-gray-400">Đang tải dữ liệu...</td></tr>`;
   if (mob) mob.innerHTML = `<div class="p-6 text-center text-gray-400 bg-white dark:bg-white/3 rounded-2xl border border-gray-200 dark:border-gray-800">Đang tải dữ liệu hóa đơn đầu vào...</div>`;
 
-  const site = getActiveHeaderSite();
   const fromEl = document.getElementById('inInvFromDate') as HTMLInputElement | null;
   const toEl = document.getElementById('inInvToDate') as HTMLInputElement | null;
 
@@ -203,6 +202,7 @@ export async function loadInputInvoices(forceReload = false): Promise<void> {
 
     gInputInvRaw = Array.isArray(json.data) ? json.data : [];
     gInputInvLoadedOnce = true;
+    gInputInvLoadedSite = site;
 
     // Populate category & supplier filter selects
     populateFacets(json.facets || { categories: [], suppliers: [] });
