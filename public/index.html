@@ -8022,63 +8022,78 @@
           </div>
         </div>
 
-        <!-- Filter Bar -->
-        <div class="filter-bar">
-          <div class="field flex-1 min-w-[220px]">
-            <label class="field-label">Tìm kiếm</label>
-            <div class="relative">
-              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-              <input type="text" id="inInvSearchInput" oninput="applyInputInvoiceFilters()" placeholder="Số HĐ, số CT, mã/tên hàng, NCC..." class="input pl-9 w-full">
+        <!-- Filter Bar (2-row responsive ERP layout) -->
+        <div class="bg-white dark:bg-white/[0.03] border border-gray-200 dark:border-gray-800 rounded-2xl p-3.5 sm:p-4 shadow-theme-xs space-y-3">
+          <!-- Row 1: Search + Primary Actions -->
+          <div class="flex flex-col sm:flex-row sm:items-end gap-2.5 sm:gap-3">
+            <div class="field flex-1 min-w-0">
+              <label class="field-label">Tìm kiếm</label>
+              <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" id="inInvSearchInput" oninput="applyInputInvoiceFilters()" placeholder="Số HĐ, số CT, mã/tên hàng, NCC, MST..." class="input pl-9 w-full">
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="resetInputInvoiceFilters()" class="btn btn-secondary h-[42px] px-3" title="Đặt lại bộ lọc">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                <span class="hidden md:inline text-xs">Đặt lại</span>
+              </button>
+              <button type="button" onclick="exportInputInvoicesToExcel()" class="btn btn-secondary h-[42px] px-3.5 text-xs">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                <span>Xuất Excel</span>
+              </button>
+              <button type="button" onclick="loadInputInvoices(true)" class="btn btn-primary h-[42px] px-3.5 text-xs">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                <span>Tải lại</span>
+              </button>
             </div>
           </div>
-          <div class="field min-w-[155px] in-inv-pu-filter">
-            <label class="field-label">Loại / Nhóm hàng</label>
-            <select id="inInvCategorySelect" onchange="applyInputInvoiceFilters()" class="select">
-              <option value="">Tất cả loại hàng</option>
-            </select>
+
+          <!-- Row 2A: Filters for Chứng từ mua hàng (Items / Vouchers) -->
+          <div id="inInvPuFiltersRow" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-gray-100 dark:border-gray-800/80">
+            <div class="field min-w-0">
+              <label class="field-label">Loại / Nhóm hàng</label>
+              <select id="inInvCategorySelect" onchange="applyInputInvoiceFilters()" class="select">
+                <option value="">Tất cả loại hàng</option>
+              </select>
+            </div>
+            <div class="field min-w-0">
+              <label class="field-label">Trạng thái hóa đơn</label>
+              <select id="inInvStatusSelect" onchange="applyInputInvoiceFilters()" class="select">
+                <option value="ALL">Tất cả chứng từ</option>
+                <option value="HAS_INV">Đã có số hóa đơn</option>
+                <option value="NO_INV">Chưa có số hóa đơn</option>
+              </select>
+            </div>
+            <div class="field min-w-0">
+              <label class="field-label">Đối chiếu PO</label>
+              <select id="inInvPoReconSelect" onchange="applyInputInvoiceFilters()" class="select">
+                <option value="ALL">Tất cả</option>
+                <option value="DIFF">Lệch SL / Lệch giá PO</option>
+                <option value="MATCHED_OK">Khớp PO (SL &amp; Giá)</option>
+                <option value="NO_PO">Không qua PO</option>
+              </select>
+            </div>
+            <div class="field min-w-0">
+              <label class="field-label">Nhà cung cấp</label>
+              <select id="inInvSupplierSelect" onchange="applyInputInvoiceFilters()" class="select">
+                <option value="">Tất cả nhà cung cấp</option>
+              </select>
+            </div>
           </div>
-          <div class="field min-w-[155px] in-inv-pu-filter">
-            <label class="field-label">Trạng thái hóa đơn</label>
-            <select id="inInvStatusSelect" onchange="applyInputInvoiceFilters()" class="select">
-              <option value="ALL">Tất cả chứng từ</option>
-              <option value="HAS_INV">Đã có số hóa đơn</option>
-              <option value="NO_INV">Chưa có số hóa đơn</option>
-            </select>
-          </div>
-          <div class="field min-w-[155px] in-inv-pu-filter">
-            <label class="field-label">Đối chiếu PO</label>
-            <select id="inInvPoReconSelect" onchange="applyInputInvoiceFilters()" class="select">
-              <option value="ALL">Tất cả</option>
-              <option value="DIFF">Lệch SL / Lệch giá PO</option>
-              <option value="MATCHED_OK">Khớp PO (SL &amp; Giá)</option>
-              <option value="NO_PO">Không qua PO</option>
-            </select>
-          </div>
-          <div class="field min-w-[180px] flex-1 in-inv-pu-filter">
-            <label class="field-label">Nhà cung cấp</label>
-            <select id="inInvSupplierSelect" onchange="applyInputInvoiceFilters()" class="select">
-              <option value="">Tất cả nhà cung cấp</option>
-            </select>
-          </div>
-          <div id="inInvEinvStatusField" class="field min-w-[210px] hidden">
-            <label class="field-label">Trạng thái hạch toán MISA</label>
-            <select id="inInvEinvStatusSelect" onchange="applyInputInvoiceFilters()" class="select">
-              <option value="UNPOSTED">Chưa hạch toán chứng từ</option>
-              <option value="HINT">Gợi ý khớp CT chưa gắn số HĐ</option>
-              <option value="POSTED">Đã hạch toán chứng từ</option>
-              <option value="ALL">Tất cả HĐĐT (TCT)</option>
-            </select>
-          </div>
-          <div class="flex items-end gap-2 shrink-0">
-            <button type="button" onclick="resetInputInvoiceFilters()" class="btn btn-secondary h-10 px-3" title="Đặt lại bộ lọc">
-              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-            </button>
-            <button type="button" onclick="exportInputInvoicesToExcel()" class="btn btn-secondary h-10 px-3.5">
-              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel
-            </button>
-            <button type="button" onclick="loadInputInvoices(true)" class="btn btn-primary h-10 px-3.5">
-              <i data-lucide="refresh-cw" class="w-4 h-4"></i> Tải lại
-            </button>
+
+          <!-- Row 2B: Filters for HĐĐT (TCT / MISA meInvoice) -->
+          <div id="inInvEinvFiltersRow" class="hidden grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 pt-3 border-t border-gray-100 dark:border-gray-800/80 items-end">
+            <div class="field min-w-0 lg:col-span-4">
+              <label class="field-label">Trạng thái hạch toán MISA</label>
+              <select id="inInvEinvStatusSelect" onchange="applyInputInvoiceFilters()" class="select">
+                <option value="UNPOSTED">Chưa hạch toán chứng từ</option>
+                <option value="HINT">Gợi ý khớp CT chưa gắn số HĐ</option>
+                <option value="POSTED">Đã hạch toán chứng từ</option>
+                <option value="ALL">Tất cả HĐĐT (TCT)</option>
+              </select>
+            </div>
+            <div id="inInvEinvQuickStats" class="lg:col-span-8 flex flex-wrap items-center gap-2 text-xs"></div>
           </div>
         </div>
 
@@ -8147,7 +8162,7 @@
           </div>
 
           <!-- View 3: Hóa đơn điện tử (TCT / MISA meInvoice - bao gồm chưa hạch toán) -->
-          <div id="inInvEinvoicesNotice" class="hidden rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+          <div id="inInvEinvoicesNotice" class="hidden rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200 items-start gap-2">
             <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400"></i>
             <span>Danh sách toàn bộ <strong>Hóa đơn điện tử (Tổng cục Thuế)</strong> đồng bộ về MISA. Các hóa đơn chưa hạch toán thành Chứng từ mua hàng sẽ chưa có thông tin Kho/Site nên hiển thị chung toàn công ty để Admin theo dõi &amp; nhắc kế toán hạch toán.</span>
           </div>

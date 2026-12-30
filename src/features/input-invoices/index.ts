@@ -231,7 +231,8 @@ export function switchInputInvoicesView(view: 'items' | 'vouchers' | 'einvoices'
   const wrapVouchers = document.getElementById('inInvVouchersTableWrap');
   const wrapEinvoices = document.getElementById('inInvEinvoicesTableWrap');
   const einvNotice = document.getElementById('inInvEinvoicesNotice');
-  const einvFilterField = document.getElementById('inInvEinvStatusField');
+  const puFiltersRow = document.getElementById('inInvPuFiltersRow');
+  const einvFiltersRow = document.getElementById('inInvEinvFiltersRow');
 
   const activeCls = ['bg-brand-500', 'text-white', 'shadow-theme-xs'];
   const inactiveCls = ['text-gray-600', 'dark:text-gray-300', 'hover:bg-gray-100', 'dark:hover:bg-white/5'];
@@ -262,13 +263,21 @@ export function switchInputInvoicesView(view: 'items' | 'vouchers' | 'einvoices'
   }
   if (einvNotice) {
     einvNotice.classList.toggle('hidden', view !== 'einvoices');
+    einvNotice.classList.toggle('flex', view === 'einvoices');
   }
-  if (einvFilterField) {
-    einvFilterField.classList.toggle('hidden', view !== 'einvoices');
+  if (puFiltersRow) {
+    puFiltersRow.classList.toggle('hidden', view === 'einvoices');
+    puFiltersRow.classList.toggle('grid', view !== 'einvoices');
   }
-  document.querySelectorAll('#fnb-input-invoices .in-inv-pu-filter').forEach(el => {
-    el.classList.toggle('hidden', view === 'einvoices');
-  });
+  if (einvFiltersRow) {
+    einvFiltersRow.classList.toggle('hidden', view !== 'einvoices');
+    einvFiltersRow.classList.toggle('grid', view === 'einvoices');
+  }
+
+  if (view === 'einvoices' && gEinvoicesRaw.length === 0) {
+    void loadInputInvoices(true);
+    return;
+  }
 
   updateKpis();
   renderInputInvoicesPage();
@@ -323,7 +332,31 @@ export async function loadInputInvoices(forceReload = false): Promise<void> {
       if (einvJson && einvJson.success) {
         gEinvoicesRaw = Array.isArray(einvJson.data) ? einvJson.data : [];
         gEinvoicesSummary = einvJson.summary || gEinvoicesSummary;
+      } else {
+        gEinvoicesRaw = [];
+        if (etbody) etbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-rose-500">Lỗi tải HĐĐT: ${esc(einvJson?.error || 'Không xác định')}</td></tr>`;
       }
+    } else if (einvResp) {
+      gEinvoicesRaw = [];
+      if (etbody) etbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-rose-500">Không thể tải danh sách HĐĐT (HTTP ${einvResp.status}). Vui lòng bấm Tải lại.</td></tr>`;
+    }
+
+    // Update quick stats pills for E-invoices filter row
+    const quickStats = document.getElementById('inInvEinvQuickStats');
+    if (quickStats) {
+      const s = gEinvoicesSummary;
+      quickStats.innerHTML = `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 font-medium">
+          Tổng HĐĐT: <strong class="num">${Number(s.total_einvoices || 0).toLocaleString('vi-VN')}</strong>
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 font-medium">
+          Đã hạch toán: <strong class="num">${Number(s.posted_count || 0).toLocaleString('vi-VN')}</strong>
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-medium">
+          Chưa hạch toán: <strong class="num">${Number(s.unposted_count || 0).toLocaleString('vi-VN')}</strong>
+        </span>
+        ${Number(s.hint_count || 0) > 0 ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/60 font-medium">Gợi ý khớp CT: <strong class="num">${Number(s.hint_count).toLocaleString('vi-VN')}</strong></span>` : ''}
+      `;
     }
 
     // Update unposted badge on button
