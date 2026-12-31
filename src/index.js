@@ -12796,6 +12796,7 @@ export default {
                      THEN LTRIM(LTRIM(RTRIM(inv_no)), '0')
                      ELSE UPPER(LTRIM(RTRIM(COALESCE(inv_no, '')))) END AS norm_inv,
                 STRING_AGG(DISTINCT refno, ', ') AS refnos,
+                MAX(refid) AS sample_refid,
                 STRING_AGG(DISTINCT NULLIF(UPPER(TRIM(COALESCE(stock_code, ''))), ''), ', ') AS stock_codes
               FROM wms.misa_pu_voucher_details
               WHERE LTRIM(RTRIM(COALESCE(inv_no, ''))) <> ''
@@ -12813,6 +12814,8 @@ export default {
             ih_base AS (
               SELECT
                 ih.invoice_id,
+                ih.inv_bot_id,
+                COALESCE(ih.misa_url, '') AS misa_url,
                 TO_CHAR(ih.invoice_date, 'YYYY-MM-DD') AS invoice_date,
                 ih.template_no_series,
                 ih.series,
@@ -12837,6 +12840,8 @@ export default {
             )
             SELECT
               b.invoice_id,
+              b.inv_bot_id,
+              b.misa_url,
               b.invoice_date,
               b.template_no_series,
               b.series,
@@ -12854,6 +12859,7 @@ export default {
               b.item_count,
               CASE WHEN pi.norm_inv IS NOT NULL THEN 1 ELSE 0 END AS is_posted,
               COALESCE(pi.refnos, '') AS matched_refnos,
+              COALESCE(pi.sample_refid, '') AS matched_refid,
               COALESCE(pi.stock_codes, '') AS matched_stocks,
               CASE WHEN pi.norm_inv IS NULL THEN COALESCE((
                 SELECT pni.refno FROM pu_no_inv pni
@@ -12871,6 +12877,7 @@ export default {
             LEFT JOIN (
               SELECT norm_inv,
                      STRING_AGG(DISTINCT refnos, ', ') AS refnos,
+                     MAX(sample_refid) AS sample_refid,
                      STRING_AGG(DISTINCT NULLIF(stock_codes, ''), ', ') AS stock_codes
               FROM pu_with_inv
               WHERE norm_inv <> ''
@@ -12938,6 +12945,30 @@ export default {
         } catch (err) {
           console.error('GET /api/fnb/input-invoices/einvoice-items error:', err);
           return new Response(JSON.stringify({ success: false, error: err.message || 'Lỗi tải chi tiết HĐĐT' }), { headers: corsHeaders, status: 500 });
+        }
+      }
+
+      // 3.64d GẮN / CẬP NHẬT ĐƯỜNG LINK HÓA ĐƠN TRÊN MISA (PATCH/POST /api/fnb/input-invoices/einvoice-link)
+      if ((pathname === '/api/fnb/input-invoices/einvoice-link' || pathname === '/fnb/input-invoices/einvoice-link') && (request.method === 'PATCH' || request.method === 'POST')) {
+        try {
+          const body = await request.json();
+          const invoiceId = String(body?.invoice_id || '').trim();
+          const misaUrl = String(body?.misa_url || '').trim();
+          if (!invoiceId) {
+            return new Response(JSON.stringify({ success: false, error: 'Thiếu invoice_id' }), { headers: corsHeaders, status: 400 });
+          }
+          if (misaUrl && !/^https?:\/\/\S+$/i.test(misaUrl)) {
+            return new Response(JSON.stringify({ success: false, error: 'Đường link phải bắt đầu bằng http:// hoặc https://' }), { headers: corsHeaders, status: 400 });
+          }
+          await db.query(env, `
+            UPDATE wms.misa_invoice_headers
+            SET misa_url = ?, updated_at = NOW()
+            WHERE invoice_id = ?
+          `, [misaUrl || null, invoiceId]);
+          return new Response(JSON.stringify({ success: true, invoice_id: invoiceId, misa_url: misaUrl }), { headers: corsHeaders });
+        } catch (err) {
+          console.error('PATCH /api/fnb/input-invoices/einvoice-link error:', err);
+          return new Response(JSON.stringify({ success: false, error: err.message || 'Lỗi lưu đường link MISA' }), { headers: corsHeaders, status: 500 });
         }
       }
 
