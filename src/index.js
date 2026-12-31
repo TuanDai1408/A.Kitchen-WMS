@@ -12815,7 +12815,7 @@ export default {
               SELECT
                 ih.invoice_id,
                 ih.inv_bot_id,
-                COALESCE(NULLIF(TRIM(ih.misa_url), ''), 'https://app.meinvoice.vn/inbot/invoice/' || ih.invoice_id || '?callfrom=3&taxcode=0319494667') AS misa_url,
+                COALESCE(ih.misa_url, '') AS misa_url,
                 COALESCE(ih.pdf_path, '') AS pdf_path,
                 TO_CHAR(ih.invoice_date, 'YYYY-MM-DD') AS invoice_date,
                 ih.template_no_series,
@@ -12890,7 +12890,12 @@ export default {
           `;
 
           const { rows: listRows } = await db.query(env, sql, binds);
-          const list = listRows || [];
+          const list = (listRows || []).map(r => ({
+            ...r,
+            misa_url: (r.misa_url && String(r.misa_url).trim())
+              ? String(r.misa_url).trim()
+              : (r.invoice_id ? `https://app.meinvoice.vn/inbot/invoice/${encodeURIComponent(r.invoice_id)}?callfrom=3&taxcode=0319494667` : '')
+          }));
           let postedCount = 0;
           let unpostedCount = 0;
           let hintCount = 0;
