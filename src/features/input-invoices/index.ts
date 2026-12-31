@@ -108,6 +108,7 @@ function getEinvoiceMisaUrl(e: MisaEinvoiceHeader): string {
 
 interface MisaEinvoiceItem {
   id: string;
+  invoice_id?: string | null;
   line_number?: number | null;
   item_code?: string | null;
   item_name?: string | null;
@@ -120,6 +121,11 @@ interface MisaEinvoiceItem {
   discount_amount?: number;
   amount: number;
   nature_text?: string | null;
+  invoice_no?: string | null;
+  invoice_date?: string | null;
+  template_no_series?: string | null;
+  seller_tax_code?: string | null;
+  seller_name?: string | null;
 }
 
 let gInputInvRaw: InputInvoiceLine[] = [];
@@ -1325,7 +1331,7 @@ export async function exportInputInvoicesToExcel(): Promise<void> {
   const w = window as any;
   const today = new Date().toISOString().slice(0, 10);
 
-  // 1. Chế độ HĐĐT (TCT): xuất đúng template 14 cột giống sheet Theo_HoaDon
+  // 1. Chế độ HĐĐT (TCT): xuất 2 sheet (Theo_HoaDon_TCT giống template Theo_HoaDon + ChiTiet_HangHoa_TCT)
   if (gInputInvView === 'einvoices') {
     const list = gEinvoicesFiltered;
     if (!list.length) {
@@ -1333,6 +1339,9 @@ export async function exportInputInvoicesToExcel(): Promise<void> {
       return;
     }
     const fileName = `A.Kitchen_HDDT_TCT_${today}.xlsx`;
+    const invMap = new Map<string, MisaEinvoiceHeader>();
+    list.forEach(e => invMap.set(e.invoice_id, e));
+
     const summaryRows: InvoiceSummaryExportRow[] = list.map(e => {
       const isPosted = Number(e.is_posted) === 1;
       return {
@@ -1357,25 +1366,153 @@ export async function exportInputInvoicesToExcel(): Promise<void> {
     });
 
     try {
+      // Tải chi tiết dòng hàng cho các HĐĐT trong kỳ đang chọn
+      const range = typeof getGlobalDateRange === 'function' ? getGlobalDateRange() : { startDate: '', endDate: '' };
+      const fromDate = String(range?.startDate || '').trim().slice(0, 10);
+      const toDate = String(range?.endDate || '').trim().slice(0, 10);
+      const qParams = new URLSearchParams();
+      if (fromDate) qParams.set('from', fromDate);
+      if (toDate) qParams.set('to', toDate);
+
+      let einvItems: MisaEinvoiceItem[] = [];
+      try {
+        const dResp = await fetch(`/api/fnb/input-invoices/einvoice-items?${qParams.toString()}`, { cache: 'no-store' });
+        if (dResp.ok) {
+          const dJson = await dResp.json();
+          if (dJson?.success && Array.isArray(dJson.data)) {
+            einvItems = (dJson.data as MisaEinvoiceItem[]).filter(it => it.invoice_id && invMap.has(it.invoice_id));
+          }
+        }
+      } catch {
+        // Fallback: vẫn xuất được sheet tổng hợp nếu không tải được chi tiết
+      }
+
       if (typeof w.ExcelJS !== 'undefined') {
         const wb = new w.ExcelJS.Workbook();
+        // Sheet 1: Tổng hợp theo hóa đơn (cùng template 14 cột với Theo_HoaDon)
         buildInvoiceSummaryExcelJsSheet(
           wb,
           'Theo_HoaDon_TCT',
           'BÁO CÁO HÓA ĐƠN ĐIỆN TỬ ĐẦU VÀO (TỔNG CỤC THUẾ / MISA)',
-          `Ngày xuất: ${fmtDateVi(today)} • Tổng số hóa đơn: ${summaryRows.length.toLocaleString('vi-VN')}`,
+          `Ngày xuất: ${fmtDateVi(today)} • Tổng số hóa đơn: ${summaryRows.length.toLocaleString('vi-VN')} • Tổng dòng hàng: ${einvItems.length.toLocaleString('vi-VN')}`,
           summaryRows
         );
+
+        // Sheet 2: Chi tiết từng dòng hàng hóa trên HĐĐT
+        const ws = wb.addWorksheet('ChiTiet_HangHoa_TCT', { views: [{ state: 'frozen', ySplit: 4 }] });
+        ws.mergeCells('A1:P1');
+        ws.getCell('A1').value = 'CHI TIẾT HÀNG HÓA / DỊCH VỤ TRÊN HÓA ĐƠN ĐIỆN TỬ (TCT / MISA)';
+        ws.getCell('A1').font = { name: 'Aptos', size: 14, bold: true, color: { argb: 'FF1F4E79' } };
+        ws.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
+        ws.getRow(1).height = 26;
+
+        ws.mergeCells('A2:P2');
+        ws.getCell('A2').value = `Ngày xuất: ${fmtDateVi(today)} • Tổng dòng hàng: ${einvItems.length.toLocaleString('vi-VN')} • Thuộc ${summaryRows.length.toLocaleString('vi-VN')} hóa đơn`;
+        ws.getCell('A2').font = { name: 'Aptos', size: 10, italic: true, color: { argb: 'FF555555' } };
+        ws.getCell('A2').alignment = { horizontal: 'center' };
+
+        const dHeaders = [
+          'STT', 'Ngày HĐ', 'Số Hóa Đơn', 'Ký Hiệu', 'MST NCC', 'Tên Nhà Cung Cấp',
+          'Dòng', 'Mã Hàng (HĐĐT)', 'Tên Hàng Hóa / Dịch Vụ', 'ĐVT',
+          'Số Lượng', 'Đơn Giá', 'Tiền Hàng', 'Thuế Suất (%)', 'Thuế VAT', 'Tổng Thanh Toán'
+        ];
+        const hdrRow = ws.getRow(4);
+        hdrRow.values = dHeaders;
+        hdrRow.height = 24;
+        hdrRow.eachCell((cell: any) => {
+          cell.font = { name: 'Aptos', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E79' } };
+          cell.alignment = { horizontal: 'center', vertical: 'middle' };
+          cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
+        });
+
+        let sumP = 0, sumV = 0, sumG = 0;
+        einvItems.forEach((it, idx) => {
+          const hdr = it.invoice_id ? invMap.get(it.invoice_id) : undefined;
+          const pa = Number(it.amount_without_vat || 0);
+          const va = Number(it.vat_amount || 0);
+          const grand = Number(it.amount || 0);
+          sumP += pa; sumV += va; sumG += grand;
+          const row = ws.addRow([
+            idx + 1,
+            fmtDateVi(it.invoice_date || hdr?.invoice_date),
+            it.invoice_no || hdr?.invoice_no || '',
+            it.template_no_series || hdr?.template_no_series || hdr?.series || '',
+            it.seller_tax_code || hdr?.seller_tax_code || '',
+            it.seller_name || hdr?.seller_name || '',
+            Number(it.line_number || idx + 1),
+            it.item_code || '',
+            it.item_name || '',
+            it.unit_name || '',
+            Number(it.quantity || 0),
+            Number(it.unit_price || 0),
+            pa,
+            Number(it.vat_rate || 0),
+            va,
+            grand,
+          ]);
+          row.eachCell((cell: any, col: number) => {
+            cell.font = { name: 'Aptos', size: 10 };
+            cell.border = { top: { style: 'thin', color: { argb: 'FFE5E7EB' } }, bottom: { style: 'thin', color: { argb: 'FFE5E7EB' } }, left: { style: 'thin', color: { argb: 'FFE5E7EB' } }, right: { style: 'thin', color: { argb: 'FFE5E7EB' } } };
+            if (col >= 11 && col <= 16) {
+              cell.alignment = { horizontal: 'right' };
+              cell.numFmt = col === 11 ? '#,##0.###' : '#,##0';
+            } else if ([1, 2, 3, 4, 5, 7, 8, 10].includes(col)) {
+              cell.alignment = { horizontal: 'center' };
+            }
+          });
+        });
+
+        const totRow = ws.addRow(['', 'TỔNG CỘNG', '', '', '', '', '', '', '', '', '', '', sumP, '', sumV, sumG]);
+        totRow.eachCell((cell: any, col: number) => {
+          cell.font = { name: 'Aptos', size: 11, bold: true };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
+          if (col === 13 || col === 15 || col === 16) {
+            cell.alignment = { horizontal: 'right' };
+            cell.numFmt = '#,##0';
+          }
+        });
+
+        ws.columns = [
+          { width: 6 }, { width: 12 }, { width: 13 }, { width: 12 }, { width: 15 }, { width: 32 },
+          { width: 7 }, { width: 14 }, { width: 36 }, { width: 9 },
+          { width: 11 }, { width: 14 }, { width: 15 }, { width: 12 }, { width: 14 }, { width: 16 },
+        ];
+        ws.autoFilter = { from: 'A4', to: `P${einvItems.length + 4}` };
+
         await downloadExcelJsWorkbook(wb, fileName);
-        if (typeof w.showToast === 'function') w.showToast(`Đã xuất file Excel HĐĐT: ${fileName}`, 'success');
+        if (typeof w.showToast === 'function') w.showToast(`Đã xuất file Excel HĐĐT 2 sheet (Theo hóa đơn & Chi tiết): ${fileName}`, 'success');
         return;
       }
       if (typeof w.XLSX !== 'undefined') {
-        const ws = w.XLSX.utils.json_to_sheet(buildInvoiceSummaryXlsxRows(summaryRows));
         const wb = w.XLSX.utils.book_new();
-        w.XLSX.utils.book_append_sheet(wb, ws, 'Theo_HoaDon_TCT');
+        const ws1 = w.XLSX.utils.json_to_sheet(buildInvoiceSummaryXlsxRows(summaryRows));
+        w.XLSX.utils.book_append_sheet(wb, ws1, 'Theo_HoaDon_TCT');
+        const detailRows = einvItems.map((it, idx) => {
+          const hdr = it.invoice_id ? invMap.get(it.invoice_id) : undefined;
+          return {
+            STT: idx + 1,
+            'Ngày HĐ': fmtDateVi(it.invoice_date || hdr?.invoice_date),
+            'Số Hóa Đơn': it.invoice_no || hdr?.invoice_no || '',
+            'Ký Hiệu': it.template_no_series || hdr?.template_no_series || '',
+            'MST NCC': it.seller_tax_code || hdr?.seller_tax_code || '',
+            'Tên Nhà Cung Cấp': it.seller_name || hdr?.seller_name || '',
+            'Dòng': Number(it.line_number || idx + 1),
+            'Mã Hàng (HĐĐT)': it.item_code || '',
+            'Tên Hàng Hóa / Dịch Vụ': it.item_name || '',
+            'ĐVT': it.unit_name || '',
+            'Số Lượng': Number(it.quantity || 0),
+            'Đơn Giá': Number(it.unit_price || 0),
+            'Tiền Hàng': Number(it.amount_without_vat || 0),
+            'Thuế Suất (%)': Number(it.vat_rate || 0),
+            'Thuế VAT': Number(it.vat_amount || 0),
+            'Tổng Thanh Toán': Number(it.amount || 0),
+          };
+        });
+        const ws2 = w.XLSX.utils.json_to_sheet(detailRows);
+        w.XLSX.utils.book_append_sheet(wb, ws2, 'ChiTiet_HangHoa_TCT');
         w.XLSX.writeFile(wb, fileName);
-        if (typeof w.showToast === 'function') w.showToast(`Đã xuất file Excel HĐĐT: ${fileName}`, 'success');
+        if (typeof w.showToast === 'function') w.showToast(`Đã xuất file Excel HĐĐT 2 sheet (Theo hóa đơn & Chi tiết): ${fileName}`, 'success');
       }
     } catch (err: any) {
       if (typeof w.showToast === 'function') w.showToast('Lỗi xuất Excel: ' + (err?.message || 'Không xác định'), 'error');

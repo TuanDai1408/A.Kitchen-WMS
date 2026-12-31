@@ -12924,23 +12924,51 @@ export default {
         }
       }
 
-      // 3.64c CHI TIẾT DÒNG HÀNG CỦA 1 HÓA ĐƠN ĐIỆN TỬ (MISA MEINVOICE)
+      // 3.64c CHI TIẾT DÒNG HÀNG CỦA HÓA ĐƠN ĐIỆN TỬ (MISA MEINVOICE - 1 HĐ HOẶC TOÀN KỲ ĐỂ XUẤT EXCEL)
       if ((pathname === '/api/fnb/input-invoices/einvoice-items' || pathname === '/fnb/input-invoices/einvoice-items') && request.method === 'GET') {
         try {
           const invoiceId = (searchParams.get('invoice_id') || '').trim();
-          if (!invoiceId) {
-            return new Response(JSON.stringify({ success: false, error: 'Thiếu invoice_id' }), { headers: corsHeaders, status: 400 });
+          const fromDate = (searchParams.get('from') || '').trim();
+          const toDate = (searchParams.get('to') || '').trim();
+
+          if (invoiceId) {
+            const { rows: itemRows } = await db.query(env, `
+              SELECT
+                id, invoice_id, line_number, item_code, item_name, unit_name,
+                quantity, unit_price, amount_without_vat, vat_rate, vat_amount,
+                discount_rate, discount_amount, amount_after_discount, amount,
+                nature_text, is_promotion, invoice_no, TO_CHAR(invoice_date, 'YYYY-MM-DD') AS invoice_date,
+                template_no_series, seller_tax_code, seller_name
+              FROM wms.misa_invoice_details
+              WHERE invoice_id = ?
+              ORDER BY line_number ASC NULLS LAST, id ASC
+            `, [invoiceId]);
+            return new Response(JSON.stringify({ success: true, data: itemRows || [] }), { headers: corsHeaders });
           }
+
+          const conds = [];
+          const binds = [];
+          if (/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) {
+            conds.push(`invoice_date >= ?::date`);
+            binds.push(fromDate);
+          }
+          if (/^\d{4}-\d{2}-\d{2}$/.test(toDate)) {
+            conds.push(`invoice_date <= ?::date`);
+            binds.push(toDate);
+          }
+          const whereSql = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
           const { rows: itemRows } = await db.query(env, `
             SELECT
               id, invoice_id, line_number, item_code, item_name, unit_name,
               quantity, unit_price, amount_without_vat, vat_rate, vat_amount,
               discount_rate, discount_amount, amount_after_discount, amount,
-              nature_text, is_promotion
+              nature_text, is_promotion, invoice_no, TO_CHAR(invoice_date, 'YYYY-MM-DD') AS invoice_date,
+              template_no_series, seller_tax_code, seller_name
             FROM wms.misa_invoice_details
-            WHERE invoice_id = ?
-            ORDER BY line_number ASC NULLS LAST, id ASC
-          `, [invoiceId]);
+            ${whereSql}
+            ORDER BY invoice_date DESC NULLS LAST, invoice_no DESC, line_number ASC NULLS LAST, id ASC
+            LIMIT 5000
+          `, binds);
           return new Response(JSON.stringify({ success: true, data: itemRows || [] }), { headers: corsHeaders });
         } catch (err) {
           console.error('GET /api/fnb/input-invoices/einvoice-items error:', err);
