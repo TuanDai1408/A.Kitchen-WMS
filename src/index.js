@@ -12609,8 +12609,24 @@ export default {
               v.identification_number,
               v.inventory_item_code,
               v.inventory_item_name,
-              v.inventory_item_category_code,
-              v.inventory_item_category_name,
+              CASE
+                WHEN NULLIF(TRIM(COALESCE(v.inventory_item_category_code, '')), '') IS NOT NULL THEN TRIM(v.inventory_item_category_code)
+                WHEN v.debit_account LIKE '152%' THEN 'NVL'
+                WHEN v.debit_account LIKE '153%' THEN 'CCDC'
+                WHEN v.debit_account LIKE '156%' THEN 'HH'
+                WHEN v.debit_account LIKE '211%' THEN 'TS'
+                WHEN v.debit_account LIKE '6%' THEN 'DV'
+                ELSE ''
+              END AS inventory_item_category_code,
+              CASE
+                WHEN NULLIF(TRIM(COALESCE(v.inventory_item_category_code, '')), '') IS NOT NULL THEN COALESCE(NULLIF(TRIM(v.inventory_item_category_name), ''), TRIM(v.inventory_item_category_code))
+                WHEN v.debit_account LIKE '152%' THEN 'Nguyên vật liệu (TK 152)'
+                WHEN v.debit_account LIKE '153%' THEN 'Công cụ dụng cụ (TK 153)'
+                WHEN v.debit_account LIKE '156%' THEN 'Hàng hóa (TK 156)'
+                WHEN v.debit_account LIKE '211%' THEN 'Tài sản cố định (TK 211)'
+                WHEN v.debit_account LIKE '6%' THEN 'Dịch vụ / Chi phí'
+                ELSE ''
+              END AS inventory_item_category_name,
               v.description,
               v.journal_memo,
               v.unit_name,

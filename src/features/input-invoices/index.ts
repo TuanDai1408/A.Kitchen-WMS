@@ -307,6 +307,35 @@ export function switchInputInvoicesView(view: 'items' | 'vouchers' | 'einvoices'
   renderInputInvoicesPage();
 }
 
+function renderEinvoiceQuickStatsPills(): void {
+  const quickStats = document.getElementById('inInvEinvQuickStats');
+  if (!quickStats) return;
+  const s = gEinvoicesSummary;
+  const cur = ((document.getElementById('inInvEinvStatusSelect') as HTMLSelectElement | null)?.value || 'UNPOSTED').trim();
+
+  const pillCls = (key: string, base: string, activeRing: string) =>
+    `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-medium transition-all cursor-pointer select-none ${base} ${cur === key ? activeRing + ' ring-2 ring-offset-1 dark:ring-offset-gray-900 shadow-xs' : 'opacity-80 hover:opacity-100'}`;
+
+  quickStats.innerHTML = `
+    <button type="button" onclick="selectEinvoiceStatusFilter('ALL')" class="${pillCls('ALL', 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200/80 dark:border-gray-700', 'ring-gray-400 dark:ring-gray-500')}">
+      Tổng HĐĐT: <strong class="num">${Number(s.total_einvoices || 0).toLocaleString('vi-VN')}</strong>
+    </button>
+    <button type="button" onclick="selectEinvoiceStatusFilter('POSTED')" class="${pillCls('POSTED', 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60', 'ring-emerald-500')}">
+      Đã hạch toán: <strong class="num">${Number(s.posted_count || 0).toLocaleString('vi-VN')}</strong>
+    </button>
+    <button type="button" onclick="selectEinvoiceStatusFilter('UNPOSTED')" class="${pillCls('UNPOSTED', 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60', 'ring-amber-500')}">
+      Chưa hạch toán: <strong class="num">${Number(s.unposted_count || 0).toLocaleString('vi-VN')}</strong>
+    </button>
+    ${Number(s.hint_count || 0) > 0 ? `<button type="button" onclick="selectEinvoiceStatusFilter('HINT')" class="${pillCls('HINT', 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/60', 'ring-sky-500')}">Gợi ý khớp CT: <strong class="num">${Number(s.hint_count).toLocaleString('vi-VN')}</strong></button>` : ''}
+  `;
+}
+
+export function selectEinvoiceStatusFilter(status: 'ALL' | 'POSTED' | 'UNPOSTED' | 'HINT'): void {
+  const el = document.getElementById('inInvEinvStatusSelect') as HTMLSelectElement | null;
+  if (el) el.value = status;
+  applyInputInvoiceFilters();
+}
+
 export async function loadInputInvoices(forceReload = false): Promise<void> {
   const site = getActiveHeaderSite();
   const range = typeof getGlobalDateRange === 'function' ? getGlobalDateRange() : { startDate: '', endDate: '' };
@@ -365,23 +394,7 @@ export async function loadInputInvoices(forceReload = false): Promise<void> {
       if (etbody) etbody.innerHTML = `<tr><td colspan="10" class="p-8 text-center text-rose-500">Không thể tải danh sách HĐĐT (HTTP ${einvResp.status}). Vui lòng bấm Tải lại.</td></tr>`;
     }
 
-    // Update quick stats pills for E-invoices filter row
-    const quickStats = document.getElementById('inInvEinvQuickStats');
-    if (quickStats) {
-      const s = gEinvoicesSummary;
-      quickStats.innerHTML = `
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 font-medium">
-          Tổng HĐĐT: <strong class="num">${Number(s.total_einvoices || 0).toLocaleString('vi-VN')}</strong>
-        </span>
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 font-medium">
-          Đã hạch toán: <strong class="num">${Number(s.posted_count || 0).toLocaleString('vi-VN')}</strong>
-        </span>
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-medium">
-          Chưa hạch toán: <strong class="num">${Number(s.unposted_count || 0).toLocaleString('vi-VN')}</strong>
-        </span>
-        ${Number(s.hint_count || 0) > 0 ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/60 font-medium">Gợi ý khớp CT: <strong class="num">${Number(s.hint_count).toLocaleString('vi-VN')}</strong></span>` : ''}
-      `;
-    }
+    renderEinvoiceQuickStatsPills();
 
     // Update unposted badge on button
     const badge = document.getElementById('inInvUnpostedBadge');
@@ -539,6 +552,7 @@ export function applyInputInvoiceFilters(): void {
     return true;
   });
 
+  renderEinvoiceQuickStatsPills();
   updateKpis();
   gInputInvPage = 1;
   renderInputInvoicesPage();
@@ -1705,6 +1719,7 @@ export function initInputInvoicesGlobals(): void {
   const w = window as any;
   w.loadInputInvoices = loadInputInvoices;
   w.applyInputInvoiceFilters = applyInputInvoiceFilters;
+  w.selectEinvoiceStatusFilter = selectEinvoiceStatusFilter;
   w.switchInputInvoicesView = switchInputInvoicesView;
   w.openInputInvoiceDetailModal = openInputInvoiceDetailModal;
   w.openEinvoiceDetailModal = openEinvoiceDetailModal;
