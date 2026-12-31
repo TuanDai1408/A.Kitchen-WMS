@@ -7954,15 +7954,15 @@
             </p>
           </div>
           <div class="inline-flex flex-wrap items-center p-1 rounded-xl bg-white dark:bg-white/[0.04] border border-gray-200 dark:border-gray-800 shadow-theme-xs self-start sm:self-auto gap-0.5">
-            <button type="button" id="inInvBtnViewItems" onclick="switchInputInvoicesView('items')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-brand-500 text-white shadow-theme-xs">
-              <i data-lucide="list" class="w-3.5 h-3.5"></i> Chi tiết hàng hóa
+            <button type="button" id="inInvBtnViewEinvoices" onclick="switchInputInvoicesView('einvoices')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5">
+              <i data-lucide="file-warning" class="w-3.5 h-3.5"></i> Hóa đơn điện tử (TCT)
+              <span id="inInvUnpostedBadge" class="hidden inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 num">0</span>
             </button>
             <button type="button" id="inInvBtnViewVouchers" onclick="switchInputInvoicesView('vouchers')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5">
-              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Theo hóa đơn / CT
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Chứng từ mua hàng (Đã nhập kho)
             </button>
-            <button type="button" id="inInvBtnViewEinvoices" onclick="switchInputInvoicesView('einvoices')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/5">
-              <i data-lucide="file-warning" class="w-3.5 h-3.5"></i> HĐĐT (TCT)
-              <span id="inInvUnpostedBadge" class="hidden inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 num">0</span>
+            <button type="button" id="inInvBtnViewItems" onclick="switchInputInvoicesView('items')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-brand-500 text-white shadow-theme-xs">
+              <i data-lucide="list" class="w-3.5 h-3.5"></i> Chi tiết hàng hóa
             </button>
           </div>
         </div>
