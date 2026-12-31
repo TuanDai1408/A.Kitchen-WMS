@@ -12815,7 +12815,8 @@ export default {
               SELECT
                 ih.invoice_id,
                 ih.inv_bot_id,
-                COALESCE(ih.misa_url, '') AS misa_url,
+                COALESCE(NULLIF(TRIM(ih.misa_url), ''), 'https://app.meinvoice.vn/inbot/invoice/' || ih.invoice_id || '?callfrom=3&taxcode=0319494667') AS misa_url,
+                COALESCE(ih.pdf_path, '') AS pdf_path,
                 TO_CHAR(ih.invoice_date, 'YYYY-MM-DD') AS invoice_date,
                 ih.template_no_series,
                 ih.series,
@@ -12842,6 +12843,7 @@ export default {
               b.invoice_id,
               b.inv_bot_id,
               b.misa_url,
+              b.pdf_path,
               b.invoice_date,
               b.template_no_series,
               b.series,
@@ -12997,6 +12999,54 @@ export default {
         } catch (err) {
           console.error('PATCH /api/fnb/input-invoices/einvoice-link error:', err);
           return new Response(JSON.stringify({ success: false, error: err.message || 'Lỗi lưu đường link MISA' }), { headers: corsHeaders, status: 500 });
+        }
+      }
+
+      // 3.64e XEM FILE PDF BẢN THỂ HIỆN HÓA ĐƠN ĐIỆN TỬ (STREAM TỪ SUPABASE PRIVATE STORAGE)
+      if ((pathname === '/api/fnb/input-invoices/einvoice-pdf' || pathname === '/fnb/input-invoices/einvoice-pdf') && request.method === 'GET') {
+        try {
+          const invoiceId = (searchParams.get('invoice_id') || '').trim();
+          if (!invoiceId) {
+            return new Response('Thiếu invoice_id', { status: 400, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+          }
+          const supaUrl = String(env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+          const supaKey = String(env.SUPABASE_SERVICE_KEY || '').trim();
+          if (!supaUrl || !supaKey) {
+            return new Response('Chưa cấu hình SUPABASE_URL / SUPABASE_SERVICE_KEY trên Worker', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+          }
+          const { rows } = await db.query(env, `
+            SELECT invoice_no, pdf_path
+            FROM wms.misa_invoice_headers
+            WHERE invoice_id = ?
+            LIMIT 1
+          `, [invoiceId]);
+          const rec = rows && rows[0];
+          const pdfPath = String(rec?.pdf_path || '').trim();
+          if (!pdfPath) {
+            return new Response('Hóa đơn này chưa có file PDF bản thể hiện trên hệ thống.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+          }
+          const storageUrl = `${supaUrl}/storage/v1/object/misa-einvoices/${encodeURIComponent(pdfPath)}`;
+          const pdfResp = await fetch(storageUrl, {
+            headers: {
+              Authorization: `Bearer ${supaKey}`,
+              apikey: supaKey,
+            },
+          });
+          if (!pdfResp.ok) {
+            return new Response(`Không tải được file PDF (HTTP ${pdfResp.status})`, { status: pdfResp.status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+          }
+          const safeNo = String(rec?.invoice_no || invoiceId).replace(/[^0-9A-Za-z_-]/g, '');
+          return new Response(pdfResp.body, {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/pdf',
+              'Content-Disposition': `inline; filename="HoaDon_${safeNo}.pdf"`,
+              'Cache-Control': 'private, max-age=3600',
+            },
+          });
+        } catch (err) {
+          console.error('GET /api/fnb/input-invoices/einvoice-pdf error:', err);
+          return new Response('Lỗi mở file PDF hóa đơn', { status: 500, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
         }
       }
 

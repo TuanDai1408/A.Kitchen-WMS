@@ -75,6 +75,7 @@ export interface MisaEinvoiceHeader {
   invoice_id: string;
   inv_bot_id?: string | null;
   misa_url?: string | null;
+  pdf_path?: string | null;
   invoice_date?: string | null;
   template_no_series?: string | null;
   series?: string | null;
@@ -103,7 +104,13 @@ const DEFAULT_MISA_INVOICE_LIST_URL = 'https://actapp.misa.vn/app/PU/PUVoucher/I
 function getEinvoiceMisaUrl(e: MisaEinvoiceHeader): string {
   const custom = (e.misa_url || '').trim();
   if (custom && /^https?:\/\//i.test(custom)) return custom;
+  if (e.invoice_id) return `https://app.meinvoice.vn/inbot/invoice/${encodeURIComponent(e.invoice_id)}?callfrom=3&taxcode=0319494667`;
   return DEFAULT_MISA_INVOICE_LIST_URL;
+}
+
+function getEinvoicePdfUrl(e: MisaEinvoiceHeader): string {
+  if (!e.pdf_path || !e.invoice_id) return '';
+  return `/api/fnb/input-invoices/einvoice-pdf?invoice_id=${encodeURIComponent(e.invoice_id)}`;
 }
 
 interface MisaEinvoiceItem {
@@ -911,8 +918,8 @@ function renderEinvoicesView(slice: MisaEinvoiceHeader[], startIdx: number): voi
 
   if (tbody) {
     tbody.innerHTML = slice.map((e, i) => {
-      const hasCustomLink = Boolean((e.misa_url || '').trim());
       const misaHref = getEinvoiceMisaUrl(e);
+      const pdfHref = getEinvoicePdfUrl(e);
       return `
       <tr class="hover:bg-gray-50/80 dark:hover:bg-white/[0.03] transition-colors">
         <td class="text-center text-xs text-gray-400 num">${startIdx + i + 1}</td>
@@ -935,11 +942,12 @@ function renderEinvoicesView(slice: MisaEinvoiceHeader[], startIdx: number): voi
         <td class="text-right text-xs font-bold text-emerald-700 dark:text-emerald-400 num price-col">${fmtMoney(e.total_amount)}</td>
         <td>${getEinvoiceStatusBadge(e)}</td>
         <td class="text-center whitespace-nowrap">
-          <div class="inline-flex items-center gap-1.5">
-            <button type="button" onclick="openEinvoiceDetailModal('${esc(e.invoice_id)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-950/60 dark:text-brand-300 border border-brand-200/70 dark:border-brand-800/60 transition-colors" title="Xem chi tiết hóa đơn &amp; gắn link MISA">
+          <div class="inline-flex items-center gap-1">
+            <button type="button" onclick="openEinvoiceDetailModal('${esc(e.invoice_id)}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-950/60 dark:text-brand-300 border border-brand-200/70 dark:border-brand-800/60 transition-colors" title="Xem chi tiết hóa đơn">
               <i data-lucide="eye" class="w-3.5 h-3.5"></i> Xem
             </button>
-            <a href="${esc(misaHref)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors ${hasCustomLink ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 border border-gray-200/80 dark:border-gray-700'}" title="${hasCustomLink ? 'Mở đường link hóa đơn MISA đã gắn' : 'Mở danh sách Hóa đơn đầu vào trên MISA (bấm Xem để gắn link riêng)'}">
+            ${pdfHref ? `<a href="${esc(pdfHref)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60 transition-colors" title="Xem tờ hóa đơn PDF gốc (không cần đăng nhập MISA)"><i data-lucide="file-text" class="w-3.5 h-3.5"></i> PDF</a>` : ''}
+            <a href="${esc(misaHref)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 transition-colors" title="Mở trực tiếp hóa đơn này trên MISA meInvoice">
               <i data-lucide="external-link" class="w-3.5 h-3.5"></i> MISA
             </a>
           </div>
@@ -951,8 +959,8 @@ function renderEinvoicesView(slice: MisaEinvoiceHeader[], startIdx: number): voi
 
   if (mob) {
     mob.innerHTML = slice.map(e => {
-      const hasCustomLink = Boolean((e.misa_url || '').trim());
       const misaHref = getEinvoiceMisaUrl(e);
+      const pdfHref = getEinvoicePdfUrl(e);
       return `
       <div onclick="openEinvoiceDetailModal('${esc(e.invoice_id)}')" class="cursor-pointer bg-white dark:bg-white/[0.03] rounded-2xl border border-gray-200/80 dark:border-gray-800 p-3.5 shadow-theme-xs space-y-2">
         <div class="flex items-start justify-between gap-2">
@@ -967,12 +975,13 @@ function renderEinvoicesView(slice: MisaEinvoiceHeader[], startIdx: number): voi
           <span class="text-gray-500 font-mono">MST: ${esc(e.seller_tax_code || '—')}</span>
           <span class="font-bold text-emerald-700 dark:text-emerald-400 num price-col">${fmtMoney(e.total_amount)}</span>
         </div>
-        <div class="flex items-center justify-end gap-2 pt-1">
+        <div class="flex items-center justify-end gap-1.5 pt-1">
           <button type="button" onclick="event.stopPropagation(); openEinvoiceDetailModal('${esc(e.invoice_id)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300 border border-brand-200/70">
-            <i data-lucide="eye" class="w-3.5 h-3.5"></i> Xem chi tiết
+            <i data-lucide="eye" class="w-3.5 h-3.5"></i> Xem
           </button>
-          <a href="${esc(misaHref)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold ${hasCustomLink ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/80' : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300 border border-gray-200/80'}">
-            <i data-lucide="external-link" class="w-3.5 h-3.5"></i> ${hasCustomLink ? 'Mở link MISA' : 'Mở MISA'}
+          ${pdfHref ? `<a href="${esc(pdfHref)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/80"><i data-lucide="file-text" class="w-3.5 h-3.5"></i> Xem PDF</a>` : ''}
+          <a href="${esc(misaHref)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/80">
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i> MISA
           </a>
         </div>
       </div>
@@ -1045,8 +1054,8 @@ export async function openEinvoiceDetailModal(invoiceId: string): Promise<void> 
   title.textContent = `HĐĐT số ${e.invoice_no || '—'}${e.template_no_series ? ' • ' + e.template_no_series : ''}`;
   sub.textContent = `Ngày HĐ: ${fmtDateVi(e.invoice_date)} • ${e.seller_name || '—'} (MST: ${e.seller_tax_code || '—'})`;
 
-  const hasCustomLink = Boolean((e.misa_url || '').trim());
   const misaHref = getEinvoiceMisaUrl(e);
+  const pdfHref = getEinvoicePdfUrl(e);
   const voucherHref = e.matched_refid ? `https://actapp.misa.vn/app/PU/PUVoucher/${encodeURIComponent(e.matched_refid)}` : '';
 
   const headerHtml = `
@@ -1071,17 +1080,18 @@ export async function openEinvoiceDetailModal(invoiceId: string): Promise<void> 
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="text-xs font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
           <i data-lucide="link-2" class="w-4 h-4 text-brand-600 dark:text-brand-400"></i>
-          <span>Đường link hóa đơn trên MISA</span>
+          <span>Bản thể hiện PDF &amp; Đường link trên MISA</span>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          ${pdfHref ? `<a href="${esc(pdfHref)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 transition-colors"><i data-lucide="file-text" class="w-3.5 h-3.5"></i> Xem PDF hóa đơn gốc ↗</a>` : ''}
           <a id="inInvMisaOpenAnchor" href="${esc(misaHref)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white hover:bg-brand-700 transition-colors">
-            ${hasCustomLink ? 'Mở hóa đơn trên MISA ↗' : 'Mở DS Hóa đơn MISA ↗'}
+            Mở hóa đơn trên MISA ↗
           </a>
           ${voucherHref ? `<a href="${esc(voucherHref)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors">Mở CT ${esc(e.matched_refnos || '')} trên MISA ↗</a>` : ''}
         </div>
       </div>
       <div class="flex flex-col sm:flex-row gap-2">
-        <input type="url" id="inInvMisaLinkInput" value="${esc(e.misa_url || '')}" placeholder="Dán đường link hóa đơn trên MISA (VD: https://actapp.misa.vn/... hoặc link PDF/HĐĐT)" class="input flex-1 text-xs h-9 min-h-[36px] max-h-[36px]">
+        <input type="url" id="inInvMisaLinkInput" value="${esc(misaHref)}" placeholder="Đường link hóa đơn trên MISA (tự động gắn từ meInvoice)" class="input flex-1 text-xs h-9 min-h-[36px] max-h-[36px]">
         <button type="button" id="inInvMisaLinkSaveBtn" onclick="saveEinvoiceMisaLink('${esc(e.invoice_id)}')" class="btn btn-secondary h-9 px-3.5 text-xs shrink-0">
           Lưu link
         </button>
